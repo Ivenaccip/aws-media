@@ -421,3 +421,14 @@ def test_subir_reemplaza_y_borra_trozos_viejos(tmp_path):
     assert r["subidos"] == len(nuevos) and r["borrados"] == 50 - len(nuevos)
     assert motor.listar_ids("sjc-03#") == sorted(t.clave for t in nuevos)
     assert "sjc-030#v#0" in motor.registros          # el prefijo lleva «#»: no toca a sjc-030
+
+
+def test_videos_lista_rutas_relativas_y_marca_las_del_catalogo(tmp_path, capsys):
+    (tmp_path / "Mate - FAI" / "sub").mkdir(parents=True)
+    (tmp_path / "Mate - FAI" / "clase 3.mp4").write_bytes(b"x")
+    (tmp_path / "Mate - FAI" / "sub" / "Clase 4.MOV").write_bytes(b"x")
+    (tmp_path / "Mate - FAI" / "notas.txt").write_text("no")
+    assert ingesta_aula.cmd_videos(tmp_path / "Mate - FAI", [leccion()]) == 0
+    salida = capsys.readouterr().out
+    assert "(2 videos)" in salida and "sub/Clase 4.MOV" in salida and "notas" not in salida
+    assert "clase 3.mp4  → en el catálogo como sjc-03" in salida

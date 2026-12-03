@@ -1,5 +1,6 @@
 """RAG del Aula — de los videos de las clases a Pinecone (lo corre el dueño en su máquina).
 
+    python tools/ingesta_aula.py videos                          # lista los videos de la carpeta
     python tools/ingesta_aula.py validar                         # revisa el catálogo y los archivos
     python tools/ingesta_aula.py transcribir                     # ENSAYO: duración y costo, no manda nada
     python tools/ingesta_aula.py transcribir --confirmar         # AssemblyAI (CUESTA)
@@ -122,6 +123,26 @@ def extraer_audio(video: Path, destino: Path) -> Path:
 
 def _dolares(x: float) -> str:
     return f"${x:.2f} dólares"
+
+
+# ------------------------------------------------------------------ videos
+
+EXTENSIONES_VIDEO = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi"}
+
+
+def cmd_videos(videos: Path, lecciones: list) -> int:
+    """Lista los videos de la carpeta con la ruta que va en `archivo` del catálogo.
+    Solo lee nombres y tamaños: no abre los archivos (con OneDrive «a petición»,
+    abrirlos los descargaría)."""
+    en_catalogo = {l.archivo.replace("\\", "/"): l.id for l in lecciones if l.archivo}
+    archivos = sorted(p for p in videos.rglob("*")
+                      if p.is_file() and p.suffix.lower() in EXTENSIONES_VIDEO)
+    print(f"Carpeta: {videos} ({len(archivos)} videos)")
+    for p in archivos:
+        rel = p.relative_to(videos).as_posix()
+        marca = f"  → en el catálogo como {en_catalogo[rel]}" if rel in en_catalogo else ""
+        print(f"  {p.stat().st_size / 1024**2:>9,.0f} MB  {rel}{marca}")
+    return 0
 
 
 # ------------------------------------------------------------------ validar
@@ -375,6 +396,8 @@ def main(argv: list[str] | None = None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--catalogo", type=Path, default=aula_catalogo.RUTA)
     sub = ap.add_subparsers(dest="accion", required=True)
+    vs = sub.add_parser("videos", help="lista los videos de la carpeta (no pide catálogo)")
+    vs.add_argument("--videos")
     v = sub.add_parser("validar")
     v.add_argument("--videos")
     t = sub.add_parser("transcribir")
@@ -402,6 +425,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.accion == "crear-indice":
         return cmd_crear_indice(confirmar=args.confirmar)
+    if args.accion == "videos":
+        try:
+            lecciones = aula_catalogo.cargar(args.catalogo)
+        except aula_catalogo.CatalogoInvalido:
+            lecciones = []
+        return cmd_videos(carpeta_videos(args.videos), lecciones)
     try:
         lecciones = aula_catalogo.cargar(args.catalogo)
     except aula_catalogo.CatalogoInvalido as e:
