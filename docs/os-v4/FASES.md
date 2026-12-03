@@ -101,15 +101,22 @@ ficha y el rompecabezas.)
 
 ### 3 · La ficha (3 pasos) + premio
 
-- **Paso 1 · Cuéntanos**: igual al prototipo (texto libre, ejemplo, chips de lo
-  que vamos entendiendo). El análisis del texto es por reglas (regex), sin costo
-  de IA, portado del prototipo. Los chips ya no llevan contador «0 de 4»: cada
-  uno que se detecta llena una cuarta parte del primer tramo de la barra de
-  regalo.
+- **Paso 1 · Cuéntanos**: texto libre con ejemplo y dictado. **Sin chips de
+  «lo que vamos entendiendo»** (quitados el 3 dic 2026: con la barra de 3 tramos
+  confundían, ¿eran 3 o 4 pasos?). La **única** barra es la de regalo: cada cosa
+  que detectamos en el texto (meta, punto de partida, tiempo, freno) llena una
+  cuarta parte de su primer tramo, sin mostrarlo como lista. El análisis del
+  texto es por reglas (regex), sin costo de IA, portado del prototipo.
+- **El regalo se mueve**: al entrar a cada paso la cajita se sacude 3 veces y
+  para; cada vez que la barra avanza, brinca; también se sacude al pasarle el
+  cursor. Con movimiento reducido se queda quieta.
 - **Paso 2 · Esto entendimos**: **NO** el formulario grande. Solo tres preguntas,
   **sin nada marcado de antemano: la persona elige** (cambio del 3 dic 2026;
   antes llegaban marcadas con lo deducido). «Elegir mi camino» se habilita al
-  contestar las tres; cada respuesta llena un tercio del segundo tramo:
+  contestar las tres; cada respuesta llena un tercio del segundo tramo. Sin el
+  bloque «De lo que escribiste» (quitado el 3 dic 2026). Las preguntas van en
+  **3 columnas más altas que anchas**, con las opciones una debajo de otra (en
+  el teléfono, una columna):
   1. ¿Para qué quieres la IA? (varias)
   2. Tu nivel con la IA (una)
   3. ¿Qué buscas conseguir? (una)

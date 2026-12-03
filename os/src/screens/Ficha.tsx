@@ -1,18 +1,19 @@
 // Sección 3 · La ficha en 3 pasos (reducida con las decisiones del dueño):
-// 1 Cuéntanos (igual al prototipo) · 2 Esto entendimos (solo 3 preguntas, sin
-// nada marcado: la persona elige) · 3 Camino y ritmo (vista 1×4 + 4 caminos en
-// fila + slider de horas de 1 a 12). La barra de regalo es la única barra de
-// avance y se llena mientras contesta.
+// 1 Cuéntanos (texto libre, sin chips: lo que vamos entendiendo solo llena la
+// barra) · 2 Esto entendimos (solo 3 preguntas en columnas, sin nada marcado:
+// la persona elige) · 3 Camino y ritmo (vista 1×4 + 4 caminos en fila + slider
+// de horas de 1 a 12). La barra de regalo es la única barra de avance y se
+// llena mientras contesta.
 import type { LucideIcon } from 'lucide-react';
 import {
-  ArrowLeft, ArrowRight, ArrowUp, Check, Clock, Compass, Flag, Gauge, Handshake, Lock, Megaphone, Mic, Pencil, Sparkles, Sprout, Store, Target,
+  ArrowLeft, ArrowRight, ArrowUp, Check, Clock, Compass, Flag, Gauge, Handshake, Lock, Megaphone, Mic, Sparkles, Sprout, Store, Target,
 } from 'lucide-react';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { Regalo } from '../components/Regalo';
 import { Ayuda, Boton, Err, Insignia, Logo } from '../components/ui';
 import { CAMINOS, MIN_TEMPORADA, SEMF } from '../data/contenido';
-import { EJEMPLOS, LAB, LLAVES, OPC_BUSCA, OPC_NIVEL, OPC_PARA, afinidad, lee } from '../lib/ficha';
+import { EJEMPLOS, LLAVES, OPC_BUSCA, OPC_NIVEL, OPC_PARA, afinidad, lee } from '../lib/ficha';
 import { ve, type Ruta } from '../lib/router';
 import { desdeTexto, HORAS_MAX, ritmoTxt, useOS } from '../state/store';
 
@@ -107,19 +108,6 @@ function Cuentanos() {
       </div>
       {err && <Err>{err}</Err>}
       <Ayuda ico={Lock}>Lo que escribes lo lee la IA de [proveedor]. No pongas datos de otras personas.</Ayuda>
-      <p className="eb" style={{ marginTop: 16 }}>Lo que vamos entendiendo</p>
-      <ul className="d4">
-        {LLAVES.map((k) => (
-          <li key={k} className={l.f[k] ? 'ok' : ''}>
-            <span className="chk-i"><Check size={16} aria-hidden /></span>
-            <span>
-              <span>{LAB[k][1]}</span>
-              {l.f[k] && <span className="vv">{l.f[k]}</span>}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="cap">Cada cosa que nos cuentas llena un poco tu barra de regalo. No tienes que cubrir las cuatro: en el siguiente paso te hacemos tres preguntas rápidas.</p>
     </div>
     </>
   );
@@ -131,11 +119,12 @@ function Pregunta({ ico: I, t, ayuda, lista, children }: { ico: LucideIcon; t: s
     <section className={`q${lista ? ' lista' : ''}`} aria-label={t}>
       <div className="row q-h">
         <span className="q-i"><I size={20} aria-hidden /></span>
-        <span className="sp">
-          <b className="qt">{t}</b>
-          <span className="cap">{ayuda}</span>
-        </span>
+        <span className="sp" />
         <span className={`q-est${lista ? ' ok' : ''}`}>{lista ? <><Check size={14} aria-hidden />Listo</> : 'Por contestar'}</span>
+      </div>
+      <div>
+        <b className="qt">{t}</b>
+        <span className="cap">{ayuda}</span>
       </div>
       <div className="ops">{children}</div>
     </section>
@@ -144,7 +133,6 @@ function Pregunta({ ico: I, t, ayuda, lista, children }: { ico: LucideIcon; t: s
 
 function Entendimos() {
   const { e, set } = useOS();
-  const l = lee(e.texto || EJEMPLOS[0]![1]);
   const togglePara = (o: string) => set({ para: e.para.includes(o) ? e.para.filter((x) => x !== o) : [...e.para, o] });
   const listas = [e.para.length > 0, e.nivel !== '', e.busca !== ''];
   const faltan = listas.filter((x) => !x).length;
@@ -155,23 +143,7 @@ function Entendimos() {
       <div className="cab">
         <p className="eb go">Paso 2 de 3 · tres preguntas rápidas</p>
         <h1 className="h1">Esto entendimos</h1>
-        <p className="sub">Arriba está lo que nos contaste. Ahora elige en cada pregunta lo que más se parezca a tu caso.</p>
-      </div>
-
-      <div className="dijiste">
-        <div className="row wrap" style={{ gap: 10 }}>
-          <span className="eb">De lo que escribiste</span>
-          <span className="sp" />
-          <button type="button" className="tx" onClick={() => ve('cuentanos')}><Pencil size={14} aria-hidden style={{ display: 'inline', marginRight: 6, verticalAlign: -2 }} />Cambiar lo que escribí</button>
-        </div>
-        <ul className="dij4">
-          {LLAVES.map((k) => (
-            <li key={k} className={l.f[k] ? '' : 'falta'}>
-              <span className="cap">{LAB[k][1]}</span>
-              <b>{l.f[k] || 'No lo dijiste: no pasa nada'}</b>
-            </li>
-          ))}
-        </ul>
+        <p className="sub">Elige en cada pregunta lo que más se parezca a tu caso.</p>
       </div>
 
       <div className="q3">
