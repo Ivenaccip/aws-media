@@ -472,3 +472,14 @@ def test_probar_pinecone_borra_aunque_falle():
 
 def test_probar_pinecone_sin_confirmar_no_toca_nada():
     assert ingesta_aula.cmd_probar(confirmar=False, motor=None) == 0
+
+
+def test_validar_avisa_las_ligas_por_llenar(capsys):
+    l = leccion(url="https://www.skool.com/POR-LLENAR-sjc-03")
+    assert ingesta_aula.cmd_validar([l], None) == 0
+    assert "Liga pendiente" in capsys.readouterr().out
+
+
+def test_el_catalogo_del_repo_es_valido():
+    lecciones = aula_catalogo.cargar()
+    assert all(l.archivo for l in lecciones)

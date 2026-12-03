@@ -168,6 +168,9 @@ def cmd_validar(lecciones: list, videos: Path | None) -> int:
             faltan.append(l)
             estado += " · ARCHIVO NO ENCONTRADO"
         print(f"  {l.id:<24} {estado:<20} {l.archivo}")
+    por_llenar = [l.id for l in lecciones if "POR-LLENAR" in l.url]
+    if por_llenar:
+        print(f"\nLiga pendiente (no frena la ingesta; la liga no va a Pinecone): {', '.join(por_llenar)}")
     if faltan:
         print(f"\n{len(faltan)} archivo(s) no están en {videos}.")
         return 1

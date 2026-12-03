@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "lecciones": [
+    {
+      "id": "bot-wpp-01",
+      "curso": "Bot de WhatsApp",
+      "orden": 1,
+      "titulo": "Formas de conectar",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-01",
+      "archivo": "Bot WPP/FIA_WPP_1_Formas de conectar.mp4"
+    },
+    {
+      "id": "bot-wpp-02",
+      "curso": "Bot de WhatsApp",
+      "orden": 2,
+      "titulo": "Builder Bot",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-02",
+      "archivo": "Bot WPP/FIA_WPP_2_Builder Bot.mp4"
+    },
+    {
+      "id": "bot-wpp-03",
+      "curso": "Bot de WhatsApp",
+      "orden": 3,
+      "titulo": "Builder Bot: página web",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-03",
+      "archivo": "Bot WPP/FIA_WPP_3_Builder Bot Pagina We.mp4"
+    }
+  ]
+}

@@ -14,3 +14,10 @@ Loom
 n8n
 ChatGPT
 API
+# Curso Bot de WhatsApp (piloto)
+WhatsApp
+Builder Bot
+BuilderBot
+Meta
+webhook
+Digital Ocean
