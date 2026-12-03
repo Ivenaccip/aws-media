@@ -10,6 +10,15 @@ export const SKOOL = 'https://www.skool.com/irremplazables';
 /** Nombre de la llama (lo define el dueño). */
 export const LLAMA = '[nombre]';
 export const CAL = 'https://www.skool.com/irremplazables/calendar';
+/**
+ * Página de cada evento en Skool (la liga que abre el aviso de la esquina).
+ * MUESTRA: mientras el dueño pasa las ligas reales, todas abren el calendario.
+ */
+export const EVENTO_URL: Readonly<Record<'on' | 'cc' | 'mc', string>> = {
+  on: CAL, // Onboarding
+  cc: CAL, // Creando Contigo
+  mc: CAL, // Masterclass
+};
 
 /** Miembros de muestra para el buscador de «Entrar». */
 export interface Miembro { n: string; desde: string; correo: string }

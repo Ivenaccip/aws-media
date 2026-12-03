@@ -1,14 +1,15 @@
-// Tu espacio: lateral (solo para navegar), barra de arriba con la siguiente
-// sesión en vivo y, en el teléfono, barra de pestañas abajo.
+// Tu espacio: lateral (solo para navegar), barra de arriba con tu cuenta, el
+// aviso de la siguiente sesión en vivo abajo a la derecha y, en el teléfono,
+// barra de pestañas abajo.
 import type { LucideIcon } from 'lucide-react';
-import { CalendarDays, CircleUser, Gift, House, LayoutGrid, Link2, Route, Users } from 'lucide-react';
+import { CircleUser, Gift, House, LayoutGrid, Link2, Route, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { NAV, OFERTA, SKOOL, type Seccion } from '../data/contenido';
-import { cuando, HORA, proximas } from '../lib/sesiones';
 import { ve } from '../lib/router';
 import { useOS } from '../state/store';
 import { Cuenta } from './Cuenta';
+import { AvisoSesion } from './Sesiones';
 import { Boton, Logo } from './ui';
 
 export const ICONO_NAV: Record<Seccion, LucideIcon> = {
@@ -22,7 +23,6 @@ export const ICONO_NAV: Record<Seccion, LucideIcon> = {
 
 export function Shell({ activa, resalta, children }: { activa: Seccion; resalta?: Seccion; children: ReactNode }) {
   const { e } = useOS();
-  const ses = proximas(2);
   const vis = e.plan === 'visitante';
 
   return (
@@ -68,15 +68,6 @@ export function Shell({ activa, resalta, children }: { activa: Seccion; resalta?
       <div className="cuerpo">
         <header className="top">
           <a className="top-marca" href="#/inicio" aria-label="Ir al inicio"><Logo /></a>
-          <div className="ses-ch" role="group" aria-label="Próximas sesiones en vivo">
-            {ses.map((s, i) => (
-              <a key={i} className={`sch${i === 0 ? ' hoy' : ''}`} href={s.url} target="_blank" rel="noopener noreferrer">
-                <span className="sch-i"><CalendarDays size={16} aria-hidden /></span>
-                <span className="sch-t">{s.t}</span>
-                <span className="cd">{cuando(s)} · {HORA}</span>
-              </a>
-            ))}
-          </div>
           <span className="sp" />
           <Cuenta lado="abajo" activa={activa === 'perfil'} />
         </header>
@@ -96,6 +87,8 @@ export function Shell({ activa, resalta, children }: { activa: Seccion; resalta?
             {children}
           </div>
         </main>
+
+        <AvisoSesion />
 
         <nav className="tabbar" aria-label="Principal (móvil)">
           {NAV.map((n) => {

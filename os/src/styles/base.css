@@ -162,7 +162,7 @@ a:hover { color: var(--ink-600); }
 .aviso.mal { border-color: var(--red-100); background: #fff; }
 .aviso.mal .tip-i { color: var(--red-700); }
 .cab-v { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 20px; margin-bottom: 20px; border-radius: 20px; background: #fff; border: 1.5px solid var(--ink-950); }
-.cab-v .sp { min-width: 240px; }
+.cab-v .sp { min-width: 240px; text-wrap: pretty; }
 .cab-v b { display: block; }
 .vacio { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 48px 24px; text-align: center; }
 .vacio h2 { font-size: 26px; line-height: 1.2; font-weight: 800; letter-spacing: -.02em; }

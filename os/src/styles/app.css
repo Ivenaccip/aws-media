@@ -226,7 +226,6 @@
 .top-marca { display: none; text-decoration: none; }
 .top-marca .logo-m { height: 24px; }
 .top-marca .marca-n { font-size: 16px; }
-.ses-ch { display: flex; gap: 8px; min-width: 0; overflow: hidden; }
 .sch { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--text-primary); text-decoration: none; }
 .sch:hover { background: var(--ink-50); color: var(--text-primary); }
 .sch-i { display: flex; color: var(--ink-600); }
@@ -258,9 +257,21 @@
 .cta-s { height: 1px; margin: 6px 4px; border: 0; background: var(--ink-100); }
 @keyframes ctaIn { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .cta-m { animation: none; } }
-.main { flex: 1; padding: 20px 32px 120px; }
+.main { flex: 1; padding: 20px 32px 240px; } /* abajo, espacio para el aviso de la sesión */
 .wrap-c { max-width: var(--content-max); margin: 0 auto; }
 .tabbar { display: none; }
+
+/* Aviso de la siguiente sesión en vivo: fijo abajo a la derecha; minimizado es una pastilla */
+.avs { position: fixed; right: 24px; bottom: 24px; z-index: 70; width: 300px; max-width: calc(100vw - 32px); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px 16px; border-radius: 20px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--gold-600), var(--shadow-3); animation: avSube .3s var(--ease-out); }
+.avs-cab { display: flex; align-items: center; gap: 8px; align-self: stretch; margin-bottom: 4px; }
+.avs-i { display: flex; color: var(--gold-700); }
+.avs-cab .cerrar { margin: -6px -8px -6px 0; }
+.avs-t { font-size: 16px; line-height: 1.3; }
+.avs-h { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.avs .btn { align-self: stretch; justify-content: center; margin-top: 10px; }
+.sch.avs-p { position: fixed; right: 24px; bottom: 24px; z-index: 70; border: 0; cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--gold-600), var(--shadow-3); animation: avSube .3s var(--ease-out); }
+@keyframes avSube { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .avs, .sch.avs-p { animation: none; } }
 .tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 1; min-height: 56px; border: 0; border-radius: 14px; background: transparent; font-size: 11px; font-weight: 600; color: var(--ink-600); }
 .tab.on { color: var(--ink-950); background: var(--ink-100); }
 .tab.hi { position: relative; z-index: 95; background: var(--gold-50); box-shadow: 0 0 0 2px var(--gold-600); color: var(--ink-950); }
@@ -500,6 +511,7 @@ button.bv-pt { cursor: pointer; }
 
 /* Mi perfil: tu foto y la vitrina */
 .pfm { display: flex; flex-direction: column; gap: 28px; max-width: 920px; }
+.wrap-c:has(> .pfm) > .cab-v { max-width: 920px; } /* el aviso «Todavía no…», al ancho del perfil */
 .pfm-cab { display: flex; align-items: center; gap: 20px 28px; flex-wrap: wrap; }
 .pfm-cab > .sp { min-width: 240px; }
 .pfm-cab > .btn { align-self: flex-start; }
@@ -576,9 +588,7 @@ button.bv-pt { cursor: pointer; }
   .top-marca { display: flex; }
   .top-hola { display: none; }
   .top-yo { padding: 0 6px; }
-  .ses-ch { order: 3; width: 100%; }
   .top { flex-wrap: wrap; }
-  .ses-ch .sch:not(:first-child) { display: none; }
   .main { padding: 12px 20px 140px; }
   .tabbar { display: flex; position: sticky; bottom: 0; z-index: 90; gap: 4px; padding: 8px; background: #fff; border-top: 1px solid var(--border-subtle); }
   .glo { left: 16px; right: 16px; width: auto; top: auto !important; bottom: 88px; }
@@ -597,6 +607,7 @@ button.bv-pt { cursor: pointer; }
   .pz-esc { padding: 14px; }
   .pz-voz .btn.pz-regalo { width: 100%; margin-left: 0; }
   .esc-b { bottom: 84px; }
+  .avs, .sch.avs-p { right: 16px; bottom: 84px; }
   .pronto-c { position: relative; background: transparent; }
   .pronto-v { display: none; }
   .gana { flex-direction: column; }

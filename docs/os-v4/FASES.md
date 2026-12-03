@@ -246,15 +246,20 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
 > engineering). Hoy: en el export de Skool, precio 0 o vacío = plan anual
 > (categoría «FAI») — ver `pipeline/invitaciones.py`.
 
-### Próximas sesiones (propuesta)
+### Próximas sesiones
 
-El dueño pidió ayuda para ubicarlas. Propuesta:
-
-- **Chip en la barra de arriba** con la siguiente sesión (o «En vivo ahora»).
+- **Aviso abajo a la derecha** (3 dic 2026, lo pidió el dueño; antes eran dos
+  chips en la barra de arriba): la siguiente sesión con su nombre, el día y la
+  hora (CDMX, y abajo Bogotá y Quito) y el botón «Ir al evento en Skool», que
+  abre la página del evento. Se minimiza a una pastilla y se recuerda mientras
+  dure la visita; en el teléfono empieza minimizado, encima de las pestañas.
+- **Ligas de cada evento:** `EVENTO_URL` en `os/src/data/contenido.ts`, una por
+  tipo (Onboarding, Creando Contigo, Masterclass). MUESTRA: hoy las tres abren
+  el calendario; faltan las ligas reales del dueño.
 - **Tarjeta compacta en Inicio** con las próximas 3 y «Calendario completo en Skool».
 - **Se quitan del lateral** (el lateral queda solo para navegar).
-
-Alternativas en la decisión D3.
+- El aviso «Todavía no vemos tu correo en la comunidad» mide lo mismo que la
+  tarjeta de Mi perfil (920 px) cuando estás ahí.
 
 ---
 
@@ -329,7 +334,7 @@ Alternativas en la decisión D3.
 |---|---|---|
 | D1 | Miembros estaba en las prioridades de la columna izquierda, pero también en fase 2. | En el menú con «Pronto» y una parada corta en el recorrido que lo anuncia. Si no se quiere, se quita en una línea. |
 | D2 | ¿Qué lleva Inicio? | La composición de arriba (siguiente tarea, tareas por hacer, medallas, suscripción, próximos premios, referido, sesiones). Mi perfil quedó aparte (foto + medallas). |
-| D3 | ¿Dónde van las próximas sesiones? | Chip arriba + tarjeta en Inicio. Alternativas: (a) dentro del roadmap, junto al paso de la semana; (b) una página propia «Sesiones». |
+| D3 | ¿Dónde van las próximas sesiones? | Decidido (3 dic 2026): aviso abajo a la derecha con hora y liga al evento en Skool + tarjeta en Inicio. Faltan las ligas reales de cada evento. |
 | D4 | Sección 10 (la temporada en otros momentos). | Fase 1 solo lo que sale gratis del avance: primer día, a la mitad, terminada, «empezar mientras se arma» y versión sencilla. «Un paso sin clase» y «sesión en vivo ahora» → fase 2. |
 | D5 | «Tareas por hacer» vs. roadmap: ¿se pisan? | Las tareas son de la comunidad (Skool, WhatsApp, sesión, beneficio); los pasos son del roadmap. Inicio muestra el siguiente paso arriba y las tareas abajo, sin repetir. |
 | D6 | Medallas | Vitrina de 6 con niveles bronce → plata → oro → diamante (elegido el 3 dic 2026). Faltan las medallas reales y sus umbrales: hoy hay 6 de muestra. |
