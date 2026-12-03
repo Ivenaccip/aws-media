@@ -497,6 +497,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from dotenv import load_dotenv
     load_dotenv(RAIZ / ".env")
+    load_dotenv(RAIZ / ".env.local", override=True)     # igual que pipeline/config.py
 
     if args.accion == "crear-indice":
         return cmd_crear_indice(confirmar=args.confirmar)
@@ -529,8 +530,13 @@ def main(argv: list[str] | None = None) -> int:
                                    terminos=[] if args.sin_terminos else leer_terminos(),
                                    confirmar=args.confirmar)
         except transcripcion.ErrorTranscripcion as e:
-            print(f"Se detuvo: {e}\nLo que ya se mandó quedó anotado en {PENDIENTES.name}; "
-                  "volver a correr `transcribir` lo retoma sin pagar otra vez.")
+            print(f"Se detuvo: {e}")
+            pendientes = leer_pendientes()
+            if pendientes:
+                print(f"Ya se mandaron {', '.join(pendientes)}: quedaron anotadas en "
+                      f"{PENDIENTES.name} y volver a correr `transcribir` las retoma sin pagar otra vez.")
+            else:
+                print("No se mandó nada a AssemblyAI: no se cobró nada.")
             return 1
     if args.accion == "trocear":
         return cmd_trocear(seleccionar(lecciones, args.solo), muestra=args.muestra)
