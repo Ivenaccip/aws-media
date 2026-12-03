@@ -49,6 +49,9 @@ remotion-longform/src/shots.manifest.json
 media/library/faces/*
 !media/library/faces/README.md
 media/projects/
+# RAG del Aula: transcripts de las clases (decenas de MB; se regeneran pagando AssemblyAI,
+# así que respáldalos aparte) y el registro de transcripciones en curso
+media/library/aula/transcripts/
 .youtube/
 
 # Chrome Headless Shell que descarga Remotion

@@ -1,0 +1,434 @@
+"""RAG del Aula — de los videos de las clases a Pinecone (lo corre el dueño en su máquina).
+
+    python tools/ingesta_aula.py validar                         # revisa el catálogo y los archivos
+    python tools/ingesta_aula.py transcribir                     # ENSAYO: duración y costo, no manda nada
+    python tools/ingesta_aula.py transcribir --confirmar         # AssemblyAI (CUESTA)
+    python tools/ingesta_aula.py trocear                         # gratis: parte y da el reporte
+    python tools/ingesta_aula.py crear-indice --confirmar        # una vez por proyecto de Pinecone
+    python tools/ingesta_aula.py subir --confirmar               # sube los trozos a Pinecone
+    python tools/ingesta_aula.py buscar "¿cómo le doy contexto a Claude?"
+
+`--solo id1,id2` limita cualquier paso a esas lecciones.
+
+DE DÓNDE SALE CADA COSA
+
+- Catálogo: media/library/aula/catalogo.json (pipeline/aula_catalogo.py). Cada
+  lección con video trae `archivo`: su ruta dentro de la carpeta de videos.
+- Carpeta de videos: `--videos <carpeta>` o AULA_VIDEOS_DIR en .env (la carpeta
+  de OneDrive sincronizada en tu máquina).
+- Claves en .env: ASSEMBLYAI_API_KEY y PINECONE_API_KEY. La de Pinecone decide
+  el proyecto: hoy el de dev. Nunca se imprimen.
+- Términos clave: media/library/aula/terminos.txt (uno por línea). Mejoran la
+  jerga en inglés y suben la tarifa (tools/pricing.json); `--sin-terminos` los apaga.
+
+LO QUE SE GUARDA
+
+- Transcripts: media/library/aula/transcripts/<id>.canonical.json (fuera de git).
+  Se transcribe UNA vez por lección: si existe, no se vuelve a pagar.
+- El id de cada transcripción en curso se anota en _pendientes.json ANTES de
+  esperar. Si se corta (Ctrl+C, la laptop se duerme), volver a correr
+  `transcribir` retoma esos ids sin pagar otra vez.
+- Trozos del último `trocear`: work/aula/trozos.jsonl.
+
+SUBIR REEMPLAZA: las claves son `<id>#v#<n>`; se suben los trozos nuevos y luego
+se borran los de esa lección que ya no existen. Así no quedan trozos fantasma.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ))
+
+from pipeline import aula_catalogo, aula_trozos, buscador, transcripcion  # noqa: E402
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+AULA = RAIZ / "media" / "library" / "aula"
+TRANSCRIPTS = AULA / "transcripts"
+PENDIENTES = TRANSCRIPTS / "_pendientes.json"
+TERMINOS = AULA / "terminos.txt"
+TRABAJO = RAIZ / "work" / "aula"
+INTERVALO_S = 15
+
+
+# ------------------------------------------------------------------ utilidades
+
+def seleccionar(lecciones: list, solo: str | None) -> list:
+    if not solo:
+        return lecciones
+    pedidas = [s.strip() for s in solo.split(",") if s.strip()]
+    ids = {l.id for l in lecciones}
+    faltan = [p for p in pedidas if p not in ids]
+    if faltan:
+        raise SystemExit(f"--solo: no están en el catálogo: {', '.join(faltan)}")
+    return [l for l in lecciones if l.id in pedidas]
+
+
+def ruta_canonico(leccion_id: str, base: Path = TRANSCRIPTS) -> Path:
+    return base / f"{leccion_id}.canonical.json"
+
+
+def leer_terminos(ruta: Path = TERMINOS) -> list[str]:
+    if not ruta.exists():
+        return []
+    return [t.strip() for t in ruta.read_text(encoding="utf-8").splitlines()
+            if t.strip() and not t.strip().startswith("#")]
+
+
+def leer_pendientes(ruta: Path = PENDIENTES) -> dict:
+    return json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else {}
+
+
+def guardar_pendientes(pendientes: dict, ruta: Path = PENDIENTES) -> None:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ruta.with_suffix(".tmp")
+    tmp.write_text(json.dumps(pendientes, indent=1, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(ruta)
+
+
+def carpeta_videos(arg: str | None) -> Path:
+    valor = arg or os.getenv("AULA_VIDEOS_DIR", "")
+    if not valor:
+        raise SystemExit("Falta la carpeta de videos: --videos <carpeta> o AULA_VIDEOS_DIR en .env")
+    carpeta = Path(valor).expanduser()
+    if not carpeta.is_dir():
+        raise SystemExit(f"No existe la carpeta de videos: {carpeta}")
+    return carpeta
+
+
+def duracion_s(video: Path) -> float:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                        "-of", "default=nw=1:nk=1", str(video)],
+                       capture_output=True, text=True, check=True)
+    return float(r.stdout.strip())
+
+
+def extraer_audio(video: Path, destino: Path) -> Path:
+    """Solo la voz, mono 16 kHz en AAC: una hora pesa ~30 MB en vez de los GB del video."""
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-vn", "-ac", "1",
+                    "-ar", "16000", "-c:a", "aac", "-b:a", "64k", str(destino)], check=True)
+    return destino
+
+
+def _dolares(x: float) -> str:
+    return f"${x:.2f} dólares"
+
+
+# ------------------------------------------------------------------ validar
+
+def cmd_validar(lecciones: list, videos: Path | None) -> int:
+    con_video = [l for l in lecciones if l.archivo]
+    print(f"Catálogo OK: {len(lecciones)} lecciones ({len(con_video)} con video, "
+          f"{sum(1 for l in lecciones if l.texto.strip())} con texto, "
+          f"{sum(1 for l in lecciones if not l.visible)} ocultas).")
+    faltan = []
+    for l in con_video:
+        estado = "transcrita" if ruta_canonico(l.id).exists() else "sin transcribir"
+        if videos is not None and not (videos / l.archivo).is_file():
+            faltan.append(l)
+            estado += " · ARCHIVO NO ENCONTRADO"
+        print(f"  {l.id:<24} {estado:<20} {l.archivo}")
+    if faltan:
+        print(f"\n{len(faltan)} archivo(s) no están en {videos}.")
+        return 1
+    return 0
+
+
+# ------------------------------------------------------------------ transcribir
+
+def esperar(cli, pendientes: dict, lecciones_por_id: dict, *, dormir=time.sleep,
+            ruta_pendientes: Path = PENDIENTES, base: Path = TRANSCRIPTS) -> list[str]:
+    """Consulta los ids anotados hasta que terminen. Devuelve las lecciones que fallaron."""
+    fallidas = []
+    primero = True
+    while pendientes:
+        if not primero:
+            dormir(INTERVALO_S)
+        primero = False
+        for lid, info in list(pendientes.items()):
+            data = cli.consultar(info["transcript_id"])
+            if data.get("status") == "completed":
+                l = lecciones_por_id.get(lid)
+                doc = transcripcion.a_canonico(data, lid, l.archivo if l else info.get("archivo"))
+                destino = ruta_canonico(lid, base)
+                destino.parent.mkdir(parents=True, exist_ok=True)
+                destino.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+                audio = info.get("audio")
+                if audio and Path(audio).exists():
+                    Path(audio).unlink()
+                print(f"  {lid}: listo, {len(doc['words'])} palabras")
+            elif data.get("status") == "error":
+                fallidas.append(lid)
+                print(f"  {lid}: AssemblyAI devolvió error: {data.get('error')}")
+            else:
+                continue
+            del pendientes[lid]
+            guardar_pendientes(pendientes, ruta_pendientes)
+        if pendientes:
+            print(f"  … esperando {len(pendientes)}: {', '.join(pendientes)}")
+    return fallidas
+
+
+def cmd_transcribir(lecciones: list, *, videos: Path, terminos: list[str], confirmar: bool,
+                    cli=None, dormir=time.sleep, base: Path = TRANSCRIPTS,
+                    ruta_pendientes: Path = PENDIENTES, trabajo: Path = TRABAJO) -> int:
+    pendientes = leer_pendientes(ruta_pendientes)
+    por_id = aula_catalogo.por_id(lecciones)
+    nuevas = [l for l in lecciones if l.archivo and l.id not in pendientes
+              and not ruta_canonico(l.id, base).exists()]
+    hechas = [l for l in lecciones if l.archivo and ruta_canonico(l.id, base).exists()]
+    if hechas:
+        print(f"Ya transcritas (no se vuelven a pagar): {', '.join(l.id for l in hechas)}")
+
+    duraciones = {}
+    if nuevas:
+        faltan = [l for l in nuevas if not (videos / l.archivo).is_file()]
+        if faltan:
+            raise SystemExit("No encuentro estos archivos en " + str(videos) + ":\n" +
+                             "\n".join(f"  {l.id}: {l.archivo}" for l in faltan))
+        tarifa = transcripcion.tarifa_usd_hora(bool(terminos))
+        print(f"Preview de costo (AssemblyAI {transcripcion.SPEECH_MODELS[0]}, "
+              f"${tarifa:.2f} dólares por hora"
+              f"{', con términos clave' if terminos else ''}; se cobra por segundo):")
+        total = 0.0
+        for l in nuevas:
+            duraciones[l.id] = duracion_s(videos / l.archivo)
+            costo = transcripcion.costo_usd(duraciones[l.id], bool(terminos))
+            total += costo
+            print(f"  {l.id:<24} {aula_catalogo.minuto(duraciones[l.id]):>8}  ≈ {_dolares(costo)}")
+        horas = sum(duraciones.values()) / 3600
+        print(f"  TOTAL: {len(nuevas)} lección(es), {horas:.2f} h ≈ {_dolares(total)}. "
+              "(Free tier: verifica tu crédito en el dashboard de AssemblyAI.)")
+        if not confirmar:
+            print("Ensayo: no se mandó nada. Agrega --confirmar para transcribir (cuesta).")
+
+    if not pendientes and not (nuevas and confirmar):
+        return 0
+    if cli is None:
+        cli = transcripcion.AssemblyAI(os.getenv("ASSEMBLYAI_API_KEY", ""))
+
+    if nuevas and confirmar:
+        for l in nuevas:
+            audio = extraer_audio(videos / l.archivo, trabajo / "audio" / f"{l.id}.m4a")
+            url = cli.subir_audio(audio)
+            tid = cli.crear(url, terminos or None)
+            pendientes[l.id] = {"transcript_id": tid, "archivo": l.archivo, "audio": str(audio),
+                                "duracion_s": round(duraciones[l.id], 3),
+                                "terminos": bool(terminos)}
+            guardar_pendientes(pendientes, ruta_pendientes)   # ANTES de esperar
+            print(f"  {l.id}: enviada ({tid})")
+
+    if pendientes:
+        print(f"Esperando a AssemblyAI ({len(pendientes)}). Si lo cortas, vuelve a correr "
+              "`transcribir`: retoma sin pagar otra vez.")
+    fallidas = esperar(cli, pendientes, por_id, dormir=dormir, ruta_pendientes=ruta_pendientes,
+                       base=base)
+    return 1 if fallidas else 0
+
+
+# ------------------------------------------------------------------ trocear
+
+def trozos_de(lecciones: list, base: Path = TRANSCRIPTS) -> tuple[list, list[str]]:
+    trozos, sin_transcript = [], []
+    for l in lecciones:
+        canonico = None
+        if l.archivo:
+            ruta = ruta_canonico(l.id, base)
+            if ruta.exists():
+                canonico = json.loads(ruta.read_text(encoding="utf-8"))
+            else:
+                sin_transcript.append(l.id)
+                if not l.texto.strip():
+                    continue
+        trozos += aula_trozos.trocear_leccion(l, canonico)
+    return trozos, sin_transcript
+
+
+def cmd_trocear(lecciones: list, *, muestra: int, base: Path = TRANSCRIPTS,
+                trabajo: Path = TRABAJO) -> int:
+    trozos, sin_transcript = trozos_de(lecciones, base)
+    por_leccion: dict[str, list] = {}
+    for t in trozos:
+        por_leccion.setdefault(t.leccion_id, []).append(t)
+    print(f"{'Lección':<24} {'Trozos':>6}  {'Caracteres mín/prom/máx':>24}  Cubre")
+    for lid, ts in por_leccion.items():
+        largos = [len(t.cuerpo) for t in ts]
+        videos = [t for t in ts if t.tipo == "video"]
+        cubre = (f"{aula_catalogo.minuto(videos[0].inicio_s)}–{aula_catalogo.minuto(videos[-1].fin_s)}"
+                 if videos else "solo texto")
+        print(f"{lid:<24} {len(ts):>6}  {min(largos):>7}/{sum(largos) // len(largos)}/{max(largos):<7}"
+              f"       {cubre}")
+    print(f"Total: {len(trozos)} trozos.")
+    if sin_transcript:
+        print(f"Sin transcript (corre `transcribir`): {', '.join(sin_transcript)}")
+    for lid, ts in por_leccion.items():
+        for t in ts[:muestra]:
+            cuando = (f"{aula_catalogo.minuto(t.inicio_s)}–{aula_catalogo.minuto(t.fin_s)}"
+                      if t.inicio_s is not None else "texto")
+            print(f"\n[{t.clave} · {cuando} · {len(t.cuerpo)} caracteres]\n{t.cuerpo}")
+    trabajo.mkdir(parents=True, exist_ok=True)
+    with open(trabajo / "trozos.jsonl", "w", encoding="utf-8") as f:
+        for t in trozos:
+            f.write(json.dumps(t.registro(), ensure_ascii=False) + "\n")
+    print(f"\nRegistros: {trabajo / 'trozos.jsonl'}")
+    return 0
+
+
+# ------------------------------------------------------------------ Pinecone
+
+def subir(lecciones: list, motor, *, base: Path = TRANSCRIPTS) -> dict:
+    """Por lección: sube lo nuevo y luego borra lo que sobró. En ese orden, para que
+    un borrado (asíncrono en Pinecone) nunca alcance a un trozo recién subido."""
+    trozos, _ = trozos_de(lecciones, base)
+    por_leccion: dict[str, list] = {}
+    for t in trozos:
+        por_leccion.setdefault(t.leccion_id, []).append(t)
+    resumen = {"subidos": 0, "borrados": 0}
+    for lid, ts in por_leccion.items():
+        registros = [t.registro() for t in ts]
+        assert all(set(r) <= aula_trozos.CAMPOS_REGISTRO for r in registros)
+        resumen["subidos"] += motor.subir(registros)
+        nuevas = {r["_id"] for r in registros}
+        sobrantes = [i for i in motor.listar_ids(aula_trozos.prefijo(lid)) if i not in nuevas]
+        if sobrantes:
+            motor.borrar(sobrantes)
+            resumen["borrados"] += len(sobrantes)
+        print(f"  {lid}: {len(registros)} trozos" + (f", {len(sobrantes)} viejos borrados"
+                                                     if sobrantes else ""))
+    return resumen
+
+
+def cmd_subir(lecciones: list, *, confirmar: bool, motor=None, base: Path = TRANSCRIPTS) -> int:
+    trozos, sin_transcript = trozos_de(lecciones, base)
+    caracteres = sum(len(t.texto) for t in trozos)
+    print(f"{len(trozos)} trozos de {len({t.leccion_id for t in trozos})} lecciones "
+          f"({caracteres:,} caracteres) al índice `{_indice()}`, namespace `clases`.")
+    if sin_transcript:
+        print(f"Sin transcript, no suben: {', '.join(sin_transcript)}")
+    print("Costo de Pinecone: sin precio confirmado (no está en tools/pricing.json). "
+          "Verifica tu crédito y los límites del plan en el dashboard de Pinecone.")
+    if not confirmar:
+        print("Ensayo: no se subió nada. Agrega --confirmar para subir.")
+        return 0
+    motor = motor or buscador.obtener("pinecone")
+    r = subir(lecciones, motor, base=base)
+    print(f"Listo: {r['subidos']} subidos, {r['borrados']} borrados. Pinecone aplica las "
+          "escrituras en segundo plano: pueden tardar unos segundos en salir en `buscar`.")
+    return 0
+
+
+def _indice() -> str:
+    from pipeline import buscador_pinecone
+    return buscador_pinecone.INDICE
+
+
+def cmd_crear_indice(*, confirmar: bool, motor=None) -> int:
+    from pipeline import buscador_pinecone as bp
+    print(f"Índice `{bp.INDICE}`: AWS us-east-1, embedding integrado `{bp.MODELO_EMBED}` en el "
+          f"campo `{bp.CAMPO}`. El modelo no se puede cambiar después.")
+    if not confirmar:
+        print("Ensayo: agrega --confirmar para crearlo en el proyecto de tu PINECONE_API_KEY.")
+        return 0
+    motor = motor or buscador.obtener("pinecone")
+    info = motor.crear_indice()
+    print(f"Listo. Descripción que devolvió Pinecone (revisa el modelo y sus parámetros):\n{info}")
+    return 0
+
+
+def cmd_buscar(lecciones: list, consulta: str, *, cursos: list[str] | None, k: int,
+               rerank: int | None, motor=None) -> int:
+    ids = aula_catalogo.ids_buscables(lecciones, cursos)
+    motor = motor or buscador.obtener("pinecone")
+    hallazgos = buscador.buscar(consulta, lecciones=ids, k=k, rerank=rerank, motor=motor)
+    catalogo = aula_catalogo.por_id(lecciones)
+    mejores = buscador.mejor_por_leccion(hallazgos)
+    if not mejores:
+        print("Sin resultados.")
+    for n, h in enumerate(mejores, 1):
+        l = catalogo.get(h.leccion_id)
+        if l is None:   # en Pinecone pero ya no en el catálogo: no se muestra
+            continue
+        desde = f" — desde el {aula_catalogo.minuto(h.inicio_s)}" if h.inicio_s is not None else ""
+        fragmento = h.cuerpo[:140].rsplit(" ", 1)[0] if len(h.cuerpo) > 140 else h.cuerpo
+        print(f"{n}. [{h.puntaje:.3f}] {l.curso} · Lección {l.orden}: {l.titulo}{desde}\n"
+              f"   {l.url}\n   «{fragmento}…»")
+    uso = getattr(motor, "uso", None)
+    if uso:
+        print(f"\nUso de Pinecone: {uso} (sin precio confirmado)")
+    return 0
+
+
+# ------------------------------------------------------------------ main
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--catalogo", type=Path, default=aula_catalogo.RUTA)
+    sub = ap.add_subparsers(dest="accion", required=True)
+    v = sub.add_parser("validar")
+    v.add_argument("--videos")
+    t = sub.add_parser("transcribir")
+    t.add_argument("--videos")
+    t.add_argument("--solo")
+    t.add_argument("--sin-terminos", action="store_true")
+    t.add_argument("--confirmar", action="store_true", help="transcribe; sin esto, ensayo")
+    tr = sub.add_parser("trocear")
+    tr.add_argument("--solo")
+    tr.add_argument("--muestra", type=int, default=1, help="trozos de muestra por lección")
+    ci = sub.add_parser("crear-indice")
+    ci.add_argument("--confirmar", action="store_true")
+    s = sub.add_parser("subir")
+    s.add_argument("--solo")
+    s.add_argument("--confirmar", action="store_true", help="sube; sin esto, ensayo")
+    b = sub.add_parser("buscar")
+    b.add_argument("consulta")
+    b.add_argument("--curso", action="append", help="limita a ese curso (se puede repetir)")
+    b.add_argument("--k", type=int, default=20)
+    b.add_argument("--rerank", type=int, default=8, help="0 = sin rerank")
+    args = ap.parse_args(argv)
+
+    from dotenv import load_dotenv
+    load_dotenv(RAIZ / ".env")
+
+    if args.accion == "crear-indice":
+        return cmd_crear_indice(confirmar=args.confirmar)
+    try:
+        lecciones = aula_catalogo.cargar(args.catalogo)
+    except aula_catalogo.CatalogoInvalido as e:
+        print(e)
+        return 2
+    if args.accion == "validar":
+        return cmd_validar(lecciones, carpeta_videos(args.videos) if (args.videos or
+                                                                      os.getenv("AULA_VIDEOS_DIR")) else None)
+    if args.accion == "transcribir":
+        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+            raise SystemExit("Falta ffmpeg/ffprobe en el PATH.")
+        try:
+            return cmd_transcribir(seleccionar(lecciones, args.solo),
+                                   videos=carpeta_videos(args.videos),
+                                   terminos=[] if args.sin_terminos else leer_terminos(),
+                                   confirmar=args.confirmar)
+        except transcripcion.ErrorTranscripcion as e:
+            print(f"Se detuvo: {e}\nLo que ya se mandó quedó anotado en {PENDIENTES.name}; "
+                  "volver a correr `transcribir` lo retoma sin pagar otra vez.")
+            return 1
+    if args.accion == "trocear":
+        return cmd_trocear(seleccionar(lecciones, args.solo), muestra=args.muestra)
+    if args.accion == "subir":
+        return cmd_subir(seleccionar(lecciones, args.solo), confirmar=args.confirmar)
+    return cmd_buscar(lecciones, args.consulta, cursos=args.curso, k=args.k,
+                      rerank=args.rerank or None)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,16 @@
+# Términos clave para AssemblyAI (keyterms_prompt): la jerga que se dice en las clases.
+# Uno por línea; las líneas con # se ignoran. Mejoran cómo se escriben estos términos
+# y suben la tarifa (tools/pricing.json §assemblyai.addons). Edítalo antes del lote.
+Claude
+Claude Code
+Anthropic
+Skills
+Projects
+Artifacts
+MCP
+prompt
+Skool
+Loom
+n8n
+ChatGPT
+API
