@@ -1,0 +1,147 @@
+/* Irremplazables Design System — generated from tokens.json */
+:root, [data-theme="light"] {
+  --gold-50: #fbf6ec;
+  --gold-100: #f6ebd1;
+  --gold-200: #edd6a3;
+  --gold-300: #e3c075;
+  --gold-400: #dbad57;
+  --gold-500: #d39a43;
+  --gold-600: #b8822f;
+  --gold-700: #946724;
+  --gold-800: #6e4c1b;
+  --gold-900: #4a3312;
+  --ink-950: #0b0b0c;
+  --ink-900: #161618;
+  --ink-800: #232326;
+  --ink-700: #3a3a3f;
+  --ink-600: #55555c;
+  --ink-500: #6b6b72;
+  --ink-400: #9a9aa2;
+  --ink-300: #c9c9cf;
+  --ink-200: #e1e0db;
+  --ink-100: #eeede8;
+  --ink-50: #f6f5f1;
+  --white: #ffffff;
+  --blue-500: #2626f5;
+  --blue-600: #1c1ccb;
+  --blue-100: #e4e4ff;
+  --green-500: #1f8a4c;
+  --green-100: #ddf3e5;
+  --green-700: #15633a;
+  --orange-500: #de7a1a;
+  --orange-100: #fbe9d6;
+  --orange-700: #9a5410;
+  --red-500: #d23c3c;
+  --red-100: #fbe1e1;
+  --red-700: #9c2626;
+  --bg-canvas: var(--ink-100);
+  --bg-surface: var(--white);
+  --bg-surface-2: var(--ink-50);
+  --bg-sunken: var(--ink-200);
+  --bg-inverse: var(--ink-950);
+  --bg-brand: var(--gold-500);
+  --bg-brand-soft: var(--gold-100);
+  --bg-overlay: rgba(11, 11, 12, 0.48);
+  --accent: var(--gold-600);
+  --accent-strong: var(--gold-700);
+  --accent-soft: var(--gold-100);
+  --text-primary: var(--ink-950);
+  --text-secondary: var(--ink-600);
+  --text-tertiary: var(--ink-400);
+  --text-on-brand: var(--ink-950);
+  --text-on-inverse: var(--white);
+  --text-on-inverse-muted: var(--ink-300);
+  --text-link: var(--ink-950);
+  --text-brand: var(--gold-700);
+  --border-subtle: var(--ink-200);
+  --border-default: var(--ink-300);
+  --border-strong: var(--ink-950);
+  --border-brand: var(--gold-500);
+  --border-focus: var(--gold-600);
+  --status-success: var(--green-500);
+  --status-success-bg: var(--green-100);
+  --status-success-fg: var(--green-700);
+  --status-warning: var(--orange-500);
+  --status-warning-bg: var(--orange-100);
+  --status-warning-fg: var(--orange-700);
+  --status-error: var(--red-500);
+  --status-error-bg: var(--red-100);
+  --status-error-fg: var(--red-700);
+  --status-info: var(--blue-500);
+  --status-info-bg: var(--blue-100);
+  --status-info-fg: var(--blue-600);
+  --btn-primary-bg: var(--gold-600);
+  --btn-primary-bg-hover: var(--gold-500);
+  --btn-primary-bg-active: var(--gold-700);
+  --btn-primary-fg: var(--ink-950);
+  --btn-inverse-bg: var(--ink-950);
+  --btn-inverse-bg-hover: var(--ink-800);
+  --btn-inverse-fg: var(--white);
+  --btn-secondary-border: var(--ink-950);
+  --btn-secondary-fg: var(--ink-950);
+  --btn-secondary-bg-hover: var(--ink-50);
+  --btn-ghost-fg: var(--ink-950);
+  --btn-ghost-bg-hover: var(--ink-100);
+  --nav-item-fg: var(--ink-700);
+  --nav-item-fg-active: var(--ink-950);
+  --nav-item-bg-active: var(--ink-100);
+  --nav-item-indicator: var(--accent);
+  --input-bg: var(--white);
+  --input-bg-filled: var(--ink-100);
+  --input-border: var(--ink-300);
+  --input-border-hover: var(--ink-400);
+  --input-placeholder: var(--ink-400);
+  --mascot-bubble-bg: var(--white);
+  --mascot-bubble-border: var(--ink-200);
+  --mascot-ring: var(--gold-500);
+  --mascot-face-bg: var(--ink-100);
+  --shadow-0: none;
+  --shadow-1: 0 1px 2px rgba(11, 11, 12, 0.04), 0 1px 1px rgba(11, 11, 12, 0.03);
+  --shadow-2: 0 4px 12px rgba(11, 11, 12, 0.06), 0 1px 2px rgba(11, 11, 12, 0.04);
+  --shadow-3: 0 12px 32px rgba(11, 11, 12, 0.1), 0 2px 6px rgba(11, 11, 12, 0.05);
+  --shadow-4: 0 24px 64px rgba(11, 11, 12, 0.16), 0 4px 12px rgba(11, 11, 12, 0.06);
+  --focus-ring: 0 0 0 3px rgba(184, 130, 47, 0.4);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+  --sidebar-width: 264px;
+  --sidebar-width-collapsed: 72px;
+  --topbar-height: 72px;
+  --content-max: 1120px;
+  --bp-mobile: 390px;
+  --bp-tablet: 768px;
+  --bp-laptop: 1280px;
+  --bp-desktop: 1440px;
+  --border-width: 1px;
+  --border-width-strong: 1.5px;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.display { font-family: var(--font-sans); font-size: 56px; line-height: 1.02; font-weight: 800; letter-spacing: -0.03em; }
+.h1 { font-family: var(--font-sans); font-size: 40px; line-height: 1.1; font-weight: 800; letter-spacing: -0.025em; }
+.h2 { font-family: var(--font-sans); font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+.h3 { font-family: var(--font-sans); font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -0.015em; }
+.h4 { font-family: var(--font-sans); font-size: 18px; line-height: 1.35; font-weight: 600; letter-spacing: -0.01em; }
+.body-lg { font-family: var(--font-sans); font-size: 18px; line-height: 1.55; font-weight: 400; }
+.body { font-family: var(--font-sans); font-size: 16px; line-height: 1.55; font-weight: 400; }
+.body-sm { font-family: var(--font-sans); font-size: 14px; line-height: 1.5; font-weight: 400; }
+.label { font-family: var(--font-sans); font-size: 14px; line-height: 1.2; font-weight: 600; }
+.caption { font-family: var(--font-sans); font-size: 12px; line-height: 1.4; font-weight: 500; }
+.button { font-family: var(--font-sans); font-size: 15px; line-height: 1; font-weight: 600; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; line-height: 1.2; font-weight: 500; letter-spacing: 0.14em; }

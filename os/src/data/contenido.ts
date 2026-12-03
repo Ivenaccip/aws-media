@@ -1,0 +1,189 @@
+// Contenido de muestra de la fase 1 (copiado del prototipo v4 y recortado con
+// las decisiones del dueño, ver docs/os-v4/FASES.md). Todo lo que va entre
+// corchetes — [DESCUENTO], [fecha], [Clase de COI]… — lo llena el dueño.
+import type { LucideIcon } from 'lucide-react';
+import {
+  Bot, CalendarClock, Eye, FileText, Image, Library, MessageCircle, Palette, RefreshCw, Sparkles, TrendingUp, Workflow,
+} from 'lucide-react';
+
+export const SKOOL = 'https://www.skool.com/irremplazables';
+export const CAL = 'https://www.skool.com/irremplazables/calendar';
+
+/** Miembros de muestra para el buscador de «Entrar». */
+export interface Miembro { n: string; desde: string; correo: string }
+export const MIEMBROS: readonly Miembro[] = [
+  { n: 'Mariana López', desde: 'abril de 2026', correo: 'ma••••@gmail.com' },
+  { n: 'Mariano Ledesma', desde: 'agosto de 2026', correo: 'ma••••@hotmail.com' },
+  { n: 'Marisol Vega', desde: 'octubre de 2026', correo: 'ma••••@outlook.com' },
+  { n: 'Tomás Aguirre', desde: 'julio de 2026', correo: 'to••••@gmail.com' },
+  { n: 'Camila Duarte', desde: 'mayo de 2026', correo: 'ca••••@gmail.com' },
+];
+
+// ── Caminos (paso 3 de la ficha) ──
+export interface Camino {
+  nm: string;
+  corto: string;
+  /** Qué perfil de persona es (la vista 1×4 lo dice). */
+  perfil: string;
+  aula: string;
+  desc: string;
+  para: string;
+  porque: string;
+  entrega: string;
+  sem: readonly [string, string, string, string];
+}
+export const CAMINOS: readonly Camino[] = [
+  {
+    nm: 'Empezar desde cero', corto: 'Las bases de la IA y tu primera mejora real, sin tecnicismos.', perfil: 'Principiante con método', aula: 'Sácale el Jugo a Claude',
+    desc: 'Aprendes a darle contexto a la IA y la usas en algo de tu día a día desde la primera semana.',
+    para: 'Quien empieza, o usa la IA a veces y quiere hacerlo con método.', porque: 'Parte de lo que ya sabes y te da una mejora real en la primera semana.',
+    entrega: 'Un aviso automático por pedido, funcionando con tres pedidos reales.', sem: ['Contesta más rápido', 'Que tu producto se vea', 'Cotiza con método', 'Déjalo corriendo'],
+  },
+  {
+    nm: 'IA en mi negocio', corto: 'Ahorra tiempo y quítate lo que se repite en tu operación.', perfil: 'Dueño(a) de negocio', aula: 'Industrial y Autónoma',
+    desc: 'Encuentras qué se repite en tu negocio y lo conviertes en procesos que corren casi solos.',
+    para: 'Quien ya tiene un negocio u operación y quiere ahorrar horas.', porque: 'Lleva la IA a tu operación: pedidos, mensajes y tareas que se repiten.',
+    entrega: 'Un proceso de tu negocio que corre solo, con tres corridas reales.', sem: ['Encuentra qué se repite', 'Automatiza tu primer proceso', 'Conecta tus herramientas', 'Que corra solo'],
+  },
+  {
+    nm: 'Vender IA a clientes', corto: 'Convierte lo que sabes en un servicio con IA que otros te pagan.', perfil: 'Freelancer o consultor(a)', aula: 'Distrito Comercial',
+    desc: 'Defines a quién le vendes, armas tu oferta y cotizas y propones con ayuda de la IA.',
+    para: 'Freelancers, consultores y agencias que quieren vender servicios con IA.', porque: 'Para convertir lo que sabes en un servicio que vendes con IA.',
+    entrega: 'Una propuesta enviada a un cliente real.', sem: ['Define a quién le vendes', 'Arma tu oferta con IA', 'Cotiza y propone', 'Cierra tu primer cliente'],
+  },
+  {
+    nm: 'Crear audiencia con IA', corto: 'Publica con constancia y haz crecer tu audiencia con ayuda de la IA.', perfil: 'Creador(a) o marca', aula: 'Distrito Creativo',
+    desc: 'Defines tu voz, creas tus primeras piezas y montas un ritmo de publicación que puedes sostener.',
+    para: 'Creadores y marcas que quieren audiencia sin vivir pegados a las redes.', porque: 'Para publicar con constancia y ganar audiencia con ayuda de la IA.',
+    entrega: 'Cuatro semanas de publicaciones y tu primer reporte de resultados.', sem: ['Define tu voz', 'Crea tus primeras piezas', 'Publica con constancia', 'Mide y repite'],
+  },
+];
+
+export const SEMF = ['1 al 7 dic', '8 al 14 dic', '15 al 21 dic', '22 al 28 dic'] as const;
+
+// ── Los 16 pasos de la temporada (muestra: una repostería) ──
+export interface Paso {
+  s: 1 | 2 | 3 | 4;
+  t: string;
+  /** minutos */
+  m: number;
+  /** clase del Aula de Skool (el enlace llega del RAG) */
+  c?: string;
+  /** herramienta del OS que ayuda en el paso */
+  h?: string;
+  /** entrega de la semana */
+  ent?: true;
+  premio?: true;
+}
+export const PASOS: readonly Paso[] = [
+  { s: 1, t: 'Arma tu primer COI', m: 20, c: '[Clase de COI]', h: 'COI', premio: true },
+  { s: 1, t: 'Anota lo que más te preguntan', m: 40, c: 'Responde a tus clientes el triple de rápido con Text Blaze' },
+  { s: 1, t: 'Enséñale tu menú y tus precios', m: 60, c: 'Claude 101: Instrucciones, Projects y Skills' },
+  { s: 1, t: 'Tu lista de lo que se repite', m: 30, ent: true },
+  { s: 2, t: 'Crea la foto de tu pastel estrella', m: 30, c: 'Crea tu primera imagen con IA', h: 'Imagen' },
+  { s: 2, t: 'Dicta diez textos para tus fotos', m: 45, c: 'Hablar es 4 veces más rápido que escribir: Wispr Flow' },
+  { s: 2, t: 'Adapta tu foto para historias', m: 30, h: 'Imagen' },
+  { s: 2, t: 'Tres publicaciones con tu producto', m: 40, ent: true },
+  { s: 3, t: 'Entiende el método antes de cotizar', m: 30, c: 'Por qué necesitas una metodología antes de usar IA' },
+  { s: 3, t: 'Crea tu proyecto de cotización', m: 45, c: 'Metodología Maya Cero: descargar la plantilla y crear el proyecto' },
+  { s: 3, t: 'Genera tu primera cotización', m: 45, c: 'Comando «inicializa»: generar una propuesta comercial con IA' },
+  { s: 3, t: 'Tu cotización modelo', m: 30, ent: true },
+  { s: 4, t: 'Programa una tarea que se haga sola', m: 45, c: 'Tareas programadas en Claude in Chrome' },
+  { s: 4, t: 'Enséñale a Claude cómo trabajas', m: 45, c: 'Enseña a Claude: graba tu flujo de trabajo para que lo replique' },
+  { s: 4, t: 'Arma el aviso de pedido', m: 40, h: 'Constructor' },
+  { s: 4, t: 'Un aviso automático por pedido', m: 40, ent: true },
+];
+export const MIN_TEMPORADA = PASOS.reduce((a, p) => a + p.m, 0);
+
+// ── Herramientas: Central, Marketing y Automatizaciones (sin créditos) ──
+export type Categoria = 'Central' | 'Marketing' | 'Automatizaciones';
+export const CATS: readonly Categoria[] = ['Central', 'Marketing', 'Automatizaciones'];
+export interface Herramienta {
+  cat: Categoria;
+  t: string;
+  ico: LucideIcon;
+  d: string;
+  /** nota al pie: «Con Blotato, aparte», «Modo prueba»… */
+  nota?: string;
+  premio?: true;
+}
+export const HERR: readonly Herramienta[] = [
+  { cat: 'Central', t: 'COI', ico: FileText, d: 'Diseña un prompt: Contexto, Objetivo e Instrucciones.', premio: true },
+  { cat: 'Central', t: 'Biblioteca de prompts', ico: Library, d: 'Prompts listos para copiar, usar y fijar.' },
+  { cat: 'Central', t: 'Pregúntale a la clase', ico: MessageCircle, d: 'Pregunta algo y te responde con la clase y el minuto. También vive en cada paso de tu roadmap.' },
+  { cat: 'Marketing', t: 'Imagen', ico: Image, d: 'Crea una imagen desde un texto o edita una que ya tengas.' },
+  { cat: 'Marketing', t: 'Agenda tus publicaciones', ico: CalendarClock, d: 'Programa tus posts en todas tus redes.', nota: 'Con Blotato, aparte' },
+  { cat: 'Marketing', t: 'Investiga tu competencia', ico: Eye, d: 'Qué le está funcionando a quien vigilas.', nota: 'Con Blotato, aparte' },
+  { cat: 'Marketing', t: 'Ver mis métricas', ico: TrendingUp, d: 'Cómo rinden tus publicaciones.', nota: 'Con Blotato, aparte' },
+  { cat: 'Marketing', t: 'Publicaciones automáticas', ico: RefreshCw, d: 'Una publicación al día, sola, desde una foto tuya.', nota: 'Con Blotato, aparte' },
+  { cat: 'Marketing', t: 'Copiadora de estilos', ico: Palette, d: 'Recrea el estilo visual de un contenido que te guste.' },
+  { cat: 'Automatizaciones', t: 'Constructor', ico: Workflow, d: 'Arma tu flujo cuadro por cuadro y descárgalo para n8n.' },
+  { cat: 'Automatizaciones', t: 'Asistente', ico: Sparkles, d: 'Cuéntanos qué quieres automatizar y te armamos el flujo.', nota: 'Modo prueba' },
+];
+export const ICONO_ASISTENTE = Bot;
+
+// ── Beneficios: mensual vs. anual ──
+export interface Beneficio {
+  t: string;
+  k: string;
+  m: string;
+  d: string;
+  v: string;
+  /** «todos» = cualquier plan; «anual» = solo plan anual */
+  tipo: 'todos' | 'anual';
+  /** semana de la temporada que lo usa */
+  sem?: number;
+  /** enlace del socio (lo entrega el dueño) */
+  url?: string;
+}
+export const BEN: readonly Beneficio[] = [
+  { t: 'Hostinger VPS', k: 'Servidor', m: '[DESCUENTO]', d: 'El servidor donde puedes encender el flujo del Constructor.', v: 'Hasta [fecha]', tipo: 'todos', sem: 4 },
+  { t: 'Hostinger', k: 'Hosting', m: '[DESCUENTO]', d: 'Para poner en línea lo que construyas.', v: 'Hasta [fecha]', tipo: 'todos' },
+  { t: 'Blotato', k: 'Publicar', m: '[DESCUENTO]', d: 'Para programar tus publicaciones en todas tus redes.', v: 'Hasta [fecha]', tipo: 'anual' },
+  { t: 'Namecheap', k: 'Dominio', m: '[DESCUENTO]', d: 'Tu nombre propio en internet.', v: 'Hasta [fecha]', tipo: 'anual' },
+  { t: 'Club Anual Irremplazable', k: 'Software', m: '[CATÁLOGO]', d: 'El catálogo de herramientas del plan anual.', v: 'Con tu plan anual', tipo: 'anual' },
+];
+/** Textos del plan anual: los números los pone el dueño. */
+export const OFERTA = { titulo: 'Ahorra [N] meses', precioAnual: '[PRECIO ANUAL]', precio12: '[PRECIO × 12 MESES]' };
+
+// ── Recorrido (reducido a la columna izquierda) ──
+export type Seccion = 'perfil' | 'roadmap' | 'herramientas' | 'beneficios' | 'miembros';
+export const NAV: readonly { id: Seccion; t: string; m: string; pronto?: true }[] = [
+  { id: 'perfil', t: 'Mi perfil', m: 'Perfil' },
+  { id: 'roadmap', t: 'Mi roadmap', m: 'Roadmap' },
+  { id: 'herramientas', t: 'Herramientas', m: 'Herram.' },
+  { id: 'beneficios', t: 'Beneficios', m: 'Benef.' },
+  { id: 'miembros', t: 'Miembros', m: 'Miembros', pronto: true },
+];
+export const TOUR: readonly (readonly [string, string])[] = [
+  ['Este es tu perfil y tu inicio', 'Aquí ves tu siguiente tarea, lo que te falta para arrancar y tus insignias. Desde aquí se abre todo lo demás.'],
+  ['Aquí vive tu temporada', 'Tu camino de 4 semanas, paso por paso. Cada paso te dice qué clase del Aula de Skool ver.'],
+  ['Aquí están las herramientas', 'Central, Marketing y Automatizaciones. COI se desbloquea cuando terminas tu ficha.'],
+  ['Aquí, tus beneficios', 'Descuentos para lo que construyes. Los que dicen «Plan anual» se abren con ese plan.'],
+  ['Y muy pronto, los miembros', 'Vas a encontrar a quien va en tu mismo camino para preguntarle cómo lo hizo. Lo estamos terminando.'],
+];
+
+// ── El rompecabezas ──
+export const ETAPAS: readonly (readonly [string, string])[] = [
+  ['Leí tu ficha', 'tus respuestas'],
+  ['Revisé tu actividad en Skool', '3 publicaciones · 11 comentarios'],
+  ['Busqué en el Aula de Skool', '46 clases revisadas'],
+  ['Elegí las clases de tu camino', '12 clases'],
+  ['Acomodé tus 4 semanas', '16 pasos a tu ritmo'],
+  ['Puse una entrega en cada semana', '4 entregas'],
+  ['Marqué tus herramientas y beneficios', '5 herramientas · 1 beneficio'],
+  ['Desbloqueé tu primera herramienta', 'COI'],
+];
+export const VOZ: readonly string[] = [
+  'Primero ordeno las piezas: tu ficha y tu Skool.',
+  'Empiezo por las esquinas: de dónde sales y a dónde vas.',
+  'Ya están las esquinas. Ahora los bordes.',
+  'Los bordes son las clases del Aula que te tocan.',
+  'Arriba y abajo, listos. Faltan los lados.',
+  'Una entrega al final de cada semana.',
+  'Ya cerró el borde. Ahora el centro: tus pasos.',
+  'Las últimas piezas: tus herramientas.',
+  'Listo: tu rompecabezas ya es tu mapa.',
+];
+/** Orden en que la llama pone las 16 piezas: esquinas, bordes y centro. */
+export const ORDEN_PIEZAS = [0, 3, 12, 15, 1, 2, 13, 14, 4, 8, 7, 11, 5, 6, 9, 10] as const;

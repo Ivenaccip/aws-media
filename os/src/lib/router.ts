@@ -1,0 +1,58 @@
+// Router mínimo por hash: #/perfil, #/ficha/camino… Sin dependencias.
+import { useEffect, useState } from 'react';
+
+export type Ruta =
+  | 'entrar' | 'eres' | 'codigo' | 'registro'
+  | 'bienvenida' | 'recorrido'
+  | 'cuentanos' | 'entendimos' | 'camino'
+  | 'premio' | 'armando'
+  | 'perfil' | 'roadmap' | 'herramientas' | 'beneficios' | 'miembros';
+
+export const RUTAS: readonly { id: Ruta; t: string; grupo: string }[] = [
+  { id: 'entrar', t: 'Encuentra tu lugar', grupo: '1 · Entrar' },
+  { id: 'eres', t: '¿Eres tú?', grupo: '1 · Entrar' },
+  { id: 'codigo', t: 'Escribe tu código', grupo: '1 · Entrar' },
+  { id: 'registro', t: 'Entra con tu nombre', grupo: '1 · Entrar' },
+  { id: 'bienvenida', t: 'Bienvenida', grupo: '2 · Bienvenida' },
+  { id: 'recorrido', t: 'Recorrido', grupo: '2 · Bienvenida' },
+  { id: 'cuentanos', t: 'Paso 1 · Cuéntanos', grupo: '3 · Ficha' },
+  { id: 'entendimos', t: 'Paso 2 · Esto entendimos', grupo: '3 · Ficha' },
+  { id: 'camino', t: 'Paso 3 · Camino y ritmo', grupo: '3 · Ficha' },
+  { id: 'premio', t: 'Tu premio: COI', grupo: '3 · Ficha' },
+  { id: 'armando', t: 'La llama arma tu mapa', grupo: '4 · Rompecabezas' },
+  { id: 'perfil', t: 'Mi perfil', grupo: '5 · Tu espacio' },
+  { id: 'roadmap', t: 'Mi roadmap', grupo: '5 · Tu espacio' },
+  { id: 'herramientas', t: 'Herramientas', grupo: '5 · Tu espacio' },
+  { id: 'beneficios', t: 'Beneficios', grupo: '5 · Tu espacio' },
+  { id: 'miembros', t: 'Miembros (pronto)', grupo: '5 · Tu espacio' },
+];
+
+const RUTA: Record<string, Ruta> = {
+  '': 'entrar', entrar: 'entrar', 'entrar/eres': 'eres', 'entrar/codigo': 'codigo', 'entrar/registro': 'registro',
+  bienvenida: 'bienvenida', recorrido: 'recorrido',
+  'ficha/cuentanos': 'cuentanos', 'ficha/entendimos': 'entendimos', 'ficha/camino': 'camino',
+  premio: 'premio', armando: 'armando',
+  perfil: 'perfil', roadmap: 'roadmap', herramientas: 'herramientas', beneficios: 'beneficios', miembros: 'miembros',
+};
+const HASH: Record<Ruta, string> = Object.fromEntries(Object.entries(RUTA).filter(([k]) => k).map(([k, v]) => [v, k])) as Record<Ruta, string>;
+
+export const hashDe = (r: Ruta): string => '#/' + HASH[r];
+const leer = (): Ruta => RUTA[window.location.hash.replace(/^#\/?/, '').replace(/\/$/, '')] ?? 'entrar';
+
+export function ve(r: Ruta): void {
+  if (leer() === r) return;
+  window.location.hash = hashDe(r);
+}
+
+export function useRuta(): Ruta {
+  const [r, setR] = useState<Ruta>(leer);
+  useEffect(() => {
+    const cambio = () => {
+      setR(leer());
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener('hashchange', cambio);
+    return () => window.removeEventListener('hashchange', cambio);
+  }, []);
+  return r;
+}

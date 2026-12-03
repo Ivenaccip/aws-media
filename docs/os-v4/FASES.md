@@ -1,0 +1,237 @@
+# Irremplazables OS v4 — plan por fases
+
+Fuente: prototipo «Irremplazables OS — Experiencia guiada v4» (canvas de claude.ai,
+artifact `ef53f158-4f53-4091-86ff-fde71cced5a4`) + las decisiones del dueño del
+proyecto sobre cada sección (diciembre 2026).
+
+Organización viva: tablero de Trello **«Irremplazables OS v4»** (una lista por fase,
+etiquetas *Principal* / *Secundaria*). Este archivo es el respaldo escrito: si
+Trello y este archivo no coinciden, gana lo último que decidió el dueño, y se
+corrigen los dos.
+
+Código del frontend nuevo: `os/` (app aparte; no toca `web/` ni `static/`).
+
+---
+
+## Cómo leer las fases
+
+| Fase | Qué entra | Quién lo hace |
+|---|---|---|
+| **Fase 1 · Frontend** | Todas las pantallas del miembro que sí van, con datos de muestra y estados. Sin lógica real. | Claude (esta sesión) |
+| **Fase 1 · Lógica / back** | Conectar lo anterior: login real, Skool, IA, RAG, planes. | El dueño + otra sesión |
+| **Fase 2** | Miembros, perfil de otro miembro, Bóveda, Leaderboard. | Después |
+| **Fase 3** | Panel de administrador completo (secciones 12, 13 y 14). | Después |
+
+Secciones del prototipo (numeración del canvas):
+
+| # | Sección del prototipo | Decisión | Fase |
+|---|---|---|---|
+| 1 | Entrar: te busca y te reconoce | Tal cual | 1 |
+| 2 | Bienvenida con la llama y recorrido | Tal cual, recorrido reducido | 1 |
+| 3 | Tu ficha, tu camino y tu premio | Reducida (ver abajo) | 1 |
+| 4 | La llama arma un rompecabezas | Sí, con animación pieza por pieza | 1 |
+| 5 | Tu espacio (perfil, roadmap, herramientas…) | Parcial | 1 / 2 |
+| 6 | Mi perfil en cada momento | Sí, con misiones | 1 |
+| 7 | Miembros y ficha en otros momentos | Documentar | 2 / 3 |
+| 8 | Ayuda y guías de primera vez | **Descartada** por ahora | — |
+| 9 | Cuando algo falta o no sale | **Obligatoria** | 1 |
+| 10 | La temporada en otros momentos | Sin decidir (propuesta abajo) | ❓ |
+| 11 | Según la cuenta (anual / mensual / sin conectar) | Sí | 1 |
+| 12–14 | Administrador | Documentar | 3 |
+| — | Leaderboard con niveles | Documentar | 2 |
+
+---
+
+## Fase 1 · Frontend (lo que se construye ahora)
+
+Enfoque: paletas, diseño, distribución, UI/UX y acomodar la información. Las
+ilustraciones de la llama se dejan como **marcador** (`<Llama/>`) para cambiarlas
+por la carpeta de imágenes que llegará después.
+
+### 1 · Entrar (tal cual el prototipo)
+
+- **Encuentra tu lugar**: buscador por nombre (desde 3 letras), lista de
+  coincidencias con avatar, nombre corto y mes de ingreso.
+- **¿Eres tú?**: tarjeta de confirmación, «Sí, mándenme el código» / «No, buscar otra vez».
+- **Escribe tu código**: 6 dígitos, reenvío, ayuda «¿No te llega el código?».
+- **Entra con tu nombre** (cuenta nueva): nombre + correo de la membresía.
+- Panel derecho oscuro «Lo que vas a tener».
+- Estados (sección 9): sin resultado; cuenta nueva con el nombre ya puesto.
+
+> Back pendiente: el buscador consulta miembros que hoy vienen del export de
+> Skool. El dueño entregará una herramienta de *reverse engineering* para
+> aprender cómo se descargan los perfiles de Skool automáticamente.
+
+### 2 · Bienvenida + recorrido (reducido)
+
+- Bienvenida con la llama: 3 tarjetas (recorrido, ficha en 3 pasos, premio).
+- Recorrido **reducido a las paradas prioritarias de la columna izquierda**:
+  Mi perfil (inicio) → Mi roadmap → Herramientas → Beneficios → Miembros.
+- Miembros es fase 2: en el menú aparece con la marca **«Pronto»** y su parada
+  del recorrido lo anuncia como «muy pronto» (ver decisión abierta D1).
+- Bóveda sale del recorrido y del menú (fase 2).
+
+### 3 · La ficha (3 pasos) + premio
+
+- **Paso 1 · Cuéntanos**: igual al prototipo (texto libre, ejemplo, chips de lo
+  que vamos entendiendo). El análisis del texto es por reglas (regex), sin costo
+  de IA, portado del prototipo.
+- **Paso 2 · Esto entendimos**: **NO** el formulario grande. Solo tres preguntas,
+  ya marcadas con lo que dedujimos:
+  1. ¿Para qué quieres la IA? (varias)
+  2. Tu nivel con la IA (una)
+  3. ¿Qué buscas conseguir? (una)
+- **Paso 3 · Tu camino y tu ritmo**:
+  - Arriba, una vista **1×4** del camino elegido (sus 4 semanas) que dice qué
+    perfil es.
+  - Abajo, los **4 caminos en una fila de 4**: Empezar desde cero, IA en mi
+    negocio, Vender IA a clientes, Crear audiencia con IA.
+  - **Horas a la semana con un control deslizable** (slider).
+  - **Sin** «meta a un año» y **sin** «foco de este mes».
+- **Barra de regalo** visible en los 3 pasos: «Llevas el 33 % del camino para
+  obtener tu regalo» → 66 % → 100 %.
+- **Tu premio: COI** justo después de la ficha.
+
+### 4 · El rompecabezas
+
+- Las piezas sueltas viajan a la **caja negra** y se ensamblan **una por una**
+  (animación): esquinas → bordes de arriba y abajo → lados → centro.
+- Frases de la llama en cada etapa; «Empezar mientras se arma».
+- Estado de error (sección 9/10): si la IA no contesta, se queda a la mitad y
+  ofrece «Pedirlo otra vez» / «Ver la versión sencilla».
+
+> Back pendiente: el armado real combina la ficha con un **RAG en Pinecone**
+> (clases del Aula + videos embebidos). Lo hace el dueño en otra sesión.
+
+### 5 · Tu espacio
+
+| Pantalla | Fase 1 | Notas |
+|---|---|---|
+| **Mi perfil = Inicio** | ✅ | Se rediseña (ver abajo). |
+| **Mi roadmap** | ✅ | Solo la parte de semanas (1 a 4), muy visual. Sin «paso 4» de detalle, sin «5 respuestas listas», sin «Ya lo construyeron». Cada paso tendrá un enlace que llegará del RAG. |
+| **Herramientas** | ✅ | Categorías **Central, Marketing y Automatizaciones** (el dueño las llena). **Sin sistema de créditos**. |
+| **Beneficios** | ✅ | Hostinger VPS, Hostinger, Blotato, Namecheap, Club Anual Irremplazable. Enlaces los entrega el dueño. Distingue mensual vs. anual. |
+| Miembros | ⏭ Fase 2 | En menú como «Pronto». |
+| Perfil de otro miembro | ⏭ Fase 2 | |
+| Bóveda | ⏭ Fase 2 | |
+
+**Mi perfil (propuesta, el dueño no estaba seguro):**
+
+1. Encabezado: nombre de la persona, plan, camino y semana.
+2. **Tu siguiente tarea** (tarjeta oscura principal): el siguiente paso del
+   roadmap con su clase y su herramienta.
+3. **Tareas por hacer** (las «misiones»: conectar Skool, armar roadmap, primer
+   paso, presentarse en Skool, WhatsApp, primera sesión en vivo, primer
+   beneficio), con barra de avance.
+4. **Tus insignias** (logros/badges de retos anteriores; bloqueadas en gris).
+5. Columna lateral: **Tu suscripción** · **Tus próximos premios** ·
+   **Invita y gana** (link de referido) · **Próximas sesiones**.
+
+### 6 · Mi perfil en cada momento
+
+- Primer día, a la mitad, cuando se enfría, temporada terminada: con «Tareas por
+  hacer / siguiente tarea» (lo que el prototipo llamaba «Arranca tu temporada»).
+- **Sin roadmap** y **cuenta nueva sin conectar**: se quedan como casos de error.
+
+### 9 · Cuando algo falta o no sale (obligatoria)
+
+Cuéntanos sin escribir · Entrar sin resultado · Cuenta nueva con el nombre ya
+puesto · Herramientas sin resultados · Roadmap sin armar.
+
+### 11 · Según la cuenta
+
+- **Anual**: sin anuncio, descuentos activos, acceso al Club Anual.
+- **Mensual**: ve el anuncio del plan anual; beneficios anuales bloqueados.
+- **Cuenta nueva sin conectar**: caso de error con «Unirme a la comunidad».
+
+> Back pendiente: saber el plan de cada persona (API de Skool o reverse
+> engineering). Hoy: en el export de Skool, precio 0 o vacío = plan anual
+> (categoría «FAI») — ver `pipeline/invitaciones.py`.
+
+### Próximas sesiones (propuesta)
+
+El dueño pidió ayuda para ubicarlas. Propuesta:
+
+- **Chip en la barra de arriba** con la siguiente sesión (o «En vivo ahora»).
+- **Tarjeta compacta en Mi perfil** con las próximas 3 y «Calendario completo en Skool».
+- **Se quitan del lateral** (el lateral queda solo para navegar).
+
+Alternativas en la decisión D3.
+
+---
+
+## Fase 1 · Lógica / back (backlog, no se toca en esta sesión)
+
+| Tarea | Notas | Bloqueada por |
+|---|---|---|
+| Reverse engineering de perfiles de Skool | Descargar perfiles automáticamente | Herramienta que entrega el dueño |
+| Detectar plan mensual / anual | API o reverse engineering | Igual que arriba |
+| Login real con código al correo | Reciclar Cognito + SES (OTP) del back actual | — |
+| Analizador de la ficha | Hoy es por reglas en el front; decidir si sigue así o pasa a IA | — |
+| Armar la temporada con RAG (Pinecone) | Clases del Aula + videos embebidos | Sesión del dueño |
+| Enlaces de beneficios | Hostinger VPS, Hostinger, Blotato, Namecheap, Club Anual | Enlaces del dueño |
+| Contenido de herramientas | Central / Marketing / Automatizaciones | Lista del dueño |
+| Quitar sistema de créditos | ~300 referencias a monedero en `server/*.py` | — |
+| Link de referido | Definir programa y recompensa | Decisión D2 |
+
+**Qué se puede reciclar del back actual** (revisado en el repo):
+
+- Autenticación con Cognito + correos SES (códigos de un solo uso).
+- Import del export de Skool: `pipeline/invitaciones.py`, tabla
+  `invitaciones_miembros` en `pipeline/db.py`, `worker/invitador.py`.
+- Herramientas ya documentadas en `docs/migracion/*.md`: COI, Biblioteca de
+  prompts, Pregúntale a la clase, Imagen, Blotato, Constructor y Asistente n8n.
+
+---
+
+## Fase 2 (documentado, no se construye)
+
+- **Miembros** (sección 5 y 7): quién va en tu camino, búsqueda, filtro «solo mi
+  camino», sin resultados.
+- **Perfil de otro miembro**.
+- **Bóveda**.
+- **Leaderboard con niveles de Skool**: 30 días, 7 días, histórico, «todavía sin
+  puntos», guía de primera vez.
+- **Ficha en otros momentos** (sección 7): editar sin regenerar, solo lo que
+  falta, falta una cosa clave.
+
+## Fase 3 · Administrador (documentado, no se construye)
+
+- **12 · Lo que mide y lo que atiende**: Pulso (30 y 7 días), Activación «de que
+  entran a que empiezan» (30 y 7 días), Miembros con estados y filtros, Miembro
+  con su historia y qué sigue.
+- **13 · Mensajes, contenido y beneficios**:
+  - Las siete reglas de mensajes: R1 Bienvenida (24 h sin abrir el OS, correo) ·
+    R2 Sin roadmap (48 h, correo + aviso) · R3 Sin primer paso (72 h, correo +
+    aviso) · R4 Enfriándose (7 días, mensaje en Skool, manual) · R5 En garantía
+    sin actividad (<14 días, Skool, manual) · R6 Hito de cuatro pasos (aviso) ·
+    R7 Temporada terminada (correo).
+  - Mensajes por aprobar, historial, detalle de regla.
+  - Contenido: qué clases sirven y cuáles faltan.
+  - Beneficios y sesiones: qué se canjea y a qué se asiste.
+- **14 · Primer día y vista de coach**: estados vacíos del panel, rol coach
+  (miembros, reglas en solo lectura, mensajes por aprobar).
+- Notas del prototipo: lo que viene de Skool llega una vez al día; lo del OS, al
+  momento. Ingresos y cancelaciones se quedan en Skool. Los mensajes en Skool los
+  envía una persona (Skool no permite enviarlos solos).
+
+## Descartado por ahora
+
+- **Sección 8**: ayudas y guías de primera vez con la llama.
+- Formulario grande del paso 2 de la ficha.
+- Meta a un año y foco de este mes.
+- Sistema de créditos en Herramientas.
+- «Ya lo construyeron» en el roadmap.
+
+---
+
+## Decisiones abiertas
+
+| # | Pregunta | Propuesta de Claude |
+|---|---|---|
+| D1 | Miembros estaba en las prioridades de la columna izquierda, pero también en fase 2. | En el menú con «Pronto» y una parada corta en el recorrido que lo anuncia. Si no se quiere, se quita en una línea. |
+| D2 | ¿Qué lleva Mi perfil? | La composición de arriba (siguiente tarea, tareas por hacer, insignias, suscripción, próximos premios, referido, sesiones). |
+| D3 | ¿Dónde van las próximas sesiones? | Chip arriba + tarjeta en perfil. Alternativas: (a) dentro del roadmap, junto al paso de la semana; (b) una página propia «Sesiones». |
+| D4 | Sección 10 (la temporada en otros momentos). | Fase 1 solo lo que sale gratis del avance: primer día, a la mitad, terminada, «empezar mientras se arma» y versión sencilla. «Un paso sin clase» y «sesión en vivo ahora» → fase 2. |
+| D5 | «Tareas por hacer» vs. roadmap: ¿se pisan? | Las tareas son de la comunidad (Skool, WhatsApp, sesión, beneficio); los pasos son del roadmap. El perfil muestra el siguiente paso arriba y las tareas abajo, sin repetir. |
+| D6 | Insignias de retos anteriores | Se muestran como colección (ganadas en color, pendientes en gris). Falta la lista real de retos. |
