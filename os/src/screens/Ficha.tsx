@@ -1,18 +1,18 @@
 // Sección 3 · La ficha en 3 pasos (reducida con las decisiones del dueño):
 // 1 Cuéntanos (texto libre, sin chips: lo que vamos entendiendo solo llena la
 // barra) · 2 Esto entendimos (solo 3 preguntas en columnas, sin nada marcado:
-// la persona elige) · 3 Camino y ritmo (vista 1×4 + 4 caminos en fila + slider
-// de horas de 1 a 12). La barra de regalo es la única barra de avance y se
-// llena mientras contesta.
+// la persona elige) · 3 Camino y ritmo (4 caminos en fila + slider de horas de
+// 1 a 12; sin la vista 1×4 del camino elegido). La barra de regalo es la única
+// barra de avance y se llena mientras contesta.
 import type { LucideIcon } from 'lucide-react';
 import {
-  ArrowLeft, ArrowRight, ArrowUp, Check, Clock, Compass, Flag, Gauge, Handshake, Lock, Megaphone, Mic, Sparkles, Sprout, Store, Target,
+  ArrowLeft, ArrowRight, ArrowUp, Check, Compass, Gauge, Handshake, Lock, Megaphone, Mic, Sparkles, Sprout, Store, Target,
 } from 'lucide-react';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { Regalo } from '../components/Regalo';
 import { Ayuda, Boton, Err, Insignia, Logo } from '../components/ui';
-import { CAMINOS, MIN_TEMPORADA, SEMF } from '../data/contenido';
+import { CAMINOS, MIN_TEMPORADA } from '../data/contenido';
 import { EJEMPLOS, LLAVES, OPC_BUSCA, OPC_NIVEL, OPC_PARA, afinidad, lee } from '../lib/ficha';
 import { ve, type Ruta } from '../lib/router';
 import { desdeTexto, HORAS_MAX, ritmoTxt, useOS } from '../state/store';
@@ -203,8 +203,6 @@ const pos = (h: number): string => ((h - 1) / (HORAS_MAX - 1)) * 100 + '%';
 function CaminoYRitmo() {
   const { e, set } = useOS();
   const af = afinidad(e.nivel ? e : { para: ['Para mi negocio'], nivel: 'La uso a veces', busca: 'Ahorrar tiempo en mi trabajo' });
-  const k = CAMINOS[e.camino] ?? CAMINOS[0]!;
-  const KI = ICONO_CAMINO[e.camino] ?? Sprout;
   const dijo = lee(e.texto).horas;
   const semanas = Math.max(4, Math.ceil(MIN_TEMPORADA / 60 / e.horas));
   const porSemana = Math.round((e.horas * 60) / 4);
@@ -222,39 +220,8 @@ function CaminoYRitmo() {
         <p className="sub">Con tu ficha te recomendamos uno. Tú decides, y puedes cambiarlo después desde tu perfil sin perder lo avanzado.</p>
       </div>
 
-      {/* Vista 1×4 del camino elegido */}
-      <section className="vista4" aria-label={`Tu camino elegido: ${k.nm}`}>
-        <div className="v4-cab">
-          <span className="v4-i"><KI size={26} aria-hidden /></span>
-          <div className="sp">
-            <p className="eb oro">Camino elegido · perfil «{k.perfil}»</p>
-            <h2 className="v4-t">{k.nm}</h2>
-            <p className="sm" style={{ color: 'var(--text-on-inverse-muted)' }}>{k.desc}</p>
-          </div>
-          <div className="wrapx v4-tags">
-            <Insignia tono="glass" ico={Clock}>{ritmoTxt(e.horas)}</Insignia>
-            <Insignia tono="glass" ico={Target}>Aula: {k.aula}</Insignia>
-          </div>
-        </div>
-        <ol className="v4-sem">
-          {k.sem.map((t, i) => (
-            <li key={t}>
-              <span className="v4-n">{i + 1}</span>
-              <span className="eb inv">Semana {i + 1} · {SEMF[i]}</span>
-              <b>{t}</b>
-              <span className="cap" style={{ color: 'var(--text-on-inverse-muted)' }}>4 pasos · 1 entrega</span>
-              {i === 3 && <span className="v4-fin"><Flag size={14} aria-hidden />Entrega final</span>}
-            </li>
-          ))}
-        </ol>
-        <p className="v4-ent">
-          <Flag size={16} aria-hidden />
-          <span><b>Al terminar:</b> {k.entrega}</span>
-        </p>
-      </section>
-
       {/* Los 4 caminos en una fila */}
-      <p className="eb" style={{ margin: '28px 0 12px' }}>Los cuatro caminos</p>
+      <p className="eb" style={{ margin: '4px 0 12px' }}>Los cuatro caminos</p>
       <div className="gr4" role="radiogroup" aria-label="Caminos">
         {CAMINOS.map((c, i) => {
           const I = ICONO_CAMINO[i] ?? Sprout;
@@ -323,7 +290,7 @@ function CaminoYRitmo() {
       <div className="fbar">
         <Boton ico={ArrowLeft} onClick={() => ve('entendimos')}>Volver a Esto entendimos</Boton>
         <span className="sp" />
-        <Boton v="inverse" tam="lg" icoDer={ArrowRight} onClick={() => ve('armando')}>Armar mi temporada</Boton>
+        <Boton v="inverse" tam="lg" icoDer={ArrowRight} onClick={() => ve('armando')}>Armar mi ruta personalizada</Boton>
       </div>
       <Ayuda>Caminos, aulas y afinidad de muestra. Los reales salen del catálogo del Aula de Skool.</Ayuda>
     </>

@@ -11,7 +11,7 @@ const BASE = [0, 33, 66, 100] as const;
 
 function texto(pasos: 0 | 1 | 2 | 3, p: number, pct: number): string {
   if (pasos === 3) return '¡Llegaste al 100\u00a0%! Tu regalo ya es tuyo.';
-  if (pasos === 2) return 'Llevas el 66\u00a0% del camino. Elige tu camino, arma tu temporada y el regalo es tuyo.';
+  if (pasos === 2) return 'Llevas el 66\u00a0% del camino. Elige tu camino, arma tu ruta personalizada y el regalo es tuyo.';
   if (pasos === 1) {
     if (p >= 1) return 'Ya contestaste las tres. Sigue y aseguras el 66\u00a0% del camino para tu regalo.';
     return `Llevas el ${pct}\u00a0% del camino para tu regalo. Cada respuesta te acerca al 66\u00a0%.`;

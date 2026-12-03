@@ -121,13 +121,14 @@ ficha y el rompecabezas.)
   2. Tu nivel con la IA (una)
   3. ¿Qué buscas conseguir? (una)
 - **Paso 3 · Tu camino y tu ritmo**:
-  - Arriba, una vista **1×4** del camino elegido (sus 4 semanas) que dice qué
-    perfil es.
-  - Abajo, los **4 caminos en una fila de 4**: Empezar desde cero, IA en mi
-    negocio, Vender IA a clientes, Crear audiencia con IA.
+  - Los **4 caminos en una fila de 4**: Empezar desde cero, IA en mi negocio,
+    Vender IA a clientes, Crear audiencia con IA. El recomendado lleva su
+    marca. (La vista 1×4 del camino elegido se quitó el 3 dic 2026.)
   - **Horas a la semana con un control deslizable** (slider) de **1 a 12 h**,
     con etiquetas en 3, 6, 9 y 12 y una raya por hora que se pinta al avanzar.
   - **Sin** «meta a un año» y **sin** «foco de este mes».
+  - Botón final: **«Armar mi ruta personalizada»** (antes «Armar mi
+    temporada»).
 - **Barra de regalo** visible en los 3 pasos: «Llevas el 33 % del camino para
   obtener tu regalo» → 66 % → 100 %. Es **la única barra de avance** de la
   ficha y se va llenando mientras la persona escribe y contesta.
