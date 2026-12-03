@@ -1,11 +1,11 @@
 // Menú de tu cuenta: se abre desde tu nombre (arriba a la derecha y al pie del
-// lateral). Ahí está «Cerrar sesión»: te regresa a Entrar y tu avance se queda
-// guardado para cuando vuelvas.
-import { ChevronDown, ChevronUp, CircleUser, Compass, LogOut } from 'lucide-react';
+// lateral). Ahí están «Invita y gana» (copia tu enlace) y «Cerrar sesión»: te
+// regresa a Entrar y tu avance se queda guardado para cuando vuelvas.
+import { ChevronDown, ChevronUp, CircleUser, Compass, Gift, LogOut } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { ve, type Ruta } from '../lib/router';
-import { pila, planTxt, useOS } from '../state/store';
+import { enlaceInvita, pila, planTxt, useOS } from '../state/store';
 import { Avatar } from './ui';
 
 /** `activa`: estás en Mi perfil (tu nombre se marca como la sección abierta). */
@@ -56,6 +56,12 @@ export function Cuenta({ lado, activa }: { lado: 'abajo' | 'arriba'; activa?: bo
     ve('entrar');
     avisa('Cerraste tu sesión. Tu avance queda guardado para cuando vuelvas.');
   };
+  const invita = () => {
+    setAbierto(false);
+    boton.current?.focus();
+    void navigator.clipboard?.writeText('https://' + enlaceInvita(e)).catch(() => undefined);
+    avisa('Copiamos tu enlace de invitación. Por cada persona que se une con él: [recompensa por definir].');
+  };
   const Flecha = abierto === (lado === 'abajo') ? ChevronUp : ChevronDown;
 
   return (
@@ -89,6 +95,9 @@ export function Cuenta({ lado, activa }: { lado: 'abajo' | 'arriba'; activa?: bo
           </div>
           <button type="button" role="menuitem" className="cta-i" onClick={() => ir('perfil')}>
             <CircleUser size={18} aria-hidden />Mi perfil
+          </button>
+          <button type="button" role="menuitem" className="cta-i" onClick={invita}>
+            <Gift size={18} aria-hidden />Invita y gana: copiar mi enlace
           </button>
           <button type="button" role="menuitem" className="cta-i" onClick={() => ir('recorrido')}>
             <Compass size={18} aria-hidden />Ver el recorrido otra vez

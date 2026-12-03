@@ -119,3 +119,6 @@ export function useOS(): Ctx {
 export const pila = (e: Estado): string => e.nombre.trim().split(/\s+/)[0] ?? '';
 export const planTxt = (p: Plan): string => (p === 'anual' ? 'Plan anual' : p === 'mensual' ? 'Plan mensual' : 'Cuenta nueva');
 export const ritmoTxt = (h: number): string => h + (h === 1 ? ' hora' : ' horas') + ' a la semana';
+/** Tu enlace de «Invita y gana» (vive en el menú de tu cuenta). */
+export const enlaceInvita = (e: Estado): string =>
+  'irremplazables.com/r/' + e.nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().split(/\s+/).join('-');

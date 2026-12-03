@@ -182,7 +182,7 @@ ficha y el rompecabezas.)
 | Pantalla | Fase 1 | Notas |
 |---|---|---|
 | **Inicio** | ✅ | Lo del día a día (ver abajo). Antes se llamaba «Mi perfil». |
-| **Mi perfil** | ✅ | Separado de Inicio el 3 dic 2026: tu foto y tus medallas (ver abajo). Se abre desde tu nombre y desde el botón «Mi perfil» de Inicio; no va en el menú. |
+| **Mi perfil** | ✅ | Separado de Inicio el 3 dic 2026: tu foto y tus medallas (ver abajo). Se abre desde tu nombre y desde «Tus medallas» en Inicio; no va en el menú. |
 | **Mi roadmap** | ✅ | Solo la parte de semanas (1 a 4), muy visual. Sin «paso 4» de detalle, sin «5 respuestas listas», sin «Ya lo construyeron». Cada paso tendrá un enlace que llegará del RAG. |
 | **Herramientas** | ✅ | Categorías **Central, Marketing y Automatizaciones** (el dueño las llena). **Sin sistema de créditos**. |
 | **Beneficios** | ✅ | Hostinger VPS, Hostinger, Blotato, Namecheap, Club Anual Irremplazable. Enlaces los entrega el dueño. Distingue mensual vs. anual. |
@@ -190,18 +190,32 @@ ficha y el rompecabezas.)
 | Perfil de otro miembro | ⏭ Fase 2 | |
 | Bóveda | ⏭ Fase 2 | |
 
-**Inicio (propuesta, el dueño no estaba seguro):**
+**Inicio · versión C «Lo que has construido» (3 dic 2026, la eligió el dueño
+entre tres en el lienzo de Inicio):**
 
-1. Encabezado: nombre de la persona, plan, camino y semana.
-2. **Tu siguiente tarea** (tarjeta oscura principal): el siguiente paso del
-   roadmap con su clase y su herramienta.
-3. **Tareas por hacer** (las «misiones»: conectar Skool, armar roadmap, primer
-   paso, presentarse en Skool, WhatsApp, primera sesión en vivo, primer
-   beneficio), con barra de avance.
-4. **Tus medallas**: las seis en chico (apagadas en gris) y la que tienes más
-   cerca de subir, con lo que te falta y su barra. Lleva a Mi perfil.
-5. Columna lateral: **Tu suscripción** · **Tus próximos premios** ·
-   **Invita y gana** (link de referido) · **Próximas sesiones**.
+1. **Tu siguiente tarea**, compacta y oscura: «Hola, [nombre] · semana N de 4 ·
+   tu siguiente tarea, N min», el nombre del paso, «[N] personas de tu camino la
+   hicieron esta semana» con sus caras, y «Seguir con esta tarea» (o «Empezar
+   mi temporada»), que lleva al roadmap.
+2. **Lo que has construido**: lo que dejó cada paso terminado (`obra` de cada
+   paso en `PASOS`), lo más nuevo primero: «N cosas hechas con IA en N semanas».
+   Se ven 4 y «Ver todo»; al final, en punteado, «Lo siguiente: …», que aparece
+   al terminar el paso que toca. Las imágenes dicen «[tu imagen]» hasta que
+   llegue la de verdad.
+3. **Pregunta del día**, de la última clase que viste (`PREGUNTAS`, de
+   muestra): tres opciones; al contestar dice si acertaste y por qué.
+4. **Tu nivel en Skool**: tu foto con el número de nivel, «Nivel [N] · [N]
+   puntos», lo que falta para el siguiente, tus 6 medallas en chico (llevan a
+   Mi perfil) y «Ver la tabla de líderes en Skool». Sin cuenta conectada:
+   «Unirme en Skool». Los números llegan con el back (hoy van entre corchetes).
+5. **Tareas por hacer** en una franja: «Te faltan: …» y «Ver las tareas» abre
+   la lista de siete. Se va cuando completas las siete.
+
+Se fueron de Inicio: la cabecera con tu foto (ya está en Mi perfil), «Ya la
+hice», el panel «Te sirve para esta tarea», la tarjeta de medallas, Tu
+suscripción, Tus próximos premios y la tarjeta de sesiones (vive en el aviso
+de la esquina). **Invita y gana** pasó al menú de tu cuenta: «Invita y gana:
+copiar mi enlace» ([recompensa por definir]).
 
 **Mi perfil (3 dic 2026, el dueño eligió la vitrina + niveles):**
 
@@ -229,6 +243,9 @@ ficha y el rompecabezas.)
 
 - Primer día, a la mitad, cuando se enfría, temporada terminada: con «Tareas por
   hacer / siguiente tarea» (lo que el prototipo llamaba «Arranca tu temporada»).
+  Cuando se enfría o termina la temporada, su tarjeta toma el lugar de «Tu
+  siguiente tarea» y «Lo que has construido» se queda (al terminar, son las 15
+  cosas de la temporada).
 - **Sin roadmap** y **cuenta nueva sin conectar**: se quedan como casos de error.
 
 ### 9 · Cuando algo falta o no sale (obligatoria)
@@ -256,7 +273,7 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
 - **Ligas de cada evento:** `EVENTO_URL` en `os/src/data/contenido.ts`, una por
   tipo (Onboarding, Creando Contigo, Masterclass). MUESTRA: hoy las tres abren
   el calendario; faltan las ligas reales del dueño.
-- **Tarjeta compacta en Inicio** con las próximas 3 y «Calendario completo en Skool».
+- **Ya no hay tarjeta en Inicio** (se quitó con la versión C): el aviso es el único lugar.
 - **Se quitan del lateral** (el lateral queda solo para navegar).
 - El aviso «Todavía no vemos tu correo en la comunidad» mide lo mismo que la
   tarjeta de Mi perfil (920 px) cuando estás ahí.
@@ -333,8 +350,8 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
 | # | Pregunta | Propuesta de Claude |
 |---|---|---|
 | D1 | Miembros estaba en las prioridades de la columna izquierda, pero también en fase 2. | En el menú con «Pronto» y una parada corta en el recorrido que lo anuncia. Si no se quiere, se quita en una línea. |
-| D2 | ¿Qué lleva Inicio? | La composición de arriba (siguiente tarea, tareas por hacer, medallas, suscripción, próximos premios, referido, sesiones). Mi perfil quedó aparte (foto + medallas). |
-| D3 | ¿Dónde van las próximas sesiones? | Decidido (3 dic 2026): aviso abajo a la derecha con hora y liga al evento en Skool + tarjeta en Inicio. Faltan las ligas reales de cada evento. |
+| D2 | ¿Qué lleva Inicio? | Decidido (3 dic 2026): versión C «Lo que has construido» (siguiente tarea, lo que has construido, pregunta del día, tu nivel en Skool, tareas por hacer). Mi perfil quedó aparte (foto + medallas). Faltan: los números de Skool, las preguntas reales y dónde van los premios. |
+| D3 | ¿Dónde van las próximas sesiones? | Decidido (3 dic 2026): aviso abajo a la derecha con hora y liga al evento en Skool (sin tarjeta en Inicio). Faltan las ligas reales de cada evento. |
 | D4 | Sección 10 (la temporada en otros momentos). | Fase 1 solo lo que sale gratis del avance: primer día, a la mitad, terminada, «empezar mientras se arma» y versión sencilla. «Un paso sin clase» y «sesión en vivo ahora» → fase 2. |
 | D5 | «Tareas por hacer» vs. roadmap: ¿se pisan? | Las tareas son de la comunidad (Skool, WhatsApp, sesión, beneficio); los pasos son del roadmap. Inicio muestra el siguiente paso arriba y las tareas abajo, sin repetir. |
 | D6 | Medallas | Vitrina de 6 con niveles bronce → plata → oro → diamante (elegido el 3 dic 2026). Faltan las medallas reales y sus umbrales: hoy hay 6 de muestra. |

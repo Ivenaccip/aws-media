@@ -1,38 +1,11 @@
-// Sesiones en vivo: la tarjeta de las próximas tres (Inicio) y el aviso de la
-// esquina de abajo a la derecha con la siguiente: cuándo, a qué hora y la liga
-// a su página en Skool. El lateral se queda solo para navegar.
+// Sesiones en vivo: el aviso de la esquina de abajo a la derecha con la
+// siguiente: cuándo, a qué hora y la liga a su página en Skool. Es el único
+// lugar donde salen (Inicio ya no repite la tarjeta de las próximas tres).
 import { CalendarDays, ChevronDown, ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 
-import { CAL } from '../data/contenido';
-import { cuando, diaCorto, HORA, HORA_LARGA, HORA_OTRAS, proximas } from '../lib/sesiones';
-import { Boton, Tarjeta } from './ui';
-
-export function TarjetaSesiones() {
-  const ses = proximas(3);
-  return (
-    <Tarjeta eb="Próximas sesiones en vivo" titulo="Lleva tu duda">
-      <ul className="ses3">
-        {ses.map((s, i) => {
-          const d = diaCorto(s);
-          return (
-            <li key={i}>
-              <a className={`ss ${s.tipo}`} href={s.url} target="_blank" rel="noopener noreferrer">
-                <span className="fecha"><span className="eb">{d.dia}</span><b>{d.n}</b></span>
-                <span className="sp">
-                  <b>{s.l}</b>
-                  <span className="cap">{cuando(s)} · {HORA_LARGA}</span>
-                </span>
-                <ExternalLink size={14} aria-hidden className="ss-x" />
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-      <a className="ss-cal" href={CAL} target="_blank" rel="noopener noreferrer">Calendario completo en Skool</a>
-    </Tarjeta>
-  );
-}
+import { cuando, HORA, HORA_OTRAS, proximas } from '../lib/sesiones';
+import { Boton } from './ui';
 
 const CLAVE_AVISO = 'irremplazables-os-aviso';
 

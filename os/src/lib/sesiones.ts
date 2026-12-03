@@ -16,7 +16,6 @@ export interface Sesion {
 
 export const HORA = '6:00 p. m. CDMX';
 export const HORA_OTRAS = '7:00 p. m. Bogotá y Quito';
-export const HORA_LARGA = `${HORA} · ${HORA_OTRAS}`;
 const DSEM = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 /** Días sin sesión (muestra: fiestas de fin de año). */
@@ -53,4 +52,3 @@ export function cuando(s: Sesion, hoy: Date = new Date()): string {
   if (mismoDia(s.fecha, man)) return 'Mañana';
   return DSEM[s.fecha.getDay()] + ' ' + s.fecha.getDate() + ' ' + MES[s.fecha.getMonth()];
 }
-export const diaCorto = (s: Sesion) => ({ dia: DSEM[s.fecha.getDay()] ?? '', n: s.fecha.getDate() });

@@ -85,26 +85,40 @@ export interface Paso {
   /** entrega de la semana */
   ent?: true;
   premio?: true;
+  /** Lo que queda hecho al terminar el paso (sale en «Lo que has construido»). */
+  obra?: { tipo: TipoObra; t: string };
 }
+export type TipoObra = 'COI' | 'Texto' | 'Proyecto' | 'Imagen' | 'Entrega' | 'Cotización' | 'Automatización';
 export const PASOS: readonly Paso[] = [
-  { s: 1, t: 'Arma tu primer COI', m: 20, c: '[Clase de COI]', h: 'COI', premio: true },
-  { s: 1, t: 'Anota lo que más te preguntan', m: 40, c: 'Responde a tus clientes el triple de rápido con Text Blaze' },
-  { s: 1, t: 'Enséñale tu menú y tus precios', m: 60, c: 'Claude 101: Instrucciones, Projects y Skills' },
-  { s: 1, t: 'Tu lista de lo que se repite', m: 30, ent: true },
-  { s: 2, t: 'Crea la foto de tu pastel estrella', m: 30, c: 'Crea tu primera imagen con IA', h: 'Imagen' },
-  { s: 2, t: 'Dicta diez textos para tus fotos', m: 45, c: 'Hablar es 4 veces más rápido que escribir: Wispr Flow' },
-  { s: 2, t: 'Adapta tu foto para historias', m: 30, h: 'Imagen' },
-  { s: 2, t: 'Tres publicaciones con tu producto', m: 40, ent: true },
+  { s: 1, t: 'Arma tu primer COI', m: 20, c: '[Clase de COI]', h: 'COI', premio: true, obra: { tipo: 'COI', t: 'Tu primer COI' } },
+  { s: 1, t: 'Anota lo que más te preguntan', m: 40, c: 'Responde a tus clientes el triple de rápido con Text Blaze', obra: { tipo: 'Texto', t: 'Tus respuestas a lo que más te preguntan' } },
+  { s: 1, t: 'Enséñale tu menú y tus precios', m: 60, c: 'Claude 101: Instrucciones, Projects y Skills', obra: { tipo: 'Proyecto', t: 'Tu proyecto con tu menú y tus precios' } },
+  { s: 1, t: 'Tu lista de lo que se repite', m: 30, ent: true, obra: { tipo: 'Entrega', t: 'Tu lista de lo que se repite' } },
+  { s: 2, t: 'Crea la foto de tu pastel estrella', m: 30, c: 'Crea tu primera imagen con IA', h: 'Imagen', obra: { tipo: 'Imagen', t: 'La foto de tu pastel estrella' } },
+  { s: 2, t: 'Dicta diez textos para tus fotos', m: 45, c: 'Hablar es 4 veces más rápido que escribir: Wispr Flow', obra: { tipo: 'Texto', t: 'Diez textos para tus fotos' } },
+  { s: 2, t: 'Adapta tu foto para historias', m: 30, h: 'Imagen', obra: { tipo: 'Imagen', t: 'Tu foto para historias' } },
+  { s: 2, t: 'Tres publicaciones con tu producto', m: 40, ent: true, obra: { tipo: 'Entrega', t: 'Tres publicaciones con tu producto' } },
   { s: 3, t: 'Entiende el método antes de cotizar', m: 30, c: 'Por qué necesitas una metodología antes de usar IA' },
-  { s: 3, t: 'Crea tu proyecto de cotización', m: 45, c: 'Metodología Maya Cero: descargar la plantilla y crear el proyecto' },
-  { s: 3, t: 'Genera tu primera cotización', m: 45, c: 'Comando «inicializa»: generar una propuesta comercial con IA' },
-  { s: 3, t: 'Tu cotización modelo', m: 30, ent: true },
-  { s: 4, t: 'Programa una tarea que se haga sola', m: 45, c: 'Tareas programadas en Claude in Chrome' },
-  { s: 4, t: 'Enséñale a Claude cómo trabajas', m: 45, c: 'Enseña a Claude: graba tu flujo de trabajo para que lo replique' },
-  { s: 4, t: 'Arma el aviso de pedido', m: 40, h: 'Constructor' },
-  { s: 4, t: 'Un aviso automático por pedido', m: 40, ent: true },
+  { s: 3, t: 'Crea tu proyecto de cotización', m: 45, c: 'Metodología Maya Cero: descargar la plantilla y crear el proyecto', obra: { tipo: 'Proyecto', t: 'Tu proyecto de cotización' } },
+  { s: 3, t: 'Genera tu primera cotización', m: 45, c: 'Comando «inicializa»: generar una propuesta comercial con IA', obra: { tipo: 'Cotización', t: 'Tu primera cotización' } },
+  { s: 3, t: 'Tu cotización modelo', m: 30, ent: true, obra: { tipo: 'Entrega', t: 'Tu cotización modelo' } },
+  { s: 4, t: 'Programa una tarea que se haga sola', m: 45, c: 'Tareas programadas en Claude in Chrome', obra: { tipo: 'Automatización', t: 'Una tarea que se hace sola' } },
+  { s: 4, t: 'Enséñale a Claude cómo trabajas', m: 45, c: 'Enseña a Claude: graba tu flujo de trabajo para que lo replique', obra: { tipo: 'Proyecto', t: 'Tu forma de trabajar, grabada para Claude' } },
+  { s: 4, t: 'Arma el aviso de pedido', m: 40, h: 'Constructor', obra: { tipo: 'Automatización', t: 'Tu aviso de pedido' } },
+  { s: 4, t: 'Un aviso automático por pedido', m: 40, ent: true, obra: { tipo: 'Entrega', t: 'Tu aviso automático, con tres pedidos reales' } },
 ];
 export const MIN_TEMPORADA = PASOS.reduce((a, p) => a + p.m, 0);
+
+/**
+ * «Pregunta del día» de Inicio (MUESTRA). Sale la última cuya clase ya viste:
+ * `desde` = pasos hechos a partir de los que aplica; `ok` = índice correcto.
+ */
+export interface Pregunta { desde: number; clase: string; q: string; ops: readonly string[]; ok: number; por: string }
+export const PREGUNTAS: readonly Pregunta[] = [
+  { desde: 1, clase: 'COI', q: 'En el COI, ¿qué va en la O?', ops: ['Objetivo', 'Opciones', 'Orden'], ok: 0, por: 'COI es Contexto, Objetivo e Instrucciones. El objetivo es lo que quieres que salga.' },
+  { desde: 2, clase: 'Text Blaze', q: '¿Para qué sirve Text Blaze en tu negocio?', ops: ['Para responder con atajos de texto', 'Para editar fotos', 'Para cobrar en línea'], ok: 0, por: 'Guardas tus respuestas y las pegas con un atajo: contestas el triple de rápido.' },
+  { desde: 6, clase: 'Wispr Flow', q: '¿Cuánto más rápido es dictar que escribir?', ops: ['El doble', '4 veces', '10 veces'], ok: 1, por: 'Hablar es unas 4 veces más rápido que escribir. Por eso Wispr Flow te ahorra tiempo.' },
+];
 
 // ── Herramientas: Central, Marketing y Automatizaciones (sin créditos) ──
 export type Categoria = 'Central' | 'Marketing' | 'Automatizaciones';
@@ -172,7 +186,7 @@ export const NAV: readonly { id: Seccion; t: string; m: string; pronto?: true }[
  *  desde el regalo: lo primero que ves es dónde quedó tu COI. */
 export const TOUR: readonly { id: Seccion; t: string; d: string }[] = [
   { id: 'herramientas', t: 'Aquí está tu COI', d: 'Vive en Herramientas, dentro de Central. Ábrelo cada vez que le vayas a pedir algo a tu IA. Aquí también están Marketing y Automatizaciones.' },
-  { id: 'inicio', t: 'Este es tu inicio', d: 'Aquí ves tu siguiente tarea y lo que te falta para arrancar. Tu perfil, con tu foto y tus medallas, se abre desde tu nombre.' },
+  { id: 'inicio', t: 'Este es tu inicio', d: 'Aquí ves tu siguiente tarea y lo que ya construiste con IA. Tu perfil, con tu foto y tus medallas, se abre desde tu nombre.' },
   { id: 'roadmap', t: 'Aquí vive tu temporada', d: 'Tu camino de 4 semanas, paso por paso. Cada paso te dice qué clase del Aula de Skool ver.' },
   { id: 'beneficios', t: 'Aquí, tus beneficios', d: 'Descuentos para lo que construyes. Los que dicen «Plan anual» se abren con ese plan.' },
   { id: 'miembros', t: 'Y muy pronto, los miembros', d: 'Vas a encontrar a quien va en tu mismo camino para preguntarle cómo lo hizo. Lo estamos terminando.' },
