@@ -5,6 +5,7 @@
     python tools/ingesta_aula.py transcribir                     # ENSAYO: duración y costo, no manda nada
     python tools/ingesta_aula.py transcribir --confirmar         # AssemblyAI (CUESTA)
     python tools/ingesta_aula.py trocear                         # gratis: parte y da el reporte
+    python tools/ingesta_aula.py probar-pinecone --confirmar     # prueba la clave de punta a punta
     python tools/ingesta_aula.py crear-indice --confirmar        # una vez por proyecto de Pinecone
     python tools/ingesta_aula.py subir --confirmar               # sube los trozos a Pinecone
     python tools/ingesta_aula.py buscar "¿cómo le doy contexto a Claude?"
@@ -361,6 +362,67 @@ def _indice() -> str:
     return buscador_pinecone.INDICE
 
 
+# Una «lección» que el catálogo nunca puede tener (el validador no acepta «_»): sus
+# registros jamás salen en una búsqueda real, aunque la prueba se cortara a la mitad.
+LECCION_PRUEBA = "_prueba"
+REGISTROS_PRUEBA = [
+    {"_id": f"{LECCION_PRUEBA}#t#0", "leccion_id": LECCION_PRUEBA, "tipo": "texto",
+     "version_corpus": 0,
+     "texto": "Curso: Prueba · Lección 1: Contexto\nPara darle contexto a Claude, crea un "
+              "Project y sube ahí tus archivos e instrucciones."},
+    {"_id": f"{LECCION_PRUEBA}#t#1", "leccion_id": LECCION_PRUEBA, "tipo": "texto",
+     "version_corpus": 0,
+     "texto": "Curso: Prueba · Lección 2: Repostería\nEl pastel de chocolate lleva harina, "
+              "huevo, azúcar y cacao; se hornea 40 minutos."},
+]
+
+
+def cmd_probar(*, confirmar: bool, motor=None, dormir=time.sleep, espera_max_s: int = 90) -> int:
+    """Prueba de punta a punta con la clave de tu .env: índice, subir, buscar con
+    rerank y borrar. Deja el índice creado y ningún registro de prueba."""
+    print("Prueba de Pinecone: crea el índice si no existe, sube 2 registros de prueba, "
+          "busca y los borra.")
+    if not confirmar:
+        print("Ensayo: agrega --confirmar para correrla con tu PINECONE_API_KEY.")
+        return 0
+    motor = motor or buscador.obtener("pinecone")
+    ids = [r["_id"] for r in REGISTROS_PRUEBA]
+    try:
+        print("1/4 Índice…")
+        motor.crear_indice()
+        print("    OK")
+        print("2/4 Subiendo 2 registros…")
+        motor.subir(REGISTROS_PRUEBA)
+        print("    OK")
+        print("3/4 Buscando «¿cómo le doy contexto a Claude?» (lo recién subido puede tardar)…")
+        hallazgos, esperado = [], 0
+        while True:
+            hallazgos = motor.buscar("¿cómo le doy contexto a Claude?",
+                                     lecciones=[LECCION_PRUEBA], k=5, rerank=2)
+            if len(hallazgos) == len(REGISTROS_PRUEBA) or esperado >= espera_max_s:
+                break
+            dormir(5)
+            esperado += 5
+        for h in hallazgos:
+            print(f"    [{h.puntaje:.3f}] {h.clave}")
+        if not hallazgos:
+            print(f"    FALLÓ: la búsqueda no devolvió nada tras {espera_max_s} s.")
+            return 1
+        if hallazgos[0].clave != ids[0]:
+            print("    RARO: el mejor resultado no fue el de Claude; revisa el modelo del índice.")
+            return 1
+        print("    OK: el de Claude quedó primero")
+        uso = getattr(motor, "uso", None)
+        if uso:
+            print(f"    Uso: {uso} (sin precio confirmado)")
+    finally:
+        print("4/4 Borrando los registros de prueba…")
+        motor.borrar(ids)
+        print("    OK")
+    print("Pinecone funciona con tu clave.")
+    return 0
+
+
 def cmd_crear_indice(*, confirmar: bool, motor=None) -> int:
     from pipeline import buscador_pinecone as bp
     print(f"Índice `{bp.INDICE}`: AWS us-east-1, embedding integrado `{bp.MODELO_EMBED}` en el "
@@ -416,6 +478,8 @@ def main(argv: list[str] | None = None) -> int:
     tr = sub.add_parser("trocear")
     tr.add_argument("--solo")
     tr.add_argument("--muestra", type=int, default=1, help="trozos de muestra por lección")
+    pp = sub.add_parser("probar-pinecone", help="prueba de punta a punta con tu clave")
+    pp.add_argument("--confirmar", action="store_true")
     ci = sub.add_parser("crear-indice")
     ci.add_argument("--confirmar", action="store_true")
     s = sub.add_parser("subir")
@@ -433,6 +497,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.accion == "crear-indice":
         return cmd_crear_indice(confirmar=args.confirmar)
+    if args.accion == "probar-pinecone":
+        try:
+            return cmd_probar(confirmar=args.confirmar)
+        except buscador.NoDisponible as e:
+            print(f"No se pudo: {e}. Revisa que PINECONE_API_KEY esté en el .env de la raíz del repo.")
+            return 1
     if args.accion == "videos":
         try:
             lecciones = aula_catalogo.cargar(args.catalogo)

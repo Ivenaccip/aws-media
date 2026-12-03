@@ -435,3 +435,40 @@ def test_videos_lista_rutas_relativas_y_marca_las_del_catalogo(tmp_path, capsys)
     assert "(3 videos)" in salida and "sub/Clase 4.MOV" in salida and "notas" not in salida
     assert "._clase" not in salida and "vacio.mp4  (VACÍO: 0 bytes)" in salida
     assert "clase 3.mp4  → en el catálogo como sjc-03" in salida
+
+
+def test_probar_pinecone_sube_busca_y_borra_aunque_tarde(capsys):
+    class Lento(buscador.BuscadorFalso):
+        def __init__(self):
+            super().__init__()
+            self.vueltas, self.creado = 0, False
+
+        def crear_indice(self):
+            self.creado = True
+
+        def buscar(self, consulta, **kw):
+            """Como el real: devuelve todo lo visible, ordenado. La 1.ª vez aún no ve nada."""
+            self.vueltas += 1
+            if self.vueltas == 1:
+                return []
+            return [buscador.Hallazgo(r["_id"], r["leccion_id"], 1.0 - n / 10, None, None, r["texto"])
+                    for n, r in enumerate(sorted(self.registros.values(), key=lambda r: r["_id"]))]
+
+    m = Lento()
+    assert ingesta_aula.cmd_probar(confirmar=True, motor=m, dormir=lambda s: None) == 0
+    assert m.creado and m.vueltas == 2 and m.registros == {}
+    assert "el de Claude quedó primero" in capsys.readouterr().out
+    assert not aula_catalogo.PATRON_ID.match(ingesta_aula.LECCION_PRUEBA)
+
+
+def test_probar_pinecone_borra_aunque_falle():
+    m = buscador.BuscadorFalso()
+    m.crear_indice = lambda: None
+    m.buscar = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("se cayó"))
+    with pytest.raises(RuntimeError):
+        ingesta_aula.cmd_probar(confirmar=True, motor=m, dormir=lambda s: None)
+    assert m.registros == {}
+
+
+def test_probar_pinecone_sin_confirmar_no_toca_nada():
+    assert ingesta_aula.cmd_probar(confirmar=False, motor=None) == 0
