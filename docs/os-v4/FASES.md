@@ -46,7 +46,8 @@ Secciones del prototipo (numeración del canvas):
 
 Enfoque: paletas, diseño, distribución, UI/UX y acomodar la información. Las
 ilustraciones de la llama se dejan como **marcador** (`<Llama/>`) para cambiarlas
-por la carpeta de imágenes que llegará después.
+por la carpeta de imágenes que llegará después: basta con poner los archivos en
+`os/src/assets/llama/` con los nombres de `os/src/assets/llama/LEEME.md`.
 
 ### 1 · Entrar (tal cual el prototipo)
 
@@ -62,11 +63,23 @@ por la carpeta de imágenes que llegará después.
 > Skool. El dueño entregará una herramienta de *reverse engineering* para
 > aprender cómo se descargan los perfiles de Skool automáticamente.
 
+### Orden del flujo (revisión del dueño, 3 dic 2026)
+
+Entrar → Bienvenida → **Ficha (3 pasos)** → **la llama arma la temporada
+(rompecabezas)** → **regalo COI como ventana sobre Mi perfil** → **recorrido**
+por cada sección → **Mi roadmap**.
+
+(Antes el recorrido iba antes de la ficha y el premio era una pantalla entre la
+ficha y el rompecabezas.)
+
 ### 2 · Bienvenida + recorrido (reducido)
 
-- Bienvenida con la llama: 3 tarjetas (recorrido, ficha en 3 pasos, premio).
+- Bienvenida con la llama: 3 tarjetas (ficha en 3 pasos, armo tu temporada,
+  premio COI + recorrido). Botón «Empezar mi ficha».
 - Recorrido **reducido a las paradas prioritarias de la columna izquierda**:
   Mi perfil (inicio) → Mi roadmap → Herramientas → Beneficios → Miembros.
+  Va **después del regalo**: en cada parada se abre esa sección detrás
+  (atenuada) y se resalta su botón del menú. Al terminar o saltarlo, Mi roadmap.
 - Miembros es fase 2: en el menú aparece con la marca **«Pronto»** y su parada
   del recorrido lo anuncia como «muy pronto» (ver decisión abierta D1).
 - Bóveda sale del recorrido y del menú (fase 2).
@@ -75,9 +88,13 @@ por la carpeta de imágenes que llegará después.
 
 - **Paso 1 · Cuéntanos**: igual al prototipo (texto libre, ejemplo, chips de lo
   que vamos entendiendo). El análisis del texto es por reglas (regex), sin costo
-  de IA, portado del prototipo.
+  de IA, portado del prototipo. Los chips ya no llevan contador «0 de 4»: cada
+  uno que se detecta llena una cuarta parte del primer tramo de la barra de
+  regalo.
 - **Paso 2 · Esto entendimos**: **NO** el formulario grande. Solo tres preguntas,
-  ya marcadas con lo que dedujimos:
+  **sin nada marcado de antemano: la persona elige** (cambio del 3 dic 2026;
+  antes llegaban marcadas con lo deducido). «Elegir mi camino» se habilita al
+  contestar las tres; cada respuesta llena un tercio del segundo tramo:
   1. ¿Para qué quieres la IA? (varias)
   2. Tu nivel con la IA (una)
   3. ¿Qué buscas conseguir? (una)
@@ -86,11 +103,13 @@ por la carpeta de imágenes que llegará después.
     perfil es.
   - Abajo, los **4 caminos en una fila de 4**: Empezar desde cero, IA en mi
     negocio, Vender IA a clientes, Crear audiencia con IA.
-  - **Horas a la semana con un control deslizable** (slider).
+  - **Horas a la semana con un control deslizable** (slider) de **1 a 12 h**,
+    con etiquetas en 3, 6, 9 y 12 y una raya por hora que se pinta al avanzar.
   - **Sin** «meta a un año» y **sin** «foco de este mes».
 - **Barra de regalo** visible en los 3 pasos: «Llevas el 33 % del camino para
-  obtener tu regalo» → 66 % → 100 %.
-- **Tu premio: COI** justo después de la ficha.
+  obtener tu regalo» → 66 % → 100 %. Es **la única barra de avance** de la
+  ficha y se va llenando mientras la persona escribe y contesta.
+- **Tu premio: COI** después del rompecabezas, como ventana sobre Mi perfil.
 
 ### 4 · El rompecabezas
 

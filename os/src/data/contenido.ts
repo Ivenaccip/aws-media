@@ -158,7 +158,7 @@ export const NAV: readonly { id: Seccion; t: string; m: string; pronto?: true }[
 export const TOUR: readonly (readonly [string, string])[] = [
   ['Este es tu perfil y tu inicio', 'Aquí ves tu siguiente tarea, lo que te falta para arrancar y tus insignias. Desde aquí se abre todo lo demás.'],
   ['Aquí vive tu temporada', 'Tu camino de 4 semanas, paso por paso. Cada paso te dice qué clase del Aula de Skool ver.'],
-  ['Aquí están las herramientas', 'Central, Marketing y Automatizaciones. COI se desbloquea cuando terminas tu ficha.'],
+  ['Aquí están las herramientas', 'Central, Marketing y Automatizaciones. Tu COI ya te espera en Central.'],
   ['Aquí, tus beneficios', 'Descuentos para lo que construyes. Los que dicen «Plan anual» se abren con ese plan.'],
   ['Y muy pronto, los miembros', 'Vas a encontrar a quien va en tu mismo camino para preguntarle cómo lo hizo. Lo estamos terminando.'],
 ];

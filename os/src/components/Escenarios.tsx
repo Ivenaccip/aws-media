@@ -4,7 +4,7 @@
 import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
 
-import { EJ } from '../lib/ficha';
+import { deduce, EJ } from '../lib/ficha';
 import { RUTAS, ve, type Ruta } from '../lib/router';
 import { desdeTexto, useOS, type Caso, type Plan } from '../state/store';
 
@@ -15,7 +15,12 @@ export function Escenarios({ ruta }: { ruta: Ruta }) {
   const [abierto, setAbierto] = useState(false);
   if (new URLSearchParams(window.location.search).get('demo') === '0') return null;
 
-  const conDatos = () => (e.texto ? {} : { ...desdeTexto(EJ), camino: 0 });
+  // Para saltar a perfil/roadmap con una ficha completa de ejemplo.
+  const conDatos = () => {
+    if (e.texto && e.nivel) return {};
+    const d = deduce(EJ);
+    return { ...desdeTexto(EJ), para: d.para, nivel: d.nivel, busca: d.busca, camino: 0 };
+  };
   const avance = (n: number | null) => set(n === null ? { armado: false, hechos: 0 } : { ...conDatos(), armado: true, hechos: n });
   const grupos = [...new Set(RUTAS.map((r) => r.grupo))];
 

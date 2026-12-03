@@ -1,6 +1,8 @@
 // Sección 4 · La llama arma un rompecabezas: 16 piezas (una por paso) salen
 // de la bandeja y se ensamblan en la caja negra, de dos en dos: esquinas,
-// bordes de arriba y abajo, lados y al final el centro.
+// bordes de arriba y abajo, lados y al final el centro. Va justo después de la
+// ficha; al terminar se entrega el regalo (ventana sobre Mi perfil) y luego el
+// recorrido.
 import { ArrowRight, Check, CircleAlert, Eye, Gift, Lightbulb, RotateCcw, Route } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -242,7 +244,7 @@ export function Rompecabezas() {
               <div className="row wrap">
                 <Boton ico={RotateCcw} onClick={() => setVez((v) => v + 1)}>Verlo otra vez</Boton>
                 <span className="sp" />
-                <Boton v="inverse" tam="lg" icoDer={ArrowRight} onClick={() => ve('roadmap')}>Ver mi roadmap</Boton>
+                <Boton v="inverse" tam="lg" ico={Gift} onClick={() => ve('premio')}>Recibir mi regalo</Boton>
               </div>
             )}
             {!listo && !cortado && (
@@ -255,7 +257,7 @@ export function Rompecabezas() {
                     ico={Eye}
                     onClick={() => {
                       set({ armado: true, sencillo: false });
-                      ve('perfil');
+                      ve('premio');
                     }}
                   >
                     Empezar mientras se arma
@@ -272,7 +274,7 @@ export function Rompecabezas() {
                 <div className="row wrap">
                   <Boton ico={RotateCcw} onClick={() => { set({ caso: 'normal' }); setVez((v) => v + 1); }}>Pedirlo otra vez</Boton>
                   <span className="sp" />
-                  <Boton v="inverse" tam="lg" icoDer={ArrowRight} onClick={() => { set({ armado: true, sencillo: true }); ve('roadmap'); }}>Ver la versión sencilla</Boton>
+                  <Boton v="inverse" tam="lg" icoDer={ArrowRight} onClick={() => { set({ armado: true, sencillo: true }); ve('premio'); }}>Ver la versión sencilla</Boton>
                 </div>
               </>
             )}
@@ -287,9 +289,9 @@ export function Rompecabezas() {
                 ))}
               </div>
             </Tarjeta>
-            <div className="premio-t ancho">
+            <div className={`premio-t ancho${listo ? ' brilla' : ''}`}>
               <span className="pi"><Gift size={18} aria-hidden /></span>
-              <span className="sm">COI ya es tuyo: es el paso 1 de tu temporada.</span>
+              <span className="sm">{listo ? 'Tu regalo está listo. Ábrelo y empieza tu temporada.' : 'Al terminar el mapa te entrego tu regalo por completar la ficha.'}</span>
             </div>
             <p className="ayuda" style={{ marginTop: 0 }}>
               <Route size={16} aria-hidden />

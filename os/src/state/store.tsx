@@ -2,7 +2,7 @@
 // lógica, cada `set` de aquí se cambia por su llamada real.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { deduce, lee, type Fuente } from '../lib/ficha';
+import { lee } from '../lib/ficha';
 
 export type Plan = 'mensual' | 'anual' | 'visitante';
 /** normal · enfría (12 días sin avanzar) · sinia (la IA no contesta al armar) */
@@ -18,9 +18,8 @@ export interface Estado {
   para: string[];
   nivel: string;
   busca: string;
-  fuente: { para: Fuente; nivel: Fuente; busca: Fuente };
   camino: number;
-  /** Horas a la semana. */
+  /** Horas a la semana (1..HORAS_MAX). */
   horas: number;
   /** El roadmap ya está armado. */
   armado: boolean;
@@ -32,7 +31,11 @@ export interface Estado {
   cerrados: Record<string, boolean>;
 }
 
-const CLAVE = 'irremplazables-os-v4';
+// v4.1: el paso 2 ya no llega marcado; con otra clave nadie arrastra
+// respuestas marcadas de la versión anterior.
+const CLAVE = 'irremplazables-os-v4.1';
+/** Tope del control de horas a la semana. */
+export const HORAS_MAX = 12;
 
 export const INICIAL: Estado = {
   nombre: 'Mariana López',
@@ -43,7 +46,6 @@ export const INICIAL: Estado = {
   para: [],
   nivel: '',
   busca: '',
-  fuente: { para: 'ded', nivel: 'ded', busca: 'sk' },
   camino: 0,
   horas: 3,
   armado: false,
@@ -63,11 +65,11 @@ function cargar(): Estado {
   return INICIAL;
 }
 
-/** Lo que pasa al terminar «Cuéntanos»: lee el texto y marca el paso 2. */
+/** Lo que pasa al terminar «Cuéntanos»: guarda el texto y las horas que dijo.
+ *  Las tres preguntas del paso 2 NO se marcan: las elige la persona. */
 export function desdeTexto(texto: string): Partial<Estado> {
-  const d = deduce(texto);
   const h = lee(texto).horas;
-  return { texto, para: d.para, nivel: d.nivel, busca: d.busca, fuente: d.fuente, horas: h ? Math.max(1, Math.min(15, Math.round(h))) : 3 };
+  return { texto, horas: h ? Math.max(1, Math.min(HORAS_MAX, Math.round(h))) : 3 };
 }
 
 interface Ctx {

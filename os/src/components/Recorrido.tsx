@@ -1,15 +1,29 @@
 // Sección 2 · Recorrido reducido a la columna izquierda: Mi perfil → Mi
-// roadmap → Herramientas → Beneficios → Miembros (pronto).
-import { ArrowRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+// roadmap → Herramientas → Beneficios → Miembros (pronto). Va después del
+// regalo: en cada parada se abre esa sección detrás (atenuada) y se resalta su
+// botón del menú. Al terminar (o al saltarlo) se llega a Mi roadmap.
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { NAV, TOUR } from '../data/contenido';
+import { NAV, TOUR, type Seccion } from '../data/contenido';
 import { ve } from '../lib/router';
+import { Beneficios } from '../screens/Beneficios';
+import { Herramientas } from '../screens/Herramientas';
+import { Miembros } from '../screens/Miembros';
+import { Perfil } from '../screens/Perfil';
+import { Roadmap } from '../screens/Roadmap';
 import { useOS } from '../state/store';
 import { Llama } from './Llama';
-import { Perfil } from '../screens/Perfil';
 import { Shell } from './Shell';
 import { Boton } from './ui';
+
+const PAGINA: Record<Seccion, () => ReactNode> = {
+  perfil: () => <Perfil />,
+  roadmap: () => <Roadmap />,
+  herramientas: () => <Herramientas />,
+  beneficios: () => <Beneficios />,
+  miembros: () => <Miembros />,
+};
 
 export function Recorrido() {
   const { e } = useOS();
@@ -18,10 +32,11 @@ export function Recorrido() {
   const paso = NAV[i] ?? NAV[0]!;
   const [t, d] = TOUR[i] ?? TOUR[0]!;
   const ultimo = i === NAV.length - 1;
-  const sigue = () => (e.armado ? ve('perfil') : ve('cuentanos'));
+  const sigue = () => (e.armado ? ve('roadmap') : ve('cuentanos'));
 
   useEffect(() => {
     caja.current?.focus();
+    window.scrollTo({ top: 0 });
   }, [i]);
   useEffect(() => {
     const tecla = (ev: KeyboardEvent) => {
@@ -36,8 +51,8 @@ export function Recorrido() {
   return (
     <>
       <div inert>
-        <Shell activa="perfil" resalta={paso.id}>
-          <Perfil />
+        <Shell activa={paso.id} resalta={paso.id}>
+          {PAGINA[paso.id]()}
         </Shell>
       </div>
       <div className="vel" aria-hidden />
@@ -55,8 +70,9 @@ export function Recorrido() {
             {NAV.map((n, k) => <i key={n.id} className={`dot${k === i ? ' on' : ''}`} />)}
           </span>
           <Boton v="ghost" tam="sm" onClick={sigue}>Saltar</Boton>
+          {i > 0 && <Boton tam="sm" ico={ArrowLeft} onClick={() => setI(i - 1)} aria-label="Parada anterior" />}
           {ultimo ? (
-            <Boton v="inverse" tam="sm" icoDer={ArrowRight} onClick={sigue}>{e.armado ? 'Ir a mi perfil' : 'Armar mi ficha'}</Boton>
+            <Boton v="inverse" tam="sm" icoDer={ArrowRight} onClick={sigue}>{e.armado ? 'Ver mi roadmap' : 'Armar mi ficha'}</Boton>
           ) : (
             <Boton v="inverse" tam="sm" icoDer={ArrowRight} onClick={() => setI(i + 1)}>Siguiente</Boton>
           )}

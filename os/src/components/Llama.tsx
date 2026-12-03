@@ -1,6 +1,10 @@
-// La llama, por ahora como marcador. Cuando llegue la carpeta de
-// ilustraciones, se pone cada imagen en IMAGENES y todas las pantallas la
-// usan sin tocar nada más.
+// La llama. Las ilustraciones finales se ponen en src/assets/llama/ con estos
+// nombres y aparecen solas en todas las pantallas (si falta un archivo, se
+// dibuja el marcador):
+//   llama-saluda.png · llama-senala.png · llama-arma.png · llama-celebra.png
+//   llama-piensa.png · llama-explica.png · llama-cara.png (solo la cabeza)
+// Opcionales: llama-cara-<pose>.png (cara con la emoción de esa pose).
+// Sirven .png, .webp y .svg.
 
 export type Pose = 'saluda' | 'senala' | 'arma' | 'celebra' | 'piensa' | 'explica';
 
@@ -13,12 +17,27 @@ const POSE: Record<Pose, string> = {
   explica: 'explica',
 };
 
-/** Rutas de las ilustraciones finales (vacío = se dibuja el marcador). */
-const IMAGENES: Partial<Record<Pose, string>> = {};
+const ARCHIVOS = import.meta.glob<string>('../assets/llama/*.{png,webp,svg}', { eager: true, import: 'default' });
+const IMAGENES: Record<string, string> = Object.fromEntries(
+  Object.entries(ARCHIVOS).map(([ruta, url]) => [(ruta.split('/').pop() ?? '').replace(/\.\w+$/, '').toLowerCase(), url]),
+);
 
 export function Llama({ pose, alto = 240, ancho, cara, oscura, alt = '' }: { pose: Pose; alto?: number; ancho?: number; cara?: boolean; oscura?: boolean; alt?: string }) {
-  const src = IMAGENES[pose];
-  if (src) return <img className="llama" src={src} alt={alt} style={{ height: alto, width: ancho ?? 'auto' }} />;
+  const cuerpo = IMAGENES[`llama-${pose}`];
+  if (cara) {
+    // la cara: su archivo propio; si no hay, la ilustración completa recortada
+    const c = IMAGENES[`llama-cara-${pose}`] ?? IMAGENES['llama-cara'];
+    const src = c ?? cuerpo;
+    if (src) {
+      return (
+        <span className={`llama-c${c ? '' : ' recorta'}`} style={{ width: alto, height: alto }}>
+          <img src={src} alt={alt} />
+        </span>
+      );
+    }
+  } else if (cuerpo) {
+    return <img className={`llama${oscura ? ' oscura' : ''}`} src={cuerpo} alt={alt} style={{ height: alto, width: ancho ?? 'auto' }} />;
+  }
   return (
     <span
       className={`llama-ph${cara ? ' cara' : ''}${oscura ? ' oscura' : ''}`}

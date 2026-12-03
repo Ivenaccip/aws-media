@@ -1,6 +1,8 @@
 // Sección 3 · La ficha en 3 pasos (reducida con las decisiones del dueño):
-// 1 Cuéntanos (igual al prototipo) · 2 Esto entendimos (solo 3 preguntas ya
-// marcadas) · 3 Camino y ritmo (vista 1×4 + 4 caminos en fila + slider de horas).
+// 1 Cuéntanos (igual al prototipo) · 2 Esto entendimos (solo 3 preguntas, sin
+// nada marcado: la persona elige) · 3 Camino y ritmo (vista 1×4 + 4 caminos en
+// fila + slider de horas de 1 a 12). La barra de regalo es la única barra de
+// avance y se llena mientras contesta.
 import type { LucideIcon } from 'lucide-react';
 import {
   ArrowLeft, ArrowRight, ArrowUp, Check, Clock, Compass, Flag, Gauge, Handshake, Lock, Megaphone, Mic, Pencil, Sparkles, Sprout, Store, Target,
@@ -10,9 +12,9 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Regalo } from '../components/Regalo';
 import { Ayuda, Boton, Err, Insignia, Logo } from '../components/ui';
 import { CAMINOS, MIN_TEMPORADA, SEMF } from '../data/contenido';
-import { EJEMPLOS, FUENTE, LAB, LLAVES, OPC_BUSCA, OPC_NIVEL, OPC_PARA, afinidad, lee, type Fuente } from '../lib/ficha';
+import { EJEMPLOS, LAB, LLAVES, OPC_BUSCA, OPC_NIVEL, OPC_PARA, afinidad, lee } from '../lib/ficha';
 import { ve, type Ruta } from '../lib/router';
-import { desdeTexto, ritmoTxt, useOS } from '../state/store';
+import { desdeTexto, HORAS_MAX, ritmoTxt, useOS } from '../state/store';
 
 type PasoFicha = Extract<Ruta, 'cuentanos' | 'entendimos' | 'camino'>;
 const N: Record<PasoFicha, 0 | 1 | 2> = { cuentanos: 0, entendimos: 1, camino: 2 };
@@ -35,7 +37,6 @@ export function Ficha({ ruta }: { ruta: PasoFicha }) {
         </ol>
       </header>
       <div className="f-body">
-        <Regalo pasos={n} />
         {ruta === 'cuentanos' && <Cuentanos />}
         {ruta === 'entendimos' && <Entendimos />}
         {ruta === 'camino' && <CaminoYRitmo />}
@@ -69,6 +70,8 @@ function Cuentanos() {
   };
 
   return (
+    <>
+    <Regalo pasos={0} parcial={listos / 4} />
     <div className="cta-c">
       <p className="eb go">Paso 1 de 3 · unos 2 minutos</p>
       <h1 className="h1">¿Qué quieres lograr con la IA?</h1>
@@ -104,7 +107,7 @@ function Cuentanos() {
       </div>
       {err && <Err>{err}</Err>}
       <Ayuda ico={Lock}>Lo que escribes lo lee la IA de [proveedor]. No pongas datos de otras personas.</Ayuda>
-      <p className="eb" style={{ marginTop: 16 }}>Lo que vamos entendiendo · {listos} de 4</p>
+      <p className="eb" style={{ marginTop: 16 }}>Lo que vamos entendiendo</p>
       <ul className="d4">
         {LLAVES.map((k) => (
           <li key={k} className={l.f[k] ? 'ok' : ''}>
@@ -116,26 +119,23 @@ function Cuentanos() {
           </li>
         ))}
       </ul>
-      <p className="cap">No tienes que cubrir los cuatro: lo que falte te lo preguntamos con un toque.</p>
+      <p className="cap">Cada cosa que nos cuentas llena un poco tu barra de regalo. No tienes que cubrir las cuatro: en el siguiente paso te hacemos tres preguntas rápidas.</p>
     </div>
+    </>
   );
 }
 
 // ── Paso 2 ──
-function Fuentes({ f }: { f: Fuente }) {
-  return <span className={`src ${f}`}>{FUENTE[f]}</span>;
-}
-
-function Pregunta({ ico: I, t, ayuda, fuente, children }: { ico: LucideIcon; t: string; ayuda: string; fuente: Fuente; children: ReactNode }) {
+function Pregunta({ ico: I, t, ayuda, lista, children }: { ico: LucideIcon; t: string; ayuda: string; lista: boolean; children: ReactNode }) {
   return (
-    <section className="q" aria-label={t}>
+    <section className={`q${lista ? ' lista' : ''}`} aria-label={t}>
       <div className="row q-h">
         <span className="q-i"><I size={20} aria-hidden /></span>
         <span className="sp">
           <b className="qt">{t}</b>
           <span className="cap">{ayuda}</span>
         </span>
-        <Fuentes f={fuente} />
+        <span className={`q-est${lista ? ' ok' : ''}`}>{lista ? <><Check size={14} aria-hidden />Listo</> : 'Por contestar'}</span>
       </div>
       <div className="ops">{children}</div>
     </section>
@@ -144,23 +144,18 @@ function Pregunta({ ico: I, t, ayuda, fuente, children }: { ico: LucideIcon; t: 
 
 function Entendimos() {
   const { e, set } = useOS();
-  // Si se llega aquí directo (escenarios), se marca con el ejemplo.
-  useEffect(() => {
-    if (!e.nivel) set(desdeTexto(e.texto || EJEMPLOS[0]![1]));
-  }, [e.nivel, e.texto, set]);
   const l = lee(e.texto || EJEMPLOS[0]![1]);
-  const togglePara = (o: string) => {
-    const para = e.para.includes(o) ? e.para.filter((x) => x !== o) : [...e.para, o];
-    set({ para, fuente: { ...e.fuente, para: 'tuyo' } });
-  };
-  const faltaPara = e.nivel !== '' && e.para.length === 0;
+  const togglePara = (o: string) => set({ para: e.para.includes(o) ? e.para.filter((x) => x !== o) : [...e.para, o] });
+  const listas = [e.para.length > 0, e.nivel !== '', e.busca !== ''];
+  const faltan = listas.filter((x) => !x).length;
 
   return (
     <>
+      <Regalo pasos={1} parcial={(3 - faltan) / 3} />
       <div className="cab">
-        <p className="eb go">Paso 2 de 3 · esto entendimos de ti</p>
+        <p className="eb go">Paso 2 de 3 · tres preguntas rápidas</p>
         <h1 className="h1">Esto entendimos</h1>
-        <p className="sub">Ya marcamos tres respuestas con lo que nos contaste. Revisa que sea tu caso y cambia lo que no.</p>
+        <p className="sub">Arriba está lo que nos contaste. Ahora elige en cada pregunta lo que más se parezca a tu caso.</p>
       </div>
 
       <div className="dijiste">
@@ -179,15 +174,8 @@ function Entendimos() {
         </ul>
       </div>
 
-      <div className="leg">
-        <span className="cap">Cada respuesta dice de dónde salió:</span>
-        <Fuentes f="tuyo" />
-        <Fuentes f="sk" />
-        <Fuentes f="ded" />
-      </div>
-
       <div className="q3">
-        <Pregunta ico={Compass} t="¿Para qué quieres la IA?" ayuda="Puedes elegir varias." fuente={e.fuente.para}>
+        <Pregunta ico={Compass} t="¿Para qué quieres la IA?" ayuda="Puedes elegir varias." lista={listas[0]!}>
           {OPC_PARA.map((o) => (
             <button key={o} type="button" className={`op${e.para.includes(o) ? ' on' : ''}`} aria-pressed={e.para.includes(o)} onClick={() => togglePara(o)}>
               {e.para.includes(o) && <Check size={14} aria-hidden />}
@@ -195,28 +183,34 @@ function Entendimos() {
             </button>
           ))}
         </Pregunta>
-        <Pregunta ico={Gauge} t="Tu nivel con la IA" ayuda="Elige una." fuente={e.fuente.nivel}>
+        <Pregunta ico={Gauge} t="Tu nivel con la IA" ayuda="Elige una." lista={listas[1]!}>
           {OPC_NIVEL.map((o) => (
-            <button key={o} type="button" className={`op${e.nivel === o ? ' on' : ''}`} aria-pressed={e.nivel === o} onClick={() => set({ nivel: o, fuente: { ...e.fuente, nivel: 'tuyo' } })}>
+            <button key={o} type="button" className={`op${e.nivel === o ? ' on' : ''}`} aria-pressed={e.nivel === o} onClick={() => set({ nivel: o })}>
+              {e.nivel === o && <Check size={14} aria-hidden />}
               {o}
             </button>
           ))}
         </Pregunta>
-        <Pregunta ico={Target} t="¿Qué buscas conseguir?" ayuda="Elige una." fuente={e.fuente.busca}>
+        <Pregunta ico={Target} t="¿Qué buscas conseguir?" ayuda="Elige una." lista={listas[2]!}>
           {OPC_BUSCA.map((o) => (
-            <button key={o} type="button" className={`op${e.busca === o ? ' on' : ''}`} aria-pressed={e.busca === o} onClick={() => set({ busca: o, fuente: { ...e.fuente, busca: 'tuyo' } })}>
+            <button key={o} type="button" className={`op${e.busca === o ? ' on' : ''}`} aria-pressed={e.busca === o} onClick={() => set({ busca: o })}>
+              {e.busca === o && <Check size={14} aria-hidden />}
               {o}
             </button>
           ))}
         </Pregunta>
       </div>
 
-      {faltaPara && <Err>Elige al menos un «para qué» y seguimos.</Err>}
+      {faltan > 0 && (
+        <p className="falta-n" role="status">
+          {faltan === 1 ? 'Te falta una pregunta para elegir tu camino.' : `Te faltan ${faltan} preguntas para elegir tu camino.`}
+        </p>
+      )}
       <div className="fbar">
         <Boton v="ghost" ico={ArrowLeft} onClick={() => ve('cuentanos')}>Volver a contarlo</Boton>
         <span className="sp" />
         <Boton
-          v="inverse" tam="lg" icoDer={ArrowRight} disabled={faltaPara}
+          v="inverse" tam="lg" icoDer={ArrowRight} disabled={faltan > 0}
           onClick={() => {
             set({ camino: afinidad(e).rec });
             ve('camino');
@@ -230,6 +224,10 @@ function Entendimos() {
 }
 
 // ── Paso 3 ──
+const HORAS = Array.from({ length: HORAS_MAX }, (_, i) => i + 1);
+/** Posición de una hora sobre el control (1 h = 0 %, tope = 100 %). */
+const pos = (h: number): string => ((h - 1) / (HORAS_MAX - 1)) * 100 + '%';
+
 function CaminoYRitmo() {
   const { e, set } = useOS();
   const af = afinidad(e.nivel ? e : { para: ['Para mi negocio'], nivel: 'La uso a veces', busca: 'Ahorrar tiempo en mi trabajo' });
@@ -245,6 +243,7 @@ function CaminoYRitmo() {
 
   return (
     <>
+      <Regalo pasos={2} />
       <div className="cab">
         <p className="eb go">Paso 3 de 3 · camino y ritmo</p>
         <h1 className="h1">Elige tu camino</h1>
@@ -324,20 +323,26 @@ function CaminoYRitmo() {
               <span className="cap">Lo que dijiste</span>
               <b>{Math.round(dijo * 10) / 10} h</b>
               {Math.round(dijo) !== e.horas && (
-                <button type="button" className="tx" onClick={() => set({ horas: Math.max(1, Math.min(15, Math.round(dijo))) })}>Usar esto</button>
+                <button type="button" className="tx" onClick={() => set({ horas: Math.max(1, Math.min(HORAS_MAX, Math.round(dijo))) })}>Usar esto</button>
               )}
             </div>
           )}
         </div>
         <div className="slider">
           <input
-            type="range" min={1} max={15} step={1} value={e.horas} aria-label="Horas a la semana" aria-valuetext={ritmoTxt(e.horas)}
-            style={{ '--p': ((e.horas - 1) / 14) * 100 + '%' } as CSSProperties}
+            type="range" min={1} max={HORAS_MAX} step={1} value={e.horas} aria-label="Horas a la semana" aria-valuetext={ritmoTxt(e.horas)}
+            style={{ '--p': pos(e.horas) } as CSSProperties}
             onChange={(ev) => set({ horas: Number(ev.target.value) })}
           />
+          {/* una raya por hora: las que ya cubre el control se pintan */}
+          <div className="slider-r" aria-hidden>
+            {HORAS.map((h) => (
+              <i key={h} className={`${h % 3 === 0 ? 'may' : ''}${h <= e.horas ? ' on' : ''}`} style={{ left: pos(h) }} />
+            ))}
+          </div>
           <div className="slider-m" aria-hidden>
-            {[1, 3, 5, 8, 10, 15].map((h) => (
-              <span key={h} style={{ left: ((h - 1) / 14) * 100 + '%' }}>{h} h</span>
+            {HORAS.filter((h) => h % 3 === 0).map((h) => (
+              <span key={h} className={h <= e.horas ? 'on' : ''} style={{ left: pos(h) }}>{h} h</span>
             ))}
           </div>
         </div>
@@ -346,7 +351,7 @@ function CaminoYRitmo() {
       <div className="fbar">
         <Boton ico={ArrowLeft} onClick={() => ve('entendimos')}>Volver a Esto entendimos</Boton>
         <span className="sp" />
-        <Boton v="inverse" tam="lg" icoDer={ArrowRight} onClick={() => ve('premio')}>Armar mi temporada</Boton>
+        <Boton v="inverse" tam="lg" icoDer={ArrowRight} onClick={() => ve('armando')}>Armar mi temporada</Boton>
       </div>
       <Ayuda>Caminos, aulas y afinidad de muestra. Los reales salen del catálogo del Aula de Skool.</Ayuda>
     </>

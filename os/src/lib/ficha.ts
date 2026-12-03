@@ -155,7 +155,7 @@ export function lee(t: string): Lectura {
   return { f, cit, dias, horas: total, resto, suma: diario && total ? 'Son ' + nd + (nd === 1 ? ' día.' : ' días.') : '' };
 }
 
-// ── Paso 2 · «Esto entendimos»: tres preguntas ya marcadas ──
+// ── Paso 2 · «Esto entendimos»: tres preguntas ──
 
 /** De dónde sale cada respuesta marcada. */
 export type Fuente = 'tuyo' | 'sk' | 'ded';
@@ -173,7 +173,10 @@ export interface Deduccion {
 }
 
 /**
- * Marca de antemano las tres preguntas del paso 2. Lo que la persona dijo
+ * Deduce las tres respuestas del paso 2 a partir del texto. Desde la revisión
+ * del dueño (dic 2026) la pantalla NO las marca de antemano: la persona elige.
+ * Se queda para el panel de escenarios y por si luego se usan como sugerencia
+ * o para recomendar el camino. Lo que la persona dijo
  * cuenta como «tuyo»; lo que se infiere, «ded». Si no hay pistas, «busca» sale
  * de lo que respondió al entrar a Skool («sk»; hoy, un valor de muestra).
  */
