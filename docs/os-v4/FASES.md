@@ -77,7 +77,8 @@ marcador.
 
 Entrar → Bienvenida → **Ficha (3 pasos)** → **la llama arma la temporada
 (rompecabezas)** → **regalo COI como ventana sobre Mi perfil** → **recorrido**
-por cada sección → **Mi roadmap**.
+que **empieza en Herramientas, señalando el COI**, y sigue por cada sección →
+**Mi roadmap**.
 
 (Antes el recorrido iba antes de la ficha y el premio era una pantalla entre la
 ficha y el rompecabezas.)
@@ -91,10 +92,14 @@ ficha y el rompecabezas.)
   tercero aparece «Empezar mi ficha». Un toque adelanta el siguiente globo; con
   movimiento reducido salen todos de golpe. El nombre de la llama vive en
   `LLAMA` (`os/src/data/contenido.ts`) y **falta definirlo**.
-- Recorrido **reducido a las paradas prioritarias de la columna izquierda**:
-  Mi perfil (inicio) → Mi roadmap → Herramientas → Beneficios → Miembros.
-  Va **después del regalo**: en cada parada se abre esa sección detrás
-  (atenuada) y se resalta su botón del menú. Al terminar o saltarlo, Mi roadmap.
+- Recorrido **reducido a las paradas prioritarias de la columna izquierda**.
+  Va **después del regalo** y, como el regalo termina con «Ver dónde está mi
+  herramienta», **arranca en Herramientas con la tarjeta COI resaltada** (el
+  globo de la llama se pone a su lado y la señala; en el teléfono va abajo).
+  Orden (3 dic 2026): **Herramientas (COI)** → Mi perfil (inicio) → Mi roadmap
+  → Beneficios → Miembros. En cada parada se abre esa sección detrás (atenuada)
+  y se resalta su botón del menú. Al terminar o saltarlo, Mi roadmap. Las
+  paradas viven en `TOUR` (`os/src/data/contenido.ts`).
 - Miembros es fase 2: en el menú aparece con la marca **«Pronto»** y su parada
   del recorrido lo anuncia como «muy pronto» (ver decisión abierta D1).
 - Bóveda sale del recorrido y del menú (fase 2).
@@ -133,6 +138,19 @@ ficha y el rompecabezas.)
   obtener tu regalo» → 66 % → 100 %. Es **la única barra de avance** de la
   ficha y se va llenando mientras la persona escribe y contesta.
 - **Tu premio: COI** después del rompecabezas, como ventana sobre Mi perfil.
+  Lleva (revisión del 3 dic 2026): la barra de regalo al 100 %, el título
+  **a todo lo ancho** «¡Ganaste tu primera herramienta, {nombre}!», la tarjeta
+  negra del COI (con «Paso 1 de tu temporada · {camino}») y, abajo, **la llama
+  celebrando con tres globos** que salen uno por uno:
+  1. «¡Ganaste tu primera herramienta! COI significa Contexto, Objetivo e
+     Instrucciones.»
+  2. «¡Esta herramienta te ayudará a hacer buenos prompts para que la IA
+     construya lo que quieres lograr!»
+  3. «Encontrarás esta herramienta en la sección de Herramientas.»
+
+  Después del tercero, **un solo botón**: «Ver dónde está mi herramienta», que
+  abre el recorrido. Sin el texto «Por terminar tu ficha…» y sin «Usar mi COI
+  ahora». Los globos son el mismo componente que la Bienvenida (`Charla`).
 
 ### 4 · El rompecabezas
 

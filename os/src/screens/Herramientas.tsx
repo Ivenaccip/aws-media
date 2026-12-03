@@ -11,7 +11,8 @@ import { useOS } from '../state/store';
 type Filtro = 'todas' | Categoria;
 const FILTROS: readonly (readonly [Filtro, string])[] = [['todas', 'Todas'], ['Central', 'Central'], ['Marketing', 'Marketing'], ['Automatizaciones', 'Automatizaciones']];
 
-export function Herramientas() {
+/** `destaca`: herramienta que se resalta sobre el velo del recorrido (COI). */
+export function Herramientas({ destaca }: { destaca?: string } = {}) {
   const { e, set, avisa } = useOS();
   const [q, setQ] = useState('');
   const [f, setF] = useState<Filtro>('todas');
@@ -73,7 +74,7 @@ export function Herramientas() {
                 const coiTuyo = x.premio && e.armado;
                 const bloqueada = vis || (x.premio && !e.armado);
                 return (
-                  <article key={x.t} className={`tool${p >= 0 && p < h + 4 ? ' usa' : ''}${bloqueada ? ' soon' : ''}`}>
+                  <article key={x.t} className={`tool${p >= 0 && p < h + 4 ? ' usa' : ''}${bloqueada ? ' soon' : ''}${destaca === x.t ? ' foco' : ''}`}>
                     <div className="row">
                       <span className="ti"><x.ico size={26} aria-hidden /></span>
                       <span className="sp" />

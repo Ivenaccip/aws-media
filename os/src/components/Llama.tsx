@@ -2,6 +2,9 @@
 // (o .png/.svg) y aparecen solas en todas las pantallas; si falta un archivo,
 // se dibuja el marcador. La tabla de qué pose sale dónde está en LEEME.md.
 // Para los círculos chicos se usa llama-cara-<pose> y, si no hay, llama-cara.
+// Si una imagen no carga (por ejemplo, el servidor se apagó), sale el marcador
+// en lugar del ícono de imagen rota.
+import { useState } from 'react';
 
 export type Pose = 'saluda' | 'senala' | 'arma' | 'celebra' | 'explica' | 'agenda' | 'busca' | 'trabaja' | 'animo' | 'ups';
 
@@ -24,20 +27,21 @@ const IMAGENES: Record<string, string> = Object.fromEntries(
 );
 
 export function Llama({ pose, alto = 240, ancho, cara, oscura, alt = '' }: { pose: Pose; alto?: number; ancho?: number; cara?: boolean; oscura?: boolean; alt?: string }) {
+  const [rota, setRota] = useState<string | null>(null);
   const cuerpo = IMAGENES[`llama-${pose}`];
   if (cara) {
     // la cara: su archivo propio; si no hay, la ilustración completa recortada
     const c = IMAGENES[`llama-cara-${pose}`] ?? IMAGENES['llama-cara'];
     const src = c ?? cuerpo;
-    if (src) {
+    if (src && src !== rota) {
       return (
         <span className={`llama-c${c ? '' : ' recorta'}`} style={{ width: alto, height: alto }}>
-          <img src={src} alt={alt} />
+          <img src={src} alt={alt} onError={() => setRota(src)} />
         </span>
       );
     }
-  } else if (cuerpo) {
-    return <img className={`llama${oscura ? ' oscura' : ''}`} src={cuerpo} alt={alt} style={{ height: alto, width: ancho ?? 'auto' }} />;
+  } else if (cuerpo && cuerpo !== rota) {
+    return <img className={`llama${oscura ? ' oscura' : ''}`} src={cuerpo} alt={alt} style={{ height: alto, width: ancho ?? 'auto' }} onError={() => setRota(cuerpo)} />;
   }
   return (
     <span

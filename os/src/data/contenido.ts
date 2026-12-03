@@ -157,12 +157,14 @@ export const NAV: readonly { id: Seccion; t: string; m: string; pronto?: true }[
   { id: 'beneficios', t: 'Beneficios', m: 'Benef.' },
   { id: 'miembros', t: 'Miembros', m: 'Miembros', pronto: true },
 ];
-export const TOUR: readonly (readonly [string, string])[] = [
-  ['Este es tu perfil y tu inicio', 'Aquí ves tu siguiente tarea, lo que te falta para arrancar y tus insignias. Desde aquí se abre todo lo demás.'],
-  ['Aquí vive tu temporada', 'Tu camino de 4 semanas, paso por paso. Cada paso te dice qué clase del Aula de Skool ver.'],
-  ['Aquí están las herramientas', 'Central, Marketing y Automatizaciones. Tu COI ya te espera en Central.'],
-  ['Aquí, tus beneficios', 'Descuentos para lo que construyes. Los que dicen «Plan anual» se abren con ese plan.'],
-  ['Y muy pronto, los miembros', 'Vas a encontrar a quien va en tu mismo camino para preguntarle cómo lo hizo. Lo estamos terminando.'],
+/** Paradas del recorrido, en orden. Empieza en Herramientas porque se llega
+ *  desde el regalo: lo primero que ves es dónde quedó tu COI. */
+export const TOUR: readonly { id: Seccion; t: string; d: string }[] = [
+  { id: 'herramientas', t: 'Aquí está tu COI', d: 'Vive en Herramientas, dentro de Central. Ábrelo cada vez que le vayas a pedir algo a tu IA. Aquí también están Marketing y Automatizaciones.' },
+  { id: 'perfil', t: 'Este es tu perfil y tu inicio', d: 'Aquí ves tu siguiente tarea, lo que te falta para arrancar y tus insignias. Desde aquí se abre todo lo demás.' },
+  { id: 'roadmap', t: 'Aquí vive tu temporada', d: 'Tu camino de 4 semanas, paso por paso. Cada paso te dice qué clase del Aula de Skool ver.' },
+  { id: 'beneficios', t: 'Aquí, tus beneficios', d: 'Descuentos para lo que construyes. Los que dicen «Plan anual» se abren con ese plan.' },
+  { id: 'miembros', t: 'Y muy pronto, los miembros', d: 'Vas a encontrar a quien va en tu mismo camino para preguntarle cómo lo hizo. Lo estamos terminando.' },
 ];
 
 // ── El rompecabezas ──
