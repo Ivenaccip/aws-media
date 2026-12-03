@@ -175,6 +175,7 @@ ficha y el rompecabezas.)
 
 > Back pendiente: el armado real combina la ficha con un **RAG en Pinecone**
 > (clases del Aula + videos embebidos). Lo hace el dueño en otra sesión.
+> Diseño y contrato: `docs/os-v4/HANDOFF-RAG.md`.
 
 ### 5 · Tu espacio
 
@@ -241,7 +242,7 @@ Alternativas en la decisión D3.
 | Detectar plan mensual / anual | API o reverse engineering | Igual que arriba |
 | Login real con código al correo | Reciclar Cognito + SES (OTP) del back actual. «Cerrar sesión» del front hoy solo apaga la sesión local: con el back debe invalidar el token | — |
 | Analizador de la ficha | Hoy es por reglas en el front; decidir si sigue así o pasa a IA | — |
-| Armar la temporada con RAG (Pinecone) | Clases del Aula + videos embebidos | Sesión del dueño |
+| Armar la temporada con RAG (Pinecone) | Clases del Aula + videos embebidos. Handoff: `docs/os-v4/HANDOFF-RAG.md` (también «Pregúntale a la clase» y «Ver clase») | Sesión del dueño · decisiones D1, D3 y D4 del handoff |
 | Enlaces de beneficios | Hostinger VPS, Hostinger, Blotato, Namecheap, Club Anual | Enlaces del dueño |
 | Contenido de herramientas | Central / Marketing / Automatizaciones | Lista del dueño |
 | Quitar sistema de créditos | ~300 referencias a monedero en `server/*.py` | — |
