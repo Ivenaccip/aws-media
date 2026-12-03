@@ -428,7 +428,10 @@ def test_videos_lista_rutas_relativas_y_marca_las_del_catalogo(tmp_path, capsys)
     (tmp_path / "Mate - FAI" / "clase 3.mp4").write_bytes(b"x")
     (tmp_path / "Mate - FAI" / "sub" / "Clase 4.MOV").write_bytes(b"x")
     (tmp_path / "Mate - FAI" / "notas.txt").write_text("no")
+    (tmp_path / "Mate - FAI" / "._clase 3.mp4").write_bytes(b"x")      # metadatos de Mac
+    (tmp_path / "Mate - FAI" / "vacio.mp4").write_bytes(b"")
     assert ingesta_aula.cmd_videos(tmp_path / "Mate - FAI", [leccion()]) == 0
     salida = capsys.readouterr().out
-    assert "(2 videos)" in salida and "sub/Clase 4.MOV" in salida and "notas" not in salida
+    assert "(3 videos)" in salida and "sub/Clase 4.MOV" in salida and "notas" not in salida
+    assert "._clase" not in salida and "vacio.mp4  (VACÍO: 0 bytes)" in salida
     assert "clase 3.mp4  → en el catálogo como sjc-03" in salida

@@ -135,13 +135,21 @@ def cmd_videos(videos: Path, lecciones: list) -> int:
     Solo lee nombres y tamaños: no abre los archivos (con OneDrive «a petición»,
     abrirlos los descargaría)."""
     en_catalogo = {l.archivo.replace("\\", "/"): l.id for l in lecciones if l.archivo}
+    # «._algo.mp4» son metadatos que deja una Mac al copiar (AppleDouble): no son videos.
     archivos = sorted(p for p in videos.rglob("*")
-                      if p.is_file() and p.suffix.lower() in EXTENSIONES_VIDEO)
+                      if p.is_file() and p.suffix.lower() in EXTENSIONES_VIDEO
+                      and not p.name.startswith("._"))
     print(f"Carpeta: {videos} ({len(archivos)} videos)")
+    vacios = 0
     for p in archivos:
         rel = p.relative_to(videos).as_posix()
+        tam = p.stat().st_size
+        vacios += tam == 0
         marca = f"  → en el catálogo como {en_catalogo[rel]}" if rel in en_catalogo else ""
-        print(f"  {p.stat().st_size / 1024**2:>9,.0f} MB  {rel}{marca}")
+        aviso = "  (VACÍO: 0 bytes)" if tam == 0 else ""
+        print(f"  {tam / 1024**2:>9,.0f} MB  {rel}{aviso}{marca}")
+    if vacios:
+        print(f"{vacios} archivo(s) pesan 0 bytes: no tienen video y no se pueden transcribir.")
     return 0
 
 
