@@ -5,7 +5,7 @@ import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { deduce, EJ } from '../lib/ficha';
-import { RUTAS, ve, type Ruta } from '../lib/router';
+import { PUERTA, RUTAS, ve, type Ruta } from '../lib/router';
 import { desdeTexto, useOS, type Caso, type Plan } from '../state/store';
 
 const AVANCES: readonly (readonly [string, number | null])[] = [['Sin roadmap', null], ['Primer día', 0], ['3 pasos', 3], ['8 pasos', 8], ['Terminada', 16]];
@@ -43,7 +43,14 @@ export function Escenarios({ ruta }: { ruta: Ruta }) {
       </div>
       <label className="esc-l">
         <span className="eb">Pantalla</span>
-        <select value={ruta} onChange={(ev) => ve(ev.target.value as Ruta)}>
+        <select
+          value={ruta}
+          onChange={(ev) => {
+            const r = ev.target.value as Ruta;
+            if (!PUERTA.includes(r)) set({ sesion: true }); // saltar adentro abre la sesión
+            ve(r);
+          }}
+        >
           {grupos.map((g) => (
             <optgroup key={g} label={g}>
               {RUTAS.filter((r) => r.grupo === g).map((r) => (

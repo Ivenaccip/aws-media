@@ -8,6 +8,9 @@ export type Ruta =
   | 'premio' | 'armando'
   | 'perfil' | 'roadmap' | 'herramientas' | 'beneficios' | 'miembros';
 
+/** Pantallas de acceso: las únicas que se ven sin sesión. */
+export const PUERTA: readonly Ruta[] = ['entrar', 'eres', 'codigo', 'registro'];
+
 export const RUTAS: readonly { id: Ruta; t: string; grupo: string }[] = [
   { id: 'entrar', t: 'Encuentra tu lugar', grupo: '1 · Entrar' },
   { id: 'eres', t: '¿Eres tú?', grupo: '1 · Entrar' },

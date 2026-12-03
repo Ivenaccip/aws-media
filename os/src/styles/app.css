@@ -246,8 +246,27 @@
 .sch .cd { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 .sch.hoy { box-shadow: inset 0 0 0 1.5px var(--gold-600); }
 .sch.hoy .sch-i { color: var(--gold-700); }
-.top-yo { display: inline-flex; align-items: center; gap: 10px; }
+.top-yo { display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 10px 0 6px; border: 0; border-radius: 999px; background: transparent; }
+.top-yo:hover, .top-yo[aria-expanded='true'] { background: #fff; }
 .top-hola { font-size: 14px; font-weight: 700; }
+/* Menú de tu cuenta (Cerrar sesión) */
+.cta { position: relative; }
+.cta-arriba { width: 100%; }
+.cta-f { flex: none; color: var(--ink-500); }
+.yo[aria-expanded='true'] { background: var(--ink-50); }
+.cta-m { position: absolute; z-index: 80; min-width: 248px; padding: 6px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px var(--ink-200), 0 16px 40px rgba(11, 11, 12, .14); animation: ctaIn .14s var(--ease-out); }
+.cta-abajo .cta-m { top: calc(100% + 8px); right: 0; }
+.cta-arriba .cta-m { bottom: calc(100% + 8px); left: 0; right: 0; min-width: 0; }
+.cta-h { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; }
+.cta-h b { font-size: 14px; line-height: 1.25; }
+.cta-h .cap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cta-i { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; font-size: 14px; font-weight: 600; text-align: left; color: var(--ink-950); }
+.cta-i svg { flex: none; color: var(--ink-600); }
+.cta-i:hover, .cta-i:focus-visible { background: var(--ink-50); outline: none; }
+.cta-i:focus-visible { box-shadow: inset 0 0 0 2px var(--gold-600); }
+.cta-s { height: 1px; margin: 6px 4px; border: 0; background: var(--ink-100); }
+@keyframes ctaIn { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .cta-m { animation: none; } }
 .main { flex: 1; padding: 20px 32px 120px; }
 .wrap-c { max-width: var(--content-max); margin: 0 auto; }
 .tabbar { display: none; }
@@ -493,6 +512,7 @@
   .top { padding: 14px 20px 0; min-height: 60px; }
   .top-marca { display: flex; }
   .top-hola { display: none; }
+  .top-yo { padding: 0 6px; }
   .ses-ch { order: 3; width: 100%; }
   .top { flex-wrap: wrap; }
   .ses-ch .sch:not(:first-child) { display: none; }

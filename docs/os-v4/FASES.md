@@ -61,6 +61,13 @@ marcador.
 - **Entra con tu nombre** (cuenta nueva): nombre + correo de la membresía.
 - Panel derecho oscuro «Lo que vas a tener».
 - Estados (sección 9): sin resultado; cuenta nueva con el nombre ya puesto.
+- **Cerrar sesión** (agregado el 3 dic 2026, no estaba en el prototipo): tu
+  nombre arriba a la derecha y al pie del lateral abre el menú de tu cuenta
+  (Mi perfil · Ver el recorrido otra vez · Cerrar sesión). Al salir vuelves a
+  Entrar con el aviso «tu avance queda guardado»; sin sesión solo se ven las
+  pantallas de acceso (atrás no te regresa adentro). Si vuelve la misma
+  persona, entra directo a Mi perfil con su avance; si entra otra, empieza de
+  cero.
 
 > Back pendiente: el buscador consulta miembros que hoy vienen del export de
 > Skool. El dueño entregará una herramienta de *reverse engineering* para
@@ -188,7 +195,7 @@ Alternativas en la decisión D3.
 |---|---|---|
 | Reverse engineering de perfiles de Skool | Descargar perfiles automáticamente | Herramienta que entrega el dueño |
 | Detectar plan mensual / anual | API o reverse engineering | Igual que arriba |
-| Login real con código al correo | Reciclar Cognito + SES (OTP) del back actual | — |
+| Login real con código al correo | Reciclar Cognito + SES (OTP) del back actual. «Cerrar sesión» del front hoy solo apaga la sesión local: con el back debe invalidar el token | — |
 | Analizador de la ficha | Hoy es por reglas en el front; decidir si sigue así o pasa a IA | — |
 | Armar la temporada con RAG (Pinecone) | Clases del Aula + videos embebidos | Sesión del dueño |
 | Enlaces de beneficios | Hostinger VPS, Hostinger, Blotato, Namecheap, Club Anual | Enlaces del dueño |

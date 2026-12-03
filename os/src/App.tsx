@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
+
 import { Escenarios } from './components/Escenarios';
 import { Recorrido } from './components/Recorrido';
 import { Shell } from './components/Shell';
-import { useRuta } from './lib/router';
+import { PUERTA, useRuta, ve } from './lib/router';
 import { Beneficios } from './screens/Beneficios';
 import { Bienvenida, Premio } from './screens/Bienvenida';
 import { Entrar } from './screens/Entrar';
@@ -15,7 +17,15 @@ import { useOS } from './state/store';
 
 function Pantalla() {
   const r = useRuta();
+  const { e } = useOS();
+  // Sin sesión solo se ven las pantallas de acceso (atrás no te regresa adentro).
+  const fuera = !e.sesion && !PUERTA.includes(r);
+  useEffect(() => {
+    if (fuera) ve('entrar');
+  }, [fuera]);
+
   const vista = (() => {
+    if (fuera) return <Entrar ruta="entrar" />;
     switch (r) {
       case 'entrar':
       case 'eres':

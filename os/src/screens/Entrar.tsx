@@ -11,7 +11,7 @@ import { useOS } from '../state/store';
 const CORREO_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function Entrar({ ruta }: { ruta: Extract<Ruta, 'entrar' | 'eres' | 'codigo' | 'registro'> }) {
-  const { e, set, avisa } = useOS();
+  const { e, set, reinicia, avisa } = useOS();
   const [q, setQ] = useState('');
   const [yo, setYo] = useState<Miembro>(() => MIEMBROS.find((m) => m.n === e.nombre) ?? MIEMBROS[0]!);
   const [cod, setCod] = useState('');
@@ -123,8 +123,12 @@ export function Entrar({ ruta }: { ruta: Extract<Ruta, 'entrar' | 'eres' | 'codi
                   v="inverse" tam="lg" icoDer={ArrowRight}
                   onClick={() => {
                     if (cod.length !== 6) return setErr('Escribe los seis números del código.');
-                    set({ nombre: yo.n, correo: yo.correo, plan: e.plan === 'visitante' ? 'mensual' : e.plan });
-                    ir('bienvenida');
+                    // Si vuelve la misma persona, recupera su avance y va directo a su perfil.
+                    // Si entra otra, empieza de cero (cada quien tiene sus datos).
+                    const mismo = yo.n === e.nombre;
+                    if (!mismo) reinicia();
+                    set({ sesion: true, nombre: yo.n, correo: yo.correo, plan: mismo && e.plan !== 'visitante' ? e.plan : 'mensual' });
+                    ir(mismo && e.armado ? 'perfil' : 'bienvenida');
                   }}
                 >
                   Entrar
@@ -163,7 +167,8 @@ export function Entrar({ ruta }: { ruta: Extract<Ruta, 'entrar' | 'eres' | 'codi
                   onClick={() => {
                     if (rn.trim().split(/\s+/).length < 2) return setErr('Escribe tu nombre completo.');
                     if (!CORREO_OK.test(rc.trim())) return setErr('Revisa tu correo: le falta algo.');
-                    set({ nombre: nombra(rn), correo: rc.trim(), plan: 'visitante' });
+                    reinicia(); // cuenta nueva: sin datos de otra persona
+                    set({ sesion: true, nombre: nombra(rn), correo: rc.trim(), plan: 'visitante' });
                     ir('bienvenida');
                   }}
                 >

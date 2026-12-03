@@ -9,6 +9,8 @@ export type Plan = 'mensual' | 'anual' | 'visitante';
 export type Caso = 'normal' | 'enfria' | 'sinia';
 
 export interface Estado {
+  /** Hay sesión abierta. Al salir se apaga; el avance se queda guardado. */
+  sesion: boolean;
   nombre: string;
   correo: string;
   plan: Plan;
@@ -38,6 +40,7 @@ const CLAVE = 'irremplazables-os-v4.1';
 export const HORAS_MAX = 12;
 
 export const INICIAL: Estado = {
+  sesion: false,
   nombre: 'Mariana López',
   correo: 'ma••••@gmail.com',
   plan: 'mensual',

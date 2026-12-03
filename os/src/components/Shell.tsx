@@ -7,8 +7,9 @@ import type { ReactNode } from 'react';
 import { NAV, OFERTA, SKOOL, type Seccion } from '../data/contenido';
 import { cuando, HORA, proximas } from '../lib/sesiones';
 import { ve } from '../lib/router';
-import { pila, planTxt, useOS } from '../state/store';
-import { Avatar, Boton, Logo } from './ui';
+import { useOS } from '../state/store';
+import { Cuenta } from './Cuenta';
+import { Boton, Logo } from './ui';
 
 export const ICONO_NAV: Record<Seccion, LucideIcon> = {
   perfil: CircleUser,
@@ -59,13 +60,7 @@ export function Shell({ activa, resalta, children }: { activa: Seccion; resalta?
               <a className="tx" href={SKOOL} target="_blank" rel="noopener noreferrer">Ir a Skool</a>
             </div>
           )}
-          <button type="button" className="yo" onClick={() => ve('perfil')}>
-            <Avatar nombre={e.nombre} tam={40} anillo={e.plan === 'anual'} />
-            <span className="sp">
-              <b>{e.nombre}</b>
-              <span className="cap">{planTxt(e.plan)}</span>
-            </span>
-          </button>
+          <Cuenta lado="arriba" />
         </div>
       </nav>
 
@@ -82,10 +77,7 @@ export function Shell({ activa, resalta, children }: { activa: Seccion; resalta?
             ))}
           </div>
           <span className="sp" />
-          <span className="top-yo">
-            <Avatar nombre={e.nombre} tam={36} anillo={e.plan === 'anual'} />
-            <span className="top-hola">Hola, {pila(e)}</span>
-          </span>
+          <Cuenta lado="abajo" />
         </header>
 
         <main className="main" id="contenido">
