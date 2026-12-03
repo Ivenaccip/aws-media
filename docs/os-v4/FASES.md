@@ -139,6 +139,12 @@ ficha y el rompecabezas.)
 - Las piezas sueltas viajan a la **caja negra** y se ensamblan **una por una**
   (animación): esquinas → bordes de arriba y abajo → lados → centro.
 - Frases de la llama en cada etapa; «Empezar mientras se arma».
+- **Acomodo (3 dic 2026)**: en escritorio, a la izquierda «Tu mapa está listo»
+  y sus pasos («Cómo lo armé»); a la derecha, la caja negra armándose, con la
+  bandeja de piezas debajo. **Sin la tarjeta «Tu camino»**. Al terminar aparece
+  **dentro de la caja negra** un botón blanco **«Recibir mi regalo»** (ya no va
+  debajo de la lista). En tableta y teléfono va todo en una columna: título,
+  caja, pasos.
 - Estado de error (sección 9/10): si la IA no contesta, se queda a la mitad y
   ofrece «Pedirlo otra vez» / «Ver la versión sencilla».
 

@@ -3,22 +3,26 @@
 // bordes de arriba y abajo, lados y al final el centro. Va justo después de la
 // ficha; al terminar se entrega el regalo (ventana sobre Mi perfil) y luego el
 // recorrido.
+// En escritorio: a la izquierda «Tu mapa está listo» y sus pasos; a la derecha,
+// la caja negra armándose. Al terminar aparece ahí mismo el botón blanco
+// «Recibir mi regalo». En tableta y teléfono va todo en una columna.
 import { ArrowRight, Check, CircleAlert, Eye, Gift, Lightbulb, RotateCcw, Route } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Llama } from '../components/Llama';
-import { Boton, Logo, Tarjeta, Tip } from '../components/ui';
+import { Boton, Logo, Tip } from '../components/ui';
 import { CAMINOS, ETAPAS, ORDEN_PIEZAS, SEMF, VOZ } from '../data/contenido';
-import { lee } from '../lib/ficha';
 import { ALTO, ANCHO, NX, NY, PH, PW, pieza, trazo } from '../lib/mapa';
 import { ve } from '../lib/router';
-import { ritmoTxt, useOS } from '../state/store';
+import { useOS } from '../state/store';
 
 const PASO_MS = 1500;
 const ETAPAS_TOTAL = 8;
 
-function useMovil(): boolean {
-  const q = '(max-width: 760px)';
+/** La bandeja de piezas va debajo de la caja en el teléfono y en escritorio
+ * (donde la caja ocupa la columna derecha); en tableta, a un lado. */
+function useBandejaAbajo(): boolean {
+  const q = '(max-width: 760px), (min-width: 1000px)';
   const [m, setM] = useState(() => window.matchMedia(q).matches);
   useEffect(() => {
     const mm = window.matchMedia(q);
@@ -30,10 +34,10 @@ function useMovil(): boolean {
 }
 
 /** Dónde espera cada pieza suelta (en unidades del lienzo). */
-function bandeja(i: number, movil: boolean) {
+function bandeja(i: number, abajo: boolean) {
   const ruido = (n: number) => (((i * 37 + n * 17) % 13) - 6) * 1.6;
   const giro = (((i * 53) % 25) - 12) * 1.3;
-  if (movil) {
+  if (abajo) {
     const c = i % 4, f = Math.floor(i / 4);
     return { x: 125 + c * 250 + ruido(1), y: ALTO + 70 + f * 78 + ruido(2), s: 0.66, r: giro };
   }
@@ -90,7 +94,7 @@ function MapaArte({ semanas, semAct }: { semanas: readonly string[]; semAct: num
 
 export function Rompecabezas() {
   const { e, set } = useOS();
-  const movil = useMovil();
+  const abajo = useBandejaAbajo();
   const sinIA = e.caso === 'sinia';
   const tope = sinIA ? 3 : ETAPAS_TOTAL;
   const [ob, setOb] = useState(0);
@@ -145,88 +149,89 @@ export function Rompecabezas() {
   const puestas = ORDEN_PIEZAS.slice(0, ob * 2);
   const recien = ORDEN_PIEZAS.slice(Math.max(0, ob * 2 - 2), ob * 2);
   const extra = 400 * (1 - z);
-  const vb = movil ? `0 0 ${ANCHO} ${ALTO + extra}` : `0 0 ${ANCHO + extra} ${ALTO}`;
-  const meta = lee(e.texto).f.meta;
+  const vb = abajo ? `0 0 ${ANCHO} ${ALTO + extra}` : `0 0 ${ANCHO + extra} ${ALTO}`;
 
   return (
     <div className="flujo">
       <header className="f-top">
         <Logo />
       </header>
-      <div className="f-body">
-        <div className="cab">
-          <p className="eb go">{listo ? 'Tu temporada 1 · lista' : 'Tu temporada 1 · la llama arma tu mapa'}</p>
-          <h1 className="h1">{listo ? 'Tu mapa está listo' : cortado ? 'Se cortó a la mitad' : 'Estoy armando tu temporada'}</h1>
-          <p className="sub">
-            {listo
-              ? 'Cada pieza es un paso de tu temporada: 16 pasos en 4 semanas, con una entrega al final de cada una.'
-              : cortado
-                ? 'La IA no contestó a tiempo. Tu ficha está guardada.'
-                : 'Cada pieza es un paso de tu temporada. Tarda un par de minutos: puedes esperar aquí o empezar mientras se arma.'}
-          </p>
-        </div>
-
-        <div className={`pz-esc${listo ? ' fin' : ''}${movil ? ' movil' : ''}`}>
-          <svg className="pz-svg" viewBox={vb} role="img" aria-label={`${puestas.length} de 16 piezas del mapa de tu temporada en su lugar`}>
-            <defs>
-              <MapaArte semanas={k.sem} semAct={1} />
-              {Array.from({ length: 16 }, (_, i) => (
-                <clipPath key={i} id={`pz-c${i}`}>
-                  <path d={pieza(i)} />
-                </clipPath>
-              ))}
-            </defs>
-            {/* la caja negra con el lugar de cada pieza */}
-            <rect x="0" y="0" width={ANCHO} height={ALTO} rx="14" className="pz-caja" />
-            {Array.from({ length: 16 }, (_, i) => (
-              <path key={i} d={pieza(i)} className="pz-hueco" />
-            ))}
-            {z < 1 && (
-              <text x={movil ? ANCHO / 2 : ANCHO + 200} y={movil ? ALTO + 34 : ALTO - 10} textAnchor="middle" className="m-cap" opacity={listo ? 0 : 1}>
-                PIEZAS POR ACOMODAR
-              </text>
-            )}
-            {Array.from({ length: 16 }, (_, i) => {
-              const r = Math.floor(i / 4), c = i % 4;
-              const cx = c * PW + PW / 2, cy = r * PH + PH / 2;
-              const b = bandeja(i, movil);
-              const puesta = puestas.includes(i as (typeof ORDEN_PIEZAS)[number]);
-              // transform-box: view-box → el origen se da en unidades del lienzo (centro de la celda)
-              const estilo = {
-                transformOrigin: `${cx}px ${cy}px`,
-                transform: puesta ? 'translate(0px, 0px) rotate(0deg) scale(1)' : `translate(${b.x - cx}px, ${b.y - cy}px) rotate(${b.r}deg) scale(${b.s})`,
-              };
-              return (
-                <g key={i} className={`pz${puesta ? ' puesta' : ' suelta'}${puesta && recien.includes(i as (typeof ORDEN_PIEZAS)[number]) && !listo ? ' llega' : ''}`} style={estilo}>
-                  <use href="#mapa" clipPath={`url(#pz-c${i})`} />
-                  <path d={pieza(i)} className="pz-borde" />
-                </g>
-              );
-            })}
-            {listo && (
-              <g className="pz-pins">
-                <g transform={`translate(${NX(0)} ${NY(0) - 34})`}>
-                  <rect x="-22" y="-14" width="44" height="24" rx="12" fill="#e3c075" />
-                  <text y="3" textAnchor="middle" className="m-pin">Tú</text>
-                </g>
-                <g transform={`translate(${NX(15) - 46} ${NY(15) - 40})`}>
-                  <rect x="-44" y="-14" width="88" height="24" rx="12" fill="#fff" />
-                  <text y="3" textAnchor="middle" className="m-pin">Tu meta</text>
-                </g>
-              </g>
-            )}
-          </svg>
-          <div className="pz-voz">
-            <Llama pose={listo ? 'celebra' : cortado ? 'ups' : 'arma'} alto={84} cara oscura />
-            <p className="pz-say" aria-live="polite">{cortado ? 'Se me cayeron unas piezas. No perdiste nada.' : VOZ[Math.min(ob, VOZ.length - 1)]}</p>
+      <div className="f-body ancho">
+        <div className="pz-lay">
+          <div className="cab">
+            <p className="eb go">{listo ? 'Tu temporada 1 · lista' : 'Tu temporada 1 · la llama arma tu mapa'}</p>
+            <h1 className="h1">{listo ? 'Tu mapa está listo' : cortado ? 'Se cortó a la mitad' : 'Estoy armando tu temporada'}</h1>
+            <p className="sub">
+              {listo
+                ? 'Cada pieza es un paso de tu temporada: 16 pasos en 4 semanas, con una entrega al final de cada una.'
+                : cortado
+                  ? 'La IA no contestó a tiempo. Tu ficha está guardada.'
+                  : 'Cada pieza es un paso de tu temporada. Tarda un par de minutos: puedes esperar aquí o empezar mientras se arma.'}
+            </p>
           </div>
-        </div>
 
-        <div className="cols">
-          <div className="c-main">
+          <div className={`pz-esc${listo ? ' fin' : ''}`}>
+            <svg className="pz-svg" viewBox={vb} role="img" aria-label={`${puestas.length} de 16 piezas del mapa de tu temporada en su lugar`}>
+              <defs>
+                <MapaArte semanas={k.sem} semAct={1} />
+                {Array.from({ length: 16 }, (_, i) => (
+                  <clipPath key={i} id={`pz-c${i}`}>
+                    <path d={pieza(i)} />
+                  </clipPath>
+                ))}
+              </defs>
+              {/* la caja negra con el lugar de cada pieza */}
+              <rect x="0" y="0" width={ANCHO} height={ALTO} rx="14" className="pz-caja" />
+              {Array.from({ length: 16 }, (_, i) => (
+                <path key={i} d={pieza(i)} className="pz-hueco" />
+              ))}
+              {z < 1 && (
+                <text x={abajo ? ANCHO / 2 : ANCHO + 200} y={abajo ? ALTO + 34 : ALTO - 10} textAnchor="middle" className="m-cap" opacity={listo ? 0 : 1}>
+                  PIEZAS POR ACOMODAR
+                </text>
+              )}
+              {Array.from({ length: 16 }, (_, i) => {
+                const r = Math.floor(i / 4), c = i % 4;
+                const cx = c * PW + PW / 2, cy = r * PH + PH / 2;
+                const b = bandeja(i, abajo);
+                const puesta = puestas.includes(i as (typeof ORDEN_PIEZAS)[number]);
+                // transform-box: view-box → el origen se da en unidades del lienzo (centro de la celda)
+                const estilo = {
+                  transformOrigin: `${cx}px ${cy}px`,
+                  transform: puesta ? 'translate(0px, 0px) rotate(0deg) scale(1)' : `translate(${b.x - cx}px, ${b.y - cy}px) rotate(${b.r}deg) scale(${b.s})`,
+                };
+                return (
+                  <g key={i} className={`pz${puesta ? ' puesta' : ' suelta'}${puesta && recien.includes(i as (typeof ORDEN_PIEZAS)[number]) && !listo ? ' llega' : ''}`} style={estilo}>
+                    <use href="#mapa" clipPath={`url(#pz-c${i})`} />
+                    <path d={pieza(i)} className="pz-borde" />
+                  </g>
+                );
+              })}
+              {listo && (
+                <g className="pz-pins">
+                  <g transform={`translate(${NX(0)} ${NY(0) - 34})`}>
+                    <rect x="-22" y="-14" width="44" height="24" rx="12" fill="#e3c075" />
+                    <text y="3" textAnchor="middle" className="m-pin">Tú</text>
+                  </g>
+                  <g transform={`translate(${NX(15) - 46} ${NY(15) - 40})`}>
+                    <rect x="-44" y="-14" width="88" height="24" rx="12" fill="#fff" />
+                    <text y="3" textAnchor="middle" className="m-pin">Tu meta</text>
+                  </g>
+                </g>
+              )}
+            </svg>
+            <div className="pz-voz">
+              <Llama pose={listo ? 'celebra' : cortado ? 'ups' : 'arma'} alto={84} cara oscura />
+              <p className="pz-say" aria-live="polite">{cortado ? 'Se me cayeron unas piezas. No perdiste nada.' : VOZ[Math.min(ob, VOZ.length - 1)]}</p>
+              {listo && (
+                <Boton tam="lg" ico={Gift} className="pz-regalo" onClick={() => ve('premio')}>Recibir mi regalo</Boton>
+              )}
+            </div>
+          </div>
+          <div className="pz-izq">
             <div className="card">
               <div className="row wrap" style={{ marginBottom: 6 }}>
-                <span className="eb go">{listo ? 'Tu mapa está listo' : cortado ? 'Se cortó a la mitad' : 'La llama está armando tu mapa'}</span>
+                <span className="eb go">{listo ? 'Cómo lo armé' : cortado ? 'Hasta dónde llegué' : 'Cómo lo voy armando'}</span>
                 <span className="sp" />
                 <span className="cap">{listo ? '16 de 16 piezas · 16 pasos' : `${puestas.length} de 16 piezas · suele tardar 2 minutos`}</span>
               </div>
@@ -243,12 +248,14 @@ export function Rompecabezas() {
             {listo && (
               <div className="row wrap">
                 <Boton ico={RotateCcw} onClick={() => setVez((v) => v + 1)}>Verlo otra vez</Boton>
-                <span className="sp" />
-                <Boton v="inverse" tam="lg" ico={Gift} onClick={() => ve('premio')}>Recibir mi regalo</Boton>
               </div>
             )}
             {!listo && !cortado && (
               <>
+                <div className="premio-t ancho">
+                  <span className="pi"><Gift size={18} aria-hidden /></span>
+                  <span className="sm">Al terminar el mapa te entrego tu regalo por completar la ficha.</span>
+                </div>
                 <Tip ico={Lightbulb}>
                   <b>No tienes que esperar aquí.</b> Puedes seguir usando Irremplazables OS: cuando esté listo, «Mi roadmap» se marca en el menú.
                 </Tip>
@@ -278,21 +285,6 @@ export function Rompecabezas() {
                 </div>
               </>
             )}
-          </div>
-          <div className="c-side">
-            <Tarjeta eb="Tu camino" titulo={k.nm}>
-              <p className="sm sec">Perfil «{k.perfil}» · {ritmoTxt(e.horas)}</p>
-              {meta && <p className="sm sec" style={{ marginTop: 4 }}>Meta: {meta}</p>}
-              <div className="mini-sem">
-                {k.sem.map((t, i) => (
-                  <span key={t} className={ob * 2 > i * 4 ? 'ok' : ''}><b>S{i + 1}</b>{t}</span>
-                ))}
-              </div>
-            </Tarjeta>
-            <div className={`premio-t ancho${listo ? ' brilla' : ''}`}>
-              <span className="pi"><Gift size={18} aria-hidden /></span>
-              <span className="sm">{listo ? 'Tu regalo está listo. Ábrelo y empieza tu temporada.' : 'Al terminar el mapa te entrego tu regalo por completar la ficha.'}</span>
-            </div>
             <p className="ayuda" style={{ marginTop: 0 }}>
               <Route size={16} aria-hidden />
               <span>El armado real combinará tu ficha con las clases del Aula (RAG). Aquí, la animación de muestra.</span>
