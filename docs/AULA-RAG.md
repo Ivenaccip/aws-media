@@ -45,6 +45,13 @@ Lo que cuesta (`transcribir`, `subir`, `crear-indice`) es ensayo sin `--confirma
    de esa lección (por prefijo `<id>#`). Pinecone borra en segundo plano; al revés, un borrado
    tardío podría alcanzar a un trozo recién subido con la misma clave.
 
+## Verificado
+
+- 3-dic-2026, en la máquina del dueño: `probar-pinecone --confirmar` pasó completo contra el
+  proyecto de dev (índice `aula-v1` creado, subir, buscar con rerank y borrar). Una pregunta
+  gastó 1 read unit, 13 tokens de embedding y 1 rerank unit; el rerank separó el registro
+  correcto (0.982) del ajeno (0.000).
+
 ## Pendiente
 
 - Precio de Pinecone en `tools/pricing.json`: el dueño dio las dimensiones de base de datos; faltan
