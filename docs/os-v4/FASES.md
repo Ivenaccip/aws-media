@@ -86,11 +86,11 @@ ficha y el rompecabezas.)
 ### 2 · Bienvenida + recorrido (reducido)
 
 - Bienvenida: logo arriba a la izquierda, título largo en dorado «Te damos la
-  bienvenida, {nombre}» y, abajo, la llama con globos de diálogo que salen uno
-  por uno: (1) se presenta, (2) primero armamos tu ficha en 3 pasos y te enseña
-  la plataforma, (3) al terminar ganas tu primera herramienta de IA. Después del
-  tercero aparece «Empezar mi ficha». Un toque adelanta el siguiente globo; con
-  movimiento reducido salen todos de golpe. El nombre de la llama vive en
+  bienvenida, {nombre}» y, abajo, la llama hablando en **un solo globo cuyo
+  texto cambia** (no se apilan; cambio del 3 dic 2026): (1) se presenta,
+  (2) primero armamos tu ficha en 3 pasos y te enseña la plataforma, (3) al
+  terminar ganas tu primera herramienta de IA. Ver «Cómo habla la llama» abajo.
+  Con la tercera frase aparece «Empezar mi ficha». El nombre de la llama vive en
   `LLAMA` (`os/src/data/contenido.ts`) y **falta definirlo**.
 - Recorrido **reducido a las paradas prioritarias de la columna izquierda**.
   Va **después del regalo** y, como el regalo termina con «Ver dónde está mi
@@ -141,16 +141,23 @@ ficha y el rompecabezas.)
   Lleva (revisión del 3 dic 2026): la barra de regalo al 100 %, el título
   **a todo lo ancho** «¡Ganaste tu primera herramienta, {nombre}!», la tarjeta
   negra del COI (con «Paso 1 de tu temporada · {camino}») y, abajo, **la llama
-  celebrando con tres globos** que salen uno por uno:
+  celebrando con un globo** cuyo texto cambia en tres frases:
   1. «¡Ganaste tu primera herramienta! COI significa Contexto, Objetivo e
      Instrucciones.»
   2. «¡Esta herramienta te ayudará a hacer buenos prompts para que la IA
      construya lo que quieres lograr!»
   3. «Encontrarás esta herramienta en la sección de Herramientas.»
 
-  Después del tercero, **un solo botón**: «Ver dónde está mi herramienta», que
+  Con la tercera frase, **un solo botón**: «Ver dónde está mi herramienta», que
   abre el recorrido. Sin el texto «Por terminar tu ficha…» y sin «Usar mi COI
-  ahora». Los globos son el mismo componente que la Bienvenida (`Charla`).
+  ahora».
+- **Cómo habla la llama** (Bienvenida y regalo, componente `Charla`): un solo
+  globo; puntitos de «escribiendo», la frase, y cambia a la siguiente cuando da
+  tiempo de leerla (2 a 5 s según lo larga). El globo guarda el alto de la
+  frase más larga para que nada brinque. Unos puntos abajo marcan en qué frase
+  va; al terminar, esos puntos sirven para volver a leer cualquier frase. Un
+  toque adelanta. Con movimiento reducido el globo muestra las tres frases
+  juntas y el botón de una vez.
 
 ### 4 · El rompecabezas
 

@@ -277,7 +277,8 @@
 .pop-esc { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 16px 28px; margin-top: 20px; }
 .pop-esc .llama { max-width: 240px; object-fit: contain; }
 .pop .bv-chat { padding-top: 12px; }
-.pop .bv-b { font-size: 17px; padding: 12px 18px; }
+.pop .bv-b { font-size: 17px; padding: 14px 20px 12px; }
+.pop .bv-uno { max-width: 620px; }
 .glo { position: fixed; left: calc(var(--sidebar-width) + 32px); z-index: 100; width: 380px; padding: 20px; background: #fff; border-radius: 20px; box-shadow: var(--shadow-4); display: flex; flex-direction: column; gap: 12px; outline: none; }
 .glo::before { content: ''; position: absolute; left: -8px; top: 30px; width: 16px; height: 16px; background: #fff; transform: rotate(45deg); }
 .glo.s1 { top: 100px; } .glo.s2 { top: 152px; } .glo.s3 { top: 204px; } .glo.s4 { top: 256px; } .glo.s5 { top: 308px; }
@@ -451,11 +452,24 @@
 .bv-esc .llama { max-width: min(46vw, 470px); }
 /* los mensajes se acomodan desde arriba (no brincan al llegar el siguiente) */
 .bv-chat { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-top: 28px; }
-.bv-msjs { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .bv-b { position: relative; max-width: 100%; white-space: pre-line; padding: 14px 20px; border-radius: 22px; border-bottom-left-radius: 6px; background: #fff; border: 1.5px solid var(--ink-950); font-size: 19px; font-weight: 600; line-height: 1.4; animation: bvSale .32s var(--ease-spring) both; }
 /* colita del primer globo, hacia la llama */
-.bv-msjs .bv-b:first-child::before { content: ''; position: absolute; left: -9px; top: calc(50% - 8px); width: 16px; height: 16px; background: #fff; border-left: 1.5px solid var(--ink-950); border-bottom: 1.5px solid var(--ink-950); border-bottom-left-radius: 3px; transform: rotate(45deg); }
-.bv-escribe { display: inline-flex; gap: 6px; padding: 18px 20px; }
+.bv-uno::before { content: ''; position: absolute; left: -9px; top: calc(50% - 8px); width: 16px; height: 16px; background: #fff; border-left: 1.5px solid var(--ink-950); border-bottom: 1.5px solid var(--ink-950); border-bottom-left-radius: 3px; transform: rotate(45deg); }
+/* Un solo globo: todas las frases ocupan la misma celda (el globo toma el alto de
+   la más larga) y solo se ve la que toca; los puntitos, en esa misma celda. */
+.bv-uno { padding: 16px 22px 14px; }
+.bv-chat:not(.listo) .bv-uno { cursor: pointer; }
+.bv-caja { display: grid; }
+.bv-caja > * { grid-area: 1 / 1; }
+.bv-caja > p { margin: 0; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity .28s ease, transform .28s ease, visibility 0s linear .28s; }
+.bv-caja > p.on { opacity: 1; visibility: visible; transform: none; transition: opacity .28s ease, transform .28s ease, visibility 0s; }
+.bv-uno.todo p + p { margin-top: 10px; }
+/* Cada punto ocupa 24 px (al terminar son botones para volver a leer). */
+.bv-pts { display: flex; align-items: center; margin: 12px 0 0 -8px; }
+.bv-pt { display: grid; place-items: center; min-width: 24px; height: 24px; margin: -8px 0; padding: 0; border: 0; background: none; border-radius: 12px; }
+button.bv-pt { cursor: pointer; }
+.bv-pt:focus-visible { outline: 2px solid var(--gold-600); outline-offset: 1px; }
+.bv-escribe { display: inline-flex; align-self: center; gap: 6px; }
 .bv-escribe i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-400); animation: bvPunto 1s ease-in-out infinite; }
 .bv-escribe i:nth-child(2) { animation-delay: .15s; }
 .bv-escribe i:nth-child(3) { animation-delay: .3s; }
@@ -493,7 +507,7 @@
   .bv-chat { width: 100%; padding-top: 0; }
   .bv-b { font-size: 17px; }
   .bv-b { border-bottom-left-radius: 22px; border-top-left-radius: 6px; }
-  .bv-msjs .bv-b:first-child::before { left: calc(50% - 8px); top: -9px; border-bottom: 0; border-top: 1.5px solid var(--ink-950); border-radius: 3px 0 0 0; }
+  .bv-uno::before { left: calc(50% - 8px); top: -9px; border-bottom: 0; border-top: 1.5px solid var(--ink-950); border-radius: 3px 0 0 0; }
   .pasos3 { margin-left: 0; width: 100%; }
   .pasos3 li { padding-right: 10px; }
   .pasos3 li:not(.ahora) { font-size: 0; gap: 0; padding: 0 6px; }
