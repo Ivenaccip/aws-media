@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 
 export const SKOOL = 'https://www.skool.com/irremplazables';
+/** Nombre de la llama (lo define el dueño). */
+export const LLAMA = '[nombre]';
 export const CAL = 'https://www.skool.com/irremplazables/calendar';
 
 /** Miembros de muestra para el buscador de «Entrar». */

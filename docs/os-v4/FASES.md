@@ -84,8 +84,13 @@ ficha y el rompecabezas.)
 
 ### 2 · Bienvenida + recorrido (reducido)
 
-- Bienvenida con la llama: 3 tarjetas (ficha en 3 pasos, armo tu temporada,
-  premio COI + recorrido). Botón «Empezar mi ficha».
+- Bienvenida: logo arriba a la izquierda, título largo en dorado «Te damos la
+  bienvenida, {nombre}» y, abajo, la llama con globos de diálogo que salen uno
+  por uno: (1) se presenta, (2) primero armamos tu ficha en 3 pasos y te enseña
+  la plataforma, (3) al terminar ganas tu primera herramienta de IA. Después del
+  tercero aparece «Empezar mi ficha». Un toque adelanta el siguiente globo; con
+  movimiento reducido salen todos de golpe. El nombre de la llama vive en
+  `LLAMA` (`os/src/data/contenido.ts`) y **falta definirlo**.
 - Recorrido **reducido a las paradas prioritarias de la columna izquierda**:
   Mi perfil (inicio) → Mi roadmap → Herramientas → Beneficios → Miembros.
   Va **después del regalo**: en cada parada se abre esa sección detrás

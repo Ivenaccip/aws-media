@@ -1,56 +1,70 @@
-// Sección 2 · Bienvenida con la llama y Sección 3 · Tu premio: COI.
+// Sección 2 · Bienvenida: la llama se presenta en tres mensajes y luego aparece
+// «Empezar mi ficha» (revisión del dueño, 3 dic 2026). Sección 3 · Tu premio: COI.
 // Orden del flujo (revisión del dueño, dic 2026): ficha → la llama arma tu
 // temporada → regalo COI (ventana sobre Mi perfil) → recorrido → Mi roadmap.
-import { ArrowRight, Check, Compass, FileText, Gift, Route, X } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { ArrowRight, Check, Compass, FileText, Route, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Llama } from '../components/Llama';
 import { Regalo } from '../components/Regalo';
 import { Shell } from '../components/Shell';
 import { Boton, Insignia, Logo } from '../components/ui';
-import { CAMINOS } from '../data/contenido';
+import { CAMINOS, LLAMA } from '../data/contenido';
 import { ve } from '../lib/router';
 import { pila, useOS } from '../state/store';
 import { Perfil } from './Perfil';
 
-const TRES = [
-  { n: '01', min: '3 min', t: 'Tu ficha en 3 pasos', d: 'Cuéntanos, contesta tres preguntas y elige tu camino.', prem: false },
-  { n: '02', min: '1 min', t: 'Armo tu temporada', d: 'Tus 4 semanas con clases del Aula, pieza por pieza.', prem: false },
-  { n: '03', min: 'Tu premio', t: 'COI y un recorrido', d: 'Desbloqueas tu primera herramienta y te enseño dónde está cada cosa.', prem: true },
+// Lo que dice la llama, en orden. Al terminar aparece «Empezar mi ficha».
+const DICE = [
+  `Soy la llama ${LLAMA} y te acompañaré en Irremplazables OS.`,
+  'Primero armamos tu ficha en 3 pasos y te enseñaré la plataforma.',
+  'Al terminar tu ficha, ¡ganarás tu primera herramienta de IA!',
 ];
+/** Lo que tarda en «escribir» cada mensaje y el tiempo para leer el anterior. */
+const ESCRIBE = 700;
+const lee = (t: string) => Math.min(2400, Math.max(1300, t.length * 30));
+const quieto = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 export function Bienvenida() {
   const { e } = useOS();
+  // Cuántos mensajes ya dijo la llama (con movimiento reducido salen todos juntos).
+  const [n, setN] = useState(() => (quieto() ? DICE.length : 0));
+  const listo = n >= DICE.length;
+
+  useEffect(() => {
+    if (listo) return;
+    const t = window.setTimeout(() => setN(n + 1), ESCRIBE + (n > 0 ? lee(DICE[n - 1]!) : 0));
+    return () => window.clearTimeout(t);
+  }, [n, listo]);
+
   return (
-    <div className="hero2">
-      <div className="tx2">
+    <div className="flujo bv">
+      <header className="f-top">
         <Logo />
-        <p className="eb go" style={{ marginTop: 12 }}>Bienvenida</p>
-        <h1>Te damos la bienvenida, {pila(e)}</h1>
-        <p className="lead">
-          Soy la llama y te acompaño estos primeros minutos. Primero armamos tu ficha en 3 pasos, luego armo tu temporada 1 y al final te enseño dónde está cada cosa.
-        </p>
-        <p className="premio-t">
-          <span className="pi"><Gift size={18} aria-hidden /></span>
-          <span>Al terminar tu ficha ganas tu primera herramienta: <b>COI</b></span>
-        </p>
-        <ol className="tres">
-          {TRES.map((b) => (
-            <li key={b.n} className={`card${b.prem ? ' prem' : ''}`}>
-              <span className="n">{b.n} · {b.min}</span>
-              <b>{b.t}</b>
-              <span className="sm sec">{b.d}</span>
-            </li>
-          ))}
-        </ol>
-        <div className="row wrap" style={{ marginTop: 4 }}>
-          <Boton v="inverse" tam="lg" icoDer={ArrowRight} onClick={() => ve('cuentanos')}>Empezar mi ficha</Boton>
+      </header>
+      <div className="f-body bv-c">
+        <h1 className="bv-h">Te damos la bienvenida, {pila(e)}</h1>
+        <div className="bv-esc">
+          <Llama pose="saluda" alto={400} alt="La llama de Irremplazables saluda con los brazos abiertos" />
+          {/* Tocar la conversación adelanta el siguiente mensaje. */}
+          <div className="bv-chat" onClick={() => !listo && setN(n + 1)}>
+            <div className="bv-msjs" aria-live="polite">
+              {DICE.slice(0, n).map((t) => (
+                <p key={t} className="bv-b">{t}</p>
+              ))}
+            </div>
+            {!listo && (
+              <p className="bv-b bv-escribe" aria-hidden>
+                <i /><i /><i />
+              </p>
+            )}
+            {listo && (
+              <div className="bv-cta">
+                <Boton v="inverse" tam="lg" icoDer={ArrowRight} onClick={() => ve('cuentanos')}>Empezar mi ficha</Boton>
+              </div>
+            )}
+          </div>
         </div>
-        <p className="cap">Son 4 minutos en total. Después puedes repetir el recorrido desde tu perfil.</p>
-      </div>
-      <div className="ll-w">
-        <span className="say">Hola, {pila(e)}. Yo te guío.</span>
-        <Llama pose="saluda" alto={460} alt="La llama de Irremplazables saluda con los brazos abiertos" />
       </div>
     </div>
   );
