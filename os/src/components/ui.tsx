@@ -4,7 +4,6 @@ import type { LucideIcon } from 'lucide-react';
 import { CircleAlert, Info, X } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
-import logoH from '../assets/logo-horizontal.png';
 import logoM from '../assets/logo-mark.png';
 import { iniciales } from '../lib/ficha';
 
@@ -116,24 +115,12 @@ export function Tip({ ico: I, children, cierra }: { ico: LucideIcon; children: R
   );
 }
 
-/** Logo: horizontal sobre claro; sobre oscuro, el símbolo dorado con el nombre en blanco. */
+/** Logo: el símbolo dorado y el nombre como texto, «Irremplazables OS» (en blanco sobre oscuro). */
 export function Logo({ oscuro, os = true }: { oscuro?: boolean; os?: boolean }) {
-  if (oscuro) {
-    return (
-      <span className="marca">
-        <img className="logo-m" src={logoM} alt="" />
-        <span className="marca-t">
-          <b>Irremplazables</b>
-          <span>by FAI</span>
-        </span>
-        {os && <span className="os inv">OS</span>}
-      </span>
-    );
-  }
   return (
-    <span className="marca">
-      <img className="logo-h" src={logoH} alt="Irremplazables by FAI" />
-      {os && <span className="os">OS</span>}
+    <span className={`marca${oscuro ? ' osc' : ''}`}>
+      <img className="logo-m" src={logoM} alt="" />
+      <b className="marca-n">Irremplazables{os ? ' OS' : ''}</b>
     </span>
   );
 }
