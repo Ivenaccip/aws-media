@@ -14,12 +14,3 @@ export function FormaMedalla({ a, tam }: { a: Avance; tam: number }) {
 
 /** «COI: plata» para lectores de pantalla y para el globo del cursor. */
 export const nivelTxt = (a: Avance): string => `${a.m.t}: ${a.nivel ? NIVELES[a.nivel - 1]!.toLowerCase() : 'sin empezar'}`;
-
-/** Los cuatro puntos de la escalera: se llenan hasta el nivel que llevas. */
-export function Escalera({ nivel }: { nivel: number }) {
-  return (
-    <span className="mde" aria-hidden>
-      {[1, 2, 3, 4].map((k) => <i key={k} className={`p${k}${k <= nivel ? ' on' : ''}`} />)}
-    </span>
-  );
-}

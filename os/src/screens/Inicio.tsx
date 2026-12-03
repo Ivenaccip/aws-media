@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 
 import { Llama } from '../components/Llama';
-import { Escalera, FormaMedalla, nivelTxt } from '../components/Medalla';
+import { FormaMedalla, nivelTxt } from '../components/Medalla';
 import { TarjetaSesiones } from '../components/Sesiones';
 import { Avatar, Barra, Boton, Insignia, Tarjeta } from '../components/ui';
 import { BEN, CAL, CAMINOS, OFERTA, PASOS, SKOOL } from '../data/contenido';
@@ -216,7 +216,7 @@ export function Inicio() {
                 <FormaMedalla a={cerca} tam={44} />
                 <div className="sp stack8">
                   <span className="sp"><b>{cerca.m.t}</b><span className="cap">{faltaTxt(cerca)}</span></span>
-                  <Escalera nivel={cerca.nivel} />
+                  <Barra valor={Math.round(cerca.pct * 100)} max={100} etiqueta={`${cerca.m.t}: avance al siguiente nivel`} />
                 </div>
               </div>
             )}

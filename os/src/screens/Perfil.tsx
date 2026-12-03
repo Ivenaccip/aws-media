@@ -5,7 +5,7 @@
 // Las medallas son de MUESTRA (data/contenido.ts › MEDALLAS): las define el dueño.
 import { BadgeCheck, ExternalLink, LayoutGrid, Route } from 'lucide-react';
 
-import { Escalera, FormaMedalla } from '../components/Medalla';
+import { FormaMedalla } from '../components/Medalla';
 import { Avatar, Barra, Boton, Insignia } from '../components/ui';
 import { CAMINOS, SKOOL } from '../data/contenido';
 import { faltaTxt, medallas, NIVELES } from '../lib/medallas';
@@ -47,7 +47,6 @@ export function Perfil() {
               <FormaMedalla a={a} tam={96} />
               <b className="mdv-t">{a.m.t}</b>
               <span className="mdv-n">{a.nivel ? NIVELES[a.nivel - 1] : 'Sin empezar'}</span>
-              <Escalera nivel={a.nivel} />
               {a.nivel !== 4 && (
                 <Barra valor={Math.round(a.pct * 100)} max={100} etiqueta={`${a.m.t}: avance hacia ${NIVELES[a.nivel]!.toLowerCase()}`} />
               )}

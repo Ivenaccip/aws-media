@@ -3,7 +3,7 @@
 // corchetes — [DESCUENTO], [fecha], [Clase de COI]… — lo llena el dueño.
 import type { LucideIcon } from 'lucide-react';
 import {
-  Bot, CalendarClock, Eye, FileText, Flame, HeartHandshake, Image, Library, MessageCircle, Palette, RefreshCw, Sparkles, TrendingUp, Video, Workflow,
+  Bot, CalendarClock, Eye, FileText, Flame, GraduationCap, Image, Library, MessageCircle, Palette, RefreshCw, Sparkles, TrendingUp, Video, Workflow,
 } from 'lucide-react';
 
 export const SKOOL = 'https://www.skool.com/irremplazables';
@@ -214,8 +214,9 @@ export interface Medalla {
 export const MEDALLAS: readonly Medalla[] = [
   { k: 'coi', t: 'COI', ico: FileText, forma: 'circulo', u: ['COI armado', 'COIs armados'], niveles: [1, 5, 15, 40], como: 'Arma tu primer COI' },
   { k: 'prompts', t: 'Prompts', ico: Library, forma: 'hexagono', u: ['prompt guardado', 'prompts guardados'], niveles: [3, 10, 25, 60], como: 'Guarda 3 prompts en tu biblioteca' },
-  { k: 'imagen', t: 'Imagen', ico: Image, forma: 'octagono', u: ['imagen creada', 'imágenes creadas'], niveles: [1, 10, 30, 100], como: 'Crea tu primera imagen' },
+  { k: 'imagen', t: 'Imagen', ico: Image, forma: 'octagono', u: ['imagen creada', 'imágenes creadas'], niveles: [1, 10, 30, 50], como: 'Crea tu primera imagen' },
   { k: 'envivo', t: 'En vivo', ico: Video, forma: 'escudo', u: ['sesión en vivo', 'sesiones en vivo'], niveles: [1, 3, 8, 20], como: 'Entra a una sesión en vivo' },
   { k: 'constancia', t: 'Constancia', ico: Flame, forma: 'circulo', u: ['semana seguida', 'semanas seguidas'], niveles: [1, 2, 4, 8], como: 'Avanza una semana completa' },
-  { k: 'buenamano', t: 'Buena mano', ico: HeartHandshake, forma: 'hexagono', u: ['respuesta que ayudó', 'respuestas que ayudaron'], niveles: [1, 5, 15, 40], como: 'Ayuda a alguien en la comunidad' },
+  // Diamante = el certificado: terminar el curso (20 lecciones de muestra).
+  { k: 'fundamentos', t: 'Certificado Fundamentos IA', ico: GraduationCap, forma: 'hexagono', u: ['lección completada', 'lecciones completadas'], niveles: [1, 5, 10, 20], como: 'Empieza el curso Fundamentos IA' },
 ];

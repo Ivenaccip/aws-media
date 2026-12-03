@@ -44,7 +44,7 @@ export function faltaTxt(a: Avance): string {
 /**
  * Cuánto lleva la persona en cada medalla. MUESTRA: sale del avance de su
  * temporada para que las pantallas se vean vivas. Con el back, cada número
- * vendrá de su uso real (COIs armados, prompts guardados, sesiones…).
+ * vendrá de su uso real (COIs armados, prompts guardados, lecciones…).
  */
 export function cuentas(e: Estado): Record<string, number> {
   const h = e.armado ? Math.min(16, e.hechos) : 0;
@@ -54,7 +54,7 @@ export function cuentas(e: Estado): Record<string, number> {
     imagen: h >= 7 ? h - 3 : h >= 5 ? 1 : 0,
     envivo: h >= 14 ? 3 : e.misiones.sesion || h >= 6 ? 1 : 0,
     constancia: e.caso === 'enfria' ? 0 : Math.floor(h / 4),
-    buenamano: h >= 16 ? 1 : 0,
+    fundamentos: h >= 4 ? Math.floor(h / 4) : 0,
   };
 }
 

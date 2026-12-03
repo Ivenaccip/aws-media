@@ -490,12 +490,6 @@ button.bv-pt { cursor: pointer; }
 .mdf.n3 { --aro: var(--med-oro); --relleno: var(--med-oro-relleno); --ico: var(--ink-950); }
 .mdf.n4 { --aro: var(--med-diamante); --relleno: var(--med-diamante-relleno); --ico: var(--ink-950); }
 /* La escalera: cuatro puntos, cada uno con el color de su nivel. */
-.mde { display: inline-flex; gap: 6px; }
-.mde i { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-200); }
-.mde i.p1.on { background: var(--med-bronce); }
-.mde i.p2.on { background: var(--med-plata); }
-.mde i.p3.on { background: var(--med-oro); }
-.mde i.p4.on { background: var(--med-diamante); }
 .niv-ley { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; font-size: 13px; color: var(--text-secondary); }
 .niv-ley li { display: inline-flex; align-items: center; gap: 6px; }
 .niv-ley i { width: 10px; height: 10px; border-radius: 50%; }
@@ -519,7 +513,7 @@ button.bv-pt { cursor: pointer; }
 .mdv-c.n3 { --suave: var(--med-oro-suave); --tx: var(--med-oro-tx); }
 .mdv-c.n4 { --suave: var(--med-diamante-suave); --tx: var(--med-diamante-tx); }
 .mdv-c .mdf { margin-bottom: 4px; }
-.mdv-t { font-size: 17px; line-height: 1.25; }
+.mdv-t { font-size: 17px; line-height: 1.25; text-wrap: balance; }
 .mdv-c.n0 .mdv-t { color: var(--ink-700); }
 .mdv-n { margin-top: -6px; font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--tx); }
 .mdv-c .bar { align-self: stretch; margin-top: 4px; }
@@ -598,6 +592,7 @@ button.bv-pt { cursor: pointer; }
   .md-fila { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
   .md-fila .mdf { width: 100% !important; height: auto !important; aspect-ratio: 1; }
   .mdv-c { padding: 18px 10px 14px; }
+  .mdv-t { font-size: 15px; }
   .vende-p { text-align: left; }
   .pz-esc { padding: 14px; }
   .pz-voz .btn.pz-regalo { width: 100%; margin-left: 0; }

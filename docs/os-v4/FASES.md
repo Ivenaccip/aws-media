@@ -199,7 +199,7 @@ ficha y el rompecabezas.)
    paso, presentarse en Skool, WhatsApp, primera sesión en vivo, primer
    beneficio), con barra de avance.
 4. **Tus medallas**: las seis en chico (apagadas en gris) y la que tienes más
-   cerca de subir, con lo que te falta. Lleva a Mi perfil.
+   cerca de subir, con lo que te falta y su barra. Lleva a Mi perfil.
 5. Columna lateral: **Tu suscripción** · **Tus próximos premios** ·
    **Invita y gana** (link de referido) · **Próximas sesiones**.
 
@@ -209,14 +209,18 @@ ficha y el rompecabezas.)
    tu camino, tu ritmo y tu plan. Botón «Mi perfil en Skool».
 2. **Mis medallas**: vitrina de 6 en 3 × 2 (2 × 3 en el teléfono). Cada una
    tiene su forma (círculo, hexágono, octágono, escudo) y **sube de nivel con
-   el uso: bronce → plata → oro → diamante**. Debajo de cada una: su nivel, los
-   cuatro puntos de la escalera, una barra hacia el siguiente nivel y «Te
-   faltan N … para plata». Apagada se ve gris con lo que hay que hacer.
+   el uso: bronce → plata → oro → diamante**. Debajo de cada una: su nivel, una
+   barra hacia el siguiente nivel y «Te faltan N … para plata» (los puntos de
+   escalera se quitaron el 3 dic: basta la barra). Apagada se ve gris con lo
+   que hay que hacer.
 3. Pie: «Mientras más usas cada herramienta, más sube su medalla» + «Ir a
    Herramientas».
 
 > **Las medallas son de muestra** (COI, Prompts, Imagen, En vivo, Constancia,
-> Buena mano). El dueño dará las reales: se cambian solo en `MEDALLAS`
+> Certificado Fundamentos IA). Ya pedidas por el dueño: Imagen con umbrales
+> 1 · 10 · 30 · 50 y Certificado Fundamentos IA en lugar de Buena mano (cuenta
+> lecciones del curso: 1 · 5 · 10 · 20, diamante = terminarlo; el total de
+> lecciones es de muestra). El dueño dará las reales: se cambian solo en `MEDALLAS`
 > (`os/src/data/contenido.ts`), con sus 4 umbrales cada una. Los números de
 > cada persona hoy salen de su avance (`cuentas()` en `os/src/lib/medallas.ts`);
 > con el back vendrán de su uso real.
