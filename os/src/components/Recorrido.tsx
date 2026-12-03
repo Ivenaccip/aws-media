@@ -1,6 +1,6 @@
 // Sección 2 · Recorrido reducido a la columna izquierda. Va después del regalo
 // y empieza donde quedó: Herramientas, con la tarjeta de COI resaltada; luego
-// Mi perfil → Mi roadmap → Beneficios → Miembros (pronto). En cada parada se
+// Inicio → Mi roadmap → Beneficios → Miembros (pronto). En cada parada se
 // abre esa sección detrás (atenuada) y se resalta su botón del menú. Al terminar
 // (o al saltarlo) se llega a Mi roadmap.
 import { ArrowLeft, ArrowRight } from 'lucide-react';
@@ -10,6 +10,7 @@ import { NAV, TOUR, type Seccion } from '../data/contenido';
 import { ve } from '../lib/router';
 import { Beneficios } from '../screens/Beneficios';
 import { Herramientas } from '../screens/Herramientas';
+import { Inicio } from '../screens/Inicio';
 import { Miembros } from '../screens/Miembros';
 import { Perfil } from '../screens/Perfil';
 import { Roadmap } from '../screens/Roadmap';
@@ -19,6 +20,7 @@ import { Shell } from './Shell';
 import { Boton } from './ui';
 
 const PAGINA: Record<Seccion, () => ReactNode> = {
+  inicio: () => <Inicio />,
   perfil: () => <Perfil />,
   roadmap: () => <Roadmap />,
   herramientas: () => <Herramientas destaca="COI" />,

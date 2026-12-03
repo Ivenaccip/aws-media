@@ -3,7 +3,7 @@
 // corchetes — [DESCUENTO], [fecha], [Clase de COI]… — lo llena el dueño.
 import type { LucideIcon } from 'lucide-react';
 import {
-  Bot, CalendarClock, Eye, FileText, Image, Library, MessageCircle, Palette, RefreshCw, Sparkles, TrendingUp, Workflow,
+  Bot, CalendarClock, Eye, FileText, Flame, HeartHandshake, Image, Library, MessageCircle, Palette, RefreshCw, Sparkles, TrendingUp, Video, Workflow,
 } from 'lucide-react';
 
 export const SKOOL = 'https://www.skool.com/irremplazables';
@@ -149,9 +149,11 @@ export const BEN: readonly Beneficio[] = [
 export const OFERTA = { titulo: 'Ahorra [N] meses', precioAnual: '[PRECIO ANUAL]', precio12: '[PRECIO × 12 MESES]' };
 
 // ── Recorrido (reducido a la columna izquierda) ──
-export type Seccion = 'perfil' | 'roadmap' | 'herramientas' | 'beneficios' | 'miembros';
+/** Secciones de tu espacio. «Mi perfil» no va en el menú: se abre desde tu
+ *  nombre (menú de la cuenta) y desde el botón de Inicio. */
+export type Seccion = 'inicio' | 'perfil' | 'roadmap' | 'herramientas' | 'beneficios' | 'miembros';
 export const NAV: readonly { id: Seccion; t: string; m: string; pronto?: true }[] = [
-  { id: 'perfil', t: 'Mi perfil', m: 'Perfil' },
+  { id: 'inicio', t: 'Inicio', m: 'Inicio' },
   { id: 'roadmap', t: 'Mi roadmap', m: 'Roadmap' },
   { id: 'herramientas', t: 'Herramientas', m: 'Herram.' },
   { id: 'beneficios', t: 'Beneficios', m: 'Benef.' },
@@ -161,7 +163,7 @@ export const NAV: readonly { id: Seccion; t: string; m: string; pronto?: true }[
  *  desde el regalo: lo primero que ves es dónde quedó tu COI. */
 export const TOUR: readonly { id: Seccion; t: string; d: string }[] = [
   { id: 'herramientas', t: 'Aquí está tu COI', d: 'Vive en Herramientas, dentro de Central. Ábrelo cada vez que le vayas a pedir algo a tu IA. Aquí también están Marketing y Automatizaciones.' },
-  { id: 'perfil', t: 'Este es tu perfil y tu inicio', d: 'Aquí ves tu siguiente tarea, lo que te falta para arrancar y tus insignias. Desde aquí se abre todo lo demás.' },
+  { id: 'inicio', t: 'Este es tu inicio', d: 'Aquí ves tu siguiente tarea y lo que te falta para arrancar. Tu perfil, con tu foto y tus medallas, se abre desde tu nombre.' },
   { id: 'roadmap', t: 'Aquí vive tu temporada', d: 'Tu camino de 4 semanas, paso por paso. Cada paso te dice qué clase del Aula de Skool ver.' },
   { id: 'beneficios', t: 'Aquí, tus beneficios', d: 'Descuentos para lo que construyes. Los que dicen «Plan anual» se abren con ese plan.' },
   { id: 'miembros', t: 'Y muy pronto, los miembros', d: 'Vas a encontrar a quien va en tu mismo camino para preguntarle cómo lo hizo. Lo estamos terminando.' },
@@ -191,3 +193,29 @@ export const VOZ: readonly string[] = [
 ];
 /** Orden en que la llama pone las 16 piezas: esquinas, bordes y centro. */
 export const ORDEN_PIEZAS = [0, 3, 12, 15, 1, 2, 13, 14, 4, 8, 7, 11, 5, 6, 9, 10] as const;
+
+// ── Medallas de Mi perfil (MUESTRA: las de verdad las define el dueño) ──
+// Cada medalla sube de nivel con el uso: bronce → plata → oro → diamante. Para
+// cambiarlas basta con esta lista (nombre, ícono, forma, unidad y los cuatro
+// umbrales). Cuánto lleva cada persona sale de lib/medallas.ts.
+export type Forma = 'circulo' | 'hexagono' | 'octagono' | 'escudo';
+export interface Medalla {
+  k: string;
+  t: string;
+  ico: LucideIcon;
+  forma: Forma;
+  /** Qué se cuenta: [singular, plural]. */
+  u: readonly [string, string];
+  /** Lo que hay que juntar para bronce, plata, oro y diamante. */
+  niveles: readonly [number, number, number, number];
+  /** Cómo se empieza (lo que se ve mientras está apagada). */
+  como: string;
+}
+export const MEDALLAS: readonly Medalla[] = [
+  { k: 'coi', t: 'COI', ico: FileText, forma: 'circulo', u: ['COI armado', 'COIs armados'], niveles: [1, 5, 15, 40], como: 'Arma tu primer COI' },
+  { k: 'prompts', t: 'Prompts', ico: Library, forma: 'hexagono', u: ['prompt guardado', 'prompts guardados'], niveles: [3, 10, 25, 60], como: 'Guarda 3 prompts en tu biblioteca' },
+  { k: 'imagen', t: 'Imagen', ico: Image, forma: 'octagono', u: ['imagen creada', 'imágenes creadas'], niveles: [1, 10, 30, 100], como: 'Crea tu primera imagen' },
+  { k: 'envivo', t: 'En vivo', ico: Video, forma: 'escudo', u: ['sesión en vivo', 'sesiones en vivo'], niveles: [1, 3, 8, 20], como: 'Entra a una sesión en vivo' },
+  { k: 'constancia', t: 'Constancia', ico: Flame, forma: 'circulo', u: ['semana seguida', 'semanas seguidas'], niveles: [1, 2, 4, 8], como: 'Avanza una semana completa' },
+  { k: 'buenamano', t: 'Buena mano', ico: HeartHandshake, forma: 'hexagono', u: ['respuesta que ayudó', 'respuestas que ayudaron'], niveles: [1, 5, 15, 40], como: 'Ayuda a alguien en la comunidad' },
+];

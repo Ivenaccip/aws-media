@@ -1,7 +1,7 @@
 // Sección 4 · La llama arma un rompecabezas: 16 piezas (una por paso) salen
 // de la bandeja y se ensamblan en la caja negra, de dos en dos: esquinas,
 // bordes de arriba y abajo, lados y al final el centro. Va justo después de la
-// ficha; al terminar se entrega el regalo (ventana sobre Mi perfil) y luego el
+// ficha; al terminar se entrega el regalo (ventana sobre Inicio) y luego el
 // recorrido.
 // En escritorio: a la izquierda «Tu mapa está listo» y sus pasos; a la derecha,
 // la caja negra armándose. Al terminar aparece ahí mismo el botón blanco

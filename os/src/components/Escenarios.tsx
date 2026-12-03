@@ -15,7 +15,7 @@ export function Escenarios({ ruta }: { ruta: Ruta }) {
   const [abierto, setAbierto] = useState(false);
   if (new URLSearchParams(window.location.search).get('demo') === '0') return null;
 
-  // Para saltar a perfil/roadmap con una ficha completa de ejemplo.
+  // Para saltar a inicio/roadmap con una ficha completa de ejemplo.
   const conDatos = () => {
     if (e.texto && e.nivel) return {};
     const d = deduce(EJ);

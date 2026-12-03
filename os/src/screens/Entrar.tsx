@@ -123,12 +123,12 @@ export function Entrar({ ruta }: { ruta: Extract<Ruta, 'entrar' | 'eres' | 'codi
                   v="inverse" tam="lg" icoDer={ArrowRight}
                   onClick={() => {
                     if (cod.length !== 6) return setErr('Escribe los seis números del código.');
-                    // Si vuelve la misma persona, recupera su avance y va directo a su perfil.
+                    // Si vuelve la misma persona, recupera su avance y va directo a su inicio.
                     // Si entra otra, empieza de cero (cada quien tiene sus datos).
                     const mismo = yo.n === e.nombre;
                     if (!mismo) reinicia();
                     set({ sesion: true, nombre: yo.n, correo: yo.correo, plan: mismo && e.plan !== 'visitante' ? e.plan : 'mensual' });
-                    ir(mismo && e.armado ? 'perfil' : 'bienvenida');
+                    ir(mismo && e.armado ? 'inicio' : 'bienvenida');
                   }}
                 >
                   Entrar

@@ -1,5 +1,5 @@
 // Irremplazables OS v4 — app aparte de web/ (ver docs/os-v4/FASES.md).
-// Una sola página con router por hash (#/perfil, #/roadmap…): se puede servir
+// Una sola página con router por hash (#/inicio, #/roadmap…): se puede servir
 // desde cualquier carpeta estática sin reglas de reescritura.
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';

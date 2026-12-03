@@ -1,4 +1,4 @@
-// Router mínimo por hash: #/perfil, #/ficha/camino… Sin dependencias.
+// Router mínimo por hash: #/inicio, #/ficha/camino… Sin dependencias.
 import { useEffect, useState } from 'react';
 
 export type Ruta =
@@ -6,7 +6,7 @@ export type Ruta =
   | 'bienvenida' | 'recorrido'
   | 'cuentanos' | 'entendimos' | 'camino'
   | 'premio' | 'armando'
-  | 'perfil' | 'roadmap' | 'herramientas' | 'beneficios' | 'miembros';
+  | 'inicio' | 'perfil' | 'roadmap' | 'herramientas' | 'beneficios' | 'miembros';
 
 /** Pantallas de acceso: las únicas que se ven sin sesión. */
 export const PUERTA: readonly Ruta[] = ['entrar', 'eres', 'codigo', 'registro'];
@@ -23,7 +23,8 @@ export const RUTAS: readonly { id: Ruta; t: string; grupo: string }[] = [
   { id: 'armando', t: 'La llama arma tu mapa', grupo: '4 · Construcción' },
   { id: 'premio', t: 'Tu regalo: COI (ventana)', grupo: '5 · Regalo y recorrido' },
   { id: 'recorrido', t: 'Recorrido', grupo: '5 · Regalo y recorrido' },
-  { id: 'perfil', t: 'Mi perfil', grupo: '6 · Tu espacio' },
+  { id: 'inicio', t: 'Inicio', grupo: '6 · Tu espacio' },
+  { id: 'perfil', t: 'Mi perfil (medallas)', grupo: '6 · Tu espacio' },
   { id: 'roadmap', t: 'Mi roadmap', grupo: '6 · Tu espacio' },
   { id: 'herramientas', t: 'Herramientas', grupo: '6 · Tu espacio' },
   { id: 'beneficios', t: 'Beneficios', grupo: '6 · Tu espacio' },
@@ -35,7 +36,7 @@ const RUTA: Record<string, Ruta> = {
   bienvenida: 'bienvenida', recorrido: 'recorrido',
   'ficha/cuentanos': 'cuentanos', 'ficha/entendimos': 'entendimos', 'ficha/camino': 'camino',
   premio: 'premio', armando: 'armando',
-  perfil: 'perfil', roadmap: 'roadmap', herramientas: 'herramientas', beneficios: 'beneficios', miembros: 'miembros',
+  inicio: 'inicio', perfil: 'perfil', roadmap: 'roadmap', herramientas: 'herramientas', beneficios: 'beneficios', miembros: 'miembros',
 };
 const HASH: Record<Ruta, string> = Object.fromEntries(Object.entries(RUTA).filter(([k]) => k).map(([k, v]) => [v, k])) as Record<Ruta, string>;
 

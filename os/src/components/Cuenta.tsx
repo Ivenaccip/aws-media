@@ -8,7 +8,8 @@ import { ve, type Ruta } from '../lib/router';
 import { pila, planTxt, useOS } from '../state/store';
 import { Avatar } from './ui';
 
-export function Cuenta({ lado }: { lado: 'abajo' | 'arriba' }) {
+/** `activa`: estás en Mi perfil (tu nombre se marca como la sección abierta). */
+export function Cuenta({ lado, activa }: { lado: 'abajo' | 'arriba'; activa?: boolean }) {
   const { e, set, avisa } = useOS();
   const [abierto, setAbierto] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
@@ -60,7 +61,7 @@ export function Cuenta({ lado }: { lado: 'abajo' | 'arriba' }) {
   return (
     <div className={`cta cta-${lado}`} ref={raiz}>
       <button
-        ref={boton} type="button" className={lado === 'abajo' ? 'top-yo' : 'yo'}
+        ref={boton} type="button" className={`${lado === 'abajo' ? 'top-yo' : 'yo'}${activa ? ' on' : ''}`}
         aria-haspopup="menu" aria-expanded={abierto} aria-controls={abierto ? id : undefined}
         aria-label={`Tu cuenta: ${e.nombre}`} onClick={() => setAbierto((a) => !a)}
       >

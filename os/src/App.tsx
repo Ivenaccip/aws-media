@@ -9,6 +9,7 @@ import { Bienvenida, Premio } from './screens/Bienvenida';
 import { Entrar } from './screens/Entrar';
 import { Ficha } from './screens/Ficha';
 import { Herramientas } from './screens/Herramientas';
+import { Inicio } from './screens/Inicio';
 import { Miembros } from './screens/Miembros';
 import { Perfil } from './screens/Perfil';
 import { Roadmap } from './screens/Roadmap';
@@ -44,6 +45,8 @@ function Pantalla() {
         return <Premio />;
       case 'armando':
         return <Rompecabezas />;
+      case 'inicio':
+        return <Shell activa="inicio"><Inicio /></Shell>;
       case 'perfil':
         return <Shell activa="perfil"><Perfil /></Shell>;
       case 'roadmap':

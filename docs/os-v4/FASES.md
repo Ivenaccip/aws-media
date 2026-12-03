@@ -31,7 +31,7 @@ Secciones del prototipo (numeración del canvas):
 | 3 | Tu ficha, tu camino y tu premio | Reducida (ver abajo) | 1 |
 | 4 | La llama arma un rompecabezas | Sí, con animación pieza por pieza | 1 |
 | 5 | Tu espacio (perfil, roadmap, herramientas…) | Parcial | 1 / 2 |
-| 6 | Mi perfil en cada momento | Sí, con misiones | 1 |
+| 6 | Inicio en cada momento | Sí, con misiones | 1 |
 | 7 | Miembros y ficha en otros momentos | Documentar | 2 / 3 |
 | 8 | Ayuda y guías de primera vez | **Descartada** por ahora | — |
 | 9 | Cuando algo falta o no sale | **Obligatoria** | 1 |
@@ -66,7 +66,7 @@ marcador.
   (Mi perfil · Ver el recorrido otra vez · Cerrar sesión). Al salir vuelves a
   Entrar con el aviso «tu avance queda guardado»; sin sesión solo se ven las
   pantallas de acceso (atrás no te regresa adentro). Si vuelve la misma
-  persona, entra directo a Mi perfil con su avance; si entra otra, empieza de
+  persona, entra directo a Inicio con su avance; si entra otra, empieza de
   cero.
 
 > Back pendiente: el buscador consulta miembros que hoy vienen del export de
@@ -76,7 +76,7 @@ marcador.
 ### Orden del flujo (revisión del dueño, 3 dic 2026)
 
 Entrar → Bienvenida → **Ficha (3 pasos)** → **la llama arma la temporada
-(rompecabezas)** → **regalo COI como ventana sobre Mi perfil** → **recorrido**
+(rompecabezas)** → **regalo COI como ventana sobre Inicio** → **recorrido**
 que **empieza en Herramientas, señalando el COI**, y sigue por cada sección →
 **Mi roadmap**.
 
@@ -96,7 +96,7 @@ ficha y el rompecabezas.)
   Va **después del regalo** y, como el regalo termina con «Ver dónde está mi
   herramienta», **arranca en Herramientas con la tarjeta COI resaltada** (el
   globo de la llama se pone a su lado y la señala; en el teléfono va abajo).
-  Orden (3 dic 2026): **Herramientas (COI)** → Mi perfil (inicio) → Mi roadmap
+  Orden (3 dic 2026): **Herramientas (COI)** → Inicio → Mi roadmap
   → Beneficios → Miembros. En cada parada se abre esa sección detrás (atenuada)
   y se resalta su botón del menú. Al terminar o saltarlo, Mi roadmap. Las
   paradas viven en `TOUR` (`os/src/data/contenido.ts`).
@@ -137,7 +137,7 @@ ficha y el rompecabezas.)
 - **Barra de regalo** visible en los 3 pasos: «Llevas el 33 % del camino para
   obtener tu regalo» → 66 % → 100 %. Es **la única barra de avance** de la
   ficha y se va llenando mientras la persona escribe y contesta.
-- **Tu premio: COI** después del rompecabezas, como ventana sobre Mi perfil.
+- **Tu premio: COI** después del rompecabezas, como ventana sobre Inicio.
   Lleva (revisión del 3 dic 2026): la barra de regalo al 100 %, el título
   **a todo lo ancho** «¡Ganaste tu primera herramienta, {nombre}!», la tarjeta
   negra del COI (con «Paso 1 de tu temporada · {camino}») y, abajo, **la llama
@@ -181,7 +181,8 @@ ficha y el rompecabezas.)
 
 | Pantalla | Fase 1 | Notas |
 |---|---|---|
-| **Mi perfil = Inicio** | ✅ | Se rediseña (ver abajo). |
+| **Inicio** | ✅ | Lo del día a día (ver abajo). Antes se llamaba «Mi perfil». |
+| **Mi perfil** | ✅ | Separado de Inicio el 3 dic 2026: tu foto y tus medallas (ver abajo). Se abre desde tu nombre y desde el botón «Mi perfil» de Inicio; no va en el menú. |
 | **Mi roadmap** | ✅ | Solo la parte de semanas (1 a 4), muy visual. Sin «paso 4» de detalle, sin «5 respuestas listas», sin «Ya lo construyeron». Cada paso tendrá un enlace que llegará del RAG. |
 | **Herramientas** | ✅ | Categorías **Central, Marketing y Automatizaciones** (el dueño las llena). **Sin sistema de créditos**. |
 | **Beneficios** | ✅ | Hostinger VPS, Hostinger, Blotato, Namecheap, Club Anual Irremplazable. Enlaces los entrega el dueño. Distingue mensual vs. anual. |
@@ -189,7 +190,7 @@ ficha y el rompecabezas.)
 | Perfil de otro miembro | ⏭ Fase 2 | |
 | Bóveda | ⏭ Fase 2 | |
 
-**Mi perfil (propuesta, el dueño no estaba seguro):**
+**Inicio (propuesta, el dueño no estaba seguro):**
 
 1. Encabezado: nombre de la persona, plan, camino y semana.
 2. **Tu siguiente tarea** (tarjeta oscura principal): el siguiente paso del
@@ -197,11 +198,30 @@ ficha y el rompecabezas.)
 3. **Tareas por hacer** (las «misiones»: conectar Skool, armar roadmap, primer
    paso, presentarse en Skool, WhatsApp, primera sesión en vivo, primer
    beneficio), con barra de avance.
-4. **Tus insignias** (logros/badges de retos anteriores; bloqueadas en gris).
+4. **Tus medallas**: las seis en chico (apagadas en gris) y la que tienes más
+   cerca de subir, con lo que te falta. Lleva a Mi perfil.
 5. Columna lateral: **Tu suscripción** · **Tus próximos premios** ·
    **Invita y gana** (link de referido) · **Próximas sesiones**.
 
-### 6 · Mi perfil en cada momento
+**Mi perfil (3 dic 2026, el dueño eligió la vitrina + niveles):**
+
+1. Tu foto (la de Skool cuando llegue el back; hoy, tus iniciales), tu nombre,
+   tu camino, tu ritmo y tu plan. Botón «Mi perfil en Skool».
+2. **Mis medallas**: vitrina de 6 en 3 × 2 (2 × 3 en el teléfono). Cada una
+   tiene su forma (círculo, hexágono, octágono, escudo) y **sube de nivel con
+   el uso: bronce → plata → oro → diamante**. Debajo de cada una: su nivel, los
+   cuatro puntos de la escalera, una barra hacia el siguiente nivel y «Te
+   faltan N … para plata». Apagada se ve gris con lo que hay que hacer.
+3. Pie: «Mientras más usas cada herramienta, más sube su medalla» + «Ir a
+   Herramientas».
+
+> **Las medallas son de muestra** (COI, Prompts, Imagen, En vivo, Constancia,
+> Buena mano). El dueño dará las reales: se cambian solo en `MEDALLAS`
+> (`os/src/data/contenido.ts`), con sus 4 umbrales cada una. Los números de
+> cada persona hoy salen de su avance (`cuentas()` en `os/src/lib/medallas.ts`);
+> con el back vendrán de su uso real.
+
+### 6 · Inicio en cada momento
 
 - Primer día, a la mitad, cuando se enfría, temporada terminada: con «Tareas por
   hacer / siguiente tarea» (lo que el prototipo llamaba «Arranca tu temporada»).
@@ -227,7 +247,7 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
 El dueño pidió ayuda para ubicarlas. Propuesta:
 
 - **Chip en la barra de arriba** con la siguiente sesión (o «En vivo ahora»).
-- **Tarjeta compacta en Mi perfil** con las próximas 3 y «Calendario completo en Skool».
+- **Tarjeta compacta en Inicio** con las próximas 3 y «Calendario completo en Skool».
 - **Se quitan del lateral** (el lateral queda solo para navegar).
 
 Alternativas en la decisión D3.
@@ -304,8 +324,8 @@ Alternativas en la decisión D3.
 | # | Pregunta | Propuesta de Claude |
 |---|---|---|
 | D1 | Miembros estaba en las prioridades de la columna izquierda, pero también en fase 2. | En el menú con «Pronto» y una parada corta en el recorrido que lo anuncia. Si no se quiere, se quita en una línea. |
-| D2 | ¿Qué lleva Mi perfil? | La composición de arriba (siguiente tarea, tareas por hacer, insignias, suscripción, próximos premios, referido, sesiones). |
-| D3 | ¿Dónde van las próximas sesiones? | Chip arriba + tarjeta en perfil. Alternativas: (a) dentro del roadmap, junto al paso de la semana; (b) una página propia «Sesiones». |
+| D2 | ¿Qué lleva Inicio? | La composición de arriba (siguiente tarea, tareas por hacer, medallas, suscripción, próximos premios, referido, sesiones). Mi perfil quedó aparte (foto + medallas). |
+| D3 | ¿Dónde van las próximas sesiones? | Chip arriba + tarjeta en Inicio. Alternativas: (a) dentro del roadmap, junto al paso de la semana; (b) una página propia «Sesiones». |
 | D4 | Sección 10 (la temporada en otros momentos). | Fase 1 solo lo que sale gratis del avance: primer día, a la mitad, terminada, «empezar mientras se arma» y versión sencilla. «Un paso sin clase» y «sesión en vivo ahora» → fase 2. |
-| D5 | «Tareas por hacer» vs. roadmap: ¿se pisan? | Las tareas son de la comunidad (Skool, WhatsApp, sesión, beneficio); los pasos son del roadmap. El perfil muestra el siguiente paso arriba y las tareas abajo, sin repetir. |
-| D6 | Insignias de retos anteriores | Se muestran como colección (ganadas en color, pendientes en gris). Falta la lista real de retos. |
+| D5 | «Tareas por hacer» vs. roadmap: ¿se pisan? | Las tareas son de la comunidad (Skool, WhatsApp, sesión, beneficio); los pasos son del roadmap. Inicio muestra el siguiente paso arriba y las tareas abajo, sin repetir. |
+| D6 | Medallas | Vitrina de 6 con niveles bronce → plata → oro → diamante (elegido el 3 dic 2026). Faltan las medallas reales y sus umbrales: hoy hay 6 de muestra. |

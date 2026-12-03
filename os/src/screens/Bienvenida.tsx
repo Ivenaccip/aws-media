@@ -1,7 +1,7 @@
 // Sección 2 · Bienvenida: la llama se presenta en tres mensajes y luego aparece
 // «Empezar mi ficha» (revisión del dueño, 3 dic 2026). Sección 3 · Tu premio: COI.
 // Orden del flujo (revisión del dueño, dic 2026): ficha → la llama arma tu
-// temporada → regalo COI (ventana sobre Mi perfil) → recorrido (empieza en
+// temporada → regalo COI (ventana sobre Inicio) → recorrido (empieza en
 // Herramientas, con COI) → Mi roadmap.
 import { ArrowRight, Check, Compass, FileText, Route, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -14,7 +14,7 @@ import { Boton, Insignia, Logo } from '../components/ui';
 import { CAMINOS, LLAMA } from '../data/contenido';
 import { ve } from '../lib/router';
 import { pila, useOS } from '../state/store';
-import { Perfil } from './Perfil';
+import { Inicio } from './Inicio';
 
 // Lo que dice la llama, en orden. Al terminar aparece «Empezar mi ficha».
 const DICE = [
@@ -52,7 +52,7 @@ const DICE_PREMIO = [
 ];
 
 /** Tu premio: COI. Llega después del rompecabezas como ventana sobre la
- *  página inicial (Mi perfil); de aquí sigue el recorrido por cada sección. */
+ *  página inicial (Inicio); de aquí sigue el recorrido por cada sección. */
 export function Premio() {
   const { e, set } = useOS();
   const cam = CAMINOS[e.camino] ?? CAMINOS[0]!;
@@ -66,7 +66,7 @@ export function Premio() {
   useEffect(() => {
     caja.current?.focus();
     const tecla = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') ve('perfil');
+      if (ev.key === 'Escape') ve('inicio');
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
@@ -75,13 +75,13 @@ export function Premio() {
   return (
     <>
       <div inert>
-        <Shell activa="perfil">
-          <Perfil />
+        <Shell activa="inicio">
+          <Inicio />
         </Shell>
       </div>
       <div className="vel todo" aria-hidden />
       <div className="pop" role="dialog" aria-modal="true" aria-labelledby="pop-t" tabIndex={-1} ref={caja}>
-        <button type="button" className="cerrar pop-x" aria-label="Cerrar y quedarme en mi perfil" onClick={() => ve('perfil')}>
+        <button type="button" className="cerrar pop-x" aria-label="Cerrar y quedarme en el inicio" onClick={() => ve('inicio')}>
           <X size={20} aria-hidden />
         </button>
         <Regalo pasos={3} />

@@ -1,7 +1,7 @@
 // Tu espacio: lateral (solo para navegar), barra de arriba con la siguiente
 // sesión en vivo y, en el teléfono, barra de pestañas abajo.
 import type { LucideIcon } from 'lucide-react';
-import { CalendarDays, CircleUser, Gift, LayoutGrid, Link2, Route, Users } from 'lucide-react';
+import { CalendarDays, CircleUser, Gift, House, LayoutGrid, Link2, Route, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { NAV, OFERTA, SKOOL, type Seccion } from '../data/contenido';
@@ -12,6 +12,7 @@ import { Cuenta } from './Cuenta';
 import { Boton, Logo } from './ui';
 
 export const ICONO_NAV: Record<Seccion, LucideIcon> = {
+  inicio: House,
   perfil: CircleUser,
   roadmap: Route,
   herramientas: LayoutGrid,
@@ -27,7 +28,7 @@ export function Shell({ activa, resalta, children }: { activa: Seccion; resalta?
   return (
     <div className="shell">
       <nav className="side" aria-label="Principal">
-        <a className="side-marca" href="#/perfil" aria-label="Ir a mi perfil"><Logo /></a>
+        <a className="side-marca" href="#/inicio" aria-label="Ir al inicio"><Logo /></a>
         {NAV.map((n) => {
           const I = ICONO_NAV[n.id];
           const on = n.id === activa;
@@ -60,13 +61,13 @@ export function Shell({ activa, resalta, children }: { activa: Seccion; resalta?
               <a className="tx" href={SKOOL} target="_blank" rel="noopener noreferrer">Ir a Skool</a>
             </div>
           )}
-          <Cuenta lado="arriba" />
+          <Cuenta lado="arriba" activa={activa === 'perfil'} />
         </div>
       </nav>
 
       <div className="cuerpo">
         <header className="top">
-          <a className="top-marca" href="#/perfil" aria-label="Ir a mi perfil"><Logo /></a>
+          <a className="top-marca" href="#/inicio" aria-label="Ir al inicio"><Logo /></a>
           <div className="ses-ch" role="group" aria-label="Próximas sesiones en vivo">
             {ses.map((s, i) => (
               <a key={i} className={`sch${i === 0 ? ' hoy' : ''}`} href={s.url} target="_blank" rel="noopener noreferrer">
@@ -77,7 +78,7 @@ export function Shell({ activa, resalta, children }: { activa: Seccion; resalta?
             ))}
           </div>
           <span className="sp" />
-          <Cuenta lado="abajo" />
+          <Cuenta lado="abajo" activa={activa === 'perfil'} />
         </header>
 
         <main className="main" id="contenido">

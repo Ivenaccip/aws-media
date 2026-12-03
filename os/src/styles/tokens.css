@@ -95,6 +95,23 @@
   --mascot-bubble-border: var(--ink-200);
   --mascot-ring: var(--gold-500);
   --mascot-face-bg: var(--ink-100);
+  /* Medallas de Mi perfil: un color por nivel (aro, relleno, fondo suave, texto). */
+  --med-bronce: #a8652f;
+  --med-bronce-relleno: #d9a679;
+  --med-bronce-suave: #f7ebdf;
+  --med-bronce-tx: #7a4520;
+  --med-plata: #8e8e96;
+  --med-plata-relleno: #d6d6dc;
+  --med-plata-suave: #f1f1f4;
+  --med-plata-tx: var(--ink-700);
+  --med-oro: var(--gold-600);
+  --med-oro-relleno: var(--gold-300);
+  --med-oro-suave: var(--gold-50);
+  --med-oro-tx: var(--gold-800);
+  --med-diamante: #3f8fb0;
+  --med-diamante-relleno: #aedcee;
+  --med-diamante-suave: #eaf6fb;
+  --med-diamante-tx: #1f5468;
   --shadow-0: none;
   --shadow-1: 0 1px 2px rgba(11, 11, 12, 0.04), 0 1px 1px rgba(11, 11, 12, 0.03);
   --shadow-2: 0 4px 12px rgba(11, 11, 12, 0.06), 0 1px 2px rgba(11, 11, 12, 0.04);
