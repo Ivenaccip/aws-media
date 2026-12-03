@@ -217,7 +217,7 @@ export function Rompecabezas() {
             )}
           </svg>
           <div className="pz-voz">
-            <Llama pose={listo ? 'celebra' : cortado ? 'piensa' : 'arma'} alto={84} cara oscura />
+            <Llama pose={listo ? 'celebra' : cortado ? 'ups' : 'arma'} alto={84} cara oscura />
             <p className="pz-say" aria-live="polite">{cortado ? 'Se me cayeron unas piezas. No perdiste nada.' : VOZ[Math.min(ob, VOZ.length - 1)]}</p>
           </div>
         </div>

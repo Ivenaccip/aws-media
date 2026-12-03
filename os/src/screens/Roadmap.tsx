@@ -19,7 +19,7 @@ export function Roadmap() {
   if (!e.armado) {
     return (
       <div className="card vacio">
-        <Llama pose="explica" alto={220} alt="La llama te explica con la mano levantada" />
+        <Llama pose="agenda" alto={220} alt="La llama te muestra tu temporada en un calendario" />
         <h2>Todavía no tienes roadmap</h2>
         <p>Cuéntanos qué quieres lograr y en un par de minutos te armamos el camino con las clases de la comunidad.</p>
         <Boton v="inverse" tam="lg" icoDer={ArrowRight} onClick={() => ve('cuentanos')}>Armar mi roadmap</Boton>

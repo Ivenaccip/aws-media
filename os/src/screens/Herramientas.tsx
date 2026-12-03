@@ -51,7 +51,7 @@ export function Herramientas() {
 
       {lista.length === 0 && (
         <div className="card vacio" style={{ marginTop: 24 }}>
-          <Llama pose="piensa" alto={180} alt="La llama piensa" />
+          <Llama pose="busca" alto={180} alt="La llama busca con una lupa" />
           <h2>No hay herramientas con ese nombre.</h2>
           <p>Prueba con «imagen», «publicaciones» o «COI», o quita el filtro para ver todas.</p>
           <Boton ico={RotateCcw} onClick={() => { setQ(''); setF('todas'); }}>Ver todas</Boton>

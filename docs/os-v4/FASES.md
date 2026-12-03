@@ -44,10 +44,13 @@ Secciones del prototipo (numeración del canvas):
 
 ## Fase 1 · Frontend (lo que se construye ahora)
 
-Enfoque: paletas, diseño, distribución, UI/UX y acomodar la información. Las
-ilustraciones de la llama se dejan como **marcador** (`<Llama/>`) para cambiarlas
-por la carpeta de imágenes que llegará después: basta con poner los archivos en
-`os/src/assets/llama/` con los nombres de `os/src/assets/llama/LEEME.md`.
+Enfoque: paletas, diseño, distribución, UI/UX y acomodar la información.
+
+**Ilustraciones de la llama (3 dic 2026):** ya están puestas las de la carpeta de
+Drive del dueño: 10 poses y 5 caras en `os/src/assets/llama/`. Su tabla (qué pose
+sale en qué pantalla y cuáles quedaron sin usar) está en
+`os/src/assets/llama/LEEME.md`. Si falta un archivo, `<Llama/>` dibuja el
+marcador.
 
 ### 1 · Entrar (tal cual el prototipo)
 

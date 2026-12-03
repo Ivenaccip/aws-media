@@ -415,14 +415,15 @@
 .ben.cerr .mm, .ben.cerr h3 { color: var(--ink-500); }
 
 /* ═════ Miembros (pronto) ═════ */
-.pronto { position: relative; border-radius: 24px; overflow: hidden; }
+.pronto-w { position: relative; display: grid; border-radius: 24px; overflow: hidden; }
+.pronto-w > * { grid-area: 1 / 1; } /* el aviso y la vista difuminada en la misma celda: la caja crece con el más alto */
 .pronto-v { padding: 24px; border-radius: 24px; background: #fff; filter: blur(2px); opacity: .55; pointer-events: none; user-select: none; }
 .pronto-b { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 18px; margin-bottom: 20px; border-radius: 999px; border: 1.5px solid var(--ink-300); color: var(--ink-400); }
 .pronto-v .eb { margin-bottom: 12px; }
 .mbc { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 20px; background: var(--ink-50); }
 .lin { display: block; height: 10px; border-radius: 99px; background: var(--ink-200); }
 .lin.l1 { width: 60%; } .lin.l2 { width: 85%; } .lin.l3 { width: 40%; }
-.pronto-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: radial-gradient(closest-side, rgba(238, 237, 232, .96), rgba(238, 237, 232, .75)); }
+.pronto-c { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: radial-gradient(closest-side, rgba(238, 237, 232, .96), rgba(238, 237, 232, .75)); }
 .pronto-c .sub { max-width: 520px; }
 
 /* ═════ Escenarios (demo) ═════ */

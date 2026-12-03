@@ -1,20 +1,21 @@
-// La llama. Las ilustraciones finales se ponen en src/assets/llama/ con estos
-// nombres y aparecen solas en todas las pantallas (si falta un archivo, se
-// dibuja el marcador):
-//   llama-saluda.png · llama-senala.png · llama-arma.png · llama-celebra.png
-//   llama-piensa.png · llama-explica.png · llama-cara.png (solo la cabeza)
-// Opcionales: llama-cara-<pose>.png (cara con la emoción de esa pose).
-// Sirven .png, .webp y .svg.
+// La llama. Las ilustraciones viven en src/assets/llama/ como llama-<pose>.webp
+// (o .png/.svg) y aparecen solas en todas las pantallas; si falta un archivo,
+// se dibuja el marcador. La tabla de qué pose sale dónde está en LEEME.md.
+// Para los círculos chicos se usa llama-cara-<pose> y, si no hay, llama-cara.
 
-export type Pose = 'saluda' | 'senala' | 'arma' | 'celebra' | 'piensa' | 'explica';
+export type Pose = 'saluda' | 'senala' | 'arma' | 'celebra' | 'explica' | 'agenda' | 'busca' | 'trabaja' | 'animo' | 'ups';
 
 const POSE: Record<Pose, string> = {
   saluda: 'saluda',
   senala: 'señala',
   arma: 'arma el mapa',
   celebra: 'celebra',
-  piensa: 'piensa',
   explica: 'explica',
+  agenda: 'tu temporada',
+  busca: 'busca',
+  trabaja: 'trabaja',
+  animo: 'te anima',
+  ups: 'ups',
 };
 
 const ARCHIVOS = import.meta.glob<string>('../assets/llama/*.{png,webp,svg}', { eager: true, import: 'default' });
@@ -65,9 +66,9 @@ export function Llama({ pose, alto = 240, ancho, cara, oscura, alt = '' }: { pos
         {!cara && pose === 'saluda' && <path d="M78 112 Q98 104 106 84" />}
         {!cara && pose === 'senala' && <path d="M78 112 L112 104" />}
         {!cara && pose === 'celebra' && <path d="M42 110 Q22 98 18 78 M78 110 Q98 98 102 78" />}
-        {!cara && pose === 'arma' && <path d="M78 114 L100 116 L100 130 L86 130 Z" fill="currentColor" fillOpacity=".15" />}
-        {!cara && pose === 'piensa' && <path d="M78 112 Q92 100 82 86" />}
-        {!cara && pose === 'explica' && <path d="M42 112 Q24 100 26 82" />}
+        {!cara && (pose === 'arma' || pose === 'agenda' || pose === 'trabaja') && <path d="M78 114 L100 116 L100 130 L86 130 Z" fill="currentColor" fillOpacity=".15" />}
+        {!cara && (pose === 'busca' || pose === 'ups') && <path d="M78 112 Q92 100 82 86" />}
+        {!cara && (pose === 'explica' || pose === 'animo') && <path d="M42 112 Q24 100 26 82" />}
       </svg>
     </span>
   );

@@ -101,7 +101,7 @@ export function Perfil() {
 
       {!arm && (
         <div className="card vacio" style={{ marginBottom: 24 }}>
-          <Llama pose="explica" alto={200} alt="La llama te explica con la mano levantada" />
+          <Llama pose="explica" alto={200} alt="La llama levanta el dedo junto a un foco: tiene una idea" />
           <h2>Arma tu roadmap y aquí aparece tu siguiente tarea</h2>
           <p>Cuéntanos qué quieres lograr y en un par de minutos la llama arma tu mapa con las clases de la comunidad.</p>
           <Boton v="inverse" tam="lg" icoDer={ArrowRight} onClick={() => ve('cuentanos')}>Armar mi roadmap</Boton>
@@ -110,7 +110,7 @@ export function Perfil() {
 
       {enfria && (
         <div className="vuelve">
-          <Llama pose="explica" alto={150} />
+          <Llama pose="animo" alto={150} />
           <div className="sp">
             <p className="eb go">Llevas 12 días sin avanzar · tu avance sigue guardado</p>
             <h2 className="h2" style={{ margin: '4px 0 6px' }}>Retoma con 20 minutos</h2>

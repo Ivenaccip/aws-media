@@ -19,7 +19,7 @@ export function Miembros() {
         <h1 className="h1">Miembros</h1>
         <p className="sub">Encuentra a quien va en tu mismo camino y pregúntale cómo lo hizo. Lo estamos terminando.</p>
       </div>
-      <div className="pronto">
+      <div className="pronto-w">
         <div className="pronto-v" aria-hidden>
           <div className="pronto-b"><Search size={18} /><span>Busca por nombre, oficio o lo que construye</span></div>
           <p className="eb">En tu mismo camino: {k.nm}</p>
@@ -35,7 +35,7 @@ export function Miembros() {
           </div>
         </div>
         <div className="pronto-c">
-          <Llama pose="piensa" alto={170} alt="La llama trabaja en la sección de miembros" />
+          <Llama pose="trabaja" alto={170} alt="La llama trabaja en su laptop en la sección de miembros" />
           <span className="bdg brand"><Users size={15} aria-hidden />Pronto</span>
           <h2 className="h2">Muy pronto vas a ver quién va en tu camino</h2>
           <p className="sub">Vas a poder abrir su perfil, ver qué construye y escribirle. Mientras, preséntate en la comunidad: así te encuentran a ti.</p>
