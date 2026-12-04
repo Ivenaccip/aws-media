@@ -443,7 +443,9 @@ def cmd_resumir(lecciones: list, *, confirmar: bool, rehacer: bool = False, cli=
         print(f"\n  {l.id}: listo · {len(crudos)} contextos · "
               f"{_dolares(costo) if costo is not None else 'sin precio confirmado'}")
         print(f"    Resumen: {respuesta['resumen']}")
-        print(f"    Temas: {', '.join(respuesta['temas'])}")
+        print(f"    Temas: {', '.join(respuesta['temas']) or '(ninguno)'}")
+        for aviso in respuesta.get("avisos", []):
+            print(f"    Aviso: {aviso}")
     print(f"\nCosto real: {_dolares(gastado)}" + (" (y llamadas sin precio)" if sin_precio else "")
           + f" en {len(nuevas)} llamada(s).")
     print(f"Revisa {resumenes} (puedes corregir a mano un tema o un contexto). "
@@ -700,7 +702,11 @@ def cmd_evaluar(lecciones: list, *, preguntas: list[dict], k: int = 20, rerank: 
                     minuto_ok += 1
         marca = "BIEN" if lugar == 1 else ("CASI" if lugar and lugar <= 3 else "FALLA")
         if lugar != 1 and mejores:
-            detalle += f"; primero salió {mejores[0].leccion_id} [{mejores[0].puntaje:.3f}]"
+            ganador = _para_mostrar(mejores[0], hallazgos)
+            desde = (f" desde el {aula_catalogo.minuto(ganador.inicio_s)}"
+                     if ganador.inicio_s is not None else "")
+            detalle += (f"; primero salió {mejores[0].leccion_id}{desde} [{mejores[0].puntaje:.3f}]"
+                        f"\n         {_fragmento(ganador)}")
         espera = f" ~{q['minuto']}" if q.get("minuto") else ""
         print(f"{marca:<8} {q['pregunta']}\n         esperada {esperada}{espera}: {detalle}")
     print(f"\nPrimer lugar: {primero}/{positivas} · entre los 3 primeros: {entre3}/{positivas} · "

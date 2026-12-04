@@ -539,6 +539,7 @@ def test_el_cliente_reintenta_y_limpia_la_respuesta():
     assert http.llamadas[0][2]["headers"]["Authorization"] == "Bearer sk-x"
     assert r["resumen"] == "La clase explica Claude 101."
     assert r["temas"] == ["Claude", "Projects"]          # sin repetidos ni vacíos
+    assert r["avisos"] == []
     assert uso == {"modelo": "gpt-5-mini", "entrada": 1000, "salida": 300, "cache_leida": 200}
 
 
@@ -714,3 +715,23 @@ def test_las_preguntas_del_repo_apuntan_a_lecciones_del_catalogo():
     preguntas = ingesta_aula.leer_preguntas()
     assert any(q["leccion"] is None for q in preguntas)
     assert all(q["leccion"] in ids for q in preguntas if q["leccion"])
+
+
+def test_un_tema_largo_se_quita_con_aviso_y_no_tumba_la_leccion():
+    """Pasó con bot-wpp-02 (4-dic-2026): temas escritos como oraciones."""
+    datos = {"resumen": "R.", "contextos": ["c"],
+             "temas": ["Builder Bot", "x" * 120] + [f"tema {i}" for i in range(12)]}
+    r = aula_resumen.validar_respuesta(datos, 1)
+    assert r["temas"][0] == "Builder Bot" and len(r["temas"]) == aula_resumen.MAX_TEMAS
+    assert any("por largo" in a for a in r["avisos"]) and any("de sobra" in a for a in r["avisos"])
+    assert "Sin cifras" in aula_resumen.SISTEMA
+
+
+def test_evaluar_ensena_lo_que_gano_cuando_falla(capsys):
+    motor = buscador.BuscadorFalso()
+    motor.subir([{"_id": "sjc-04#v#0", "leccion_id": "sjc-04", "inicio_s": 0.0, "fin_s": 60.0,
+                  "texto": "Curso\nla pizzería de la orilla"}])
+    l2 = leccion(id="sjc-04", orden=4, titulo="Projects")
+    ingesta_aula.cmd_evaluar([leccion(), l2], motor=motor,
+                             preguntas=[{"pregunta": "pizzería", "leccion": "sjc-03"}])
+    assert "«la pizzería de la orilla…»" in capsys.readouterr().out

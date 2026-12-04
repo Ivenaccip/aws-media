@@ -6,7 +6,8 @@ Entran los MISMOS trozos que suben a Pinecone, numerados, y sale JSON con:
 - `resumen`: de qué trata la clase, en 2 a 4 oraciones. Sube como un registro más
   de la lección (`<id>#r#0`, tipo «resumen»): responde «¿qué clase ve X?», que los
   trozos de un minuto contestan mal.
-- `temas`: de 3 a 8 temas o herramientas, como los buscaría un alumno.
+- `temas`: de 3 a 8 palabras clave (herramientas, conceptos, tareas). Uno que no cumpla el
+  largo se quita con aviso; no tumba la lección (la llamada ya se pagó).
 - `contextos`: una línea por trozo, en orden, que dice de qué trata ese minuto dentro
   de la clase. Se embebe junto con el trozo (la técnica que Anthropic llamó
   «Contextual Retrieval»). Una clase hablada dice «estas cositas marcadas en azul»;
@@ -64,8 +65,10 @@ automática de UNA clase grabada (español de Latinoamérica con términos técn
 partida en trozos numerados que se enciman un poco. Devuelve JSON con:
 
 - "resumen": de 2 a 4 oraciones: de qué trata la clase y qué aprende quien la ve.
-- "temas": de 3 a 8 temas, herramientas o tareas centrales de la clase, escritos como los \
-buscaría un alumno (por ejemplo «conectar WhatsApp a un bot», no «segunda parte»).
+- "temas": de 3 a 8 palabras clave de la clase: herramientas, conceptos o tareas centrales, \
+cada una de 1 a 5 palabras (máximo 50 caracteres), como las teclearía un alumno en un buscador \
+(por ejemplo «Builder Bot», «ventana de 24 horas», «conectar WhatsApp»). Sin cifras, precios \
+ni paréntesis: eso va en el resumen.
 - "contextos": EXACTAMENTE un texto por trozo, en el mismo orden: una oración de máximo 250 \
 caracteres que diga de qué trata ese trozo dentro de la clase y nombre con todas sus letras la \
 herramienta, el paso o el concepto, aunque en el trozo se diga «esto», «estas cositas» o «aquí».
@@ -180,7 +183,9 @@ def _linea(texto) -> str:
 
 
 def validar_respuesta(datos, n_trozos: int) -> dict:
-    """La respuesta del modelo, limpia. Cualquier cosa fuera de forma → RespuestaInvalida."""
+    """La respuesta del modelo, limpia. Lo que rompe algo (contextos que no cuadran con los
+    trozos, un resumen vacío o enorme) → RespuestaInvalida. Los temas que se pasan de largo
+    o de número se quitan con aviso: no valen tirar una llamada pagada."""
     if not isinstance(datos, dict):
         raise RespuestaInvalida("la respuesta no es un objeto JSON")
     for campo, tipo in (("resumen", str), ("temas", list), ("contextos", list)):
@@ -189,15 +194,17 @@ def validar_respuesta(datos, n_trozos: int) -> dict:
     resumen = _linea(datos["resumen"])
     if not resumen or len(resumen) > MAX_RESUMEN:
         raise RespuestaInvalida(f"resumen vacío o de más de {MAX_RESUMEN} caracteres")
-    temas, vistos = [], set()
+    temas, vistos, largos = [], set(), []
     for t in datos["temas"]:
         t = _linea(t)
-        if t and t.lower() not in vistos:
-            vistos.add(t.lower())
-            temas.append(t)
-    if not temas or len(temas) > MAX_TEMAS or any(len(t) > MAX_TEMA for t in temas):
-        raise RespuestaInvalida(f"temas: hacen falta de 1 a {MAX_TEMAS}, de hasta {MAX_TEMA} "
-                                "caracteres")
+        if not t or t.lower() in vistos:
+            continue
+        vistos.add(t.lower())
+        (largos if len(t) > MAX_TEMA else temas).append(t)
+    avisos = [f"tema quitado por largo (más de {MAX_TEMA} caracteres): «{t}»" for t in largos]
+    if len(temas) > MAX_TEMAS:
+        avisos.append(f"temas de sobra quitados: {', '.join(temas[MAX_TEMAS:])}")
+        temas = temas[:MAX_TEMAS]
     contextos = [_linea(c) for c in datos["contextos"]]
     if len(contextos) != n_trozos:
         raise RespuestaInvalida(f"devolvió {len(contextos)} contextos para {n_trozos} trozos")
@@ -205,7 +212,7 @@ def validar_respuesta(datos, n_trozos: int) -> dict:
         if not c or len(c) > MAX_CONTEXTO:
             raise RespuestaInvalida(f"el contexto {i} está vacío o pasa de {MAX_CONTEXTO} "
                                     "caracteres")
-    return {"resumen": resumen, "temas": temas, "contextos": contextos}
+    return {"resumen": resumen, "temas": temas, "contextos": contextos, "avisos": avisos}
 
 
 class OpenAI:

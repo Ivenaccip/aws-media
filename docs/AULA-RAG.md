@@ -73,6 +73,15 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
   Dos cosas de la transcripción: quedan muletillas («este», «agarrar y») aunque el prompt pide
   quitarlas, sin daño para buscar; y en bot-wpp-03 aparece «otro n8n» en una clase que no es de
   n8n, que puede ser un término clave mal aplicado (falta escucharlo).
+- 4-dic-2026, `evaluar` sin resúmenes (la base): primer lugar 4/6, entre los 3 primeros 6/6,
+  minuto a ±1 min 5/5. Las dos que fallaron eran de bot-wpp-03 y ganó bot-wpp-02 (las dos son de
+  Builder Bot). Controles en 0.000 y 0.005 contra 0.707 del acierto más bajo: el rerank separa
+  muy bien lo que no está en las clases.
+- 4-dic-2026, primer `resumir --confirmar`: costo real menos de $0.01 dólares por las 3 lecciones.
+  bot-wpp-02 se cayó porque el modelo escribió los temas como oraciones largas; ahora el prompt
+  pide palabras clave cortas y un tema largo se quita con aviso en vez de tirar la lección.
+  Los resúmenes repiten lo que la transcripción reconoció mal («LitSale», que puede ser
+  Leadsales; «USDT»; «la herramienta de Thomas»): hay que revisarlos antes de subir.
 
 ## Pendiente
 
