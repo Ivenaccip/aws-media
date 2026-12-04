@@ -1,0 +1,13 @@
+{
+ "nota": "Preguntas de prueba para `python tools/ingesta_aula.py evaluar`. «leccion»: el id del catálogo donde está la respuesta (null = de control: no hay clase sobre eso y el puntaje debería salir bajo). «minuto»: más o menos dónde se dice (m:ss); se acepta a ±1 minuto del trozo que salió. Agrega preguntas reales de los alumnos conforme entren lecciones.",
+ "preguntas": [
+  {"pregunta": "¿Necesito un número nuevo para el bot de WhatsApp?", "leccion": "bot-wpp-02", "minuto": "0:30"},
+  {"pregunta": "¿Qué es Builder Bot Cloud?", "leccion": "bot-wpp-02", "minuto": "0:15"},
+  {"pregunta": "¿Cuánto cuesta conectar WhatsApp sin programar?", "leccion": "bot-wpp-01", "minuto": "1:30"},
+  {"pregunta": "¿Qué clase explica las distintas formas de conectar WhatsApp?", "leccion": "bot-wpp-01"},
+  {"pregunta": "¿Qué datos del cliente puedo usar en el prompt del bot?", "leccion": "bot-wpp-03", "minuto": "1:15"},
+  {"pregunta": "¿Cómo hago un bot para una pizzería?", "leccion": "bot-wpp-03", "minuto": "0:40"},
+  {"pregunta": "¿Cómo exporto un video en Premiere?", "leccion": null},
+  {"pregunta": "¿Cómo conecto Telegram con n8n?", "leccion": null}
+ ]
+}

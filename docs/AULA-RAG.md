@@ -7,17 +7,20 @@ unas 30 horas en la carpeta de OneDrive del dueño).
 ## El flujo (en la máquina del dueño)
 
 ```
-catálogo  →  transcribir (AssemblyAI)  →  trocear  →  subir (Pinecone)  →  buscar
+catálogo  →  transcribir (AssemblyAI)  →  trocear  →  resumir (OpenAI)  →  subir (Pinecone)  →  buscar / evaluar
 ```
 
 Todo con `python tools/ingesta_aula.py <paso>`; el docstring de la herramienta trae los comandos.
-Lo que cuesta (`transcribir`, `subir`, `crear-indice`) es ensayo sin `--confirmar`.
+Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin `--confirmar`.
+`resumir` es opcional: sin él, los trozos suben sin contexto.
 
 | Pieza | Archivo |
 |---|---|
 | Catálogo y validador | `pipeline/aula_catalogo.py`, `media/library/aula/catalogo.json` (ejemplo: `catalogo.ejemplo.json`) |
 | AssemblyAI para búsqueda | `pipeline/transcripcion.py` |
 | Troceo por tiempo | `pipeline/aula_trozos.py` |
+| Resumen y contexto por lección (gpt-5-mini) | `pipeline/aula_resumen.py`, `media/library/aula/resumenes/<id>.json` (fuera de git) |
+| Preguntas de prueba | `media/library/aula/preguntas.json` |
 | Interfaz `buscar()` y motor falso | `pipeline/buscador.py` |
 | Motor Pinecone (único que importa `pinecone`) | `pipeline/buscador_pinecone.py` |
 | Herramienta | `tools/ingesta_aula.py` |
@@ -45,6 +48,17 @@ Lo que cuesta (`transcribir`, `subir`, `crear-indice`) es ensayo sin `--confirma
    de esa lección (por prefijo `<id>#`). Pinecone borra en segundo plano; al revés, un borrado
    tardío podría alcanzar a un trozo recién subido con la misma clave.
 
+6. **Resumen y contexto con gpt-5-mini, una llamada por lección (sin Batch API).** La llamada
+   devuelve el resumen, los temas y una línea de contexto por trozo. La línea se embebe entre el
+   encabezado y lo dicho (la técnica que Anthropic llamó «Contextual Retrieval»), y el resumen
+   sube como un registro más (`<id>#r#0`). Así se cubren las preguntas sobre una clase entera, que
+   los trozos de un minuto contestan mal, y lo hablado («estas cositas en azul») queda nombrado
+   como lo buscaría un alumno. El contexto y el resumen nunca se muestran como prueba: el
+   fragmento que se ve es lo que se dijo. Cada contexto va amarrado a la huella de su trozo; si
+   el troceo cambia, el resumen se ignora hasta volver a correr `resumir`. Estimado con la tarifa
+   de `tools/pricing.json`: menos de $0.01 dólares por una clase de 20 minutos. La Batch API
+   ahorraría centavos a cambio de hasta 24 h de espera.
+
 ## Verificado
 
 - 3-dic-2026, en la máquina del dueño: `probar-pinecone --confirmar` pasó completo contra el
@@ -64,7 +78,8 @@ Lo que cuesta (`transcribir`, `subir`, `crear-indice`) es ensayo sin `--confirma
 
 - Precio de Pinecone en `tools/pricing.json`: el dueño dio las dimensiones de base de datos; faltan
   los nombres de los planes y la sección de inferencia (embedding y rerank).
-- Piloto con 3 videos: falta `subir` y probar `buscar` con preguntas reales; en `catalogo.json`
+- Piloto con 3 videos: falta `subir` y `evaluar` sin resumen, luego `resumir`, volver a subir y
+  `evaluar` otra vez para comparar; en `catalogo.json`
   faltan las ligas reales y confirmar el curso («Bot de WhatsApp») y el título de la lección 3.
 - Si los términos clave meten palabras que no se dijeron (ver «otro n8n»), pasar de una lista
   global a una por curso.

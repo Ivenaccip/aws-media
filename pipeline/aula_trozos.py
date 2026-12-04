@@ -14,22 +14,27 @@ Parámetros de docs/DISENO-GUIA.md §4.7, con el modelo de embedding de Pinecone
   se transcribió (el mismo que está publicado).
 - El texto embebido lleva el curso y el título adelante; el minuto no va en el
   texto, va aparte. Un texto que pase TOPE_EMBEBIDO truena: nunca se corta en silencio.
+- Si la lección tiene resumen vigente (pipeline/aula_resumen.py), `con_contexto` mete
+  una línea «Contexto: …» entre el encabezado y lo dicho, y agrega el registro del
+  resumen (`<id>#r#0`, tipo «resumen», sin minutos).
 
 Un registro trae SOLO los campos de CAMPOS_REGISTRO. Nada de la persona, ni la
 liga, ni el título para mostrar: eso lo pone el catálogo al responder.
 """
 from __future__ import annotations
 
+import hashlib
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pipeline.aula_catalogo import Leccion
 
 MIN_CARACTERES = 1200
 MAX_CARACTERES = 2000
 COLA_MIN = 400
-TOPE_EMBEBIDO = 2400
-VERSION_CORPUS = 1
+TOPE_EMBEBIDO = 2800        # encabezado (título ≤ 200) + contexto (≤ 400) + cuerpo (≤ 2000)
+VERSION_CORPUS = 2          # 2: línea de contexto y registro de resumen
+MARCA_CONTEXTO = "Contexto: "
 CAMPOS_REGISTRO = frozenset({"_id", "texto", "leccion_id", "tipo", "inicio_s", "fin_s",
                              "version_corpus"})
 
@@ -49,8 +54,8 @@ class Unidad:
 class Trozo:
     clave: str
     leccion_id: str
-    tipo: str            # "video" · "texto"
-    texto: str           # lo que se embebe: encabezado + cuerpo
+    tipo: str            # "video" · "texto" · "resumen"
+    texto: str           # lo que se embebe: encabezado + [contexto] + cuerpo
     cuerpo: str          # solo lo hablado o escrito (para el fragmento)
     inicio_s: float | None
     fin_s: float | None
@@ -71,6 +76,17 @@ def encabezado(leccion: Leccion) -> str:
 def prefijo(leccion_id: str) -> str:
     """Todas las claves de una lección empiezan así: sirve para listar y limpiar."""
     return f"{leccion_id}#"
+
+
+def huella(cuerpo: str) -> str:
+    """Amarra un contexto generado al texto exacto del trozo."""
+    return hashlib.sha1(cuerpo.encode("utf-8")).hexdigest()[:16]
+
+
+def _medir(leccion: Leccion, texto: str) -> None:
+    if len(texto) > TOPE_EMBEBIDO:
+        raise ValueError(f"{leccion.id}: un trozo mide {len(texto)} caracteres "
+                         f"(tope {TOPE_EMBEBIDO}); acorta el título o revisa el troceo")
 
 
 def _partir_palabras(palabras: list[tuple[str, float | None, float | None]]) -> list[Unidad]:
@@ -151,9 +167,7 @@ def _trozos(leccion: Leccion, unidades: list[Unidad], tipo: str, solape: bool) -
     for n, (a, b) in enumerate(agrupar(unidades, solape=solape)):
         cuerpo = " ".join(u.texto for u in unidades[a:b])
         texto = f"{cabeza}\n{cuerpo}"
-        if len(texto) > TOPE_EMBEBIDO:
-            raise ValueError(f"{leccion.id}: un trozo mide {len(texto)} caracteres "
-                             f"(tope {TOPE_EMBEBIDO}); acorta el título o revisa el troceo")
+        _medir(leccion, texto)
         trozos.append(Trozo(f"{leccion.id}#{letra}#{n}", leccion.id, tipo, texto, cuerpo,
                             unidades[a].inicio_s, unidades[b - 1].fin_s))
     return trozos
@@ -172,3 +186,29 @@ def trocear_leccion(leccion: Leccion, canonico: dict | None = None) -> list[Troz
     if leccion.texto.strip():
         trozos += _trozos(leccion, unidades_texto(leccion.texto), "texto", solape=False)
     return trozos
+
+
+def con_contexto(leccion: Leccion, trozos: list[Trozo], contextos: list[str], *,
+                 resumen: str | None = None, temas: list[str] = ()) -> list[Trozo]:
+    """Cada trozo con su línea de contexto, y al final el registro del resumen."""
+    if len(contextos) != len(trozos):
+        raise ValueError(f"{leccion.id}: {len(contextos)} contextos para {len(trozos)} trozos")
+    cabeza = encabezado(leccion)
+    nuevos = []
+    for t, c in zip(trozos, contextos):
+        texto = f"{cabeza}\n{MARCA_CONTEXTO}{c}\n{t.cuerpo}"
+        _medir(leccion, texto)
+        nuevos.append(replace(t, texto=texto))
+    if resumen:
+        texto = f"{cabeza}\nResumen: {resumen}" + (f"\nTemas: {', '.join(temas)}" if temas else "")
+        _medir(leccion, texto)
+        nuevos.append(Trozo(f"{leccion.id}#r#0", leccion.id, "resumen", texto, resumen, None, None))
+    return nuevos
+
+
+def contexto_de(trozo: Trozo) -> str | None:
+    """La línea de contexto de un trozo, si la tiene (para mostrarla en los reportes)."""
+    partes = trozo.texto.split("\n", 2)
+    if len(partes) == 3 and partes[1].startswith(MARCA_CONTEXTO):
+        return partes[1][len(MARCA_CONTEXTO):]
+    return None

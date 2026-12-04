@@ -19,6 +19,8 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Protocol
 
+from pipeline.aula_trozos import MARCA_CONTEXTO
+
 
 class NoDisponible(RuntimeError):
     pass
@@ -31,11 +33,20 @@ class Hallazgo:
     puntaje: float       # el del reranker si hubo rerank; si no, el de similitud
     inicio_s: float | None
     fin_s: float | None
-    texto: str           # el texto embebido (encabezado + cuerpo)
+    texto: str           # el texto embebido (encabezado + [contexto] + cuerpo)
 
     @property
     def cuerpo(self) -> str:
-        return self.texto.split("\n", 1)[1] if "\n" in self.texto else self.texto
+        """Lo que se dijo o se escribió: sin el encabezado ni la línea de contexto
+        generada (eso ayuda a encontrar, pero no es prueba de nada)."""
+        resto = self.texto.split("\n", 1)[1] if "\n" in self.texto else self.texto
+        if resto.startswith(MARCA_CONTEXTO) and "\n" in resto:
+            resto = resto.split("\n", 1)[1]
+        return resto
+
+    @property
+    def es_resumen(self) -> bool:
+        return "#r#" in self.clave
 
 
 class Motor(Protocol):

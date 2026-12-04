@@ -1,6 +1,6 @@
-"""RAG del Aula: catálogo, transcripción, troceo, buscador y la herramienta de ingesta.
+"""RAG del Aula: catálogo, transcripción, troceo, resumen, buscador y la herramienta de ingesta.
 
-Todo con dobles: ni AssemblyAI ni Pinecone ni ffmpeg. Cero dólares, cero red.
+Todo con dobles: ni AssemblyAI ni OpenAI ni Pinecone ni ffmpeg. Cero dólares, cero red.
 """
 from __future__ import annotations
 
@@ -12,7 +12,8 @@ from types import SimpleNamespace
 import pytest
 import requests
 
-from pipeline import aula_catalogo, aula_trozos, buscador, buscador_pinecone, transcripcion
+from pipeline import (aula_catalogo, aula_resumen, aula_trozos, buscador, buscador_pinecone,
+                      transcripcion)
 from tools import ingesta_aula
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -227,7 +228,7 @@ def test_un_canonico_ajeno_truena():
 def test_titulo_enorme_truena_en_vez_de_cortar():
     assert "pasa de 200" in str(pytest.raises(aula_catalogo.CatalogoInvalido,
                                               leccion, titulo="x" * 201).value)
-    l = aula_catalogo.Leccion(id="sjc-03", curso="C", orden=1, titulo="x" * 1200, url="u")
+    l = aula_catalogo.Leccion(id="sjc-03", curso="C", orden=1, titulo="x" * 2000, url="u")
     with pytest.raises(ValueError, match="tope"):
         aula_trozos.trocear_leccion(l, canonico("sjc-03", [frase(n) for n in range(10)]))
 
@@ -483,3 +484,233 @@ def test_validar_avisa_las_ligas_por_llenar(capsys):
 def test_el_catalogo_del_repo_es_valido():
     lecciones = aula_catalogo.cargar()
     assert all(l.archivo for l in lecciones)
+
+
+# ------------------------------------------------------------------ resumen y contexto (OpenAI)
+
+PRECIOS = {"rag": {"modelos": {"gpt-5-mini": {"entrada": 0.25, "cache_leida": 0.025, "salida": 2.0}}}}
+
+
+def _trozos_y_doc(n=10):
+    doc = canonico("sjc-03", [frase(i) for i in range(n)])
+    return aula_trozos.trocear_leccion(leccion(), doc), doc
+
+
+def respuesta_openai(n_trozos, *, contextos=None, fin="stop", uso=(1000, 300, 200), contenido=None):
+    datos = {"resumen": "  La clase   explica Claude 101. ",
+             "temas": ["Claude", "claude", "Projects", " "],
+             "contextos": contextos if contextos is not None
+             else [f"El instructor explica el paso {i} en Claude." for i in range(n_trozos)]}
+    return Resp(200, {"choices": [{"finish_reason": fin, "message": {
+                          "content": contenido if contenido is not None else json.dumps(datos)}}],
+                      "usage": {"prompt_tokens": uso[0], "completion_tokens": uso[1],
+                                "prompt_tokens_details": {"cached_tokens": uso[2]}}})
+
+
+def openai_falso(*respuestas):
+    http = HttpFalso(*respuestas)
+    return aula_resumen.OpenAI("sk-x", http=http, dormir=lambda s: None), http
+
+
+def test_la_peticion_pide_json_estricto_y_numera_los_trozos():
+    trozos, _ = _trozos_y_doc()
+    p = aula_resumen.payload(leccion(), trozos, "gpt-5-mini")
+    assert p["model"] == "gpt-5-mini" and p["reasoning_effort"] == "low"
+    assert p["response_format"]["json_schema"]["strict"] is True
+    assert "temperature" not in p                       # gpt-5 no la acepta
+    usuario = p["messages"][1]["content"]
+    assert usuario.startswith("Curso: Sácale el Jugo a Claude\nLección 3: Claude 101")
+    assert f"[{len(trozos) - 1}] " in usuario and "[0] 0:00–" in usuario
+    assert "No escribas nombres de personas" in p["messages"][0]["content"]
+
+
+def test_costo_del_resumen_solo_de_pricing_json():
+    assert aula_resumen.costo_usd("gpt-5-mini", 1_000_000, 0, pricing=PRECIOS) == 0.25
+    assert aula_resumen.costo_usd("gpt-5-mini", 1000, 100, 1000, pricing=PRECIOS) == pytest.approx(
+        (1000 * 0.025 + 100 * 2.0) / 1e6)
+    assert aula_resumen.costo_usd("gpt-9", 1000, 100, pricing=PRECIOS) is None
+
+
+def test_el_cliente_reintenta_y_limpia_la_respuesta():
+    trozos, _ = _trozos_y_doc()
+    cli, http = openai_falso(requests.ConnectionError("x"), Resp(429), respuesta_openai(len(trozos)))
+    r, uso, error = cli.resumir(leccion(), trozos, "gpt-5-mini")
+    assert error is None and len(http.llamadas) == 3
+    assert http.llamadas[0][2]["headers"]["Authorization"] == "Bearer sk-x"
+    assert r["resumen"] == "La clase explica Claude 101."
+    assert r["temas"] == ["Claude", "Projects"]          # sin repetidos ni vacíos
+    assert uso == {"modelo": "gpt-5-mini", "entrada": 1000, "salida": 300, "cache_leida": 200}
+
+
+@pytest.mark.parametrize("cambio, error", [
+    ({"contextos": ["uno"]}, "contextos para"),
+    ({"contextos": "MUCHOS"}, "contexto 0"),
+    ({"fin": "length"}, "se cortó"),
+    ({"contenido": "no es json"}, "no es JSON"),
+])
+def test_una_respuesta_que_no_sirve_no_se_guarda_pero_su_uso_se_cuenta(cambio, error):
+    trozos, _ = _trozos_y_doc()
+    if cambio.get("contextos") == "MUCHOS":
+        cambio = {"contextos": ["x" * 500] * len(trozos)}
+    cli, _ = openai_falso(respuesta_openai(len(trozos), **cambio))
+    r, uso, motivo = cli.resumir(leccion(), trozos, "gpt-5-mini")
+    assert r is None and error in motivo and uso["entrada"] == 1000
+
+
+def test_sin_clave_de_openai_no_manda_nada():
+    with pytest.raises(aula_resumen.ErrorResumen, match="OPENAI_API_KEY"):
+        aula_resumen.OpenAI("")
+
+
+def test_el_contexto_va_en_lo_embebido_pero_no_en_el_fragmento():
+    trozos, _ = _trozos_y_doc()
+    l = leccion()
+    respuesta = {"resumen": "Resumen.", "temas": ["Claude"],
+                 "contextos": [f"Contexto {i}." for i in range(len(trozos))]}
+    datos = aula_resumen.armar(l, trozos, respuesta, uso={"modelo": "gpt-5-mini"}, costo=0.001)
+    con = aula_resumen.aplicar(l, trozos, aula_resumen.validar_archivo(datos, "sjc-03"))
+    assert len(con) == len(trozos) + 1
+    t0 = con[0]
+    assert t0.texto == f"{aula_trozos.encabezado(l)}\nContexto: Contexto 0.\n{trozos[0].cuerpo}"
+    assert aula_trozos.contexto_de(t0) == "Contexto 0." and t0.cuerpo == trozos[0].cuerpo
+    h = buscador.Hallazgo(t0.clave, "sjc-03", 0.9, t0.inicio_s, t0.fin_s, t0.texto)
+    assert h.cuerpo == trozos[0].cuerpo and not h.es_resumen
+    r = con[-1]
+    assert r.clave == "sjc-03#r#0" and r.tipo == "resumen" and r.inicio_s is None
+    assert r.texto.endswith("\nResumen: Resumen.\nTemas: Claude")
+    for t in con:
+        assert set(t.registro()) <= aula_trozos.CAMPOS_REGISTRO
+
+
+def test_un_resumen_de_otro_troceo_no_se_usa():
+    trozos, _ = _trozos_y_doc()
+    respuesta = {"resumen": "R.", "temas": ["T"], "contextos": ["c"] * len(trozos)}
+    datos = aula_resumen.armar(leccion(), trozos, respuesta, uso={"modelo": "m"}, costo=None)
+    otros = aula_trozos.trocear_leccion(leccion(), canonico("sjc-03", [frase(i) for i in range(11)]))
+    assert aula_resumen.vigente(datos, trozos) and not aula_resumen.vigente(datos, otros)
+    assert aula_resumen.aplicar(leccion(), otros, datos) == otros
+
+
+@pytest.mark.parametrize("cambio, mensaje", [
+    ({"leccion_id": "otra"}, "es de «otra»"),
+    ({"version": 9}, "versión"),
+    ({"temas": ["x" * 200]}, "«temas»"),
+    ({"trozos": [{"clave": "a", "huella": "b", "contexto": ""}]}, "trozo 0"),
+])
+def test_un_resumen_editado_mal_truena_con_su_motivo(cambio, mensaje):
+    datos = {"version": 1, "leccion_id": "sjc-03", "resumen": "R.", "temas": [], "trozos": []}
+    datos.update(cambio)
+    with pytest.raises(aula_resumen.ResumenInvalido, match=mensaje):
+        aula_resumen.validar_archivo(datos, "sjc-03")
+
+
+class ResumidorFalso:
+    def __init__(self):
+        self.llamadas = 0
+
+    def resumir(self, leccion, trozos, nombre):
+        self.llamadas += 1
+        return ({"resumen": "Trata de Claude.", "temas": ["Claude"],
+                 "contextos": [f"Paso {i} con Claude." for i in range(len(trozos))]},
+                {"modelo": nombre, "entrada": 4000, "salida": 900, "cache_leida": 0}, None)
+
+
+@pytest.fixture
+def con_transcript(tmp_path):
+    base = tmp_path / "tr"
+    base.mkdir()
+    doc = canonico("sjc-03", [frase(n) for n in range(10)])
+    ingesta_aula.ruta_canonico("sjc-03", base).write_text(json.dumps(doc), encoding="utf-8")
+    return SimpleNamespace(base=base, resumenes=tmp_path / "res", trabajo=tmp_path / "w", doc=doc)
+
+
+def _resumir(c, cli, **kw):
+    return ingesta_aula.cmd_resumir([leccion()], cli=cli, base=c.base, resumenes=c.resumenes,
+                                    pricing=PRECIOS, **kw)
+
+
+def test_resumir_sin_confirmar_da_el_costo_y_no_manda_nada(con_transcript, capsys):
+    cli = ResumidorFalso()
+    assert _resumir(con_transcript, cli, confirmar=False) == 0
+    salida = capsys.readouterr().out
+    assert cli.llamadas == 0 and not con_transcript.resumenes.exists()
+    assert "gpt-5-mini" in salida and "dólares" in salida and "Ensayo" in salida
+
+
+def test_resumir_sin_precio_no_corre(con_transcript, monkeypatch, capsys):
+    monkeypatch.setenv("AULA_RESUMEN_MODELO", "gpt-9")
+    assert _resumir(con_transcript, ResumidorFalso(), confirmar=True) == 1
+    assert "No hay precio de gpt-9" in capsys.readouterr().out
+
+
+def test_resumir_guarda_no_paga_dos_veces_y_subir_lleva_contexto(con_transcript, capsys):
+    c = con_transcript
+    cli = ResumidorFalso()
+    assert _resumir(c, cli, confirmar=True) == 0
+    assert cli.llamadas == 1 and (c.resumenes / "sjc-03.json").exists()
+    assert _resumir(c, cli, confirmar=True) == 0                 # vigente: no se vuelve a pagar
+    assert cli.llamadas == 1
+    assert _resumir(c, cli, confirmar=True, rehacer=True) == 0
+    assert cli.llamadas == 2
+    capsys.readouterr()
+    assert ingesta_aula.cmd_trocear([leccion()], muestra=1, base=c.base, trabajo=c.trabajo,
+                                    resumenes=c.resumenes) == 0
+    salida = capsys.readouterr().out
+    assert "Contexto: Paso 0 con Claude." in salida and "resumen de la lección" in salida
+    motor = buscador.BuscadorFalso()
+    ingesta_aula.subir([leccion()], motor, base=c.base, resumenes=c.resumenes)
+    assert "sjc-03#r#0" in motor.registros
+    assert motor.registros["sjc-03#v#0"]["texto"].split("\n")[1] == "Contexto: Paso 0 con Claude."
+
+
+def test_si_el_troceo_cambia_el_resumen_se_ignora_y_se_avisa(con_transcript, capsys):
+    c = con_transcript
+    _resumir(c, ResumidorFalso(), confirmar=True)
+    doc = canonico("sjc-03", [frase(n) for n in range(12)])
+    ingesta_aula.ruta_canonico("sjc-03", c.base).write_text(json.dumps(doc), encoding="utf-8")
+    capsys.readouterr()
+    trozos, _ = ingesta_aula.trozos_de([leccion()], c.base, c.resumenes)
+    assert all(t.tipo != "resumen" and aula_trozos.contexto_de(t) is None for t in trozos)
+    ingesta_aula.cmd_trocear([leccion()], muestra=0, base=c.base, trabajo=c.trabajo,
+                             resumenes=c.resumenes)
+    assert "desactualizado" in capsys.readouterr().out
+    cli = ResumidorFalso()
+    _resumir(c, cli, confirmar=True)
+    assert cli.llamadas == 1                                      # lo desactualizado se repite
+
+
+def test_buscar_por_el_resumen_muestra_el_minuto_del_trozo():
+    motor = buscador.BuscadorFalso()
+    l = leccion()
+    motor.subir([{"_id": "sjc-03#r#0", "leccion_id": "sjc-03",
+                  "texto": "Curso: C · Lección 3: T\nResumen: claude claude claude projects"},
+                 {"_id": "sjc-03#v#4", "leccion_id": "sjc-03", "inicio_s": 125.0, "fin_s": 190.0,
+                  "texto": "Curso: C · Lección 3: T\nContexto: claude projects\nlo que se dijo"}])
+    hs = buscador.buscar("claude projects", lecciones=["sjc-03"], motor=motor)
+    mejor = buscador.mejor_por_leccion(hs)[0]
+    assert mejor.es_resumen
+    m = ingesta_aula._para_mostrar(mejor, hs)
+    assert m.clave == "sjc-03#v#4" and m.cuerpo == "lo que se dijo"
+
+
+def test_evaluar_cuenta_aciertos_minutos_y_controles(capsys):
+    motor = buscador.BuscadorFalso()
+    l1, l2 = leccion(), leccion(id="sjc-04", orden=4, titulo="Projects")
+    motor.subir([{"_id": "sjc-03#v#0", "leccion_id": "sjc-03", "inicio_s": 60.0, "fin_s": 120.0,
+                  "texto": "Curso\nnúmero nuevo para whatsapp"},
+                 {"_id": "sjc-04#v#0", "leccion_id": "sjc-04", "inicio_s": 0.0, "fin_s": 60.0,
+                  "texto": "Curso\nprecio de builder bot"}])
+    preguntas = [{"pregunta": "número nuevo whatsapp", "leccion": "sjc-03", "minuto": "1:30"},
+                 {"pregunta": "precio builder bot", "leccion": "sjc-03", "minuto": "5:00"},
+                 {"pregunta": "premiere", "leccion": None}]
+    assert ingesta_aula.cmd_evaluar([l1, l2], preguntas=preguntas, motor=motor) == 0
+    salida = capsys.readouterr().out
+    assert "Primer lugar: 1/2" in salida and "minuto a ±1 min: 1/2" in salida
+    assert "FALLA" in salida and "CONTROL" in salida
+
+
+def test_las_preguntas_del_repo_apuntan_a_lecciones_del_catalogo():
+    ids = {l.id for l in aula_catalogo.cargar()}
+    preguntas = ingesta_aula.leer_preguntas()
+    assert any(q["leccion"] is None for q in preguntas)
+    assert all(q["leccion"] in ids for q in preguntas if q["leccion"])

@@ -5,10 +5,13 @@
     python tools/ingesta_aula.py transcribir                     # ENSAYO: duración y costo, no manda nada
     python tools/ingesta_aula.py transcribir --confirmar         # AssemblyAI (CUESTA)
     python tools/ingesta_aula.py trocear                         # gratis: parte y da el reporte
+    python tools/ingesta_aula.py resumir                         # ENSAYO: costo del resumen por lección
+    python tools/ingesta_aula.py resumir --confirmar             # OpenAI (CUESTA): resumen + contextos
     python tools/ingesta_aula.py probar-pinecone --confirmar     # prueba la clave de punta a punta
     python tools/ingesta_aula.py crear-indice --confirmar        # una vez por proyecto de Pinecone
     python tools/ingesta_aula.py subir --confirmar               # sube los trozos a Pinecone
     python tools/ingesta_aula.py buscar "¿cómo le doy contexto a Claude?"
+    python tools/ingesta_aula.py evaluar                         # las preguntas de prueba, con su lección
 
 `--solo id1,id2` limita cualquier paso a esas lecciones.
 
@@ -18,8 +21,12 @@ DE DÓNDE SALE CADA COSA
   lección con video trae `archivo`: su ruta dentro de la carpeta de videos.
 - Carpeta de videos: `--videos <carpeta>` o AULA_VIDEOS_DIR en .env (la carpeta
   de OneDrive sincronizada en tu máquina).
-- Claves en .env: ASSEMBLYAI_API_KEY y PINECONE_API_KEY. La de Pinecone decide
-  el proyecto: hoy el de dev. Nunca se imprimen.
+- Claves en .env: ASSEMBLYAI_API_KEY, PINECONE_API_KEY y OPENAI_API_KEY (solo
+  para `resumir`). La de Pinecone decide el proyecto: hoy el de dev. Nunca se imprimen.
+- Modelo de `resumir`: gpt-5-mini (AULA_RESUMEN_MODELO lo cambia; tiene que tener
+  precio en tools/pricing.json §rag.modelos o no corre).
+- Preguntas de `evaluar`: media/library/aula/preguntas.json (pregunta, lección
+  esperada y minuto; lección null = de control, no debería salir nada fuerte).
 - Términos clave: media/library/aula/terminos.txt (uno por línea). Mejoran la
   jerga en inglés y suben la tarifa (tools/pricing.json); `--sin-terminos` los apaga.
 
@@ -30,6 +37,10 @@ LO QUE SE GUARDA
 - El id de cada transcripción en curso se anota en _pendientes.json ANTES de
   esperar. Si se corta (Ctrl+C, la laptop se duerme), volver a correr
   `transcribir` retoma esos ids sin pagar otra vez.
+- Resúmenes: media/library/aula/resumenes/<id>.json (fuera de git). Revísalos y
+  edítalos a mano si algo no cuadra; `trocear` y `subir` usan lo que diga el
+  archivo. Si el troceo cambia, el resumen queda «desactualizado» y no se usa
+  hasta volver a correr `resumir`.
 - Trozos del último `trocear`: work/aula/trozos.jsonl.
 
 SUBIR REEMPLAZA: las claves son `<id>#v#<n>`; se suben los trozos nuevos y luego
@@ -49,7 +60,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
-from pipeline import aula_catalogo, aula_trozos, buscador, transcripcion  # noqa: E402
+from pipeline import aula_catalogo, aula_resumen, aula_trozos, buscador, transcripcion  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -58,6 +69,8 @@ AULA = RAIZ / "media" / "library" / "aula"
 TRANSCRIPTS = AULA / "transcripts"
 PENDIENTES = TRANSCRIPTS / "_pendientes.json"
 TERMINOS = AULA / "terminos.txt"
+RESUMENES = AULA / "resumenes"
+PREGUNTAS = AULA / "preguntas.json"
 TRABAJO = RAIZ / "work" / "aula"
 INTERVALO_S = 15
 
@@ -123,6 +136,8 @@ def extraer_audio(video: Path, destino: Path) -> Path:
 
 
 def _dolares(x: float) -> str:
+    if 0 < x < 0.01:
+        return "menos de $0.01 dólares"
     return f"${x:.2f} dólares"
 
 
@@ -271,8 +286,11 @@ def cmd_transcribir(lecciones: list, *, videos: Path, terminos: list[str], confi
 
 # ------------------------------------------------------------------ trocear
 
-def trozos_de(lecciones: list, base: Path = TRANSCRIPTS) -> tuple[list, list[str]]:
-    trozos, sin_transcript = [], []
+def _trocear(lecciones: list, base: Path = TRANSCRIPTS, resumenes: Path | None = RESUMENES
+             ) -> tuple[list, list[str], dict[str, str]]:
+    """(trozos, sin transcript, estado del resumen por lección: «sí» · «desactualizado» · «—»).
+    Con `resumenes=None`, los trozos sin contexto (lo que se le manda al modelo)."""
+    trozos, sin_transcript, estado = [], [], {}
     for l in lecciones:
         canonico = None
         if l.archivo:
@@ -283,32 +301,67 @@ def trozos_de(lecciones: list, base: Path = TRANSCRIPTS) -> tuple[list, list[str
                 sin_transcript.append(l.id)
                 if not l.texto.strip():
                     continue
-        trozos += aula_trozos.trocear_leccion(l, canonico)
+        ts = aula_trozos.trocear_leccion(l, canonico)
+        if resumenes is not None and ts:
+            resumen = aula_resumen.cargar(l.id, resumenes)
+            if resumen is None:
+                estado[l.id] = "—"
+            elif aula_resumen.vigente(resumen, ts):
+                estado[l.id] = "sí"
+                ts = aula_resumen.aplicar(l, ts, resumen)
+            else:
+                estado[l.id] = "desactualizado"
+        trozos += ts
+    return trozos, sin_transcript, estado
+
+
+def trozos_de(lecciones: list, base: Path = TRANSCRIPTS, resumenes: Path | None = RESUMENES
+              ) -> tuple[list, list[str]]:
+    trozos, sin_transcript, _ = _trocear(lecciones, base, resumenes)
     return trozos, sin_transcript
 
 
+def _avisar_desactualizados(estado: dict[str, str]) -> None:
+    viejos = [lid for lid, e in estado.items() if e == "desactualizado"]
+    if viejos:
+        print(f"Resumen desactualizado (el troceo cambió; no se usa): {', '.join(viejos)}. "
+              "Corre `resumir` otra vez para esas.")
+
+
 def cmd_trocear(lecciones: list, *, muestra: int, base: Path = TRANSCRIPTS,
-                trabajo: Path = TRABAJO) -> int:
-    trozos, sin_transcript = trozos_de(lecciones, base)
+                trabajo: Path = TRABAJO, resumenes: Path = RESUMENES) -> int:
+    trozos, sin_transcript, estado = _trocear(lecciones, base, resumenes)
     por_leccion: dict[str, list] = {}
     for t in trozos:
         por_leccion.setdefault(t.leccion_id, []).append(t)
-    print(f"{'Lección':<24} {'Trozos':>6}  {'Caracteres mín/prom/máx':>24}  Cubre")
-    for lid, ts in por_leccion.items():
+    print(f"{'Lección':<24} {'Trozos':>6}  {'Caracteres mín/prom/máx':>24}  {'Cubre':<15} Resumen")
+    for lid, todos in por_leccion.items():
+        ts = [t for t in todos if t.tipo != "resumen"]
         largos = [len(t.cuerpo) for t in ts]
         videos = [t for t in ts if t.tipo == "video"]
         cubre = (f"{aula_catalogo.minuto(videos[0].inicio_s)}–{aula_catalogo.minuto(videos[-1].fin_s)}"
                  if videos else "solo texto")
         print(f"{lid:<24} {len(ts):>6}  {min(largos):>7}/{sum(largos) // len(largos)}/{max(largos):<7}"
-              f"       {cubre}")
-    print(f"Total: {len(trozos)} trozos.")
+              f"       {cubre:<15} {estado.get(lid, '—')}")
+    resumenes_n = sum(1 for t in trozos if t.tipo == "resumen")
+    print(f"Total: {len(trozos) - resumenes_n} trozos"
+          + (f" y {resumenes_n} resumen(es)." if resumenes_n else "."))
     if sin_transcript:
         print(f"Sin transcript (corre `transcribir`): {', '.join(sin_transcript)}")
-    for lid, ts in por_leccion.items():
-        for t in ts[:muestra]:
+    _avisar_desactualizados(estado)
+    for lid, todos in por_leccion.items():
+        if not muestra:
+            break
+        for t in todos:
+            if t.tipo == "resumen":
+                print(f"\n[{t.clave} · resumen de la lección]\n{t.texto.split(chr(10), 1)[1]}")
+        for t in [t for t in todos if t.tipo != "resumen"][:muestra]:
             cuando = (f"{aula_catalogo.minuto(t.inicio_s)}–{aula_catalogo.minuto(t.fin_s)}"
                       if t.inicio_s is not None else "texto")
-            print(f"\n[{t.clave} · {cuando} · {len(t.cuerpo)} caracteres]\n{t.cuerpo}")
+            contexto = aula_trozos.contexto_de(t)
+            print(f"\n[{t.clave} · {cuando} · {len(t.cuerpo)} caracteres]"
+                  + (f"\n{aula_trozos.MARCA_CONTEXTO}{contexto}\n---" if contexto else "")
+                  + f"\n{t.cuerpo}")
     trabajo.mkdir(parents=True, exist_ok=True)
     with open(trabajo / "trozos.jsonl", "w", encoding="utf-8") as f:
         for t in trozos:
@@ -317,12 +370,97 @@ def cmd_trocear(lecciones: list, *, muestra: int, base: Path = TRANSCRIPTS,
     return 0
 
 
+# ------------------------------------------------------------------ resumir
+
+def cmd_resumir(lecciones: list, *, confirmar: bool, rehacer: bool = False, cli=None,
+                base: Path = TRANSCRIPTS, resumenes: Path = RESUMENES,
+                pricing: dict | None = None) -> int:
+    """Una llamada a OpenAI por lección: resumen, temas y un contexto por trozo.
+    Lo ya resumido (y vigente) no se vuelve a pagar, salvo con --rehacer."""
+    nombre = aula_resumen.modelo()
+    precio = aula_resumen.precio(nombre, pricing)
+    if precio is None:
+        print(f"No hay precio de {nombre} en tools/pricing.json (§rag.modelos): "
+              "no se corre sin preview de costo.")
+        return 1
+    hechas, sin_transcript, nuevas = [], [], []
+    for l in lecciones:
+        if l.archivo and not ruta_canonico(l.id, base).exists():
+            sin_transcript.append(l.id)
+            continue
+        crudos, _, _ = _trocear([l], base, None)
+        if not crudos:
+            continue
+        actual = aula_resumen.cargar(l.id, resumenes)
+        if actual and aula_resumen.vigente(actual, crudos) and not rehacer:
+            hechas.append(l.id)
+            continue
+        nota = ("se rehace" if rehacer else "desactualizado") if actual else ""
+        nuevas.append((l, crudos, nota))
+    if hechas:
+        print(f"Ya resumidas (no se vuelven a pagar; --rehacer las repite): {', '.join(hechas)}")
+    if sin_transcript:
+        print(f"Sin transcript (corre `transcribir` primero): {', '.join(sin_transcript)}")
+    if not nuevas:
+        print("Nada que resumir.")
+        return 0
+    print(f"Preview de costo (OpenAI {nombre}: ${precio['entrada']:.2f} dólares por millón de "
+          f"tokens de entrada y ${precio['salida']:.2f} por millón de salida; es un estimado, el "
+          "real sale al terminar):")
+    total = 0.0
+    for l, crudos, nota in nuevas:
+        entrada, salida = aula_resumen.estimar_tokens(l, crudos)
+        costo = aula_resumen.costo_usd(nombre, entrada, salida, pricing=pricing)
+        total += costo
+        print(f"  {l.id:<24} {len(crudos):>4} trozos  ~{entrada:,} tokens  ≈ {_dolares(costo)}"
+              + (f"  ({nota})" if nota else ""))
+    print(f"  TOTAL: {len(nuevas)} lección(es) ≈ {_dolares(total)}. "
+          "(Verifica tu crédito en el dashboard de OpenAI.)")
+    if not confirmar:
+        print("Ensayo: no se mandó nada. Agrega --confirmar para resumir (cuesta).")
+        return 0
+    cli = cli or aula_resumen.OpenAI(os.getenv("OPENAI_API_KEY", ""))
+    gastado, sin_precio, fallas = 0.0, False, []
+    for l, crudos, _ in nuevas:
+        try:
+            respuesta, uso, error = cli.resumir(l, crudos, nombre)
+        except aula_resumen.ErrorResumen as e:
+            fallas.append(l.id)
+            print(f"  {l.id}: falló: {e}")
+            continue
+        costo = aula_resumen.costo_usd(nombre, uso["entrada"], uso["salida"], uso["cache_leida"],
+                                       pricing)
+        if costo is None:
+            sin_precio = True
+        else:
+            gastado += costo
+        if error:
+            fallas.append(l.id)
+            print(f"  {l.id}: la respuesta no sirvió ({error}); no se guardó.")
+            continue
+        aula_resumen.guardar(aula_resumen.armar(l, crudos, respuesta, uso=uso, costo=costo),
+                             resumenes)
+        print(f"\n  {l.id}: listo · {len(crudos)} contextos · "
+              f"{_dolares(costo) if costo is not None else 'sin precio confirmado'}")
+        print(f"    Resumen: {respuesta['resumen']}")
+        print(f"    Temas: {', '.join(respuesta['temas'])}")
+    print(f"\nCosto real: {_dolares(gastado)}" + (" (y llamadas sin precio)" if sin_precio else "")
+          + f" en {len(nuevas)} llamada(s).")
+    print(f"Revisa {resumenes} (puedes corregir a mano un tema o un contexto). "
+          "Después: `trocear --muestra 2` y `subir --confirmar`.")
+    if fallas:
+        print(f"Fallaron: {', '.join(fallas)}. Vuelve a correr `resumir`: solo repite esas.")
+        return 1
+    return 0
+
+
 # ------------------------------------------------------------------ Pinecone
 
-def subir(lecciones: list, motor, *, base: Path = TRANSCRIPTS) -> dict:
+def subir(lecciones: list, motor, *, base: Path = TRANSCRIPTS,
+          resumenes: Path | None = RESUMENES) -> dict:
     """Por lección: sube lo nuevo y luego borra lo que sobró. En ese orden, para que
     un borrado (asíncrono en Pinecone) nunca alcance a un trozo recién subido."""
-    trozos, _ = trozos_de(lecciones, base)
+    trozos, _ = trozos_de(lecciones, base, resumenes)
     por_leccion: dict[str, list] = {}
     for t in trozos:
         por_leccion.setdefault(t.leccion_id, []).append(t)
@@ -341,20 +479,25 @@ def subir(lecciones: list, motor, *, base: Path = TRANSCRIPTS) -> dict:
     return resumen
 
 
-def cmd_subir(lecciones: list, *, confirmar: bool, motor=None, base: Path = TRANSCRIPTS) -> int:
-    trozos, sin_transcript = trozos_de(lecciones, base)
+def cmd_subir(lecciones: list, *, confirmar: bool, motor=None, base: Path = TRANSCRIPTS,
+              resumenes: Path = RESUMENES) -> int:
+    trozos, sin_transcript, estado = _trocear(lecciones, base, resumenes)
     caracteres = sum(len(t.texto) for t in trozos)
-    print(f"{len(trozos)} trozos de {len({t.leccion_id for t in trozos})} lecciones "
-          f"({caracteres:,} caracteres) al índice `{_indice()}`, namespace `clases`.")
+    n_resumen = sum(1 for t in trozos if t.tipo == "resumen")
+    n_contexto = sum(1 for t in trozos if aula_trozos.contexto_de(t))
+    print(f"{len(trozos) - n_resumen} trozos ({n_contexto} con contexto) y {n_resumen} resumen(es) "
+          f"de {len({t.leccion_id for t in trozos})} lecciones ({caracteres:,} caracteres) al "
+          f"índice `{_indice()}`, namespace `clases`.")
     if sin_transcript:
         print(f"Sin transcript, no suben: {', '.join(sin_transcript)}")
+    _avisar_desactualizados(estado)
     print("Costo de Pinecone: sin precio confirmado (no está en tools/pricing.json). "
           "Verifica tu crédito y los límites del plan en el dashboard de Pinecone.")
     if not confirmar:
         print("Ensayo: no se subió nada. Agrega --confirmar para subir.")
         return 0
     motor = motor or buscador.obtener("pinecone")
-    r = subir(lecciones, motor, base=base)
+    r = subir(lecciones, motor, base=base, resumenes=resumenes)
     print(f"Listo: {r['subidos']} subidos, {r['borrados']} borrados. Pinecone aplica las "
           "escrituras en segundo plano: pueden tardar unos segundos en salir en `buscar`.")
     return 0
@@ -439,6 +582,21 @@ def cmd_crear_indice(*, confirmar: bool, motor=None) -> int:
     return 0
 
 
+def _para_mostrar(h, hallazgos: list):
+    """Si la lección entró por su resumen, el minuto y el fragmento salen del mejor
+    trozo de esa lección que también salió: el resumen no es prueba de nada."""
+    if not h.es_resumen:
+        return h
+    return next((x for x in hallazgos if x.leccion_id == h.leccion_id and not x.es_resumen), h)
+
+
+def _fragmento(h) -> str:
+    if h.es_resumen:
+        return "(entró por el resumen de la lección; ningún minuto salió entre los mejores)"
+    cuerpo = h.cuerpo
+    return "«" + (cuerpo[:140].rsplit(" ", 1)[0] if len(cuerpo) > 140 else cuerpo) + "…»"
+
+
 def cmd_buscar(lecciones: list, consulta: str, *, cursos: list[str] | None, k: int,
                rerank: int | None, motor=None) -> int:
     ids = aula_catalogo.ids_buscables(lecciones, cursos)
@@ -452,13 +610,107 @@ def cmd_buscar(lecciones: list, consulta: str, *, cursos: list[str] | None, k: i
         l = catalogo.get(h.leccion_id)
         if l is None:   # en Pinecone pero ya no en el catálogo: no se muestra
             continue
-        desde = f" — desde el {aula_catalogo.minuto(h.inicio_s)}" if h.inicio_s is not None else ""
-        fragmento = h.cuerpo[:140].rsplit(" ", 1)[0] if len(h.cuerpo) > 140 else h.cuerpo
-        print(f"{n}. [{h.puntaje:.3f}] {l.curso} · Lección {l.orden}: {l.titulo}{desde}\n"
-              f"   {l.url}\n   «{fragmento}…»")
+        m = _para_mostrar(h, hallazgos)
+        desde = f" — desde el {aula_catalogo.minuto(m.inicio_s)}" if m.inicio_s is not None else ""
+        via = " (por el resumen)" if h.es_resumen else ""
+        print(f"{n}. [{h.puntaje:.3f}] {l.curso} · Lección {l.orden}: {l.titulo}{desde}{via}\n"
+              f"   {l.url}\n   {_fragmento(m)}")
     uso = getattr(motor, "uso", None)
     if uso:
         print(f"\nUso de Pinecone: {uso} (sin precio confirmado)")
+    return 0
+
+
+# ------------------------------------------------------------------ evaluar
+
+def _segundos(minuto: str) -> float:
+    partes = [int(x) for x in minuto.split(":")]
+    if not 2 <= len(partes) <= 3:
+        raise ValueError(minuto)
+    total = 0
+    for x in partes:
+        total = total * 60 + x
+    return float(total)
+
+
+def leer_preguntas(ruta: Path = PREGUNTAS) -> list[dict]:
+    """{"preguntas": [{"pregunta", "leccion" (null = control), "minuto" opcional "m:ss"}]}"""
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    preguntas = datos.get("preguntas") if isinstance(datos, dict) else None
+    if not isinstance(preguntas, list) or not preguntas:
+        raise SystemExit(f"{ruta.name}: falta la lista «preguntas»")
+    for i, q in enumerate(preguntas):
+        ok = (isinstance(q, dict) and isinstance(q.get("pregunta"), str) and q["pregunta"].strip()
+              and (q.get("leccion") is None or isinstance(q.get("leccion"), str)))
+        if ok and q.get("minuto") is not None:
+            try:
+                _segundos(str(q["minuto"]))
+            except ValueError:
+                ok = False
+        if not ok:
+            raise SystemExit(f"{ruta.name}: la pregunta {i} necesita «pregunta», «leccion» "
+                             "(id o null) y, si trae «minuto», en forma m:ss")
+    return preguntas
+
+
+TOLERANCIA_S = 60
+
+
+def cmd_evaluar(lecciones: list, *, preguntas: list[dict], k: int = 20, rerank: int | None = 8,
+                motor=None) -> int:
+    """Cada pregunta contra el índice: ¿salió primero la lección esperada, y cerca del minuto?
+    Las de control (lección null) dicen qué tan alto puntúa algo que no está en las clases."""
+    ids = aula_catalogo.ids_buscables(lecciones)
+    motor = motor or buscador.obtener("pinecone")
+    positivas = primero = entre3 = con_minuto = minuto_ok = 0
+    puntajes_bien, controles = [], []
+    for q in preguntas:
+        hallazgos = buscador.buscar(q["pregunta"], lecciones=ids, k=k, rerank=rerank, motor=motor)
+        mejores = buscador.mejor_por_leccion(hallazgos)
+        esperada = q.get("leccion")
+        if esperada is None:
+            arriba = mejores[0] if mejores else None
+            controles.append(arriba.puntaje if arriba else 0.0)
+            print(f"CONTROL  {q['pregunta']}\n         mejor: "
+                  + (f"[{arriba.puntaje:.3f}] {arriba.leccion_id}" if arriba else "nada"))
+            continue
+        positivas += 1
+        lugar = next((i for i, h in enumerate(mejores, 1) if h.leccion_id == esperada), None)
+        if lugar == 1:
+            primero += 1
+            puntajes_bien.append(mejores[0].puntaje)
+        if lugar and lugar <= 3:
+            entre3 += 1
+        detalle = "no salió"
+        if lugar:
+            h = mejores[lugar - 1]
+            m = _para_mostrar(h, hallazgos)
+            detalle = f"lugar {lugar} [{h.puntaje:.3f}]"
+            if m.inicio_s is not None:
+                detalle += f" desde el {aula_catalogo.minuto(m.inicio_s)}"
+            if h.es_resumen:
+                detalle += " (por el resumen)"
+        if q.get("minuto"):
+            con_minuto += 1
+            if lugar:
+                m = _para_mostrar(mejores[lugar - 1], hallazgos)
+                s = _segundos(str(q["minuto"]))
+                if (m.inicio_s is not None
+                        and m.inicio_s - TOLERANCIA_S <= s <= m.fin_s + TOLERANCIA_S):
+                    minuto_ok += 1
+        marca = "BIEN" if lugar == 1 else ("CASI" if lugar and lugar <= 3 else "FALLA")
+        if lugar != 1 and mejores:
+            detalle += f"; primero salió {mejores[0].leccion_id} [{mejores[0].puntaje:.3f}]"
+        espera = f" ~{q['minuto']}" if q.get("minuto") else ""
+        print(f"{marca:<8} {q['pregunta']}\n         esperada {esperada}{espera}: {detalle}")
+    print(f"\nPrimer lugar: {primero}/{positivas} · entre los 3 primeros: {entre3}/{positivas} · "
+          f"minuto a ±{TOLERANCIA_S // 60} min: {minuto_ok}/{con_minuto}")
+    if controles and puntajes_bien:
+        print(f"Puntajes: el acierto más bajo {min(puntajes_bien):.3f} · el control más alto "
+              f"{max(controles):.3f}. Entre esos dos va el umbral de «no hay clase sobre eso».")
+    uso = getattr(motor, "uso", None)
+    if uso:
+        print(f"Uso de Pinecone: {uso} (sin precio confirmado)")
     return 0
 
 
@@ -481,6 +733,10 @@ def main(argv: list[str] | None = None) -> int:
     tr = sub.add_parser("trocear")
     tr.add_argument("--solo")
     tr.add_argument("--muestra", type=int, default=1, help="trozos de muestra por lección")
+    rs = sub.add_parser("resumir", help="resumen y contexto por lección con OpenAI (cuesta)")
+    rs.add_argument("--solo")
+    rs.add_argument("--rehacer", action="store_true", help="repite aunque ya haya resumen")
+    rs.add_argument("--confirmar", action="store_true", help="resume; sin esto, ensayo")
     pp = sub.add_parser("probar-pinecone", help="prueba de punta a punta con tu clave")
     pp.add_argument("--confirmar", action="store_true")
     ci = sub.add_parser("crear-indice")
@@ -493,6 +749,10 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--curso", action="append", help="limita a ese curso (se puede repetir)")
     b.add_argument("--k", type=int, default=20)
     b.add_argument("--rerank", type=int, default=8, help="0 = sin rerank")
+    ev = sub.add_parser("evaluar", help="corre las preguntas de prueba y dice cuáles acertó")
+    ev.add_argument("--preguntas", type=Path, default=PREGUNTAS)
+    ev.add_argument("--k", type=int, default=20)
+    ev.add_argument("--rerank", type=int, default=8, help="0 = sin rerank")
     args = ap.parse_args(argv)
 
     from dotenv import load_dotenv
@@ -538,12 +798,29 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print("No se mandó nada a AssemblyAI: no se cobró nada.")
             return 1
-    if args.accion == "trocear":
-        return cmd_trocear(seleccionar(lecciones, args.solo), muestra=args.muestra)
-    if args.accion == "subir":
-        return cmd_subir(seleccionar(lecciones, args.solo), confirmar=args.confirmar)
-    return cmd_buscar(lecciones, args.consulta, cursos=args.curso, k=args.k,
-                      rerank=args.rerank or None)
+    try:
+        if args.accion == "trocear":
+            return cmd_trocear(seleccionar(lecciones, args.solo), muestra=args.muestra)
+        if args.accion == "resumir":
+            try:
+                return cmd_resumir(seleccionar(lecciones, args.solo), confirmar=args.confirmar,
+                                   rehacer=args.rehacer)
+            except aula_resumen.ErrorResumen as e:
+                print(f"Se detuvo: {e}")
+                return 1
+        if args.accion == "subir":
+            return cmd_subir(seleccionar(lecciones, args.solo), confirmar=args.confirmar)
+        if args.accion == "evaluar":
+            return cmd_evaluar(lecciones, preguntas=leer_preguntas(args.preguntas), k=args.k,
+                               rerank=args.rerank or None)
+        return cmd_buscar(lecciones, args.consulta, cursos=args.curso, k=args.k,
+                          rerank=args.rerank or None)
+    except aula_resumen.ResumenInvalido as e:
+        print(f"{e}. Corrige el archivo o bórralo y vuelve a correr `resumir`.")
+        return 2
+    except buscador.NoDisponible as e:
+        print(f"No se pudo: {e}. Revisa que PINECONE_API_KEY esté en el .env de la raíz del repo.")
+        return 1
 
 
 if __name__ == "__main__":
