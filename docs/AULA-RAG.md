@@ -82,6 +82,12 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
   pide palabras clave cortas y un tema largo se quita con aviso en vez de tirar la lección.
   Los resúmenes repiten lo que la transcripción reconoció mal («LitSale», que puede ser
   Leadsales; «USDT»; «la herramienta de Thomas»): hay que revisarlos antes de subir.
+- 4-dic-2026, `evaluar` con resúmenes y contexto: primer lugar 6/6 (antes 4/6), acierto más
+  bajo 0.898 (antes 0.707), controles igual de bajos (0.000 y 0.005). Las dos preguntas de la
+  lección sobre una clase entera entraron por el resumen. Minuto a ±1 min: 4/5; el que falló
+  («¿Qué es Builder Bot Cloud?») salió en 2:06, donde la clase retoma la herramienta después de
+  la pregunta del número; el 0:15 esperado era una aproximación. Ojo: son 6 preguntas escritas
+  conociendo las clases; la prueba que cuenta es con preguntas reales y más lecciones (R7).
 
 ## Pendiente
 
