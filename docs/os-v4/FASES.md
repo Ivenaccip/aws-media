@@ -317,6 +317,11 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
 
 ## Fase 3 · Administrador (documentado, no se construye)
 
+> **5 dic 2026:** el lienzo ya va en v6. Lo que se toma de su administrador y los
+> ajustes para que empate con la vista de miembro de hoy están en
+> [`ADMIN-V6.md`](ADMIN-V6.md) (10 ajustes, 8 cosas nuevas que medir y 3
+> decisiones: D-A1 a D-A3).
+
 - **12 · Lo que mide y lo que atiende**: Pulso (30 y 7 días), Activación «de que
   entran a que empiezan» (30 y 7 días), Miembros con estados y filtros, Miembro
   con su historia y qué sigue.
