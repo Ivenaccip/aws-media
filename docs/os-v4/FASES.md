@@ -282,8 +282,41 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
 
 ## Fase 1 · Lógica / back (backlog, no se toca en esta sesión)
 
+> **Decisión del back (6 dic 2026): Lambda + DynamoDB, sin Aurora.** La app de
+> edición de video se va, y con ella la razón de tener Aurora.
+>
+> ```
+> Navegador ──► API (la Lambda de hoy, fuera de VPC, detrás del HttpApi)
+>                  ├─ ¿es miembro?  → export de Skool como archivo en S3
+>                  ├─ su avance     → DynamoDB, una fila por persona
+>                  └─ /admin        → DynamoDB, lee las filas y suma
+> ```
+>
+> - **Por qué:** la Lambda no guarda nada entre llamadas; lo que cobra es la
+>   base de atrás. Aurora Serverless v2 tiene en producción un piso de 0.5 ACU
+>   (`infra/stacks/db.py`), que con `pricing.json` → `aws_infra.aurora` da
+>   0.5 × $0.12 × 730 h = **$43.80 dólares al mes** aunque nadie entre.
+>   DynamoDB en modo **bajo demanda** no tiene piso: si nadie entra, no cobra.
+> - **Modo bajo demanda, no aprovisionado.** El precio por hora que sale primero
+>   al buscar (WCU y RCU por hora) es del modo aprovisionado, que vuelve a ser un
+>   piso. Precios en `pricing.json` → `aws_infra.dynamodb` (bajo demanda y
+>   almacenamiento sacados de resultados de búsqueda: confirmarlos en la página
+>   de AWS antes de citarlos fuera del repo).
+> - **Orden de magnitud (ejemplo, no medido):** 1,000 miembros × 20 visitas al
+>   mes × (10 lecturas + 3 escrituras), filas de unos 2 KB, más el panel
+>   abierto 30 veces al día leyendo todas las filas ≈ 0.33 millones de unidades
+>   de lectura y 0.12 millones de escritura ≈ **$0.12 dólares al mes**. Los
+>   datos caben de sobra en los 25 GB gratis.
+> - **Apagar la app de edición y Aurora es un paso aparte**, que confirma el
+>   dueño: en producción la base tiene protección contra borrado y deja una
+>   instantánea final (`infra/stacks/db.py`). Antes, exportar lo que se quiera
+>   guardar.
+
 | Tarea | Notas | Bloqueada por |
 |---|---|---|
+| Tablas de DynamoDB (miembros y avance) | Modo bajo demanda. Una fila por persona: avance, ficha, medallas, actividad. El panel suma esas filas | — |
+| Import del export de Skool | Hoy escribe en Aurora (`pipeline/invitaciones.py`, tabla `invitaciones_miembros`): reescribirlo para dejar el archivo en S3 | — |
+| Apagar la app de edición y Aurora | Paso aparte, con instantánea final; quitar la protección contra borrado primero | Confirmación del dueño |
 | Reverse engineering de perfiles de Skool | Descargar perfiles automáticamente | Herramienta que entrega el dueño |
 | Detectar plan mensual / anual | API o reverse engineering | Igual que arriba |
 | Login real con código al correo | Reciclar Cognito + SES (OTP) del back actual. «Cerrar sesión» del front hoy solo apaga la sesión local: con el back debe invalidar el token | — |
