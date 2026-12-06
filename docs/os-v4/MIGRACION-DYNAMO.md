@@ -34,9 +34,9 @@ Van en la exportación final a S3 (paso M6) y después se borran con el clúster
 | Tabla | Por qué se va |
 |---|---|
 | `proyectos_gen`, `proyectos_editor`, `clip_versiones`, `cortes_versiones`, `nombres_editor` | Son de la app de edición de video |
-| `monedero`, `monedero_movimientos` | El sistema de créditos se quita (ya estaba en Fase 1) |
-| `costes` | El libro de costos de la app de edición. Ver D-M4 |
-| `mix_campanas`, `mix_corridas` | MIX (publicidad automática) no está en la lista de herramientas del OS. Ver D-M1 |
+| `monedero`, `monedero_movimientos` | El sistema de créditos se **apaga** (el código no se borra). Sus tablas quedan en S3 como punto de evaluación por si se retoma |
+| `costes` | El libro de costos de la app de edición va a S3. La observabilidad de costos de IA sigue (D-M4) |
+| `mix_campanas`, `mix_corridas` | MIX como está hoy se va. La publicidad puede volver más simple sobre Blotato, sin estas tablas (D-M1) |
 
 ### C. Se archivan y falta decidir: la ventana pública de `/automatiza`
 
@@ -44,8 +44,9 @@ Van en la exportación final a S3 (paso M6) y después se borran con el clúster
 |---|---|
 | `automatiza_corridas`, `automatiza_contactos`, `automatiza_interruptor`, `automatiza_bajas`, `automatiza_envios` | Lo que la gente pidió en la ventana pública de octubre, sus correos con consentimiento, las bajas y lo ya mandado. 30 funciones |
 
-Tienen un plazo de borrado que sigue sin decidir (`plazo_peticion` en
-`SIN_DECIDIR`, `docs/OPERACION.md`). Ver D-M2.
+**Decidido (6 dic 2026):** `/automatiza` no se vuelve a abrir; sus tablas van a S3
+y no se migran. El plazo de borrado sigue sin decidir (`plazo_peticion` en
+`SIN_DECIDIR`, `docs/OPERACION.md`) y se decide después.
 
 ### D. Nuevas: no existen en Aurora
 
@@ -128,7 +129,7 @@ falta.
 | **M3 · Copia** | `tools/aurora_a_dynamo.py`: lee cada tabla que se queda y la escribe en DynamoDB. Se puede correr varias veces sin duplicar, y con `--ensayo` solo cuenta. Primero en dev | Claude escribe, dueño corre | Sí: vaciar las tablas nuevas |
 | **M4 · Cambio en dev** | `STATE_BACKEND=dynamo` en dev y probar todo: entrar, invitador en ensayo, COI, biblioteca, clases | Los dos | Sí |
 | **M5 · Cambio en prod** | Una ventana corta, de noche: invitador en apagado → copia → comparar conteos → cambiar → encender. Con unas 400 filas la copia tarda segundos. Aurora queda prendida y quieta 1 o 2 semanas como respaldo | Dueño corre, Claude acompaña | Sí, pero lo escrito en DynamoDB después del cambio no regresa solo a Aurora |
-| **M6 · Apagar** | Exportación final de Aurora a S3 (todas las tablas, también las archivadas), quitar la protección contra borrado y borrar el stack de la base (deja una instantánea). En el mismo paso, o en otro, se apaga la app de edición | Dueño, con confirmación | **No** |
+| **M6 · Apagar** | Exportación final de las 26 tablas a S3, una carpeta con fecha y un archivo por tabla, para tenerlas guardadas (créditos y `/automatiza` incluidos). Luego quitar la protección contra borrado y borrar el stack de la base (deja una instantánea). En el mismo paso, o en otro, se apaga la app de edición | Dueño, con confirmación | **No** |
 
 Lo nuevo del OS (avance, actividad, mensajes, fotos del panel) no se migra: se
 construye en Fase 1 sobre las tablas nuevas una vez que M4 funciona.
@@ -153,10 +154,54 @@ construye en Fase 1 sobre las tablas nuevas una vez que M4 funciona.
 
 | # | Pregunta | Propuesta de Claude |
 |---|---|---|
-| D-M1 | ¿MIX (publicidad automática) se va con la app de edición? | Sí: no está en la lista de herramientas del OS |
-| D-M2 | ¿El Asistente público de `/automatiza` vuelve a abrirse? | No por ahora: exportar sus tablas a S3, decidir el plazo de borrado y no migrarlas |
-| D-M3 | ¿Imagen se queda en el OS? Hoy cobra créditos, que se quitan | Pendiente del dueño: si se queda, necesita un tope por persona como el de COI |
-| D-M4 | ¿Quieres seguir viendo cuánto gasta cada herramienta de IA? | Sí, como un contador por mes en `os-sistema`. El libro viejo (`costes`) se archiva |
+| D-M1 | ¿La publicidad se queda sin la app de edición? | **Abierta.** Dos versiones en la sección 7: «Programar publicaciones» sin IA (casi $0 para nosotros) o con una imagen de IA al día |
+| D-M2 | ¿El Asistente público de `/automatiza` vuelve a abrirse? | **Decidido (6 dic 2026):** no. Sus tablas van a S3; el plazo de borrado se decide después |
+| D-M3 | ¿Imagen se queda en el OS? Hoy cobra créditos, que se apagan | **Por confirmar:** se queda con un tope por persona al día, como COI |
+| D-M4 | ¿Quieres seguir viendo cuánto gasta cada herramienta de IA? | **Decidido (6 dic 2026):** sí, para ver qué tan sostenible es. Langfuse ya traza cada llamada con el usuario; un contador por mes y herramienta en `os-sistema` lo deja a la vista del panel. El libro viejo (`costes`) va a S3 |
 
 **De Claude, mientras tanto:** M1 y M2 se pueden escribir sin el inventario.
 M3 necesita el inventario y las decisiones, para saber qué copiar.
+
+---
+
+## 6. APIs externas que siguen después de la migración
+
+Revisado en el código el 6 dic 2026. Precios solo de `tools/pricing.json`.
+
+| Servicio | Para qué | Herramienta del OS | Precio | Quién paga |
+|---|---|---|---|---|
+| OpenAI `gpt-5-mini` | Responder, moderar preguntas, escribir textos | COI, «Pregúntale a la clase» (moderación) y la publicidad con IA | $0.25 dólares por millón de tokens de entrada, $0.025 en caché, $2.00 de salida | Nosotros |
+| fal → Grok Imagine (`xai/grok-imagine-image`) | Crear y editar imágenes | Imagen y la publicidad con IA | $0.02 dólares por imagen, más $0.002 por imagen de referencia | Nosotros |
+| Anthropic Claude (Sonnet 5.5 / Opus 5.5) | Armar la temporada (`HANDOFF-RAG.md` R6) | Roadmap y temporadas | Sonnet: $2 / $10 dólares por millón (entrada / salida); Opus: $4 / $20 | Nosotros |
+| Pinecone | Buscar en las clases del Aula; los vectores los hace Pinecone mismo (índice `aula-v1` con embedding integrado, D2 del handoff) | «Pregúntale a la clase» y temporadas | Sin precio confirmado: verifica tu crédito en el dashboard | Nosotros |
+| AssemblyAI `universal-3-5-pro` | Transcribir las clases del Aula, una vez por clase | Ingesta del RAG | $0.21 dólares por hora | Nosotros |
+| Langfuse | Trazas y costo de cada llamada a IA (D-M4) | Observabilidad | No está en `pricing.json` | Nosotros |
+| Blotato | Publicar y programar en redes | Publicidad y agenda | Plan Starter: $29 dólares al mes | **El miembro**, con su propia clave |
+| AWS Cognito + SES | Códigos para entrar y correos de invitación | Login e invitador | No está en `pricing.json` | Nosotros |
+
+Dejan de usarse, porque sus herramientas no pasan al OS: los modelos de video de
+fal (Veo y otros), ElevenLabs (audio y música) y Apify (Competencia). Los
+embeddings de `/automatiza` (Gemini, Titan y OpenAI) también, porque queda cerrado.
+
+---
+
+## 7. La publicidad sin la app de edición (D-M1)
+
+**Versión 1 · «Programar publicaciones», sin IA.** El miembro sube su imagen o
+video, escribe el texto y elige día y hora. La API se lo pasa a Blotato con
+`scheduledTime` (`pipeline/blotato.py` ya lo hace) y **Blotato publica a esa
+hora**: no hace falta CloudWatch ni EventBridge. La pantalla que lista lo
+programado, cambia la hora y cancela ya existe (`docs/migracion/agenda.md`) y no
+cobra. Falta una pantalla sencilla de «subir y programar» que no dependa de un
+proyecto de video. Para nosotros cuesta casi nada: dos llamadas a la Lambda y una
+fila en DynamoDB por publicación. El miembro paga su plan de Blotato.
+Por verificar: si el navegador puede subir directo a Blotato (su subida
+prefirmada) o si la subida pasa por S3 y la Lambda.
+
+**Versión 2 · Con una imagen de IA al día (como MIX hoy).** Cada día Grok parte
+de la foto del producto y `gpt-5-mini` escribe el texto. Imagen: $0.02 + $0.002
+dólares de referencia = $0.022. Texto, con tokens supuestos (2,000 de entrada y
+800 de salida): unos $0.002 dólares. **Unos $0.024 dólares por publicación, unos
+$0.72 dólares por miembro al mes si publica diario**; con 100 miembros, unos $72
+dólares al mes. Sin créditos, necesita un tope por persona. Usa el despachador
+que ya corre cada hora.

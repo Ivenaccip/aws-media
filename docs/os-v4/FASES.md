@@ -327,7 +327,7 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
 | Armar la temporada con RAG (Pinecone) | Clases del Aula + videos embebidos. Handoff: `docs/os-v4/HANDOFF-RAG.md` (también «Pregúntale a la clase» y «Ver clase») | Sesión del dueño · decisiones D1, D3 y D4 del handoff |
 | Enlaces de beneficios | Hostinger VPS, Hostinger, Blotato, Namecheap, Club Anual | Enlaces del dueño |
 | Contenido de herramientas | Central / Marketing / Automatizaciones | Lista del dueño |
-| Quitar sistema de créditos | ~300 referencias a monedero en `server/*.py` | — |
+| Apagar el sistema de créditos | ~300 referencias a monedero en `server/*.py`. Decidido el 6 dic 2026: se **apaga**, no se borra, porque tal vez se retome; sus tablas quedan en S3 como punto de evaluación (`MIGRACION-DYNAMO.md`) | — |
 | Link de referido | Definir programa y recompensa | Decisión D2 |
 
 **Qué se puede reciclar del back actual** (revisado en el repo):
