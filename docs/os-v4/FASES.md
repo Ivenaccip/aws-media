@@ -307,6 +307,9 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
 >   abierto 30 veces al día leyendo todas las filas ≈ 0.33 millones de unidades
 >   de lectura y 0.12 millones de escritura ≈ **$0.12 dólares al mes**. Los
 >   datos caben de sobra en los 25 GB gratis.
+> - **El mapa de la migración** (qué pasa con cada una de las 26 tablas, las 5
+>   tablas de DynamoDB y los pasos M0 a M6) está en
+>   [`MIGRACION-DYNAMO.md`](MIGRACION-DYNAMO.md).
 > - **Apagar la app de edición y Aurora es un paso aparte**, que confirma el
 >   dueño: en producción la base tiene protección contra borrado y deja una
 >   instantánea final (`infra/stacks/db.py`). Antes, exportar lo que se quiera
