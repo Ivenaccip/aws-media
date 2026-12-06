@@ -83,3 +83,54 @@ def _embeddings_por_defecto(monkeypatch):
     usa Titan de respaldo desde el 30-sep), y el .env del dueño puede traerla:
     sin esto un test de Gemini hablaría con un cliente de Bedrock."""
     monkeypatch.delenv("EMBEDDINGS", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _sin_dynamo_real(monkeypatch):
+    """Ningún test habla con el DynamoDB de verdad ni hereda OS_BACKEND del .env del
+    dueño: sin la variable, el OS sigue a STATE_BACKEND como siempre. Los tests que
+    quieren DynamoDB piden `os_dynamo`, que la vuelve a poner dentro de moto."""
+    monkeypatch.delenv("OS_BACKEND", raising=False)
+    monkeypatch.delenv("OS_TABLAS", raising=False)
+
+
+@pytest.fixture
+def os_dynamo(monkeypatch):
+    """El OS sobre un DynamoDB FALSO en memoria (moto) con las 5 tablas reales de
+    `pipeline/dynamo/tablas.py` (las mismas llaves e índices que crea el CDK).
+
+    Deja OS_BACKEND=dynamo, así que `db.coi_tomar(...)` y compañía ya van a DynamoDB.
+    `os_dynamo.reloj("2026-10-17 05:59:59+00")` fija el reloj (`base.ahora`) en un
+    instante; sin llamarlo corre el reloj real. Se omite si moto no está instalado.
+
+    Ojo: moto no garantiza la atomicidad entre hilos como el servicio real; las pruebas
+    de carreras de aquí comprueban que la CONDICIÓN de cada escritura es la correcta."""
+    moto = pytest.importorskip("moto")
+    from datetime import datetime
+
+    from pipeline.dynamo import base, tablas
+
+    for var, valor in {"AWS_ACCESS_KEY_ID": "prueba", "AWS_SECRET_ACCESS_KEY": "prueba",
+                       "AWS_SESSION_TOKEN": "prueba", "AWS_DEFAULT_REGION": "us-east-1",
+                       "AWS_REGION": "us-east-1", "OS_BACKEND": "dynamo",
+                       "OS_TABLAS": "prueba-os"}.items():
+        monkeypatch.setenv(var, valor)
+    monkeypatch.delenv("AWS_PROFILE", raising=False)
+
+    def reloj(instante: str):
+        fijo = datetime.fromisoformat(instante.replace(" ", "T").replace("+00", "+00:00")
+                                      if instante.endswith("+00") else instante)
+        if fijo.tzinfo is None:
+            fijo = fijo.replace(tzinfo=base.UTC)
+        monkeypatch.setattr(base, "ahora", lambda: fijo)
+        return fijo
+
+    with moto.mock_aws():
+        import boto3
+        base.olvidar_conexion()
+        cliente = boto3.client("dynamodb", region_name="us-east-1")
+        tablas.crear_todas(cliente, "prueba-os")
+        yield SimpleNamespace(base=base, tablas=tablas, cliente=cliente,
+                              prefijo="prueba-os", reloj=reloj,
+                              tabla=base.tabla)
+    base.olvidar_conexion()

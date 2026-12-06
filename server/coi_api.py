@@ -94,7 +94,7 @@ def falla(codigo: str, texto: str | None = None, **extras: Any) -> HTTPException
 
 
 def _usuario() -> str:
-    if db.backend() != "postgres":
+    if not db.os_en_nube():
         raise falla("no_nube")
     return db.usuario_actual()
 
