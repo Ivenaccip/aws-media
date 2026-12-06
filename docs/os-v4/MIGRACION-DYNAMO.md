@@ -245,11 +245,26 @@ Export CSV (semanal) → detecta bajas y altas que Zapier no avisó
 - Si el tope del día ya se usó, la fila queda guardada y la invitación sale con el bot.
 - No suspende a nadie: las bajas siguen saliendo del CSV y las revisa el dueño.
 
-**Prerrequisito: el correo.** Según `PLAN-PRODUCTO.md` (M26), SES sigue en
-**sandbox**, y Cognito manda desde el remitente compartido de AWS: tope de 50
-correos al día y riesgo de spam. En sandbox, cambiar Cognito a SES no ayuda:
-SES solo entrega a direcciones verificadas. Falta el ticket de acceso de
-producción de SES, que abre el dueño, más dominio verificado, DKIM, SPF y DMARC.
+**Prerrequisito: el correo.** Desde el 7 oct 2026 el pool firma como
+`hola@irremplazables.xyz`, pero el envío sigue siendo el **integrado de
+Cognito** (`COGNITO_DEFAULT`, ver «El remitente de los correos» en
+`docs/OPERACION.md`): **tope de 50 correos al día por cuenta**, compartido por
+prod y dev. Según `PLAN-PRODUCTO.md` (M26), SES sigue en **sandbox**, y en
+sandbox cambiar Cognito a SES es peor: solo entrega a direcciones verificadas.
+
+**El opt-in no quita el tope.** Que la gente haya dado su correo al pagar en
+Skool no cambia nada técnico: los 50 al día son del correo integrado de
+Cognito y aplican igual con o sin opt-in. Lo que sí hace el opt-in es
+**justificar el ticket**: invitaciones transaccionales a una lista cerrada de
+miembros que pagaron y dieron su correo, sin marketing. El tope se quita con
+dos cosas: el acceso de producción de SES (lo abre el dueño, una vez para toda
+la cuenta) y pasar el pool a `UserPoolEmail.with_ses(...)`. Mientras tanto, el
+endpoint guarda la fila y la invitación sale con el bot dentro del tope.
+
+Antes del ticket va el DNS (tarjeta OS·35 en Trello): en .xyz ya están la
+identidad del dominio y DKIM; faltan el MAIL FROM `mail.irremplazables.xyz`
+(MX + SPF en `mail`) y DMARC. Tres dominios no suben el tope: la cuota de SES
+es de la cuenta y el pool firma con una sola dirección.
 
 **Del dueño:**
 
