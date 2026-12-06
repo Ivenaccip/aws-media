@@ -154,7 +154,7 @@ construye en Fase 1 sobre las tablas nuevas una vez que M4 funciona.
 
 | # | Pregunta | Propuesta de Claude |
 |---|---|---|
-| D-M1 | ¿La publicidad se queda sin la app de edición? | **Abierta.** Dos versiones en la sección 7: «Programar publicaciones» sin IA (casi $0 para nosotros) o con una imagen de IA al día |
+| D-M1 | ¿La publicidad se queda sin la app de edición? | **Decidido (6 dic 2026): se apaga, no se borra**, junto con toda la lógica de Blotato (conectar la clave, publicar, agenda y MIX), para no tener conflictos. Cuando vuelva, las dos versiones están en la sección 7 |
 | D-M2 | ¿El Asistente público de `/automatiza` vuelve a abrirse? | **Decidido (6 dic 2026):** no. Sus tablas van a S3; el plazo de borrado se decide después |
 | D-M3 | ¿Imagen se queda en el OS? Hoy cobra créditos, que se apagan | **Por confirmar:** se queda con un tope por persona al día, como COI |
 | D-M4 | ¿Quieres seguir viendo cuánto gasta cada herramienta de IA? | **Decidido (6 dic 2026):** sí, para ver qué tan sostenible es. Langfuse ya traza cada llamada con el usuario; un contador por mes y herramienta en `os-sistema` lo deja a la vista del panel. El libro viejo (`costes`) va a S3 |
@@ -176,7 +176,7 @@ Revisado en el código el 6 dic 2026. Precios solo de `tools/pricing.json`.
 | Pinecone | Buscar en las clases del Aula; los vectores los hace Pinecone mismo (índice `aula-v1` con embedding integrado, D2 del handoff) | «Pregúntale a la clase» y temporadas | Sin precio confirmado: verifica tu crédito en el dashboard | Nosotros |
 | AssemblyAI `universal-3-5-pro` | Transcribir las clases del Aula, una vez por clase | Ingesta del RAG | $0.21 dólares por hora | Nosotros |
 | Langfuse | Trazas y costo de cada llamada a IA (D-M4) | Observabilidad | No está en `pricing.json` | Nosotros |
-| Blotato | Publicar y programar en redes | Publicidad y agenda | Plan Starter: $29 dólares al mes | **El miembro**, con su propia clave |
+| Blotato | Publicar y programar en redes. **Apagado por ahora** (D-M1) | Publicidad y agenda | Plan Starter: $29 dólares al mes | **El miembro**, con su propia clave |
 | AWS Cognito + SES | Códigos para entrar y correos de invitación | Login e invitador | No está en `pricing.json` | Nosotros |
 
 Dejan de usarse, porque sus herramientas no pasan al OS: los modelos de video de
@@ -185,7 +185,7 @@ embeddings de `/automatiza` (Gemini, Titan y OpenAI) también, porque queda cerr
 
 ---
 
-## 7. La publicidad sin la app de edición (D-M1)
+## 7. La publicidad sin la app de edición (D-M1, apagada por ahora)
 
 **Versión 1 · «Programar publicaciones», sin IA.** El miembro sube su imagen o
 video, escribe el texto y elige día y hora. La API se lo pasa a Blotato con
@@ -205,3 +205,55 @@ dólares de referencia = $0.022. Texto, con tokens supuestos (2,000 de entrada y
 $0.72 dólares por miembro al mes si publica diario**; con 100 miembros, unos $72
 dólares al mes. Sin créditos, necesita un tope por persona. Usa el despachador
 que ya corre cada hora.
+
+---
+
+## 8. Altas automáticas: Skool → Zapier → API → DynamoDB → Cognito
+
+Hoy las altas van por el **export CSV** de Skool: el dueño lo baja, lo carga con
+`tools/invitaciones.py cargar` y el bot diario (`worker/invitador.py`) crea la
+cuenta en Cognito, que manda la invitación. El plan original (M9 en
+`PLAN-PRODUCTO.md`) era por Zapier y se cambió por el CSV el 22 oct 2026. Con
+la migración se retoma Zapier, con DynamoDB en medio:
+
+```
+Skool (nuevo miembro de pago)
+  └─► Zapier (disparador de Skool + Webhooks: POST con un secreto)
+        └─► API: POST /api/altas  (Lambda)
+              ├─ 1. Guarda o actualiza la fila en os-miembros (por correo)
+              ├─ 2. Anota el evento en os-actividad
+              └─ 3. Crea la cuenta en Cognito → Cognito manda la invitación
+                    (con SES cuando esté en producción, ver abajo)
+Bot diario (el de hoy, sobre DynamoDB) → recordatorios R1 a R3
+Export CSV (semanal) → detecta bajas y altas que Zapier no avisó
+```
+
+**Por qué DynamoDB va en medio y Zapier no habla directo con Cognito:**
+
+- **Zapier reintenta** cuando algo falla, así que la misma alta puede llegar dos o
+  tres veces. La fila por correo con escritura condicionada hace que la segunda
+  no cree otra cuenta ni mande otra invitación.
+- **Una sola fuente de verdad**: Zapier y el CSV escriben la misma fila; el bot de
+  recordatorios, el panel de administrador y el login leen de ahí.
+- **El secreto y las reglas viven en nuestro código**: el tope de correos del día,
+  los sospechosos (`revisar`), los excluidos y la página `/acceso`.
+
+**Reglas del endpoint:**
+
+- Secreto compartido en el encabezado: sin él, quien descubra la URL se da de alta solo.
+- Idempotente por correo (en minúsculas y sin espacios).
+- Si el tope del día ya se usó, la fila queda guardada y la invitación sale con el bot.
+- No suspende a nadie: las bajas siguen saliendo del CSV y las revisa el dueño.
+
+**Prerrequisito: el correo.** Según `PLAN-PRODUCTO.md` (M26), SES sigue en
+**sandbox**, y Cognito manda desde el remitente compartido de AWS: tope de 50
+correos al día y riesgo de spam. En sandbox, cambiar Cognito a SES no ayuda:
+SES solo entrega a direcciones verificadas. Falta el ticket de acceso de
+producción de SES, que abre el dueño, más dominio verificado, DKIM, SPF y DMARC.
+
+**Del dueño:**
+
+1. Confirmar si SES ya salió de sandbox.
+2. Qué campos manda el disparador de Skool en Zapier (correo, nombre, plan,
+   precio, fecha). Con una corrida de prueba del Zap basta.
+3. Confirmar que su plan de Zapier incluye Webhooks (sin precio en `pricing.json`).

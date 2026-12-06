@@ -318,7 +318,9 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
 | Tarea | Notas | Bloqueada por |
 |---|---|---|
 | Tablas de DynamoDB (miembros y avance) | Modo bajo demanda, clase Standard, con respaldo continuo (PITR) encendido: con pocos MB de datos cuesta casi nada y permite volver a cualquier minuto de los últimos 35 días. Una fila por persona: avance, ficha, medallas, actividad. El panel suma esas filas | — |
-| Import del export de Skool | Hoy escribe en Aurora (`pipeline/invitaciones.py`, tabla `invitaciones_miembros`): reescribirlo para dejar el archivo en S3 | — |
+| Import del export de Skool | Hoy escribe en Aurora (`pipeline/invitaciones.py`, tabla `invitaciones_miembros`): reescribirlo contra `os-miembros`. Pasa a semanal: detecta bajas y altas que Zapier no avisó | — |
+| Altas por Zapier | Skool → Zapier → `POST /api/altas` → `os-miembros` → Cognito. Secreto compartido e idempotente por correo. Ver `MIGRACION-DYNAMO.md` §8 | SES fuera de sandbox (M26) · campos del Zap |
+| Apagar Blotato | Decidido el 6 dic 2026: se apaga la lógica de Blotato (conectar, publicar, agenda, MIX), no se borra | — |
 | Apagar la app de edición y Aurora | Paso aparte, con instantánea final; quitar la protección contra borrado primero | Confirmación del dueño |
 | Reverse engineering de perfiles de Skool | Descargar perfiles automáticamente | Herramienta que entrega el dueño |
 | Detectar plan mensual / anual | API o reverse engineering | Igual que arriba |
