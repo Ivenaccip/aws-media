@@ -275,11 +275,12 @@
     "lambda": { "usd_por_gb_segundo": 0.0000166667 },
     "aurora": { "usd_por_acu_hora": 0.12, "nota": "Aurora Serverless v2 estandar us-east-1 - el dashboard admin multiplica las horas-ACU reales de CloudWatch por esto y prorratea entre usuarios. Verificar en https://aws.amazon.com/rds/aurora/pricing/", "verified_on": "2026-09-09" },
     "dynamodb": {
-      "nota": "Back del Irremplazables OS (decision 6 dic 2026, docs/os-v4/FASES.md): tabla estandar us-east-1 en modo bajo demanda, sin piso. Bajo demanda cobra por peticion: 1 unidad de escritura por cada 1 KB escrito; una lectura eventual gasta media unidad de lectura por cada 4 KB. El modo aprovisionado cobra por hora aunque nadie entre (es un piso como el de Aurora), salvo que se quede dentro de las 25 WCU y 25 RCU gratis. Las cifras de aprovisionado salen de la captura del dueno de la pagina de AWS (0.0741 por 114 WCU-hora y 0.01482 por 114 RCU-hora). Las de bajo demanda y almacenamiento salen de resultados de busqueda de la pagina de AWS (bajaron 50% el 1 nov 2024); aws.amazon.com no abre desde la sesion en la nube, asi que confirmar en https://aws.amazon.com/dynamodb/pricing/ antes de citarlas fuera del repo.",
+      "nota": "Back del Irremplazables OS (decision 6 dic 2026, docs/os-v4/FASES.md): tabla estandar us-east-1 en modo bajo demanda, sin piso. Bajo demanda cobra por peticion: 1 unidad de escritura por cada 1 KB escrito; una lectura eventual gasta media unidad de lectura por cada 4 KB. El modo aprovisionado cobra por hora aunque nadie entre (es un piso como el de Aurora), salvo que se quede dentro de las 25 WCU y 25 RCU gratis. Las cifras de aprovisionado salen de la captura del dueno de la pagina de AWS (0.0741 por 114 WCU-hora y 0.01482 por 114 RCU-hora). Las de bajo demanda y almacenamiento salen de resultados de busqueda de la pagina de AWS (bajaron 50% el 1 nov 2024) y coinciden con la lista que paso el dueno el 6 dic 2026, de donde salen tambien las de respaldo. aws.amazon.com no abre desde la sesion en la nube: confirmar en https://aws.amazon.com/dynamodb/pricing/ antes de citarlas fuera del repo. Clase de tabla: Standard, no Standard-IA (IA es para datos que casi no se leen, y aqui se leen en cada visita).",
       "verified_on": "2026-12-06",
       "bajo_demanda": { "usd_por_millon_escrituras": 0.625, "usd_por_millon_lecturas": 0.125 },
       "aprovisionado": { "usd_por_wcu_hora": 0.00065, "usd_por_rcu_hora": 0.00013 },
       "almacenamiento": { "usd_por_gb_mes": 0.25 },
+      "respaldo": { "continuo_pitr_usd_por_gb_mes": 0.20, "bajo_demanda_usd_por_gb_mes": 0.10 },
       "gratis_siempre": { "gb_almacenamiento": 25, "wcu_aprovisionadas": 25, "rcu_aprovisionadas": 25 }
     }
   },

@@ -314,7 +314,7 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
 
 | Tarea | Notas | Bloqueada por |
 |---|---|---|
-| Tablas de DynamoDB (miembros y avance) | Modo bajo demanda. Una fila por persona: avance, ficha, medallas, actividad. El panel suma esas filas | — |
+| Tablas de DynamoDB (miembros y avance) | Modo bajo demanda, clase Standard, con respaldo continuo (PITR) encendido: con pocos MB de datos cuesta casi nada y permite volver a cualquier minuto de los últimos 35 días. Una fila por persona: avance, ficha, medallas, actividad. El panel suma esas filas | — |
 | Import del export de Skool | Hoy escribe en Aurora (`pipeline/invitaciones.py`, tabla `invitaciones_miembros`): reescribirlo para dejar el archivo en S3 | — |
 | Apagar la app de edición y Aurora | Paso aparte, con instantánea final; quitar la protección contra borrado primero | Confirmación del dueño |
 | Reverse engineering de perfiles de Skool | Descargar perfiles automáticamente | Herramienta que entrega el dueño |
