@@ -26,6 +26,7 @@ from aws_cdk import (
 from constructs import Construct
 
 from entornos import PROD, Entorno
+from stacks.estado_os import ACCIONES_OS, arns_de_tablas
 
 # El nombre público del producto. Vive en una constante y no cableado en tres
 # f-strings porque aparece en tres sitios que TIENEN que decir lo mismo: los
@@ -110,6 +111,7 @@ class ApiStack(Stack):
         )
 
         cluster.grant_data_api_access(fn)   # rds-data + leer el secreto del clúster
+        self._estado_os(fn, e)              # las 5 tablas del OS en DynamoDB
         # presign PUT + head_object; SIN delete a propósito (las versiones no se borran)
         media_bucket.grant_put(fn)
         media_bucket.grant_read(fn)
@@ -326,6 +328,21 @@ class ApiStack(Stack):
         cdk.CfnOutput(self, "UserPoolId", value=pool.user_pool_id)
         cdk.CfnOutput(self, "UserPoolClientId", value=client.user_pool_client_id)
 
+    def _estado_os(self, fn: lambda_.Function, e: Entorno) -> None:
+        """Migración a DynamoDB (docs/os-v4/MIGRACION-DYNAMO.md): el prefijo de las 5
+        tablas del OS y permiso sobre ESAS, por nombre (stacks/estado_os.py no exporta
+        nada, así que este stack no depende de aquel). OS_BACKEND=dynamo solo cuando el
+        entorno ya hizo el cambio (`os_dynamo`, M4/M5); mientras, las tablas existen y la
+        app sigue en Aurora."""
+        if not e.tablas_os:
+            return
+        fn.add_environment("OS_TABLAS", e.tablas_os)
+        if e.os_dynamo:
+            fn.add_environment("OS_BACKEND", "dynamo")
+        fn.add_to_role_policy(iam.PolicyStatement(
+            actions=ACCIONES_OS,
+            resources=arns_de_tablas(self.region, self.account, e.tablas_os)))
+
     def _invitador(self, repo, image_ref: str, cluster: rds.DatabaseCluster,
                    pool: cognito.UserPool, e: Entorno) -> lambda_.DockerImageFunction:
         """Fase 2 — el bot de invitaciones y recordatorios (worker/invitador.py).
@@ -373,6 +390,7 @@ class ApiStack(Stack):
             },
         )
         cluster.grant_data_api_access(fn)
+        self._estado_os(fn, e)
         fn.add_to_role_policy(iam.PolicyStatement(
             actions=["cognito-idp:AdminCreateUser", "cognito-idp:AdminGetUser",
                      "cognito-idp:ListUsers"],
