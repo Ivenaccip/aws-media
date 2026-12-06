@@ -98,6 +98,19 @@ def de_texto_utc(texto: str) -> datetime:
         microsecond=micro, tzinfo=UTC)
 
 
+def texto_de(valor) -> str | None:
+    """Una fecha de Aurora como venga (datetime, el `::text` de Postgres «…35.12+00», ISO con
+    «T»/«Z», o el texto UTC de la copia) → `texto_utc`. Vacío o None → None. Es lo que usan
+    los armadores de filas de la copia (M3, `tools/aurora_a_dynamo.py`)."""
+    from pipeline.invitaciones import fecha  # perezoso: la sección del invitador no hace falta aquí
+    if valor is None or valor == "":
+        return None
+    instante = fecha(valor)
+    if instante is None:
+        raise ValueError(f"fecha no válida: {valor!r}")
+    return texto_utc(instante)
+
+
 def dia_mexico(instante: datetime | None = None) -> date:
     """El día de México de un instante (por defecto, ahora)."""
     return (instante or ahora()).astimezone(ZONA).date()

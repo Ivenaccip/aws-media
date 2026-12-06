@@ -103,12 +103,26 @@ def os_dynamo(monkeypatch):
     `os_dynamo.reloj("2026-10-17 05:59:59+00")` fija el reloj (`base.ahora`) en un
     instante; sin llamarlo corre el reloj real. Se omite si moto no está instalado.
 
-    Ojo: moto no garantiza la atomicidad entre hilos como el servicio real; las pruebas
-    de carreras de aquí comprueban que la CONDICIÓN de cada escritura es la correcta."""
+    Cada llamada a DynamoDB es atómica, como en el servicio real: moto por sí solo no lo
+    garantiza entre hilos (una escritura condicionada podía leer, ceder el hilo y escribir
+    encima de otra), y sin esto las pruebas de carreras no probaban nada. Con el candado,
+    dos hilos que compiten por la misma fila se ordenan como en AWS y lo que se prueba es
+    que la CONDICIÓN de cada escritura sea la correcta."""
     moto = pytest.importorskip("moto")
+    import threading
     from datetime import datetime
 
+    from moto.core.botocore_stubber import BotocoreStubber
+
     from pipeline.dynamo import base, tablas
+
+    candado = threading.RLock()
+    procesar = BotocoreStubber.process_request
+
+    def atomica(self, request):
+        with candado:
+            return procesar(self, request)
+    monkeypatch.setattr(BotocoreStubber, "process_request", atomica)
 
     for var, valor in {"AWS_ACCESS_KEY_ID": "prueba", "AWS_SECRET_ACCESS_KEY": "prueba",
                        "AWS_SESSION_TOKEN": "prueba", "AWS_DEFAULT_REGION": "us-east-1",

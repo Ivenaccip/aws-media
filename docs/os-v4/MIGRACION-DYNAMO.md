@@ -126,13 +126,81 @@ falta.
 | **M0 · Inventario** | Contar filas y tamaño de cada tabla en dev y prod con `tools/aurora_inventario.py` (solo lee). Con eso se sabe qué hay que copiar de verdad | Dueño corre, Claude lee | No cambia nada |
 | **M1 · Tablas nuevas** | Stacks `aws-media-os-dev` y `aws-media-os` (`infra/stacks/estado_os.py`) con las 5 tablas; las Lambdas del API y del invitador reciben el prefijo (`OS_TABLAS`) y permiso solo sobre las tablas de su entorno. Aurora sigue igual | Claude escribe, dueño despliega | Sí: borrar el stack (en dev se lleva las tablas; en prod quedan, con protección) |
 | **M2 · Código** | `pipeline/dynamo/` con las mismas 40 funciones que hoy usan los endpoints para lo que se queda (invitador, COI, biblioteca, clases), con los mismos nombres y argumentos, para que los endpoints no cambien. Se elige con `OS_BACKEND=dynamo`, que mueve **solo** esas funciones: la app de edición sigue en Aurora con `STATE_BACKEND=postgres` hasta M6. Pruebas con un DynamoDB falso en memoria (moto) | Claude | Sí: quitar `OS_BACKEND` |
-| **M3 · Copia** | `tools/aurora_a_dynamo.py`: lee cada tabla que se queda y la escribe en DynamoDB. Se puede correr varias veces sin duplicar, y con `--ensayo` solo cuenta. Primero en dev | Claude escribe, dueño corre | Sí: vaciar las tablas nuevas |
+| **M3 · Copia** | `tools/aurora_a_dynamo.py`: lee las 9 tablas que se copian, arma las filas con el mismo diseño de llaves que usa la app y las compara con lo que ya hay. Sin `--ejecutar` solo compara (el ensayo, y también la comparación de conteos de M5); con `--ejecutar` deja DynamoDB igual a Aurora y lo comprueba al final. Correrla dos veces deja lo mismo. Se niega si ve que la app ya escribe en DynamoDB. Primero en dev | Claude escribe, dueño corre | Sí: vaciar las tablas nuevas |
 | **M4 · Cambio en dev** | `os_dynamo=True` en `DEV` (`infra/entornos.py`) y deploy de dev: pone `OS_BACKEND=dynamo` en sus Lambdas. Probar todo: entrar, invitador en ensayo, COI, biblioteca, clases | Los dos | Sí: volver a `False` y desplegar |
 | **M5 · Cambio en prod** | Una ventana corta, de noche: invitador en apagado → copia → comparar conteos → cambiar → encender. Con unas 400 filas la copia tarda segundos. Aurora queda prendida y quieta 1 o 2 semanas como respaldo | Dueño corre, Claude acompaña | Sí, pero lo escrito en DynamoDB después del cambio no regresa solo a Aurora |
 | **M6 · Apagar** | Exportación final de las 26 tablas a S3, una carpeta con fecha y un archivo por tabla, para tenerlas guardadas (créditos y `/automatiza` incluidos). Luego quitar la protección contra borrado y borrar el stack de la base (deja una instantánea). En el mismo paso, o en otro, se apaga la app de edición | Dueño, con confirmación | **No** |
 
 Lo nuevo del OS (avance, actividad, mensajes, fotos del panel) no se migra: se
 construye en Fase 1 sobre las tablas nuevas una vez que M4 funciona.
+
+### Los comandos, en orden (dev primero)
+
+Desde la raíz del repo, en la máquina del dueño. Cada paso se puede repetir.
+
+1. **Tablas (M1).** Ver qué crea y crearlas:
+
+   ```bash
+   cd infra && npx cdk --app "python app_dev.py" diff aws-media-os-dev
+   ```
+
+   ```bash
+   cd infra && npx cdk --app "python app_dev.py" deploy aws-media-os-dev
+   ```
+
+   Después, el deploy del API de dev (`aws-media-api-dev`) para que sus Lambdas reciban
+   `OS_TABLAS` y el permiso sobre las tablas. Todavía no cambia nada: `os_dynamo` sigue en
+   `False`.
+
+2. **Ensayo de la copia (M3).** Solo lee Aurora y compara; no escribe:
+
+   ```bash
+   venv/Scripts/python tools/aurora_a_dynamo.py --entorno dev
+   ```
+
+   Dice cuántas filas leyó de cada tabla y, por tabla de DynamoDB, cuántas son nuevas,
+   cuántas cambian y cuántas sobran. Si avisa de un correo con dos cuentas, se copia la más
+   reciente.
+
+3. **Copia (M3):**
+
+   ```bash
+   venv/Scripts/python tools/aurora_a_dynamo.py --entorno dev --ejecutar
+   ```
+
+   Al terminar vuelve a leer y dice «Comprobado: DynamoDB tiene exactamente las N filas de
+   Aurora». Si no, dice cuáles quedaron distintas y sale con error.
+
+4. **Cambio en dev (M4).** `os_dynamo=True` en `DEV` (`infra/entornos.py`), deploy del API de
+   dev y probar.
+
+5. **Prod (M5),** en la ventana: invitador en apagado → `--entorno prod` (ensayo) →
+   `--entorno prod --ejecutar` → `os_dynamo=True` en `PROD` → deploy → encender.
+
+**Qué no se copia y por qué:** `coi_estado` (se reinicia cada día),
+`invitaciones_solicitudes` (dura un día) y la columna `usuarios.slots` (el cupo de
+proyectos de la app de edición). Las tres van en la exportación de M6.
+
+**Diferencias a propósito con Aurora** (las pruebas de paridad las conocen):
+
+- El correo del miembro queda en minúsculas.
+- El cupo diario del invitador y el límite por IP de `/acceso` son exactos; en Aurora se
+  podían pasar por uno en un empate.
+- En clases, una carrera por el mismo número al editar o restaurar responde «número
+  repetido» por otro camino. El API responde lo mismo.
+
+### Lo que todavía usa Aurora después de M5 (resolver antes de M6)
+
+`OS_BACKEND=dynamo` mueve las 40 funciones del OS, pero dos caminos siguen escribiendo en
+tablas que se van:
+
+- **`tools/usuarios.py alta`**: escribe en `usuarios`, abona créditos (`monedero`) y fija
+  `slots`. Con los créditos apagados (OS·45), el alta tiene que escribir el sub en la fila
+  del miembro de `os-miembros` y dejar lo demás.
+- **`worker/invitador.py`**: pregunta `db.invitaciones_cortesia_abonada` (créditos de
+  cortesía, en `monedero`). Se quita con los créditos.
+
+Mientras Aurora siga prendida, los dos funcionan como hoy. M6 no se hace hasta resolverlos.
 
 ---
 
