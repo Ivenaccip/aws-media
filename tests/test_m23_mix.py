@@ -532,7 +532,10 @@ def test_no_se_puede_guardar_una_campana_en_una_red_que_no_podemos_publicar(
     r = cliente.post("/api/mix/borrador", data={
         "motivo": "Pan", "tono": "vender", "canal_id": "c1",
         "canal_red": "facebook", "hora": "09:00", "zona": "America/Guayaquil",
-        "empieza": "2026-12-01", "termina": "2026-12-03"},
+        # fechas siempre futuras: con «2026-12-01» fijo, desde ese día la prueba chocaba antes
+        # con «la campaña no puede empezar en una fecha que ya pasó» (visto el 7 dic 2026)
+        "empieza": str(date.today() + timedelta(days=30)),
+        "termina": str(date.today() + timedelta(days=32))},
         files={"imagen": ("f.jpg", b"x" * 10, "image/jpeg")})
     assert r.status_code == 400
     assert "Instagram" in r.json()["detail"]
