@@ -198,18 +198,49 @@ proyectos de la app de edición). Las tres van en la exportación de M6.
 - En clases, una carrera por el mismo número al editar o restaurar responde «número
   repetido» por otro camino. El API responde lo mismo.
 
-### Lo que todavía usa Aurora después de M5 (resolver antes de M6)
+### Lo que todavía usa Aurora después del cambio (resolver antes de M6)
 
-`OS_BACKEND=dynamo` mueve las 40 funciones del OS, pero dos caminos siguen escribiendo en
-tablas que se van:
+`OS_BACKEND=dynamo` mueve las 40 funciones del OS. Lo demás sigue en Aurora. Decisiones
+del dueño (7 dic 2026):
 
-- **`tools/usuarios.py alta`**: escribe en `usuarios`, abona créditos (`monedero`) y fija
-  `slots`. Con los créditos apagados (OS·45), el alta tiene que escribir el sub en la fila
-  del miembro de `os-miembros` y dejar lo demás.
-- **`worker/invitador.py`**: pregunta `db.invitaciones_cortesia_abonada` (créditos de
-  cortesía, en `monedero`). Se quita con los créditos.
+| Qué sigue en Aurora | Qué se hace |
+|---|---|
+| **Altas** (`tools/usuarios.py alta`: `usuarios`, créditos y `slots`) y la **cortesía del invitador** (`invitaciones_cortesia_abonada`) | Se resuelven con la conexión de Zapier (§8), que por ahora no se conecta: la invitación oficial va en prod. En dev no hay altas. Los créditos se apagan (OS·45) |
+| **Panel de admin actual** (`server/admin_api.py`: saldos, usuarios, costos) | `monedero`, `monedero_movimientos` y `usuarios` van a S3. El panel nuevo lo define el dueño después |
+| **Registro de costos** (tabla `costes`) | Ver «Los costos de IA sin Aurora», abajo |
+| **Imagen** (cobra créditos) | D-M3, por confirmar |
+| **Edición, MIX y `/automatiza`** | Se van apagando en dev |
+| **Infraestructura**: `aws-media-api-dev` y `aws-media-jobs-dev` reciben el clúster del stack de la base | Soltarlos en el CDK y desplegar antes de borrar `aws-media-db-dev`: CloudFormation no borra un stack que otro usa |
 
-Mientras Aurora siga prendida, los dos funcionan como hoy. M6 no se hace hasta resolverlos.
+Dev es el ensayo de M6: se apaga primero ahí.
+
+### Los costos de IA sin Aurora (D-M4)
+
+**Hoy hay tres fuentes que escriben en la tabla `costes` de Aurora:**
+
+1. **Langfuse**, la fuente de verdad de lo que cuesta cada llamada de IA, con su
+   usuario. Una corrida diaria (`tools/costes.py`, EventBridge en el stack de jobs) lo
+   copia a `costes`.
+2. **La estimación de cómputo** por corrida (`pipeline/costes_infra.py`): solo la
+   escriben los workers de la app de edición.
+3. **Lo externo de la app de edición**: Apify, clips y análisis de estilo o de
+   competencia.
+
+**El panel** (`server/admin_api.py`) suma esa tabla.
+
+**Cómo se separa:**
+
+1. **Contador en DynamoDB.** En `os-sistema`, una fila por mes y herramienta:
+   `pk = COSTO#2026-12`, `sk = coi` (o `asistente`, `imagen`…), con `usd` y
+   `llamadas`. Cada llamada le SUMA con `ADD`, de forma atómica. El costo ya se
+   calcula en el momento: COI lo hace con la tarifa de `tools/pricing.json`. Si no hay
+   precio, cuenta la llamada sin inventar dólares. Registrar nunca tumba una llamada,
+   igual que hoy.
+2. **Langfuse sigue igual**, para el detalle por persona y por llamada; el contador
+   es el resumen que lee el panel (unas pocas filas al mes).
+3. **La corrida diaria** Langfuse → `costes` se apaga junto con Aurora, primero en dev.
+4. **Las fuentes 2 y 3** se van con la app de edición: no se migran.
+5. **La tabla `costes`** va a S3 en la exportación de M6.
 
 ---
 
@@ -291,7 +322,12 @@ Hoy las altas van por el **export CSV** de Skool: el dueño lo baja, lo carga co
 `tools/invitaciones.py cargar` y el bot diario (`worker/invitador.py`) crea la
 cuenta en Cognito, que manda la invitación. El plan original (M9 en
 `PLAN-PRODUCTO.md`) era por Zapier y se cambió por el CSV el 22 oct 2026. Con
-la migración se retoma Zapier, con DynamoDB en medio:
+la migración se retoma Zapier, con DynamoDB en medio.
+
+**Estado (7 dic 2026): en pausa, a propósito.** El Zap de prueba funciona (abajo), pero
+de momento NO se conecta al sistema: la invitación oficial se hace en **prod** y las
+altas pasan solo ahí. Dev no recibe altas de Skool, así que la conexión no bloquea
+apagar la Aurora de dev. Cuando se retome, este es el diseño:
 
 ```
 Skool (nuevo miembro de pago)
@@ -302,7 +338,7 @@ Skool (nuevo miembro de pago)
               └─ 3. Crea la cuenta en Cognito → Cognito manda la invitación
                     (con SES cuando esté en producción, ver abajo)
 Bot diario (el de hoy, sobre DynamoDB) → recordatorios R1 a R3
-Export CSV (semanal) → detecta bajas y altas que Zapier no avisó
+Export CSV (cada 3 días) → detecta bajas y altas que Zapier no avisó
 ```
 
 **Por qué DynamoDB va en medio y Zapier no habla directo con Cognito:**
@@ -320,7 +356,39 @@ Export CSV (semanal) → detecta bajas y altas que Zapier no avisó
 - Secreto compartido en el encabezado: sin él, quien descubra la URL se da de alta solo.
 - Idempotente por correo (en minúsculas y sin espacios).
 - Si el tope del día ya se usó, la fila queda guardada y la invitación sale con el bot.
-- No suspende a nadie: las bajas siguen saliendo del CSV y las revisa el dueño.
+  Es necesaria: hubo picos de 16, 21 y 33 pagados en un día (28 nov, 30 nov y 1 dic).
+- El endpoint no suspende a nadie: las bajas salen del CSV (siguiente apartado).
+
+**Las bajas (decisión del dueño, 3 dic 2026): se suspenden solas.** Antes decía «las
+revisa el dueño»; eso cambió.
+
+- **Propuesta, sin confirmar:** suspender solo si la persona falta en **dos exports
+  seguidos**, para que un export mal descargado no suspenda a nadie. Es además de la
+  protección que ya tiene `cargar` contra exports recortados.
+- Suspender no borra: los datos se quedan. El aviso de privacidad dice que la cuenta
+  se cancela a los 90 días de suspendida.
+- **Prerrequisito legal:** el aviso de privacidad publicado (`static/privacidad.html`,
+  sección de bajas) dice «revisamos a mano… No es un proceso automático». Esa frase
+  cambia ANTES de encender la suspensión automática. La redacción es del dueño
+  (responsable: Fundamentos AI LLC).
+
+**Lo verificado del disparador (7 dic 2026).** Plugin de Zapier activo en el grupo de
+Skool desde el 3 dic, y un Zap de prueba publicado ese día: Skool «New Paid Member» →
+una hoja de Google Sheets del dueño.
+
+- Los 6 pagados posteriores a la publicación llegaron a la hoja, ninguno de más.
+- Tardan de 14 s a 2 min: Zapier revisa cada 2 minutos.
+- **Campos:** `id` (32 hex), `created_at` (UTC con nanosegundos), `first_name`,
+  `last_name`, `email`. **Nada más:** sin plan, precio, intervalo, tier ni estado.
+- Devuelve el historial completo (311 registros al 7 dic, desde el 13 ago); Zapier
+  dispara solo con los ids nuevos.
+- Un registro por persona: **no avisa de renovaciones ni de bajas**, y los de $0
+  (FAI e importados) no salen; esos siguen llegando solo por el CSV.
+- **Sin verificar:** si `id` es el id de usuario de Skool o el de una transacción. Si
+  es el de usuario, une el correo con el perfil de Skool. Hasta saberlo, la llave
+  sigue siendo el correo (§2).
+- La hoja de prueba tiene correos de miembros: se borra cuando el Zap pase a Webhooks
+  o a S3.
 
 **Prerrequisito: el correo.** Desde el 7 oct 2026 el pool firma como
 `hola@irremplazables.xyz`, pero el envío sigue siendo el **integrado de
@@ -343,9 +411,33 @@ identidad del dominio y DKIM; faltan el MAIL FROM `mail.irremplazables.xyz`
 (MX + SPF en `mail`) y DMARC. Tres dominios no suben el tope: la cuota de SES
 es de la cuenta y el pool firma con una sola dirección.
 
-**Del dueño:**
+**Del dueño (al retomar):**
 
-1. Confirmar si SES ya salió de sandbox.
-2. Qué campos manda el disparador de Skool en Zapier (correo, nombre, plan,
-   precio, fecha). Con una corrida de prueba del Zap basta.
-3. Confirmar que su plan de Zapier incluye Webhooks (sin precio en `pricing.json`).
+1. Confirmar si SES ya salió de sandbox (depende del DNS, OS·35).
+2. ~~Qué campos manda el disparador~~: respondido arriba (7 dic 2026).
+3. Cómo llega Zapier a AWS. Las dos opciones son apps Premium de Zapier; confirmar
+   en Zapier › Settings › Billing & usage si el plan es de pago o prueba.
+   - **Webhooks → `POST /api/altas`**: el diseño de arriba.
+   - **«Create Text Object» en S3**: un JSON por alta, sin endpoint público, que
+     procesa el bot.
+
+   Ojo: aunque se elija S3, los miembros no viven ahí. Viven en `os-miembros`
+   (DynamoDB) y Cognito; S3 solo recibe el archivo de entrada.
+4. Qué plan ve un pagado nuevo mientras llega el CSV, que es el único que trae precio
+   e intervalo. Con los créditos apagados, el plan solo decide si ve los beneficios
+   anuales. Opciones:
+   - «pendiente» hasta el CSV (≤ 3 días);
+   - mensual por defecto, y el CSV lo sube a anual.
+
+   En pantalla se ven igual si «pendiente» se muestra como mensual.
+5. Confirmar la regla de suspender tras dos exports seguidos, y cambiar el aviso de
+   privacidad antes de encenderla.
+
+**Operación y seguridad:**
+
+- «Generar nueva clave API» en el plugin de Skool invalida la que usa Zapier: no
+  rotarla sin reconectar.
+- Las claves (Skool, IAM o el secreto del webhook) las pega el dueño en Zapier; nunca
+  van en el chat ni en el repo.
+- Un agente que importe `pipeline/` desde otra carpeta hereda el `.env` de prod: fijar
+  los ARNs de dev y no hacer POST.
