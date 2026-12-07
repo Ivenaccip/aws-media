@@ -50,7 +50,8 @@ lectura: tres GET bajo `/api/admin/panel/` y la pantalla `#/admin` del OS (1.8).
 cuando el OS se publique junto al API (D-H6) en un entorno con `OS_BACKEND=dynamo`; mientras, sin API detrás
 la pantalla enseña datos de muestra (sin aviso, por decisión del dueño). Lo que haría el bot hoy sigue siendo
 de consola (D-H7). El mismo día, a pedido del dueño: secciones en barra lateral, cifras de costos que se eligen
-para verlas día a día en una gráfica, y el costo por miembro ordenado por uso reciente (1.8).
+para verlas día a día en una gráfica, y el costo por miembro ordenado por uso reciente (1.8). Después, un
+selector de herramienta junto al mes (Todas, COI…) que filtra toda la vista de costos.
 
 ---
 
@@ -100,10 +101,13 @@ por Zapier en lugar de `cargar` (`MIGRACION-DYNAMO.md` §8, en pausa); el CSV se
 
 ### 1.4 El contador de costos de IA (D-M4): listo, sin pantalla [V]
 
-- **Módulo:** `pipeline/dynamo/costos.py`. `del_mes("2026-12")` devuelve:
+- **Módulo:** `pipeline/dynamo/costos.py`. `del_mes("2026-12")` (o `del_mes("2026-12", "coi")`, solo
+  esa herramienta) devuelve:
 
   ```text
-  {"mes", "total": {usd, llamadas, sin_precio, miembros},
+  {"mes", "herramienta": None | "coi",
+   "presentes": ["coi", …],                                   # herramientas con llamadas en el mes, sin filtrar
+   "total": {usd, llamadas, sin_precio, miembros},
    "herramientas": {"coi": {usd, llamadas, sin_precio, miembros}, …},
    "por_miembro": [{herramienta, usuario (sub), usd, llamadas, sin_precio, ultima}, …],  # del que más gasta al que menos
    "dias": [{dia, usd, llamadas, sin_precio, miembros}, …],   # todos los días del mes, en UTC
@@ -117,12 +121,15 @@ por Zapier en lugar de `cargar` (`MIGRACION-DYNAMO.md` §8, en pausa); el CSV se
 - **Lo que cuenta:**
   - Hoy cuenta COI. Cada herramienta nueva que llame a un modelo debe llamar `costos.sumar(...)`.
     `server/coi_api.py` (`_anotar_costo`) es el ejemplo.
+  - **`costos.CONOCIDAS`** (hoy `("coi",)`) son las herramientas que anotan: el selector del panel las
+    ofrece aunque el mes no tenga llamadas suyas. La herramienta nueva se agrega ahí el mismo día que
+    empieza a llamar a `sumar`; si se olvida, igual sale en el selector en los meses en que anote.
   - El mes es el de UTC.
   - `sin_precio` > 0 significa que hubo llamadas sin tarifa en `tools/pricing.json`: el total en
     dólares se queda corto y la pantalla tiene que decirlo.
 - **Consola de solo lectura:** `tools/costos_os.py --entorno dev`. Su función `correos()` traduce el sub
   al correo con el índice `por_sub`; reúsala.
-- **Endpoint:** `GET /api/admin/panel/costos?mes=AAAA-MM` (R1, ver 1.8). La traducción de sub a correo
+- **Endpoint:** `GET /api/admin/panel/costos?mes=AAAA-MM&herramienta=coi` (R1, ver 1.8). La traducción de sub a correo
   ahora vive en `pipeline/dynamo/panel.py` (`correos_de`) y `tools/costos_os.py` la reúsa.
 
 ### 1.5 Quién es admin [V]
@@ -179,10 +186,13 @@ Hecho el 7 dic 2026, encima del PR #210 (necesita `pipeline/dynamo/`).
 
 - **Back:** `server/panel_admin_api.py`, un router con prefijo `/api/admin/panel` y la puerta en el router
   (`no_admin` 403; `no_nube` 503 si `db.os_backend() != "dynamo"`; `no_disponible` 503 si DynamoDB falla;
-  `mes_invalido` 422). Solo GET, `Cache-Control: no-store`, el log lleva la vista y la clase del error.
-  - `GET /api/admin/panel/costos?mes=AAAA-MM`: `costos.del_mes()` (con `dias` y `sin_dia`) con correo y
-    nombre de cada sub, más `por_persona`: cada miembro sumando todas sus herramientas, del que usó IA más
-    recientemente al más viejo (los que no tienen `ultima`, al final por gasto).
+  `mes_invalido` 422; `herramienta_invalida` 422 si el nombre no puede ser el de una herramienta: una
+  que existe pero no anota da el mes en ceros, no error). Solo GET, `Cache-Control: no-store`, el log lleva la vista y la clase del error.
+  - `GET /api/admin/panel/costos?mes=AAAA-MM&herramienta=coi`: `costos.del_mes()` (con `dias` y
+    `sin_dia`) con correo y nombre de cada sub, más `por_persona`: cada miembro sumando sus herramientas,
+    del que usó IA más recientemente al más viejo (los que no tienen `ultima`, al final por gasto), y
+    `opciones`: las herramientas del selector (`CONOCIDAS` más las que tuvieron llamadas ese mes). Con
+    `herramienta`, todo (cifras, días, `sin_dia`, por miembro) es solo de ella; sin ella o vacía, todas.
   - `GET /api/admin/panel/miembros`: cada fila de `miembros` con si está en el export vigente, si tiene
     cuenta (`sub`), su último envío y cuántos salieron; más un resumen (en el export, sin cuenta, nunca
     invitados, por revisar, excluidos).
@@ -195,7 +205,8 @@ Hecho el 7 dic 2026, encima del PR #210 (necesita `pipeline/dynamo/`).
 - **Lecturas:** `pipeline/dynamo/panel.py`. Solo lee; reúsa `costos.del_mes`, las llaves de
   `pipeline/dynamo/invitaciones.py` y las funciones de `pipeline/invitaciones.py` (`corte_del_dia`,
   `toca_correr`, `atorados`…), así que dice lo mismo que el bot.
-- **Pruebas:** `tests/test_panel_admin.py` (31) y el desglose por día en `tests/test_dynamo_costos.py`: la puerta en todas las rutas, que no escribe nada, que
+- **Pruebas:** `tests/test_panel_admin.py` (39) y el desglose por día y el filtro por herramienta en
+  `tests/test_dynamo_costos.py`: la puerta en todas las rutas, que no escribe nada, que
   cuadra con `invitaciones_miembros_vigentes` y con `invitaciones_gastado_desde`, y que un fallo de
   DynamoDB no saca ni el mensaje ni correos. Los datos se arman con los escritores reales.
 - **Front:** `os/src/screens/Admin.tsx` en `#/admin` (fuera de «Tu espacio», no depende de la sesión de
@@ -204,11 +215,13 @@ Hecho el 7 dic 2026, encima del PR #210 (necesita `pipeline/dynamo/`).
   `os/src/components/GraficaDias.tsx` y la muestra en `os/src/data/muestraAdmin.ts` (correos
   `@ejemplo.com`; sus totales, días y miembros salen de una sola lista de llamadas, así que cuadran).
   - **Cómo se ve (lo pidió el dueño el 7 dic):** las tres secciones en una barra a la izquierda con el
-    marco de «Tu espacio» (en celular, pestañas arriba). Arriba de cada sección, en una fila, el mes (solo
-    costos) y «Actualizar». En costos, las cuatro cifras se eligen; la elegida sale en una gráfica de
+    marco de «Tu espacio» (en celular, pestañas arriba). Arriba de cada sección, en una fila, el mes y la
+    herramienta (solo costos; «Todas las herramientas», «COI»…) y «Actualizar». En costos, las cuatro cifras se eligen; la elegida sale en una gráfica de
     columnas día a día que ocupa 2/3 del ancho, con el total del mes en dólares en su esquina superior
     derecha; el otro 1/3 es el costo por miembro (nombre, correo y costo total del mes), del uso más
     reciente al más viejo. Sin textos de «solo lectura», ni la etiqueta del mes, ni aviso de muestra.
+    Con una herramienta elegida no va la tabla «Por herramienta» (sería una fila igual a las cifras). Si
+    no caben en un renglón, los selectores bajan (nunca menos de 220 px); en celular, uno por renglón.
   - **Qué enseña:** 200 lo real; 403 nada; sin API detrás (Vite solo, o un servidor estático) la muestra,
     sin aviso; 503 `no_nube` es un error con el texto del servidor, ya no la muestra: sin aviso, un admin
     la tomaría por lo real; cualquier otro error, el texto del servidor. Al actualizar, lo anterior se
@@ -340,7 +353,7 @@ ese entorno (R4).
 
 | # | Qué | Datos | Listo cuando |
 |---|---|---|---|
-| R1 | **Hecho (7 dic).** Costos de IA del mes: total, por herramienta y por miembro (con correo), selector de mes, aviso si `sin_precio` > 0; cifras que se eligen para la gráfica día a día y costo por miembro por uso reciente. `GET /api/admin/panel/costos?mes=AAAA-MM` sobre `costos.del_mes()` | Reales (el contador) | Falta verlo en dev: la llamada de un COI hecho a mano (necesita D-H6 y el deploy de M4) |
+| R1 | **Hecho (7 dic).** Costos de IA del mes: total, por herramienta y por miembro (con correo), selector de mes, aviso si `sin_precio` > 0; cifras que se eligen para la gráfica día a día, costo por miembro por uso reciente y selector de herramienta. `GET /api/admin/panel/costos?mes=AAAA-MM&herramienta=coi` sobre `costos.del_mes()` | Reales (el contador) | Falta verlo en dev: la llamada de un COI hecho a mano (necesita D-H6 y el deploy de M4) |
 | R2 | **Hecho (7 dic).** Miembros: lista con plan, estado, ingreso, si tiene cuenta y su última invitación. Filtros: en el export, sin cuenta, nunca invitados, por revisar, fuera del export, todos; búsqueda por nombre o correo. `GET /api/admin/panel/miembros` | Reales (`miembros` + `actividad`) | Cuadra con el export vigente y los «revisar» de `tools/invitaciones.py estado` (lo fija la prueba). «Tiene cuenta» ver §8 |
 | R3 | **Hecho (7 dic), sin «lo que haría el bot».** Invitador en solo lectura: modo, tope, cada cuántos días, historial, cargas del CSV, cupo de hoy, envíos de hoy por origen, recientes, atorados, por revisar y altas (CSV hoy; Zapier cuando se conecte). Sin botón de cargar. `GET /api/admin/panel/invitador` | Reales (`sistema` y `actividad`) | El cupo cuadra con `invitaciones_gastado_desde` (lo fija la prueba). «Lo que haría el bot» espera D-H7 |
 | R4 | **Soltar las vistas viejas** (Ingresos, Costos, Flujo) en el entorno cuya Aurora se apaga | — | El dueño confirma el apagado de ese entorno |

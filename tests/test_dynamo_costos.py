@@ -138,6 +138,56 @@ def test_los_dias_son_los_del_calendario_aunque_no_haya_llamadas(os_dynamo, mes,
     assert not any(x["llamadas"] or x["usd"] for x in d["dias"])
 
 
+def test_filtrar_por_herramienta_deja_solo_lo_suyo_y_presentes_no_se_filtra(os_dynamo):
+    """El selector del panel: con `herramienta`, total, días, sin_dia y miembros son solo suyos;
+    `presentes` sigue diciendo qué herramientas tuvieron llamadas en el mes."""
+    os_dynamo.tabla("sistema").put_item(Item={   # anotada antes del desglose por día
+        "pk": "COSTO#2026-12", "sk": "imagen#sub-carla", "herramienta": "imagen",
+        "usuario": "sub-carla", "usd": Decimal("0.5"), "llamadas": 2})
+    os_dynamo.reloj("2026-12-03 12:00:00+00")
+    costos.sumar("coi", "sub-ana", 0.001)
+    costos.sumar("imagen", "sub-ana", 0.04)
+    os_dynamo.reloj("2026-12-05 12:00:00+00")
+    costos.sumar("coi", "sub-beto", None)
+    todo = costos.del_mes("2026-12")
+    assert (todo["herramienta"], todo["presentes"]) == (None, ["coi", "imagen"])
+    assert (todo["total"]["llamadas"], todo["total"]["miembros"]) == (5, 3)
+    coi = costos.del_mes("2026-12", "coi")
+    assert (coi["herramienta"], coi["presentes"]) == ("coi", ["coi", "imagen"])
+    assert coi["total"] == {"usd": 0.001, "llamadas": 2, "sin_precio": 1, "miembros": 2}
+    assert list(coi["herramientas"]) == ["coi"]
+    assert {m["herramienta"] for m in coi["por_miembro"]} == {"coi"}
+    assert [(d["dia"][-2:], d["llamadas"], d["miembros"]) for d in coi["dias"] if d["llamadas"]] == [
+        ("03", 1, 1), ("05", 1, 1)]
+    assert coi["sin_dia"] == {"usd": 0, "llamadas": 0, "sin_precio": 0}
+    imagen = costos.del_mes("2026-12", "imagen")
+    assert imagen["total"] == {"usd": 0.54, "llamadas": 3, "sin_precio": 0, "miembros": 2}
+    assert imagen["sin_dia"] == {"usd": 0.5, "llamadas": 2, "sin_precio": 0}
+    # la suma de las herramientas por separado es el mes completo
+    assert coi["total"]["usd"] + imagen["total"]["usd"] == pytest.approx(todo["total"]["usd"])
+    for n, d in enumerate(todo["dias"]):
+        assert d["llamadas"] == coi["dias"][n]["llamadas"] + imagen["dias"][n]["llamadas"]
+
+
+def test_una_herramienta_sin_llamadas_en_el_mes_da_ceros(os_dynamo):
+    costos.sumar("coi", "sub-ana", 0.001)
+    d = costos.del_mes(costos.mes_de(), "imagen")
+    assert d["total"] == {"usd": 0, "llamadas": 0, "sin_precio": 0, "miembros": 0}
+    assert d["por_miembro"] == [] and d["herramientas"] == {} and d["presentes"] == ["coi"]
+    assert not any(x["llamadas"] for x in d["dias"])
+
+
+@pytest.mark.parametrize("herramienta", ["", "COI", "coi#x", "a b", "1coi", 3, "x" * 40])
+def test_leer_con_una_herramienta_rara_es_error(os_dynamo, herramienta):
+    with pytest.raises(ValueError):
+        costos.del_mes("2026-12", herramienta)
+
+
+def test_las_conocidas_son_nombres_validos_y_coi_esta():
+    assert "coi" in costos.CONOCIDAS
+    assert all(costos.HERRAMIENTA.fullmatch(h) for h in costos.CONOCIDAS)
+
+
 @pytest.mark.parametrize("usd", [None, float("nan"), float("inf"), -0.01, True, "0.01"])
 def test_sin_tarifa_no_se_inventan_dolares(os_dynamo, usd):
     assert costos.sumar("coi", "sub-ana", usd)

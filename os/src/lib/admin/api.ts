@@ -15,9 +15,20 @@ export type Resultado<T> =
   | { tipo: 'muestra'; datos: T; motivo: string }
   | { tipo: 'error'; motivo: string };
 
-/** La ruta de una vista. `mes` solo para costos («2026-12»). */
-export function ruta(vista: Vista, mes?: string): string {
-  return vista === 'costos' && mes ? `${PREFIJO}/costos?mes=${encodeURIComponent(mes)}` : `${PREFIJO}/${vista}`;
+/** Lo que filtra la vista de costos: el mes («2026-12») y la herramienta («coi»; vacío = todas). */
+export interface FiltroCostos {
+  mes?: string;
+  herramienta?: string;
+}
+
+/** La ruta de una vista. El filtro solo aplica a costos. */
+export function ruta(vista: Vista, filtro: FiltroCostos = {}): string {
+  if (vista !== 'costos') return `${PREFIJO}/${vista}`;
+  const q = new URLSearchParams();
+  if (filtro.mes) q.set('mes', filtro.mes);
+  if (filtro.herramienta) q.set('herramienta', filtro.herramienta);
+  const s = q.toString();
+  return s ? `${PREFIJO}/costos?${s}` : `${PREFIJO}/costos`;
 }
 
 /** El `{codigo, texto}` de un error del panel, si el cuerpo lo trae. */
@@ -48,10 +59,10 @@ export function interpretar<T>(estado: number, cuerpo: unknown, muestra: T): Res
 /** Lo que dice la pantalla cuando ni siquiera hubo respuesta (sin red, o el OS corre solo con Vite). */
 export const SIN_API = 'No hay API detrás de esta página (el OS todavía no se publica junto al servidor).';
 
-export async function pedir<V extends Vista>(vista: V, muestra: Datos[V], mes?: string): Promise<Resultado<Datos[V]>> {
+export async function pedir<V extends Vista>(vista: V, muestra: Datos[V], filtro: FiltroCostos = {}): Promise<Resultado<Datos[V]>> {
   let r: Response;
   try {
-    r = await fetch(ruta(vista, mes), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    r = await fetch(ruta(vista, filtro), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
   } catch {
     return { tipo: 'muestra', datos: muestra, motivo: SIN_API };
   }

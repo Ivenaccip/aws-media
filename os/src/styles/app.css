@@ -628,8 +628,10 @@ button.bv-pt { cursor: pointer; }
 .adm-top { display: none; position: sticky; top: 0; z-index: 20; align-items: center; gap: 12px; padding: 12px 16px; background: rgba(238, 237, 232, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border-subtle); }
 .adm-main { padding: 32px 32px 120px; }
 .adm-secciones { display: none; margin-bottom: 16px; overflow-x: auto; }
-.adm-acciones { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-.adm-mes { flex: 0 1 260px; width: auto; min-width: 0; height: 44px; font-size: 15px; }
+/* mes y herramienta a la izquierda, «Actualizar» a la derecha. Un selector nunca baja de
+   220px (cabe «Todas las herramientas» y «septiembre 2026»): si no caben, bajan de renglón */
+.adm-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; }
+.adm-mes { flex: 0 1 260px; width: auto; min-width: 220px; height: 44px; font-size: 15px; }
 .adm-cargando { opacity: .55; transition: opacity .15s; }
 .adm-vacio { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .adm-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
@@ -699,6 +701,7 @@ button.bv-pt { cursor: pointer; }
   .adm-main { padding: 20px 16px 120px; }
 }
 @media (max-width: 560px) {
+  .adm-mes { flex: 1 1 100%; }   /* en celular cada selector a todo lo ancho, «Actualizar» abajo */
   .adm-cifras { grid-template-columns: minmax(0, 1fr); }
   .adm-top .marca-n { display: none; }
 }

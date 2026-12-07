@@ -57,6 +57,15 @@ export function nombreMes(mes: string): string {
   return m && i >= 0 && i < 12 ? `${MESES_LARGOS[i]} ${m[1]}` : mes;
 }
 
+/** Cómo se llama una herramienta del contador en pantalla: «coi» → «COI», «copia_estilos» → «Copia estilos». */
+const NOMBRES_HERRAMIENTA: Readonly<Record<string, string>> = { coi: 'COI' };
+export function nombreHerramienta(h: string): string {
+  const fijo = NOMBRES_HERRAMIENTA[h];
+  if (fijo) return fijo;
+  const s = h.replace(/_/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 /** Los últimos `n` meses en UTC (como factura el proveedor), del actual hacia atrás. */
 export function mesesRecientes(ahora: Date, n = 12): string[] {
   const out: string[] = [];

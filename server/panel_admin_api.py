@@ -1,6 +1,8 @@
 """El panel de administrador del OS, en SOLO LECTURA (docs/os-v4/HANDOFF-ADMIN.md, R1 a R3).
 
-    GET /api/admin/panel/costos?mes=AAAA-MM   R1 · costos de IA del mes (el contador de D-M4)
+    GET /api/admin/panel/costos?mes=AAAA-MM&herramienta=coi
+                                              R1 · costos de IA del mes (el contador de D-M4), de
+                                                   todas las herramientas o de una
     GET /api/admin/panel/miembros             R2 · el export de Skool, quién tiene cuenta y su
                                                    última invitación
     GET /api/admin/panel/invitador            R3 · el invitador de un vistazo (D-H3: monitor)
@@ -44,6 +46,7 @@ ERRORES: dict[str, tuple[int, str]] = {
                      "usa."),
     "no_disponible": (503, "El panel no pudo leer los datos ahora. Inténtalo en unos minutos."),
     "mes_invalido": (422, "El mes va como año-mes, por ejemplo 2026-12."),
+    "herramienta_invalida": (422, "La herramienta va en minúsculas, por ejemplo coi."),
 }
 
 
@@ -79,11 +82,15 @@ def _respuesta(datos: dict) -> JSONResponse:
 
 
 @router.get("/costos")
-def costos(mes: str | None = None):
+def costos(mes: str | None = None, herramienta: str | None = None):
     from pipeline.dynamo import costos as contador, panel
     if mes and not contador.MES.fullmatch(mes):
         raise falla("mes_invalido")
-    return _respuesta(_leer("costos", panel.costos, mes or None))
+    # Una herramienta que no anota (o que no existe) NO es error: es un mes en ceros. Solo se
+    # rechaza lo que no podría ser el nombre de una.
+    if herramienta and not contador.HERRAMIENTA.fullmatch(herramienta):
+        raise falla("herramienta_invalida")
+    return _respuesta(_leer("costos", panel.costos, mes or None, herramienta or None))
 
 
 @router.get("/miembros")

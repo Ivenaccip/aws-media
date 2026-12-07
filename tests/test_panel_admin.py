@@ -227,6 +227,40 @@ def test_un_mes_sin_llamadas_trae_ceros(cliente):
     assert len(d["dias"]) == 31 and not any(x["llamadas"] for x in d["dias"])
 
 
+def test_costos_de_una_herramienta_y_las_opciones_del_selector(dyn, cliente):
+    _con_cuenta(dyn, "ana@x.com", "sub-ana", "Ana")
+    costos.sumar("coi", "sub-ana", 0.004)
+    costos.sumar("imagen", "sub-ana", 0.01)
+    costos.sumar("imagen", "sub-beto", 0.02)
+    todo = cliente.get(PREFIJO + "/costos?mes=2026-12").json()
+    assert todo["herramienta"] is None and todo["opciones"] == ["coi", "imagen"]
+    r = cliente.get(PREFIJO + "/costos", params={"mes": "2026-12", "herramienta": "imagen"})
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    d = r.json()
+    assert d["herramienta"] == "imagen" and d["opciones"] == ["coi", "imagen"]
+    assert d["total"] == {"usd": 0.03, "llamadas": 2, "sin_precio": 0, "miembros": 2}
+    # misma `ultima` (mismo reloj): desempata el gasto; ana solo con lo suyo de imagen
+    assert [(p["usuario"], p["usd"], p["correo"]) for p in d["por_persona"]] == [
+        ("sub-beto", 0.02, None), ("sub-ana", 0.01, "ana@x.com")]
+    assert {m["herramienta"] for m in d["por_miembro"]} == {"imagen"}
+    # vacío = todas, como el mes vacío = el actual
+    assert cliente.get(PREFIJO + "/costos?mes=2026-12&herramienta=").json()["total"] == todo["total"]
+
+
+def test_un_mes_vacio_igual_ofrece_las_herramientas_que_anotan(cliente):
+    d = cliente.get(PREFIJO + "/costos?mes=2026-01").json()
+    assert d["opciones"] == sorted(costos.CONOCIDAS) and "coi" in d["opciones"]
+    d = cliente.get(PREFIJO + "/costos?mes=2026-01&herramienta=coi").json()
+    assert d["herramienta"] == "coi" and d["total"]["llamadas"] == 0
+
+
+@pytest.mark.parametrize("herramienta", ["COI", "coi#x", "a b", "1coi", "x" * 40, "../coi"])
+def test_una_herramienta_mal_escrita_es_422(cliente, herramienta):
+    r = cliente.get(PREFIJO + "/costos", params={"mes": "2026-12", "herramienta": herramienta})
+    assert r.status_code == 422 and r.json()["detail"] == {
+        "codigo": "herramienta_invalida", "texto": "La herramienta va en minúsculas, por ejemplo coi."}
+
+
 @pytest.mark.parametrize("mes", ["2026-13", "2026-00", "diciembre", "2026-12-01", "26-12", " 2026-12"])
 def test_un_mes_mal_escrito_es_422(cliente, mes):
     r = cliente.get(PREFIJO + "/costos", params={"mes": mes})

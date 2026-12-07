@@ -95,12 +95,17 @@ function azar(semilla: string): () => number {
 
 const r6 = (x: number) => Math.round(x * 1e6) / 1e6;
 
-function costos(mes: string, ahora: Date = new Date()): Costos {
+/** Las herramientas de la muestra: como el servidor hoy (`costos.CONOCIDAS`), solo COI. */
+const OPCIONES = ['coi'];
+
+function costos(mes: string, ahora: Date = new Date(), herramienta = ''): Costos {
   const [anio, num] = mes.split('-').map(Number) as [number, number];
   const enMes = new Date(Date.UTC(anio, num, 0)).getUTCDate();
   const actual = ahora.getUTCFullYear() * 12 + ahora.getUTCMonth();
   const este = anio * 12 + (num - 1);
-  const hasta = este < actual ? enMes : este === actual ? ahora.getUTCDate() : 0;
+  // filtrar por otra herramienta que no sea COI da el mes en ceros, como el servidor
+  const suya = !herramienta || herramienta === 'coi';
+  const hasta = !suya ? 0 : este < actual ? enMes : este === actual ? ahora.getUTCDate() : 0;
   const rnd = azar(mes);
   const filas = new Map<string, GastoMiembro>();
   const dias: Dia[] = Array.from({ length: enMes }, (_, i) => ({
@@ -147,7 +152,8 @@ function costos(mes: string, ahora: Date = new Date()): Costos {
     }))
     .sort((a, b) => (b.ultima ?? '').localeCompare(a.ultima ?? ''));
   return {
-    mes, total: gasto, herramientas: gasto.llamadas ? { coi: { ...gasto } } : {}, por_miembro, dias,
+    mes, herramienta: herramienta || null, opciones: [...OPCIONES],
+    total: gasto, herramientas: gasto.llamadas ? { coi: { ...gasto } } : {}, por_miembro, dias,
     sin_dia: { usd: 0, llamadas: 0, sin_precio: 0 }, por_persona,
   };
 }

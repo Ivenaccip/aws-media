@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { muestra } from '../../data/muestraAdmin';
 import { interpretar, ruta } from './api';
 import {
-  cifraMetrica, dia, diaCorto, diasConEtiqueta, dolares, eje, estadoMiembro, fechaHora, filtrar, marcaEje, mesesRecientes, nombreMes, resultado,
+  cifraMetrica, dia, diaCorto, diasConEtiqueta, dolares, eje, estadoMiembro, fechaHora, filtrar, marcaEje, mesesRecientes, nombreHerramienta,
+  nombreMes, resultado,
 } from './formato';
 import type { Miembro } from './tipos';
 
@@ -32,6 +33,12 @@ describe('formato', () => {
     expect(mesesRecientes(new Date('2027-01-01T03:00:00Z'), 3)).toEqual(['2027-01', '2026-12', '2026-11']);
     expect(nombreMes('2026-12')).toBe('diciembre 2026');
     expect(nombreMes('raro')).toBe('raro');
+  });
+
+  it('el nombre de cada herramienta en el selector', () => {
+    expect(nombreHerramienta('coi')).toBe('COI');
+    expect(nombreHerramienta('imagen')).toBe('Imagen');
+    expect(nombreHerramienta('copia_estilos')).toBe('Copia estilos');
   });
 
   it('el resultado de un envío', () => {
@@ -150,6 +157,20 @@ describe('la muestra', () => {
     expect(muestra.costos('2027-01', HOY).total.llamadas).toBe(0);
   });
 
+  it('trae las herramientas del selector y filtra como el servidor', () => {
+    const todas = muestra.costos('2026-11', HOY);
+    expect(todas.herramienta).toBeNull();
+    expect(todas.opciones).toEqual(['coi']);
+    // la muestra solo tiene COI: filtrar por COI es lo mismo, y por otra son ceros
+    expect({ ...muestra.costos('2026-11', HOY, 'coi'), herramienta: null }).toEqual(todas);
+    const otra = muestra.costos('2026-11', HOY, 'imagen');
+    expect(otra.herramienta).toBe('imagen');
+    expect(otra.total).toEqual({ usd: 0, llamadas: 0, sin_precio: 0, miembros: 0 });
+    expect(otra.por_persona).toEqual([]);
+    expect(otra.dias).toHaveLength(30);
+    expect(otra.opciones).toEqual(['coi']);
+  });
+
   it('es la misma cada vez que se abre el mes', () => {
     expect(muestra.costos('2026-10', HOY)).toEqual(muestra.costos('2026-10', HOY));
   });
@@ -169,9 +190,12 @@ describe('el cliente', () => {
   const m = muestra.costos('2026-12');
 
   it('arma la ruta de cada vista', () => {
-    expect(ruta('costos', '2026-12')).toBe('/api/admin/panel/costos?mes=2026-12');
+    expect(ruta('costos', { mes: '2026-12' })).toBe('/api/admin/panel/costos?mes=2026-12');
+    expect(ruta('costos', { mes: '2026-12', herramienta: 'coi' })).toBe('/api/admin/panel/costos?mes=2026-12&herramienta=coi');
+    expect(ruta('costos', { herramienta: '' })).toBe('/api/admin/panel/costos');
     expect(ruta('costos')).toBe('/api/admin/panel/costos');
     expect(ruta('miembros')).toBe('/api/admin/panel/miembros');
+    expect(ruta('miembros', { mes: '2026-12' })).toBe('/api/admin/panel/miembros');
   });
 
   it('200 es lo real', () => {

@@ -14,10 +14,10 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { GraficaDias } from '../components/GraficaDias';
 import { Ayuda, Barra, Boton, Err, Insignia, Logo, Pestanas, Tarjeta } from '../components/ui';
 import { muestra } from '../data/muestraAdmin';
-import { pedir, type Resultado } from '../lib/admin/api';
+import { pedir, type FiltroCostos, type Resultado } from '../lib/admin/api';
 import {
-  dia, dolares, estadoMiembro, fechaHora, FILTROS, filtrar, mesesRecientes, METRICAS, modo, nombreMes, ORIGEN, resultado,
-  cifraMetrica, type Filtro, type Metrica,
+  dia, dolares, estadoMiembro, fechaHora, FILTROS, filtrar, mesesRecientes, METRICAS, modo, nombreHerramienta, nombreMes, ORIGEN,
+  resultado, cifraMetrica, type Filtro, type Metrica,
 } from '../lib/admin/formato';
 import type { Costos, Datos, Envio, Invitador, Miembros, Persona, Vista } from '../lib/admin/tipos';
 
@@ -28,17 +28,19 @@ const PESTANAS: readonly (readonly [Vista, string])[] = [
 ];
 
 /**
- * Pide una vista al abrirla y cada vez que cambia el mes o se pulsa «Actualizar».
- * Mientras llega lo nuevo deja lo anterior a media luz (sin parpadeo ni saltos).
+ * Pide una vista al abrirla y cada vez que cambia el filtro (mes, herramienta) o se
+ * pulsa «Actualizar». Mientras llega lo nuevo deja lo anterior a media luz (sin
+ * parpadeo ni saltos).
  */
-function useVista<V extends Vista>(vista: V, deMuestra: () => Datos[V], mes?: string) {
+function useVista<V extends Vista>(vista: V, deMuestra: () => Datos[V], filtro: FiltroCostos = {}) {
+  const { mes, herramienta } = filtro;
   const [r, setR] = useState<Resultado<Datos[V]> | null>(null);
   const [cargando, setCargando] = useState(true);
   const [vuelta, setVuelta] = useState(0);
   useEffect(() => {
     let vivo = true;
     setCargando(true);
-    void pedir(vista, deMuestra(), mes).then((x) => {
+    void pedir(vista, deMuestra(), { ...(mes ? { mes } : {}), ...(herramienta ? { herramienta } : {}) }).then((x) => {
       if (vivo) {
         setR(x);
         setCargando(false);
@@ -47,13 +49,13 @@ function useVista<V extends Vista>(vista: V, deMuestra: () => Datos[V], mes?: st
     return () => {
       vivo = false;
     };
-    // `deMuestra` cambia de identidad en cada render: lo que manda es la vista y el mes
-  }, [vista, mes, vuelta]);
+    // `deMuestra` y `filtro` cambian de identidad en cada render: lo que manda es la vista y lo que filtra
+  }, [vista, mes, herramienta, vuelta]);
   const otraVez = useCallback(() => setVuelta((n) => n + 1), []);
   return { r, cargando, otraVez };
 }
 
-/** La fila de arriba de cada sección: lo que la filtra (el mes) a la izquierda, «Actualizar» a la derecha. */
+/** La fila de arriba de cada sección: lo que la filtra (mes, herramienta) a la izquierda, «Actualizar» a la derecha. */
 function Acciones({ otraVez, cargando, children }: { otraVez: () => void; cargando: boolean; children?: ReactNode }) {
   return (
     <div className="adm-acciones">
@@ -93,12 +95,24 @@ function Cifra({ eb, valor, nota, children }: { eb: string; valor: ReactNode; no
 function VistaCostos() {
   const meses = useMemo(() => mesesRecientes(new Date(), 12), []);
   const [mes, setMes] = useState(meses[0]!);
-  const { r, cargando, otraVez } = useVista('costos', () => muestra.costos(mes), mes);
+  // '' = todas. Las opciones las da el servidor (las que hoy anotan + las del mes);
+  // se guardan las últimas para que el selector no se vacíe mientras carga o si falla.
+  const [herramienta, setHerramienta] = useState('');
+  const [opciones, setOpciones] = useState<readonly string[]>([]);
+  const { r, cargando, otraVez } = useVista('costos', () => muestra.costos(mes, new Date(), herramienta), { mes, herramienta });
+  useEffect(() => {
+    if (r && r.tipo !== 'error' && Array.isArray(r.datos.opciones)) setOpciones(r.datos.opciones);
+  }, [r]);
+  const lista = herramienta && !opciones.includes(herramienta) ? [...opciones, herramienta] : opciones;
   return (
     <>
       <Acciones otraVez={otraVez} cargando={cargando}>
         <select className="in adm-mes" aria-label="Mes" value={mes} onChange={(ev) => setMes(ev.target.value)}>
           {meses.map((m) => <option key={m} value={m}>{nombreMes(m)}</option>)}
+        </select>
+        <select className="in adm-mes" aria-label="Herramienta" value={herramienta} onChange={(ev) => setHerramienta(ev.target.value)}>
+          <option value="">Todas las herramientas</option>
+          {lista.map((h) => <option key={h} value={h}>{nombreHerramienta(h)}</option>)}
         </select>
       </Acciones>
       <Estado r={r} cargando={cargando} otraVez={otraVez}>{(d: Costos) => <Costo d={d} />}</Estado>
@@ -114,7 +128,8 @@ function Costo({ d }: { d: Costos }) {
   const totales: Record<Metrica, number> = {
     usd: d.total.usd, llamadas: d.total.llamadas, miembros: d.total.miembros, sin_precio: d.total.sin_precio,
   };
-  const titulo = `${METRICAS[metrica].grafica} · ${nombreMes(d.mes)}`;
+  const sola = d.herramienta ? nombreHerramienta(d.herramienta) : null;
+  const titulo = `${METRICAS[metrica].grafica} · ${nombreMes(d.mes)}${sola ? ` · ${sola}` : ''}`;
   return (
     <>
       <div className="adm-cifras" role="group" aria-label="Qué ver día a día">
@@ -132,7 +147,9 @@ function Costo({ d }: { d: Costos }) {
         </Ayuda>
       )}
       {d.total.llamadas === 0 ? (
-        <Tarjeta className="adm-t"><p className="sub">No hay llamadas anotadas en {nombreMes(d.mes)}.</p></Tarjeta>
+        <Tarjeta className="adm-t">
+          <p className="sub">No hay llamadas{sola ? ` de ${sola}` : ''} anotadas en {nombreMes(d.mes)}.</p>
+        </Tarjeta>
       ) : (
         <>
           <div className="adm-graf">
@@ -154,14 +171,15 @@ function Costo({ d }: { d: Costos }) {
               </ul>
             </Tarjeta>
           </div>
-          <Tarjeta className="adm-t" eb="Por herramienta" titulo="Qué herramienta gasta">
+          {/* con una herramienta elegida, la tabla sería una fila igual a las cifras */}
+          {!d.herramienta && <Tarjeta className="adm-t" eb="Por herramienta" titulo="Qué herramienta gasta">
             <div className="adm-tabla-w">
               <table className="adm-tabla">
                 <thead><tr><th>Herramienta</th><th className="num">Gasto</th><th className="num">Llamadas</th><th className="num">Sin tarifa</th><th className="num">Miembros</th></tr></thead>
                 <tbody>
                   {herramientas.map(([h, g]) => (
                     <tr key={h}>
-                      <td className="mono">{h.toUpperCase()}</td>
+                      <td>{nombreHerramienta(h)}</td>
                       <td className="num">{dolares(g.usd)}</td>
                       <td className="num">{g.llamadas}</td>
                       <td className="num">{g.sin_precio}</td>
@@ -171,7 +189,7 @@ function Costo({ d }: { d: Costos }) {
                 </tbody>
               </table>
             </div>
-          </Tarjeta>
+          </Tarjeta>}
         </>
       )}
       <Ayuda>Hoy cuenta COI. Cada herramienta nueva que llame a un modelo suma aquí cuando anote su costo.</Ayuda>

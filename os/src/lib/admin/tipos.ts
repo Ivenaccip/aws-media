@@ -52,6 +52,10 @@ export interface Persona {
 export interface Costos {
   /** «2026-12», el mes en UTC (como factura el proveedor). */
   mes: string;
+  /** La herramienta filtrada («coi»), o null = todas. Con filtro, TODO es solo de ella. */
+  herramienta: string | null;
+  /** Las herramientas del selector: las que hoy anotan más las que tuvieron llamadas ese mes. */
+  opciones: string[];
   total: Gasto;
   herramientas: Record<string, Gasto>;
   /** Del que más gasta al que menos, por herramienta. */

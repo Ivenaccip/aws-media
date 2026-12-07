@@ -51,7 +51,12 @@ log = logging.getLogger("costos_os")
 
 PK = "COSTO#"
 MES = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
-_HERRAMIENTA = re.compile(r"[a-z][a-z0-9_]{0,31}")
+HERRAMIENTA = re.compile(r"[a-z][a-z0-9_]{0,31}")
+# Las herramientas que HOY anotan en este contador (las que llaman a `sumar`). El panel las ofrece
+# en su selector aunque el mes no tenga llamadas suyas. Una herramienta nueva que cueste IA se
+# agrega aquí el mismo día que empieza a llamar a `sumar("<nombre>", …)`; si se olvida, igual
+# aparece en el selector del mes en que anote (`presentes`), solo no en los meses vacíos.
+CONOCIDAS = ("coi",)
 SIN_USUARIO = "-"
 _DIA = re.compile(r"d(0[1-9]|[12][0-9]|3[01])_(usd|llamadas|sin_precio)")
 _CUENTAS = ("usd", "llamadas", "sin_precio")
@@ -81,7 +86,7 @@ def sumar(herramienta: str, usuario: str | None, usd: float | None) -> bool:
     dólares: jamás se inventa el costo de un modelo que no está en la tarifa."""
     if os.getenv("OS_BACKEND") != "dynamo":
         return False
-    if not isinstance(herramienta, str) or not _HERRAMIENTA.fullmatch(herramienta):
+    if not isinstance(herramienta, str) or not HERRAMIENTA.fullmatch(herramienta):
         log.warning("costos: herramienta no válida, no se anota")
         return False
     usuario = usuario if isinstance(usuario, str) and usuario else SIN_USUARIO
@@ -106,10 +111,12 @@ def sumar(herramienta: str, usuario: str | None, usd: float | None) -> bool:
     return True
 
 
-def del_mes(mes: str | None = None) -> dict:
-    """Lo que se gastó en un mes («2026-12»; por defecto, el actual):
+def del_mes(mes: str | None = None, herramienta: str | None = None) -> dict:
+    """Lo que se gastó en un mes («2026-12»; por defecto, el actual), de todas las herramientas
+    o solo de `herramienta` («coi»):
 
-        {"mes", "total": {usd, llamadas, sin_precio, miembros},
+        {"mes", "herramienta": "coi" | None, "presentes": ["coi", …],
+         "total": {usd, llamadas, sin_precio, miembros},
          "herramientas": {"coi": {usd, llamadas, sin_precio, miembros}, …},
          "por_miembro": [{herramienta, usuario, usd, llamadas, sin_precio, ultima}, …],
          "dias": [{dia: "2026-12-01", usd, llamadas, sin_precio, miembros}, … todo el mes],
@@ -119,20 +126,30 @@ def del_mes(mes: str | None = None) -> dict:
     del desglose por día. `dias` trae TODOS los días del mes (en ceros los que no tuvieron
     llamadas o todavía no llegan); `miembros` de un día cuenta usuarios distintos. `sin_dia` es
     lo del total que no tiene día (lo anotado antes del desglose): total = suma de días +
-    sin_dia. Si DynamoDB no responde, la excepción SALE: quien lee un reporte tiene que saber
-    que no se pudo, no ver ceros."""
+    sin_dia. Con `herramienta`, TODO (total, días, sin_dia, por_miembro) es solo de esa
+    herramienta; `presentes` son las herramientas con llamadas en el mes, sin filtrar (para el
+    selector). Una herramienta sin filas en el mes da ceros, no error. Si DynamoDB no responde,
+    la excepción SALE: quien lee un reporte tiene que saber que no se pudo, no ver ceros."""
     mes = mes or mes_de()
     if not isinstance(mes, str) or not MES.fullmatch(mes):
         raise ValueError(f"mes no válido: {mes!r} (se espera «AAAA-MM»)")
+    if herramienta is not None and (not isinstance(herramienta, str)
+                                    or not HERRAMIENTA.fullmatch(herramienta)):
+        raise ValueError(f"herramienta no válida: {herramienta!r} (minúsculas, como «coi»)")
+    # Una sola consulta por mes: el filtro va aquí y no en DynamoDB, así `presentes` sale de las
+    # mismas filas (unas cuantas por miembro activo).
     filas = base.limpio(base.consultar_todo(
         base.tabla("sistema"), KeyConditionExpression="pk = :pk",
         ExpressionAttributeValues={":pk": PK + mes}, ConsistentRead=True))
+    presentes = sorted({str(f["sk"]).partition("#")[0] for f in filas})
+    if herramienta:
+        filas = [f for f in filas if str(f["sk"]).partition("#")[0] == herramienta]
     herramientas: dict[str, dict] = {}
     por_miembro = []
     dias: dict[int, dict] = {}
     for f in filas:
-        herramienta, _, usuario = str(f["sk"]).partition("#")
-        m = {"herramienta": herramienta, "usuario": usuario,
+        suya, _, usuario = str(f["sk"]).partition("#")
+        m = {"herramienta": suya, "usuario": usuario,
              "usd": round(float(f.get("usd", 0)), 6), "llamadas": int(f.get("llamadas", 0)),
              "sin_precio": int(f.get("sin_precio", 0)), "ultima": f.get("ultima") or None}
         por_miembro.append(m)
@@ -144,8 +161,8 @@ def del_mes(mes: str | None = None) -> dict:
                 dia[hay.group(2)] += Decimal(str(valor))
                 if hay.group(2) == "llamadas" and valor:
                     dia["quienes"].add(usuario)
-        h = herramientas.setdefault(herramienta, {"usd": 0.0, "llamadas": 0, "sin_precio": 0,
-                                                  "miembros": 0})
+        h = herramientas.setdefault(suya, {"usd": 0.0, "llamadas": 0, "sin_precio": 0,
+                                           "miembros": 0})
         h["usd"] += m["usd"]
         h["llamadas"] += m["llamadas"]
         h["sin_precio"] += m["sin_precio"]
@@ -166,7 +183,8 @@ def del_mes(mes: str | None = None) -> dict:
                         "miembros": len(dia["quienes"])})
     con_dia = {c: sum((Decimal(str(d[c])) for d in por_dia), Decimal(0)) for c in _CUENTAS}
     sin_dia = {c: Decimal(str(total[c])) - con_dia[c] for c in _CUENTAS}
-    return {"mes": mes, "total": total, "herramientas": dict(sorted(herramientas.items())),
+    return {"mes": mes, "herramienta": herramienta or None, "presentes": presentes,
+            "total": total, "herramientas": dict(sorted(herramientas.items())),
             "por_miembro": por_miembro, "dias": por_dia,
             "sin_dia": {"usd": round(float(sin_dia["usd"]), 6),
                         "llamadas": int(sin_dia["llamadas"]),

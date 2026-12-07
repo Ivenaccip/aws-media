@@ -3,10 +3,12 @@
 SOLO LEE. Nada de aquí escribe una fila: el panel es un monitor (D-H3). Las vistas se calculan
 al abrir el panel (D-H5), sin tareas programadas: con ~1,200 miembros es leer tablas chicas.
 
-    costos(mes)       R1 · el contador de costos de IA del mes (`costos.del_mes`, con su
-                      desglose por día) con el correo y el nombre de cada miembro (índice
-                      `por_sub` de `miembros`), y `por_persona`: lo de cada miembro sumando
-                      todas sus herramientas, del que usó IA más recientemente al más viejo
+    costos(mes, herramienta)
+                      R1 · el contador de costos de IA del mes (`costos.del_mes`, con su
+                      desglose por día), de todas las herramientas o de una, con el correo y el
+                      nombre de cada miembro (índice `por_sub` de `miembros`), `por_persona`: lo
+                      de cada miembro sumando sus herramientas, del que usó IA más recientemente
+                      al más viejo, y `opciones`: las herramientas del selector
     miembros()        R2 · las filas de `miembros` (el export de Skool y quién tiene cuenta) con
                       la última invitación de cada quien (`actividad`, índice `por_tipo`)
     invitador(ahora)  R3 · el interruptor y su historial, las cargas del CSV, el cupo de hoy,
@@ -62,11 +64,14 @@ def correos_de(subs) -> dict[str, dict]:
     return encontrados
 
 
-def costos(mes: str | None = None) -> dict:
-    """`costos.del_mes(mes)` con `correo` y `nombre` en cada fila de `por_miembro` (None si el
-    sub no tiene fila en `miembros`, o si la llamada no traía usuario), más `por_persona`. Un
-    mes con otro formato es ValueError."""
-    datos = costos_.del_mes(mes)
+def costos(mes: str | None = None, herramienta: str | None = None) -> dict:
+    """`costos.del_mes(mes, herramienta)` con `correo` y `nombre` en cada fila de `por_miembro`
+    (None si el sub no tiene fila en `miembros`, o si la llamada no traía usuario), más
+    `por_persona` y `opciones`: las herramientas del selector, las que hoy anotan
+    (`costos.CONOCIDAS`) más las que tengan llamadas ese mes, en orden alfabético. Un mes o una
+    herramienta con otro formato es ValueError."""
+    datos = costos_.del_mes(mes, herramienta)
+    datos["opciones"] = sorted(set(costos_.CONOCIDAS) | set(datos["presentes"]))
     nombres = correos_de(m["usuario"] for m in datos["por_miembro"])
     for m in datos["por_miembro"]:
         quien = nombres.get(m["usuario"]) or {}
