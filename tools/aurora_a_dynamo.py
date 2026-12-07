@@ -45,6 +45,7 @@ import argparse
 import importlib.util
 import os
 import sys
+import time
 from decimal import Decimal
 from pathlib import Path
 
@@ -104,21 +105,45 @@ COLUMNAS_QUE_SE_QUEDAN = {
     "usuarios": {"slots": "cupo de proyectos de la app de edición (M12): se va con ella"},
 }
 _PAGINA = 500   # filas por consulta: el Data API corta las respuestas grandes
+# Aurora de dev se pausa sola. `db.ejecutar` espera ~24 s a que despierte (lo que aguanta una
+# Lambda) y se rinde; aquí, en la máquina del dueño, se le da más.
+_ESPERA_DESPERTAR_S = 180
+_PAUSA_S = 2
 
 
 # ---------------------------------------------------------------------------
 # leer Aurora
 
-def leer_aurora(ejecutar=None) -> dict[str, list[dict]]:
+def _despertar(ejecutar, sql: str, aviso) -> list[dict]:
+    """La primera consulta, esperando a que Aurora despierte (hasta `_ESPERA_DESPERTAR_S`)."""
+    from pipeline.db import DespertandoError
+    limite = time.monotonic() + _ESPERA_DESPERTAR_S
+    avisado = False
+    while True:
+        try:
+            return ejecutar(sql)
+        except DespertandoError:
+            if time.monotonic() > limite:
+                raise
+            if not avisado:
+                aviso("Aurora está despertando (dev se pausa sola cuando nadie la usa); "
+                      "espero hasta 3 minutos…")
+                avisado = True
+            time.sleep(_PAUSA_S)
+
+
+def leer_aurora(ejecutar=None, aviso=None) -> dict[str, list[dict]]:
     """Todas las filas de cada tabla que se copia, paginando. `ejecutar` es `db.ejecutar` (las
     pruebas pasan el suyo). Una tabla que no existe en ese entorno (nunca corrió
     `tools/db_migrate.py` con ella) cuenta como vacía."""
     if ejecutar is None:
         from pipeline import db
         ejecutar = db.ejecutar
+    aviso = aviso or (lambda texto: print(texto, flush=True))
     datos: dict[str, list[dict]] = {}
-    existentes = {f["table_name"] for f in ejecutar(
-        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'")}
+    existentes = {f["table_name"] for f in _despertar(
+        ejecutar, "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
+        aviso)}
     for tabla, (sql, orden) in LECTURAS.items():
         filas: list[dict] = []
         if tabla in existentes:

@@ -164,6 +164,35 @@ def test_lee_por_paginas_y_una_tabla_que_no_existe_cuenta_vacia(monkeypatch):
     assert not any("FROM clases_config" in c for c in aurora.consultas)
 
 
+def test_espera_a_que_aurora_despierte(monkeypatch):
+    """Dev se pausa sola: la primera consulta reintenta mientras Aurora despierta."""
+    monkeypatch.setattr(aad, "_PAUSA_S", 0)
+    aurora = AuroraFalsa(clases=[clase("cl-1", 1)])
+    fallos = {"n": 2}
+
+    def ejecutar(sql, params=None):
+        if fallos["n"]:
+            fallos["n"] -= 1
+            raise db.DespertandoError("la base de datos sigue despertando")
+        return aurora.ejecutar(sql, params)
+
+    avisos: list[str] = []
+    datos = aad.leer_aurora(ejecutar, aviso=avisos.append)
+    assert [f["id"] for f in datos["clases"]] == ["cl-1"]
+    assert len(avisos) == 1 and "despertando" in avisos[0]
+
+
+def test_si_aurora_no_despierta_a_tiempo_se_rinde(monkeypatch):
+    monkeypatch.setattr(aad, "_PAUSA_S", 0)
+    monkeypatch.setattr(aad, "_ESPERA_DESPERTAR_S", 0)
+
+    def dormida(sql, params=None):
+        raise db.DespertandoError("la base de datos sigue despertando")
+
+    with pytest.raises(db.DespertandoError):
+        aad.leer_aurora(dormida, aviso=lambda texto: None)
+
+
 def _columnas_de_aurora(tabla: str) -> set[str]:
     columnas = set()
     for s in db.ESQUEMA:
