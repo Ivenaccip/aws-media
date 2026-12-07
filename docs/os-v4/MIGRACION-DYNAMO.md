@@ -208,11 +208,30 @@ del dueño (7 dic 2026):
 | **Altas** (`tools/usuarios.py alta`: `usuarios`, créditos y `slots`) y la **cortesía del invitador** (`invitaciones_cortesia_abonada`) | Se resuelven con la conexión de Zapier (§8), que por ahora no se conecta: la invitación oficial va en prod. En dev no hay altas. Los créditos se apagan (OS·45) |
 | **Panel de admin actual** (`server/admin_api.py`: saldos, usuarios, costos) | `monedero`, `monedero_movimientos` y `usuarios` van a S3. El panel nuevo lo define el dueño después |
 | **Registro de costos** (tabla `costes`) | Ver «Los costos de IA sin Aurora», abajo |
-| **Imagen** (cobra créditos) | D-M3, por confirmar |
+| **Imagen** (cobra créditos) | Se apaga con los créditos (D-M3). Antes, lo creado queda respaldado en S3 con su miembro e identificador: ver «Lo que se creó con Imagen», abajo |
 | **Edición, MIX y `/automatiza`** | Se van apagando en dev |
 | **Infraestructura**: `aws-media-api-dev` y `aws-media-jobs-dev` reciben el clúster del stack de la base | Soltarlos en el CDK y desplegar antes de borrar `aws-media-db-dev`: CloudFormation no borra un stack que otro usa |
 
 Dev es el ensayo de M6: se apaga primero ahí.
+
+### Lo que se creó con Imagen (D-M3)
+
+Imagen se apaga junto con los créditos. Lo que los miembros crearon **ya vive en S3**, en el
+bucket de media, separado por miembro (el `sub` de Cognito) y con su identificador:
+
+| Qué | Dónde |
+|---|---|
+| Imágenes creadas y editadas | `imagenes/<sub>/<12 hex>.jpg` |
+| Clips de video | `usuarios/<sub>/clips/<id>.mp4`, con su `<id>.json` |
+| Pedidos en segundo plano | `usuarios/<sub>/imagenes-pedidos/<id>.json` |
+
+El bucket tiene `RETAIN` y versionado (`infra/stacks/media.py`): apagar Imagen o borrar su
+stack no borra los archivos, y un borrado por error se puede deshacer. Lo que une el `sub`
+con la persona (su correo) está en Cognito, en `miembros` (DynamoDB) y en la tabla `usuarios`,
+que va a S3 en la exportación de M6.
+
+**Antes de apagar, falta:** un inventario en S3 (miembro, correo, tipo, archivo, fecha y
+tamaño) para que cualquiera encuentre lo de una persona sin cruzar tablas.
 
 ### Los costos de IA sin Aurora (D-M4)
 
@@ -230,12 +249,25 @@ Dev es el ensayo de M6: se apaga primero ahí.
 
 **Cómo se separa:**
 
-1. **Contador en DynamoDB.** En `os-sistema`, una fila por mes y herramienta:
-   `pk = COSTO#2026-12`, `sk = coi` (o `asistente`, `imagen`…), con `usd` y
-   `llamadas`. Cada llamada le SUMA con `ADD`, de forma atómica. El costo ya se
-   calcula en el momento: COI lo hace con la tarifa de `tools/pricing.json`. Si no hay
-   precio, cuenta la llamada sin inventar dólares. Registrar nunca tumba una llamada,
-   igual que hoy.
+1. **Contador en DynamoDB** (`pipeline/dynamo/costos.py`; hecho el 7 dic 2026 y
+   conectado a COI). En `sistema`, una fila por mes, herramienta y miembro:
+   `pk = COSTO#2026-12`, `sk = coi#<sub>`, con `usd`, `llamadas` y `sin_precio`.
+   - Cada llamada le SUMA con `ADD`, de forma atómica: no se lee antes de escribir y dos
+     llamadas a la vez no se pisan.
+   - El total por herramienta se suma al leer: cada llamada es UNA escritura.
+   - El mes es el de UTC, como factura el proveedor.
+   - El costo se calcula en el momento con la tarifa de `tools/pricing.json`. Si no hay
+     precio, la llamada cuenta en `sin_precio` y no suma dólares inventados.
+   - COI anota toda llamada al modelo que respondió, también las que no gastaron un uso,
+     porque el proveedor las cobra igual. Las que no respondieron no se anotan.
+   - Anotar nunca tumba la respuesta y espera a lo más 1 s.
+   - Solo números: nada de lo que la persona escribió.
+   - Anota con `OS_BACKEND=dynamo` (dev desde M4, prod desde M5).
+   - Para verlo, mientras llega el panel nuevo:
+     `venv/Scripts/python tools/costos_os.py --entorno dev` (solo lee; `--mes 2026-12`,
+     `--todos`).
+   - La copia de Aurora (`tools/aurora_a_dynamo.py`) no toca estas filas y, si las ve,
+     sabe que el cambio ya se hizo.
 2. **Langfuse sigue igual**, para el detalle por persona y por llamada; el contador
    es el resumen que lee el panel (unas pocas filas al mes).
 3. **La corrida diaria** Langfuse → `costes` solo existe en prod (dev no tiene claves de
@@ -265,7 +297,7 @@ Dev es el ensayo de M6: se apaga primero ahí.
 |---|---|---|
 | D-M1 | ¿La publicidad se queda sin la app de edición? | **Decidido (6 dic 2026): se apaga, no se borra**, junto con toda la lógica de Blotato (conectar la clave, publicar, agenda y MIX), para no tener conflictos. Cuando vuelva, las dos versiones están en la sección 7 |
 | D-M2 | ¿El Asistente público de `/automatiza` vuelve a abrirse? | **Decidido (6 dic 2026):** no. Sus tablas van a S3; el plazo de borrado se decide después |
-| D-M3 | ¿Imagen se queda en el OS? Hoy cobra créditos, que se apagan | **Por confirmar:** se queda con un tope por persona al día, como COI |
+| D-M3 | ¿Imagen se queda en el OS? Hoy cobra créditos, que se apagan | **Decidido (7 dic 2026): se apaga junto con los créditos.** Antes, todo lo creado queda en S3 con su miembro y su identificador, para que ese trabajo no se pierda |
 | D-M4 | ¿Quieres seguir viendo cuánto gasta cada herramienta de IA? | **Decidido (6 dic 2026):** sí, para ver qué tan sostenible es. Langfuse ya traza cada llamada con el usuario; un contador por mes y herramienta en `os-sistema` lo deja a la vista del panel. El libro viejo (`costes`) va a S3 |
 
 **De Claude, mientras tanto:** M1 y M2 se pueden escribir sin el inventario.

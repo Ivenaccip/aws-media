@@ -332,6 +332,18 @@ def test_no_copia_si_el_contador_de_envios_va_adelante(os_dynamo):
     assert codigo == 1 and "invitaciones_envios va en 7" in texto
 
 
+def test_no_copia_si_el_contador_de_costos_ya_anoto_y_no_lo_borra(os_dynamo):
+    from pipeline.dynamo import costos
+    aurora = aurora_de_ejemplo()
+    assert copiar(aurora, ejecutar=True)[0] == 0
+    assert costos.sumar("coi", "sub-ana", 0.002)          # la app ya corre sobre DynamoDB
+    aurora.tablas["clases"][0]["titulo"] = "cambió"
+    codigo, texto = copiar(aurora, ejecutar=True)
+    assert codigo == 1 and "costos" in texto
+    assert copiar(aurora, ejecutar=True, forzar=True)[0] == 0
+    assert costos.del_mes()["total"]["llamadas"] == 1, "la copia no toca lo que no escribe"
+
+
 def test_sin_las_tablas_el_ensayo_cuenta_y_la_copia_no_corre(os_dynamo):
     os_dynamo.cliente.delete_table(TableName="prueba-os-clases")
     codigo, texto = copiar(aurora_de_ejemplo(), ejecutar=False)

@@ -16,6 +16,10 @@ Reglas que no se negocian (contrato «Ajustes 3», §0, §1 y §5):
     tokens, milisegundos y costo. Nada más. La moderación y la llamada al modelo
     van por el SDK de OpenAI sin el envoltorio de Langfuse (`llm.chat_texto`,
     `moderacion.revisar(sin_trazas=True)`).
+  - **Cada llamada al modelo que respondió se suma al contador de costos** (D-M4,
+    `pipeline/dynamo/costos.py`): dólares y llamadas por mes y persona, solo números. Cuenta
+    también las que no gastaron un uso, porque el proveedor las cobra igual. Anotar nunca
+    tumba la respuesta y espera a lo más `_PLAZO_ANOTAR_S`.
   - **Solo cuentan las respuestas terminadas.** Si el modelo falla, se pasa de
     tiempo, la moderación rechaza o no se pudo sumar, no se gasta ninguna. «Terminada» es
     `finish_reason == "stop"` con texto: cualquier otro motivo de fin (`length`,
@@ -33,7 +37,8 @@ El orden de `POST /api/coi` ES el contrato:
     → tomar el candado de «una en curso» (caduca a los 60 s) → moderar sin trazas
     → modelo con plazo propio (24 s, menos el margen para sumar) → armar el resultado
     → SOLO si terminó: sumar 1 y soltar el candado en UNA sentencia → responder.
-    En CUALQUIER fallo el candado se suelta sin sumar un uso.
+    En CUALQUIER fallo el candado se suelta sin sumar un uso. Si el modelo respondió (terminara
+    o no), su costo va al contador antes de responder.
 
 Todos los errores llevan `detail` como objeto: {"codigo", "texto", …extras}; el
 `texto` está listo para mostrarse tal cual.
@@ -53,6 +58,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from pipeline import coi, db, llm, moderacion
+from pipeline.dynamo import costos
 
 router = APIRouter(prefix="/api/coi", tags=["coi"])
 log = logging.getLogger("coi_api")
@@ -60,6 +66,7 @@ log = logging.getLogger("coi_api")
 TOPE = coi.TOPE_DIARIO
 _SIN_GASTAR = "No se gastó ninguno de tus usos."
 _SIN_CACHE = {"Cache-Control": "no-store"}
+_PLAZO_ANOTAR_S = 1.0            # lo más que la respuesta espera al contador de costos
 _MAX_CUERPO = 64 * 1024          # un texto de 2000 caracteres cabe 20 veces
 # U+0000 y los sustitutos sueltos (U+D800 a U+DFFF): no son texto y revientan más adelante (el SDK al
 # codificar el JSON, la base al guardar). Se rechazan al entrar, con su propio mensaje.
@@ -236,13 +243,23 @@ def _resultado(respuesta: str, texto: str) -> tuple[dict, str]:
 
 
 def _costo(uso: dict) -> float | None:
-    """El costo en dólares para el log, o None. Se calcula ANTES de contar el uso: leer la tarifa es
+    """El costo en dólares para el log y el contador, o None. Se calcula ANTES de contar el uso: leer la tarifa es
     un archivo, y un archivo roto no debe dar un 500 cuando el uso ya se sumó."""
     try:
         return coi.costo_usd(uso)
     except Exception as err:  # noqa: BLE001
         log.warning("coi: no se pudo calcular el costo (%s)", type(err).__name__)
         return None
+
+
+async def _anotar_costo(user: str, costo: float | None) -> None:
+    """Suma la llamada al contador del mes (D-M4). Con plazo corto y sin fallar nunca: si
+    DynamoDB tarda, la escritura sigue en su hilo y la respuesta no la espera."""
+    try:
+        await asyncio.wait_for(asyncio.shield(_en_hilo(costos.sumar, "coi", user, costo)),
+                               timeout=_PLAZO_ANOTAR_S)
+    except Exception as err:  # noqa: BLE001
+        log.warning("coi: no se anotó el costo (%s)", type(err).__name__)
 
 
 @router.post("")
@@ -290,6 +307,7 @@ async def armar(request: Request):
 
     contada = False
     fallo = False          # ¿el intento costó una llamada y no terminó? Cuenta contra el tope diario
+    pagada = False         # ¿el modelo respondió? Entonces se pagó y va al contador, cuente o no
     try:
         # 5 · moderar la entrada, sin dejar rastro del texto
         restante = coi.PRESUPUESTO_S - (time.monotonic() - inicio)
@@ -337,6 +355,8 @@ async def armar(request: Request):
                         getattr(err, "status_code", None))
             raise falla("modelo") from None
         uso = uso or {}
+        costo = _costo(uso)
+        pagada = True
         if not (respuesta or "").strip() or uso.get("fin") != "stop":
             # vacía, o que no terminó (`length`, `content_filter`, sin motivo…): no es una respuesta
             # terminada, y un pedazo de COI no se entrega ni se cuenta
@@ -351,7 +371,6 @@ async def armar(request: Request):
             fallo = True
             log.warning("coi: la respuesta del modelo no se puede entregar; no cuenta")
             raise falla("modelo") from None
-        costo = _costo(uso)
 
         # 7 · SOLO si terminó: sumar 1 y soltar el candado, en UNA sentencia
         try:
@@ -374,6 +393,8 @@ async def armar(request: Request):
     finally:
         if not contada:
             await _soltar(user, candado, fallo)
+        if pagada:
+            await _anotar_costo(user, costo)
 
     # 8 · responder (y dejar en el log solo números)
     ms = round((time.monotonic() - inicio) * 1000)

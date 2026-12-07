@@ -1,0 +1,293 @@
+"""D-M4 — el contador de costos de IA en DynamoDB (`pipeline/dynamo/costos.py`) y su enganche
+en COI (`server/coi_api.py`).
+
+Lo que se fija aquí:
+
+  - Cada llamada SUMA (`ADD`, atómico) dólares y llamadas en la fila del mes, la herramienta y
+    el miembro. Muchas a la vez no se pisan.
+  - Sin tarifa no se inventan dólares: la llamada va a `sin_precio`.
+  - El mes es el de UTC (como factura el proveedor), no el de México.
+  - Anotar nunca tumba la llamada: `sumar` no lanza, y COI responde igual si el contador
+    falla o tarda.
+  - COI anota toda llamada al modelo que respondió (también las que no gastaron un uso), y
+    ninguna que no llegó a responder.
+  - La fila solo lleva números y llaves: nada de lo que la persona escribió.
+"""
+from __future__ import annotations
+
+import re
+import time
+import uuid
+from decimal import Decimal
+
+import pytest
+
+from pipeline import coi, db, llm, moderacion
+from pipeline.dynamo import costos
+from server import coi_api
+from test_coi_mundo import casa_de_prueba  # noqa: F401 — «De la casa» de prueba para el API
+from test_dynamo_coi import en_hilos
+
+TEXTO = "Quiero un plan para mi canal de cocina con recetas de mi abuela"
+_ATRIBUTOS = {"pk", "sk", "herramienta", "usuario", "usd", "llamadas", "sin_precio"}
+
+
+def _filas(os_dynamo) -> list[dict]:
+    return os_dynamo.base.limpio(os_dynamo.base.recorrer_todo(os_dynamo.tabla("sistema")))
+
+
+# ---------------------------------------------------------------------------
+# sumar y leer
+
+def test_sin_dynamo_no_anota_ni_toca_aws(monkeypatch):
+    monkeypatch.delenv("OS_BACKEND", raising=False)
+    monkeypatch.setattr(costos.base, "tabla", lambda *_: pytest.fail("no debía tocar DynamoDB"))
+    assert costos.sumar("coi", "sub-ana", 0.01) is False
+
+
+def test_suma_dolares_y_llamadas_por_miembro_y_herramienta(os_dynamo):
+    os_dynamo.reloj("2026-12-07 18:00:00+00")
+    assert costos.sumar("coi", "sub-ana", 0.0015)
+    assert costos.sumar("coi", "sub-ana", 0.0025)
+    assert costos.sumar("coi", "sub-beto", 0.001)
+    assert costos.sumar("imagen", "sub-ana", 0.04)
+    mes = costos.del_mes("2026-12")
+    assert mes["mes"] == "2026-12"
+    assert mes["herramientas"] == {
+        "coi": {"usd": 0.005, "llamadas": 3, "sin_precio": 0, "miembros": 2},
+        "imagen": {"usd": 0.04, "llamadas": 1, "sin_precio": 0, "miembros": 1}}
+    assert mes["total"] == {"usd": 0.045, "llamadas": 4, "sin_precio": 0, "miembros": 2}
+    assert mes["por_miembro"] == [
+        {"herramienta": "imagen", "usuario": "sub-ana", "usd": 0.04, "llamadas": 1, "sin_precio": 0},
+        {"herramienta": "coi", "usuario": "sub-ana", "usd": 0.004, "llamadas": 2, "sin_precio": 0},
+        {"herramienta": "coi", "usuario": "sub-beto", "usd": 0.001, "llamadas": 1, "sin_precio": 0}]
+    # el actual por defecto
+    assert costos.del_mes() == mes
+
+
+def test_la_fila_solo_lleva_llaves_y_numeros(os_dynamo):
+    os_dynamo.reloj("2026-12-07 18:00:00+00")
+    costos.sumar("coi", "sub-ana", 0.002)
+    costos.sumar("coi", "sub-ana", None)
+    (fila,) = _filas(os_dynamo)
+    assert fila == {"pk": "COSTO#2026-12", "sk": "coi#sub-ana", "herramienta": "coi",
+                    "usuario": "sub-ana", "usd": 0.002, "llamadas": 2, "sin_precio": 1}
+    assert set(fila) <= _ATRIBUTOS
+
+
+@pytest.mark.parametrize("usd", [None, float("nan"), float("inf"), -0.01, True, "0.01"])
+def test_sin_tarifa_no_se_inventan_dolares(os_dynamo, usd):
+    assert costos.sumar("coi", "sub-ana", usd)
+    (fila,) = _filas(os_dynamo)
+    assert "usd" not in fila and (fila["llamadas"], fila["sin_precio"]) == (1, 1)
+    assert costos.del_mes()["herramientas"]["coi"] == {"usd": 0.0, "llamadas": 1, "sin_precio": 1,
+                                                        "miembros": 1}
+
+
+def test_cero_dolares_es_un_precio_conocido(os_dynamo):
+    assert costos.sumar("coi", "sub-ana", 0)
+    (fila,) = _filas(os_dynamo)
+    assert (fila["usd"], fila["llamadas"], fila.get("sin_precio", 0)) == (0, 1, 0)
+
+
+def test_el_mes_es_el_de_utc(os_dynamo):
+    # 31 de diciembre a las 21:00 en México = 1 de enero en UTC: el proveedor ya factura enero
+    os_dynamo.reloj("2027-01-01 03:00:00+00")
+    costos.sumar("coi", "sub-ana", 0.001)
+    assert costos.del_mes("2027-01")["total"]["llamadas"] == 1
+    assert costos.del_mes("2026-12")["total"]["llamadas"] == 0
+
+
+def test_sin_usuario_cuenta_aparte(os_dynamo):
+    costos.sumar("coi", None, 0.001)
+    costos.sumar("coi", "", 0.001)
+    (fila,) = _filas(os_dynamo)
+    assert (fila["usuario"], fila["llamadas"]) == (costos.SIN_USUARIO, 2)
+
+
+@pytest.mark.parametrize("herramienta", ["", "COI", "coi#x", "a b", "1coi", None, "x" * 40])
+def test_una_herramienta_rara_no_se_anota(os_dynamo, herramienta):
+    assert costos.sumar(herramienta, "sub-ana", 0.001) is False
+    assert _filas(os_dynamo) == []
+
+
+def test_muchas_a_la_vez_no_se_pisan(os_dynamo):
+    def pestana(i):
+        for _ in range(25):
+            assert costos.sumar("coi", f"sub-{i % 2}", 0.000123)
+    en_hilos(8, pestana)
+    mes = costos.del_mes()
+    assert mes["total"]["llamadas"] == 200
+    assert Decimal(str(mes["total"]["usd"])) == Decimal("0.000123") * 200
+    assert [m["llamadas"] for m in mes["por_miembro"]] == [100, 100]
+
+
+def test_si_dynamodb_falla_sumar_no_lanza(os_dynamo, caplog):
+    os_dynamo.cliente.delete_table(TableName="prueba-os-sistema")
+    assert costos.sumar("coi", "sub-ana", 0.001) is False
+    assert "no se pudo anotar" in caplog.text and "sub-ana" not in caplog.text
+
+
+def test_leer_si_falla_lanza_y_un_mes_raro_es_error(os_dynamo):
+    with pytest.raises(ValueError):
+        costos.del_mes("2026-13")
+    with pytest.raises(ValueError):
+        costos.del_mes("dic")
+    os_dynamo.cliente.delete_table(TableName="prueba-os-sistema")
+    with pytest.raises(Exception):
+        costos.del_mes("2026-12")
+
+
+def test_no_se_mezcla_con_las_otras_filas_de_sistema(os_dynamo):
+    os_dynamo.tabla("sistema").put_item(Item={"pk": "CONTADOR", "sk": "invitaciones_envios", "n": 7})
+    costos.sumar("coi", "sub-ana", 0.001)
+    assert costos.del_mes()["total"]["llamadas"] == 1
+
+
+# ---------------------------------------------------------------------------
+# el enganche en COI (el API completo sobre DynamoDB, modelo y moderación doblados)
+
+class Modelo:
+    def __init__(self):
+        self.error, self.fin, self.llamadas = None, "stop", 0
+        self.veredicto = moderacion.Veredicto(permitido=True)
+        self.uso = {"modelo": coi.modelo(), "entrada": 1500, "salida": 700, "cache_leida": 1000}
+
+    async def moderar(self, texto, **kw):
+        return self.veredicto
+
+    async def chat(self, system, user, **kw):
+        self.llamadas += 1
+        if self.error:
+            raise self.error
+        return ("#CONTEXTO\na\n#OBJETIVO\nb\n#INSTRUCCIONES\nc", {**self.uso, "fin": self.fin})
+
+
+@pytest.fixture
+def api(os_dynamo, monkeypatch, casa_de_prueba):  # noqa: F811
+    from fastapi.testclient import TestClient
+    from server.app import app
+    modelo = Modelo()
+    persona = {"u": "u-" + uuid.uuid4().hex[:10]}
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-de-mentira")
+    monkeypatch.setattr(db, "usuario_actual", lambda: persona["u"])
+    monkeypatch.setattr(moderacion, "revisar", modelo.moderar)
+    monkeypatch.setattr(llm, "chat_texto", modelo.chat)
+    return type("Api", (), {"c": TestClient(app), "modelo": modelo, "persona": persona,
+                            "dyn": os_dynamo})()
+
+
+def _pedir(api):
+    return api.c.post("/api/coi", json={"texto": TEXTO})
+
+
+def test_coi_anota_cada_respuesta_con_su_costo_de_la_tarifa(api):
+    assert _pedir(api).status_code == 200
+    assert _pedir(api).status_code == 200
+    precio = coi.costo_usd(api.modelo.uso)
+    assert precio is not None and precio > 0, "el modelo de COI tiene tarifa en pricing.json"
+    (m,) = costos.del_mes()["por_miembro"]
+    assert m == {"herramienta": "coi", "usuario": api.persona["u"],
+                 "usd": round(precio * 2, 6), "llamadas": 2, "sin_precio": 0}
+
+
+def test_coi_sin_tarifa_cuenta_la_llamada_sin_dolares(api):
+    api.modelo.uso = {**api.modelo.uso, "modelo": "modelo-sin-tarifa"}
+    assert _pedir(api).status_code == 200
+    assert costos.del_mes()["herramientas"]["coi"] == {"usd": 0.0, "llamadas": 1, "sin_precio": 1,
+                                                        "miembros": 1}
+
+
+def test_coi_una_respuesta_incompleta_no_gasta_uso_pero_si_se_pago(api):
+    api.modelo.fin = "length"
+    r = _pedir(api)
+    assert r.status_code == 502 and db.coi_estado(api.persona["u"])["usos"] == 0
+    assert costos.del_mes()["total"]["llamadas"] == 1
+
+
+@pytest.mark.parametrize("caso", ["modelo_falla", "moderacion_rechaza"])
+def test_coi_si_el_modelo_no_respondio_no_se_anota(api, caso):
+    if caso == "modelo_falla":
+        api.modelo.error = RuntimeError("boom")
+    else:
+        api.modelo.veredicto = moderacion.Veredicto(permitido=False, motivo="no pasa")
+    assert _pedir(api).status_code in (422, 502)
+    assert costos.del_mes()["total"]["llamadas"] == 0
+
+
+def test_coi_cada_persona_en_su_fila(api):
+    primera = api.persona["u"]
+    _pedir(api)
+    api.persona["u"] = "u-otra"
+    _pedir(api)
+    _pedir(api)
+    por_miembro = {m["usuario"]: m["llamadas"] for m in costos.del_mes()["por_miembro"]}
+    assert por_miembro == {"u-otra": 2, primera: 1}
+    assert costos.del_mes()["total"]["miembros"] == 2
+
+
+def test_coi_responde_aunque_el_contador_falle(api):
+    api.dyn.cliente.delete_table(TableName="prueba-os-sistema")
+    r = _pedir(api)
+    assert r.status_code == 200 and r.json()["usos"] == 1
+
+
+def test_coi_responde_aunque_el_contador_reviente(api, monkeypatch):
+    def revienta(*_):
+        raise RuntimeError("no debía salir de sumar, pero por si acaso")
+    monkeypatch.setattr(costos, "sumar", revienta)
+    r = _pedir(api)
+    assert r.status_code == 200 and r.json()["usos"] == 1
+
+
+def test_coi_no_espera_a_un_contador_lento(api, monkeypatch, caplog):
+    """La respuesta sale al vencer el plazo; la escritura sigue en su hilo. Se mide con el `ms`
+    del log de COI: el TestClient, al cerrar su bucle, espera a que terminen los hilos (la
+    Lambda no)."""
+    monkeypatch.setattr(coi_api, "_PLAZO_ANOTAR_S", 0.2)
+    monkeypatch.setattr(costos, "sumar", lambda *_: time.sleep(2))
+    caplog.set_level("INFO", logger="coi_api")
+    r = _pedir(api)
+    assert r.status_code == 200
+    (ms,) = re.findall(r"ms=(\d+)", caplog.text)
+    assert int(ms) < 1500 and "no se anotó el costo (TimeoutError)" in caplog.text
+
+
+def test_coi_nada_del_texto_llega_al_contador(api):
+    _pedir(api)
+    for fila in _filas(api.dyn):
+        assert set(fila) <= _ATRIBUTOS
+        assert not any(TEXTO in str(v) or "cocina" in str(v) for v in fila.values())
+
+
+# ---------------------------------------------------------------------------
+# tools/costos_os.py: el reporte de consola
+
+def test_el_reporte_da_dolares_y_correos(os_dynamo, monkeypatch, capsys):
+    import sys
+
+    from tools import costos_os
+    os_dynamo.tabla("miembros").put_item(Item={"pk": "ana@ejemplo.com", "sk": "MIEMBRO",
+                                               "sub": "sub-ana"})
+    os_dynamo.reloj("2026-12-07 18:00:00+00")
+    costos.sumar("coi", "sub-ana", 0.0015)
+    costos.sumar("coi", "sub-sin-fila", None)
+    monkeypatch.setattr(costos_os, "_POR_OMISION", 1)
+    monkeypatch.setattr("tools.aurora_a_dynamo.prefijo_de", lambda _: "prueba-os")
+    monkeypatch.setattr(sys, "argv", ["costos_os.py", "--entorno", "dev", "--mes", "2026-12"])
+    costos_os.main()
+    texto = capsys.readouterr().out
+    assert "2026-12 (mes en UTC)" in texto and "prueba-os-sistema" in texto
+    assert "$0.0015 dólares" in texto and "centavos" not in texto
+    assert "ana@ejemplo.com" in texto and "sub-sin-fila" not in texto   # solo el primero
+    assert "--todos" in texto and "1 llamadas sin tarifa" in texto
+
+
+def test_el_reporte_de_un_mes_vacio(os_dynamo, monkeypatch, capsys):
+    import sys
+
+    from tools import costos_os
+    monkeypatch.setattr("tools.aurora_a_dynamo.prefijo_de", lambda _: "prueba-os")
+    monkeypatch.setattr(sys, "argv", ["costos_os.py", "--entorno", "dev", "--mes", "2026-11"])
+    costos_os.main()
+    assert "No hay llamadas anotadas en este mes." in capsys.readouterr().out
