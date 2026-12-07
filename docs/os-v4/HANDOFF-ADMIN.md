@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-12-07 · **Estado:** el admin de hoy funciona sobre Aurora y se va con ella; el admin
 nuevo (Fase 3) está diseñado y no tiene código. · **Para:** el dueño (secciones 0 y 4) y la sesión de IA
-que lo construya (todo). · **Origen:** la migración a DynamoDB (`MIGRACION-DYNAMO.md`) y la Fase 3 de
+que lo construya (todo): el admin y el rol coach los construye el dueño con esa sesión. · **Origen:** la migración a DynamoDB (`MIGRACION-DYNAMO.md`) y la Fase 3 de
 `FASES.md`.
 
 Marcas: **[V]** = lo verifiqué en el repo el 7 dic 2026. **[DUEÑO]** = lo decide el dueño; no se
@@ -15,13 +15,16 @@ Antes de tocar nada, lee también: `CLAUDE.md` (reglas duras del repo), `docs/os
 
 ## 0. Resumen en una pantalla (para el dueño)
 
+**El OS reemplaza al Estudio** (decisión del dueño, 7 dic 2026): `os/` es la app que se queda y
+`web/estudio/` se va. Por eso el admin nuevo vive en el OS y en el Estudio no se construye nada nuevo.
+
 **Hay dos administradores:**
 
 1. **El de hoy**, en `/estudio/admin/`. Tiene 4 pestañas: Ingresos, Costos, Flujo y Clases. Las tres
    primeras leen créditos, costos y películas de Aurora, así que **se van con Aurora**. Clases se queda:
-   ya funciona sobre DynamoDB.
+   su back ya funciona sobre DynamoDB; su pantalla se muda al OS antes de que se apague el Estudio.
 2. **El nuevo** (Fase 3), diseñado en el lienzo v6: Pulso, Activación, Miembros, Mensajes, Contenido,
-   Beneficios y sesiones (el rol coach del lienzo, en pausa: D-H4). **Casi todo depende del avance de los miembros** (pasos,
+   Beneficios y sesiones, y el rol coach (D-H4). **Casi todo depende del avance de los miembros** (pasos,
    ficha, medallas), que todavía no tiene back: hoy vive en el navegador con datos de muestra.
 
 **Lo que ya se puede construir con datos reales,** sin esperar al back de miembros:
@@ -31,13 +34,14 @@ Antes de tocar nada, lee también: `CLAUDE.md` (reglas duras del repo), `docs/os
   (ok / revisar / excluido) y si ya tiene cuenta en el OS.
 - **El invitador**: invitaciones y recordatorios enviados, el interruptor (modo, tope, cada cuántos
   días), las cargas del CSV y el cupo del día. Hoy se maneja solo por consola.
-- **Clases**: ya está.
+- **Clases**: el back ya está; falta mudar su pantalla al OS (R6).
 
 **Lo que el dueño dijo (7 dic 2026):** saldos y usuarios van a S3 con la exportación de Aurora. Cómo se
 junta la sesión del panel lo define el dueño después. Esta sesión **no migra** las vistas de Ingresos,
 Costos (la vieja) ni Flujo.
 
-**Decisiones pendientes:** sección 4 (D-H1 a D-H5, y D-A1 a D-A3 de `ADMIN-V6.md`).
+**Decisiones:** sección 4. Decididas: D-H1 (en el OS), D-H3 (el invitador es un monitor) y D-H5 (al abrir
+el panel). Pendientes del dueño: D-H4 (qué ve el coach), D-H6 (cómo se publica el OS) y D-A1 a D-A3.
 
 ---
 
@@ -61,7 +65,10 @@ Costos (la vieja) ni Flujo.
 
 **Todo eso se va con Aurora (M6).** Las tablas van a S3 en la exportación. No se migran.
 
-### 1.2 Clases (pestaña 4): se queda [V]
+### 1.2 Clases (pestaña 4): el back se queda, la pantalla se muda al OS [V]
+
+- **Front de hoy:** la pestaña `4 · Clases` de `web/src/pantallas/admin/` (`logicaClases.ts`,
+  `Clases.test.tsx`). Se rehace en el OS con sus componentes, sobre el mismo endpoint.
 
 - **Back:** `server/clases_admin_api.py`, bajo `/api/admin/clases`. Crea, edita, sube el video directo a
   S3 con URL firmada, confirma, mide la duración con ffprobe, archiva y restaura.
@@ -111,7 +118,7 @@ por Zapier en lugar de `cargar` (`MIGRACION-DYNAMO.md` §8, en pausa); el CSV se
 - **Para hacer admin a alguien:** `venv\Scripts\python tools\usuarios.py admin <correo>`. Solo toca
   Cognito, no Aurora. La persona tiene que cerrar sesión y volver a entrar para que su token traiga el
   grupo.
-- **No hay otro rol.** El «coach» del lienzo v6 está en pausa (D-H4): no lo construyas.
+- **El rol coach no existe todavía** (D-H4).
 
 ### 1.6 El diseño del admin nuevo [V]
 
@@ -217,11 +224,12 @@ ese entorno (R4).
 
 | # | Pregunta | Propuesta |
 |---|---|---|
-| D-H1 | ¿En cuál de las dos apps vive el admin nuevo? Hay dos: **el OS** (`os/`, la app nueva del miembro: Inicio, roadmap, medallas; sin desplegar) y **el Estudio** (`web/estudio/`, la de hoy: COI, Imagen, edición y el admin de hoy) | **En el OS**, en una ruta `/admin` que solo ve el grupo `admin`: el admin nuevo mide lo que el miembro hace en el OS (pasos, ficha, medallas), con los mismos datos y componentes; el Estudio es la app que se va apagando con Aurora; y `FASES.md` dice que `os/` no toca `web/` ni `static/`. Mientras el OS no esté desplegado, la vista de costos (R1) puede ser una quinta pestaña de `/estudio/admin/` y mudarse después. **[DUEÑO]** pendiente |
+| D-H1 | ¿En cuál de las dos apps vive el admin nuevo: **el OS** (`os/`, la app nueva del miembro) o **el Estudio** (`web/estudio/`, la de hoy)? | **Decidido (7 dic 2026): en el OS, que reemplaza al Estudio.** Una ruta `/admin` que solo ve el grupo `admin` (y lo que se defina para `coach`). Mide lo que el miembro hace en el OS (pasos, ficha, medallas) con los mismos datos y componentes. **En el Estudio no se construye nada nuevo**, ni pestañas temporales. Mientras el OS no esté publicado (D-H6), los costos se ven con `tools/costos_os.py` |
 | D-H2 | ¿Qué entra primero? | Lo que ya tiene datos reales: costos de IA (R1), miembros del export (R2), invitador en solo lectura (R3) |
 | D-H3 | ¿El invitador se maneja desde el panel? | **Las altas de pago van a llegar por Zapier** (`MIGRACION-DYNAMO.md` §8; en pausa al 7 dic 2026, la invitación oficial va en prod). Zapier solo trae el alta: lo demás del invitador sigue igual y vive en el sistema (el tope de 50 correos al día de Cognito, el bot que invita y manda los recordatorios, los que quedan en «revisar», y el CSV cada 3 días para las bajas y los de $0 que Zapier no avisa). Por eso el panel **no carga nada**: es un monitor de solo lectura (qué altas llegaron y por dónde, a quién se invitó, quién espera por el tope, quién está en revisar). Aprobar, excluir y cambiar el modo, después y con confirmación |
-| D-H4 | ¿Un segundo rol, «coach»? | **En pausa: no se construye hasta que el dueño lo pida.** Viene de la sección 14 del lienzo v6 («Primer día y vista de coach»): alguien del equipo que da seguimiento a miembros (ve Miembros y Mensajes, aprueba mensajes, ve las reglas sin cambiarlas) y no ve dinero ni costos. Si solo el dueño entra al panel, basta el grupo `admin` |
+| D-H4 | ¿Qué ve y qué hace el rol coach? | **[DUEÑO] Lo define con la sesión que construya el admin.** Viene de la sección 14 del lienzo v6 («Primer día y vista de coach»): alguien del equipo que da seguimiento a miembros. En el lienzo ve Miembros y Mensajes, aprueba mensajes, ve las reglas sin cambiarlas y no ve dinero ni costos. Propuesta técnica: un grupo `coach` de Cognito y un `es_coach()` junto a `es_admin()` en `server/auth.py`; cada router declara si deja pasar a `coach`, y la prueba que recorre las rutas verifica que `coach` no entra a costos, invitador ni a nada que escriba reglas |
 | D-H5 | ¿Cuándo se calculan los números? | **Decidido (7 dic 2026): al abrir el panel. Sin tareas programadas** (nada que corra cada hora sin que nadie lo vea). Mientras sea rápido, se suma todo al abrir: con ~400 miembros es leer tablas chicas. Si una vista se pone lenta, se calcula **por diferencia, también al abrir**: se guarda el último resultado con su hora en `sistema` y al abrir se suma solo lo nuevo desde entonces. Eso sirve para lo que solo se agrega (eventos de `actividad`); lo que cambia (el estado de un miembro) se recalcula por miembro. Dos admins abriendo a la vez no deben contar doble: la escritura del resultado va condicionada a la versión anterior. Los costos ya no necesitan cálculo: el contador suma en cada llamada |
+| D-H6 | ¿Cómo se publica el OS y cómo entra la gente? Hoy `os/` no tiene deploy, ni login, ni back | **[DUEÑO]** Lo que existe: el Estudio se compila dentro de la imagen del API (`Dockerfile`: `web/` → `web/dist`) y lo sirve el mismo API (`server/web.py`), con la sesión de Cognito del pool de siempre. Propuesta: el OS igual, en la misma imagen y el mismo dominio, para que el admin use la misma sesión y el mismo grupo `admin` sin CORS ni otro login. Es el prerrequisito de todo lo que se vea en pantalla |
 | D-A1 a D-A3 | Beneficios por nivel, dónde sale el aviso dentro del OS, si el admin edita o solo mide | En `ADMIN-V6.md` §5 |
 | — | Cómo se junta «la sesión del panel» | **[DUEÑO]**: lo va a definir. No construir sin su indicación |
 
@@ -259,14 +267,14 @@ ese entorno (R4).
 
 **El front:**
 
-- **Si va en `os/`:** usa sus componentes (`os/src/components/ui.tsx`) y su estilo (`app.css`). Datos de
-  muestra primero y el endpoint después. Pruebas con Vitest.
-- **Si va en `web/`:** sigue `docs/DISENO.md` (la skill `/diseno-ui`) y los componentes de `web/src/ui/`
-  (`Pestanas`, `TablaDatos`, `Tarjeta`). Pruebas con Vitest y Playwright (`npm run e2e`).
+- **Va en `os/` (D-H1):** usa sus componentes (`os/src/components/ui.tsx`) y su estilo (`app.css`). Datos
+  de muestra primero y el endpoint después. Pruebas con Vitest.
+- **No toques `web/` ni `static/`:** el Estudio se va. Lo único que se hace ahí es soltar las vistas viejas
+  cuando el dueño apague Aurora (R4).
 
 ---
 
-## 6. Plan en rebanadas (propuesta, sujeta a D-H1 y D-H2)
+## 6. Plan en rebanadas (propuesta, sujeta a D-H2 y D-H6)
 
 | # | Qué | Datos | Listo cuando |
 |---|---|---|---|
@@ -274,7 +282,9 @@ ese entorno (R4).
 | R2 | **Miembros del export:** lista con plan, estado, ingreso, si tiene cuenta y su última invitación. Filtros: sin cuenta, por revisar | Reales (`miembros` + `actividad`) | Cuadra con `tools/invitaciones.py estado` |
 | R3 | **Invitador en solo lectura:** modo, tope, cada cuántos días, la última carga, el cupo de hoy, lo que haría el bot y las altas que llegaron (CSV hoy; Zapier cuando se conecte). Sin botón de cargar | Reales (`sistema`; las funciones `invitaciones_*` de `db.py`) | Cuadra con `tools/invitaciones.py hoy` |
 | R4 | **Soltar las vistas viejas** (Ingresos, Costos, Flujo) en el entorno cuya Aurora se apaga | — | El dueño confirma el apagado de ese entorno |
-| R5+ | **Fase 3 del v6:** Pulso, Activación, Miembros con estados, Miembro, Mensajes, Contenido, Beneficios y sesiones (sin coach: D-H4) | De muestra hasta que exista el back de avance (2.2) | Por definir con el dueño |
+| R5+ | **Fase 3 del v6:** Pulso, Activación, Miembros con estados, Miembro, Mensajes, Contenido, Beneficios y sesiones | De muestra hasta que exista el back de avance (2.2) | Por definir con el dueño |
+| R6 | **Clases en el OS:** la misma pantalla de hoy (crear, editar, subir video, archivar) sobre `/api/admin/clases`, sin cambiar el back | Reales (ya migradas) | Hace lo mismo que la pestaña 4 de hoy; antes de apagar el Estudio |
+| Coach | El grupo `coach`, `es_coach()` y qué rutas deja pasar cada router | — | El dueño define qué ve (D-H4) y la prueba de rutas lo verifica |
 
 ---
 
@@ -294,7 +304,7 @@ ese entorno (R4).
 - **Windows:** el dueño trabaja en cmd. Un comando por línea, desde la raíz del repo, con
   `venv\Scripts\python`.
 - **Privacidad:** el panel muestra correos y nombres de miembros, así que solo lo abre el grupo `admin`
-  (el rol coach está en pausa, D-H4). Los mensajes automáticos que cambien lo que dice el aviso de
+  (y `coach`, con lo que defina el dueño en D-H4; nunca dinero ni costos). Los mensajes automáticos que cambien lo que dice el aviso de
   privacidad (`static/privacidad.html`) esperan a que el dueño cambie ese texto.
 
 ---
