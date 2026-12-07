@@ -1099,11 +1099,15 @@ def test_la_api_y_el_invitador_alcanzan_solo_las_tablas_de_su_entorno(prod, dev,
         assert f"table/{ajeno.tablas_os}-" not in texto.replace(f"table/{propio.tablas_os}-", "")
 
 
-def test_el_cambio_a_dynamo_va_apagado_hasta_que_la_copia_este_hecha(prod, dev):
-    """M4 (dev) y M5 (prod) son cambiar `os_dynamo` a True con su deploy. Hasta entonces
-    las tablas existen y la app sigue en Aurora: encenderlo antes deja a todos con el
-    estado vacío."""
-    assert PROD.os_dynamo is False and DEV.os_dynamo is False
-    for api in (prod["aws-media-api"], dev["aws-media-api-dev"]):
-        for _, fn in (_la_api(api), _invitador(api)):
-            assert "OS_BACKEND" not in fn["Properties"]["Environment"]["Variables"]
+def test_el_cambio_a_dynamo_esta_encendido_en_dev_y_apagado_en_prod(prod, dev):
+    """M4 (dev) y M5 (prod) son cambiar `os_dynamo` a True con su deploy. Dev ya cambió
+    (la copia de dev cuadró el 7 dic 2026); prod espera a M5: encenderlo antes de su copia
+    deja a todos con el estado vacío."""
+    assert DEV.os_dynamo is True
+    assert PROD.os_dynamo is False
+    for _, fn in (_la_api(dev["aws-media-api-dev"]), _invitador(dev["aws-media-api-dev"])):
+        variables = fn["Properties"]["Environment"]["Variables"]
+        assert variables["OS_BACKEND"] == "dynamo"
+        assert variables["OS_TABLAS"] == "aws-media-os-dev"
+    for _, fn in (_la_api(prod["aws-media-api"]), _invitador(prod["aws-media-api"])):
+        assert "OS_BACKEND" not in fn["Properties"]["Environment"]["Variables"]

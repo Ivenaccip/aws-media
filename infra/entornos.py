@@ -205,4 +205,8 @@ DEV = Entorno(
     # las pruebas del invitador en dev: solo el dueño y sus alias
     invitador_permitidos=("ivenaccip@gmail.com", "ivenaccip+"),
     tablas_os="aws-media-os-dev",
+    # M4 (7 dic 2026): el ensayo de la copia en dev cuadró (26 filas). Se enciende con el
+    # deploy de aws-media-api-dev, DESPUÉS de `tools/aurora_a_dynamo.py --entorno dev
+    # --ejecutar` y con una imagen que ya traiga pipeline/dynamo/.
+    os_dynamo=True,
 )

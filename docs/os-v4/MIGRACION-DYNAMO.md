@@ -171,8 +171,17 @@ Desde la raíz del repo, en la máquina del dueño. Cada paso se puede repetir.
    Al terminar vuelve a leer y dice «Comprobado: DynamoDB tiene exactamente las N filas de
    Aurora». Si no, dice cuáles quedaron distintas y sale con error.
 
-4. **Cambio en dev (M4).** `os_dynamo=True` en `DEV` (`infra/entornos.py`), deploy del API de
-   dev y probar.
+4. **Cambio en dev (M4).** `os_dynamo=True` en `DEV` (`infra/entornos.py`, ya puesto el 7 dic
+   2026). Las Lambdas corren la imagen de Docker, así que el código de `pipeline/dynamo/` tiene
+   que llegar a `dev` (PR) para que CI publique `dev-<sha>`. Luego, desde `infra/`, con el sha
+   de ese commit de `dev`:
+
+   ```bash
+   set "PATH=D:\aws-project\venv\Scripts;C:\Program Files\nodejs;%PATH%" && set "IMAGE_TAG=dev-<sha>" && npx cdk --app "python app_dev.py" deploy aws-media-api-dev aws-media-jobs-dev --require-approval never & set "IMAGE_TAG="
+   ```
+
+   Justo antes, la copia otra vez (`--ejecutar`): si nada cambió en Aurora dice «no hay nada
+   que copiar». Probar: entrar, invitador en ensayo, COI, biblioteca y clases.
 
 5. **Prod (M5),** en la ventana: invitador en apagado → `--entorno prod` (ensayo) →
    `--entorno prod --ejecutar` → `os_dynamo=True` en `PROD` → deploy → encender.
