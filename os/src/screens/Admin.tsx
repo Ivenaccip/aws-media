@@ -113,7 +113,7 @@ function Costo({ d }: { d: Costos }) {
       </div>
       {d.total.sin_precio > 0 && (
         <Ayuda ico={TriangleAlert}>
-          Hubo {d.total.sin_precio} llamadas a un modelo sin tarifa en <span className="mono">tools/pricing.json</span>: sus
+          Hubo {d.total.sin_precio === 1 ? 'una llamada' : `${d.total.sin_precio} llamadas`} a un modelo sin tarifa en <span className="mono">tools/pricing.json</span>: sus
           dólares no están en el total. Agrega su tarifa para que cuenten desde la siguiente llamada.
         </Ayuda>
       )}
