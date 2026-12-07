@@ -66,7 +66,8 @@ function Pantalla() {
   return (
     <>
       {vista}
-      <Escenarios ruta={r} />
+      {/* el panel de administrador no usa la sesión de la demo: su botón le tapaba la barra */}
+      {!SIN_SESION_DEMO.includes(r) && <Escenarios ruta={r} />}
     </>
   );
 }

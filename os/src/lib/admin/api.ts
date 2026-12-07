@@ -1,9 +1,11 @@
 // El cliente del panel. Pide /api/admin/panel/<vista> en el MISMO dominio: la
 // sesión es la cookie `token` del pool de Cognito (D-H6: el OS se sirve junto al
-// API). Mientras el OS no esté publicado (no hay API detrás, o el entorno todavía
-// lee Aurora) el panel enseña los datos de muestra, SIEMPRE con su aviso: un admin
-// nunca debe confundir la muestra con lo real. Si el servidor dice que no eres
-// admin, no se enseña nada (ni la muestra).
+// API). Los datos de muestra salen SOLO cuando no hay ningún API detrás (el OS
+// corriendo solo con Vite, o un servidor estático): ahí no hay nada real que
+// confundir. Un entorno con API que todavía lee Aurora (`no_nube`) es un error con
+// el texto del servidor, nunca la muestra: la pantalla ya no lleva aviso de muestra
+// y un admin no debe tomarla por lo real. Si el servidor dice que no eres admin, no
+// se enseña nada (ni la muestra).
 import type { Datos, Vista } from './tipos';
 
 export const PREFIJO = '/api/admin/panel';
@@ -31,17 +33,14 @@ function detalle(cuerpo: unknown): { codigo?: string; texto?: string } {
 /**
  * Qué hacer con una respuesta del servidor. Puro, para probarlo sin red:
  *   200 → lo real · 401 → inicia sesión · 403 → no eres admin (sin muestra)
- *   503 no_nube → muestra con su aviso · 422 → el texto del servidor
- *   lo demás (503 no_disponible, 5xx) → error con el texto del servidor
+ *   404 → no hay API detrás: la muestra
+ *   lo demás (503 no_nube, 503 no_disponible, 422, 5xx) → error con el texto del servidor
  */
 export function interpretar<T>(estado: number, cuerpo: unknown, muestra: T): Resultado<T> {
   if (estado === 200) return { tipo: 'real', datos: cuerpo as T };
   const d = detalle(cuerpo);
   if (estado === 401) return { tipo: 'error', motivo: 'Inicia sesión con tu cuenta de administrador para ver el panel.' };
   if (estado === 403) return { tipo: 'error', motivo: d.texto ?? 'Solo para administradores' };
-  if (estado === 503 && d.codigo === 'no_nube') {
-    return { tipo: 'muestra', datos: muestra, motivo: d.texto ?? 'Este entorno todavía no lee las tablas del OS.' };
-  }
   if (estado === 404) return { tipo: 'muestra', datos: muestra, motivo: 'No hay API detrás de esta página.' };
   return { tipo: 'error', motivo: d.texto ?? `El panel no respondió bien (${estado}). Inténtalo en unos minutos.` };
 }

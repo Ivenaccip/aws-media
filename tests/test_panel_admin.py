@@ -23,6 +23,7 @@ from __future__ import annotations
 import ast
 import logging
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -181,11 +182,35 @@ def test_costos_trae_el_correo_y_el_nombre_de_cada_sub(dyn, cliente):
     filas = {m["usuario"]: m for m in d["por_miembro"]}
     assert filas["sub-ana"] == {"herramienta": "coi", "usuario": "sub-ana", "usd": 0.004,
                                 "llamadas": 2, "sin_precio": 1, "correo": "ana@x.com",
-                                "nombre": "Ana", "sin_usuario": False}
+                                "nombre": "Ana", "sin_usuario": False,
+                                "ultima": "2026-12-07 18:00:00.000000"}
     assert (filas["sub-fantasma"]["correo"], filas["sub-fantasma"]["sin_usuario"]) == (None, False)
     assert (filas[costos.SIN_USUARIO]["correo"], filas[costos.SIN_USUARIO]["sin_usuario"]) == (None, True)
     # del que más gasta al que menos, como el contador
     assert [m["usuario"] for m in d["por_miembro"]] == ["sub-ana", costos.SIN_USUARIO, "sub-fantasma"]
+
+
+def test_por_persona_suma_sus_herramientas_y_va_del_uso_mas_reciente(dyn, cliente):
+    _con_cuenta(dyn, "ana@x.com", "sub-ana", "Ana")
+    _con_cuenta(dyn, "beto@x.com", "sub-beto", "Beto")
+    for sub, usd in (("sub-viejo", "0.5"), ("sub-viejo2", "0.1")):   # anotados antes del desglose
+        dyn.tabla("sistema").put_item(Item={"pk": "COSTO#2026-12", "sk": f"coi#{sub}", "herramienta": "coi",
+                                            "usuario": sub, "usd": Decimal(usd), "llamadas": 3})
+    dyn.reloj("2026-12-03 12:00:00+00")
+    costos.sumar("coi", "sub-ana", 0.004)
+    dyn.reloj("2026-12-04 12:00:00+00")
+    costos.sumar("imagen", "sub-ana", 0.01)
+    dyn.reloj("2026-12-05 12:00:00+00")
+    costos.sumar("coi", "sub-beto", 0.001)
+    dyn.reloj("2026-12-07 18:00:00+00")
+    d = cliente.get(PREFIJO + "/costos?mes=2026-12").json()
+    assert [p["usuario"] for p in d["por_persona"]] == ["sub-beto", "sub-ana", "sub-viejo", "sub-viejo2"]
+    assert d["por_persona"][1] == {"usuario": "sub-ana", "correo": "ana@x.com", "nombre": "Ana",
+                                   "sin_usuario": False, "usd": 0.014, "llamadas": 2, "sin_precio": 0,
+                                   "ultima": "2026-12-04 12:00:00.000000"}
+    assert d["por_persona"][2]["ultima"] is None
+    assert sum(p["usd"] for p in d["por_persona"]) == pytest.approx(d["total"]["usd"])
+    assert len(d["dias"]) == 31 and d["sin_dia"] == {"usd": 0.6, "llamadas": 6, "sin_precio": 0}
 
 
 def test_costos_sin_mes_es_el_mes_actual_en_utc(dyn, cliente):
@@ -198,7 +223,8 @@ def test_costos_sin_mes_es_el_mes_actual_en_utc(dyn, cliente):
 def test_un_mes_sin_llamadas_trae_ceros(cliente):
     d = cliente.get(PREFIJO + "/costos?mes=2026-01").json()
     assert d["total"] == {"usd": 0, "llamadas": 0, "sin_precio": 0, "miembros": 0}
-    assert d["por_miembro"] == [] and d["herramientas"] == {}
+    assert d["por_miembro"] == [] and d["herramientas"] == {} and d["por_persona"] == []
+    assert len(d["dias"]) == 31 and not any(x["llamadas"] for x in d["dias"])
 
 
 @pytest.mark.parametrize("mes", ["2026-13", "2026-00", "diciembre", "2026-12-01", "26-12", " 2026-12"])

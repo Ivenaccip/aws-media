@@ -4,18 +4,22 @@
 // a pedir. Quién entra lo decide el servidor (grupo `admin` de Cognito): esta
 // pantalla no esconde nada por su cuenta.
 //
-// Mientras el OS no se publique junto al API (D-H6), enseña los datos de muestra
-// con su aviso. Va fuera de «Tu espacio» (sin Shell): no es una sección del miembro.
+// Las secciones van en una barra a la izquierda (en celular, pestañas arriba). Sin
+// API detrás (el OS solo con Vite) enseña los datos de muestra, sin aviso: los
+// correos son @ejemplo.com. Va fuera de «Tu espacio» (sin Shell): no es una sección
+// del miembro.
 import { ArrowLeft, Coins, Inbox, RefreshCw, TriangleAlert, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { GraficaDias } from '../components/GraficaDias';
 import { Ayuda, Barra, Boton, Err, Insignia, Logo, Pestanas, Tarjeta } from '../components/ui';
 import { muestra } from '../data/muestraAdmin';
 import { pedir, type Resultado } from '../lib/admin/api';
 import {
-  dia, dolares, estadoMiembro, fechaHora, FILTROS, filtrar, mesesRecientes, modo, nombreMes, ORIGEN, resultado, type Filtro,
+  dia, dolares, estadoMiembro, fechaHora, FILTROS, filtrar, mesesRecientes, METRICAS, modo, nombreMes, ORIGEN, resultado,
+  cifraMetrica, type Filtro, type Metrica,
 } from '../lib/admin/formato';
-import type { Costos, Datos, Envio, Invitador, Miembros, Vista } from '../lib/admin/tipos';
+import type { Costos, Datos, Envio, Invitador, Miembros, Persona, Vista } from '../lib/admin/tipos';
 
 const PESTANAS: readonly (readonly [Vista, string])[] = [
   ['costos', 'Costos de IA'],
@@ -23,15 +27,22 @@ const PESTANAS: readonly (readonly [Vista, string])[] = [
   ['invitador', 'Invitador'],
 ];
 
-/** Pide una vista al abrirla y cada vez que cambia `llave` (el mes) o se pulsa «Actualizar». */
+/**
+ * Pide una vista al abrirla y cada vez que cambia el mes o se pulsa «Actualizar».
+ * Mientras llega lo nuevo deja lo anterior a media luz (sin parpadeo ni saltos).
+ */
 function useVista<V extends Vista>(vista: V, deMuestra: () => Datos[V], mes?: string) {
   const [r, setR] = useState<Resultado<Datos[V]> | null>(null);
+  const [cargando, setCargando] = useState(true);
   const [vuelta, setVuelta] = useState(0);
   useEffect(() => {
     let vivo = true;
-    setR(null);
+    setCargando(true);
     void pedir(vista, deMuestra(), mes).then((x) => {
-      if (vivo) setR(x);
+      if (vivo) {
+        setR(x);
+        setCargando(false);
+      }
     });
     return () => {
       vivo = false;
@@ -39,10 +50,21 @@ function useVista<V extends Vista>(vista: V, deMuestra: () => Datos[V], mes?: st
     // `deMuestra` cambia de identidad en cada render: lo que manda es la vista y el mes
   }, [vista, mes, vuelta]);
   const otraVez = useCallback(() => setVuelta((n) => n + 1), []);
-  return [r, otraVez] as const;
+  return { r, cargando, otraVez };
 }
 
-function Estado<T>({ r, otraVez, children }: { r: Resultado<T> | null; otraVez: () => void; children: (d: T) => ReactNode }) {
+/** La fila de arriba de cada sección: lo que la filtra (el mes) a la izquierda, «Actualizar» a la derecha. */
+function Acciones({ otraVez, cargando, children }: { otraVez: () => void; cargando: boolean; children?: ReactNode }) {
+  return (
+    <div className="adm-acciones">
+      {children}
+      <span className="sp" />
+      <Boton tam="sm" v="ghost" ico={RefreshCw} onClick={otraVez} aria-busy={cargando}>Actualizar</Boton>
+    </div>
+  );
+}
+
+function Estado<T>({ r, cargando, otraVez, children }: { r: Resultado<T> | null; cargando: boolean; otraVez: () => void; children: (d: T) => ReactNode }) {
   if (!r) return <p className="sub" role="status">Leyendo…</p>;
   if (r.tipo === 'error') {
     return (
@@ -52,23 +74,7 @@ function Estado<T>({ r, otraVez, children }: { r: Resultado<T> | null; otraVez: 
       </div>
     );
   }
-  return (
-    <>
-      <div className="adm-fuente">
-        {r.tipo === 'muestra' ? (
-          <div className="adm-muestra" role="status">
-            <Insignia tono="warning" ico={TriangleAlert}>Datos de muestra</Insignia>
-            <span className="sm">{r.motivo} Nada de lo que ves aquí es real.</span>
-          </div>
-        ) : (
-          <Insignia tono="success">Datos reales</Insignia>
-        )}
-        <span className="sp" />
-        <Boton tam="sm" v="ghost" ico={RefreshCw} onClick={otraVez}>Actualizar</Boton>
-      </div>
-      {children(r.datos)}
-    </>
-  );
+  return <div className={cargando ? 'adm-cargando' : undefined} aria-busy={cargando}>{children(r.datos)}</div>;
 }
 
 function Cifra({ eb, valor, nota, children }: { eb: string; valor: ReactNode; nota?: ReactNode; children?: ReactNode }) {
@@ -87,29 +93,37 @@ function Cifra({ eb, valor, nota, children }: { eb: string; valor: ReactNode; no
 function VistaCostos() {
   const meses = useMemo(() => mesesRecientes(new Date(), 12), []);
   const [mes, setMes] = useState(meses[0]!);
-  const [r, otraVez] = useVista('costos', () => muestra.costos(mes), mes);
+  const { r, cargando, otraVez } = useVista('costos', () => muestra.costos(mes), mes);
   return (
     <>
-      <label className="adm-mes">
-        <span className="eb">Mes (en UTC, como factura el proveedor)</span>
-        <select className="in" value={mes} onChange={(ev) => setMes(ev.target.value)}>
+      <Acciones otraVez={otraVez} cargando={cargando}>
+        <select className="in adm-mes" aria-label="Mes" value={mes} onChange={(ev) => setMes(ev.target.value)}>
           {meses.map((m) => <option key={m} value={m}>{nombreMes(m)}</option>)}
         </select>
-      </label>
-      <Estado r={r} otraVez={otraVez}>{(d: Costos) => <Costo d={d} />}</Estado>
+      </Acciones>
+      <Estado r={r} cargando={cargando} otraVez={otraVez}>{(d: Costos) => <Costo d={d} />}</Estado>
     </>
   );
 }
 
+const ORDEN_METRICAS: readonly Metrica[] = ['usd', 'llamadas', 'miembros', 'sin_precio'];
+
 function Costo({ d }: { d: Costos }) {
+  const [metrica, setMetrica] = useState<Metrica>('usd');
   const herramientas = Object.entries(d.herramientas);
+  const totales: Record<Metrica, number> = {
+    usd: d.total.usd, llamadas: d.total.llamadas, miembros: d.total.miembros, sin_precio: d.total.sin_precio,
+  };
+  const titulo = `${METRICAS[metrica].grafica} · ${nombreMes(d.mes)}`;
   return (
     <>
-      <div className="adm-cifras">
-        <Cifra eb={`Gasto de ${nombreMes(d.mes)}`} valor={dolares(d.total.usd)} />
-        <Cifra eb="Llamadas" valor={d.total.llamadas} />
-        <Cifra eb="Miembros que usaron IA" valor={d.total.miembros} />
-        <Cifra eb="Sin tarifa" valor={d.total.sin_precio} nota={d.total.sin_precio ? 'el total se queda corto' : undefined} />
+      <div className="adm-cifras" role="group" aria-label="Qué ver día a día">
+        {ORDEN_METRICAS.map((m) => (
+          <button key={m} type="button" className={`adm-cifra adm-elige${m === metrica ? ' on' : ''}`} aria-pressed={m === metrica} onClick={() => setMetrica(m)}>
+            <span className="eb">{m === 'usd' ? `Gasto de ${nombreMes(d.mes)}` : METRICAS[m].cifra}</span>
+            <b>{cifraMetrica(m, totales[m])}</b>
+          </button>
+        ))}
       </div>
       {d.total.sin_precio > 0 && (
         <Ayuda ico={TriangleAlert}>
@@ -121,6 +135,25 @@ function Costo({ d }: { d: Costos }) {
         <Tarjeta className="adm-t"><p className="sub">No hay llamadas anotadas en {nombreMes(d.mes)}.</p></Tarjeta>
       ) : (
         <>
+          <div className="adm-graf">
+            <Tarjeta
+              className="adm-t" titulo={METRICAS[metrica].grafica}
+              extra={<span className="adm-total"><span className="eb">Total del mes</span><b>{dolares(d.total.usd)}</b></span>}
+            >
+              <GraficaDias dias={d.dias} metrica={metrica} titulo={titulo} />
+              {d.sin_dia.llamadas > 0 && (
+                <p className="sm sec adm-sin-dia">
+                  {d.sin_dia.llamadas === 1 ? 'Una llamada' : `${d.sin_dia.llamadas} llamadas`} ({dolares(d.sin_dia.usd)}) son de antes de que se
+                  anotara el día: cuentan en el total, no en la gráfica.
+                </p>
+              )}
+            </Tarjeta>
+            <Tarjeta className="adm-t" titulo="Costo por miembro">
+              <ul className="adm-personas">
+                {d.por_persona.map((p) => <PersonaCosto key={p.usuario} p={p} />)}
+              </ul>
+            </Tarjeta>
+          </div>
           <Tarjeta className="adm-t" eb="Por herramienta" titulo="Qué herramienta gasta">
             <div className="adm-tabla-w">
               <table className="adm-tabla">
@@ -139,35 +172,25 @@ function Costo({ d }: { d: Costos }) {
               </table>
             </div>
           </Tarjeta>
-          <Tarjeta className="adm-t" eb="Por miembro" titulo="Quién gasta más">
-            <div className="adm-tabla-w">
-              <table className="adm-tabla">
-                <thead><tr><th>Miembro</th><th>Herramienta</th><th className="num">Gasto</th><th className="num">Llamadas</th><th className="num">Sin tarifa</th></tr></thead>
-                <tbody>
-                  {d.por_miembro.map((m) => (
-                    <tr key={`${m.herramienta}#${m.usuario}`}>
-                      <td>
-                        {m.sin_usuario ? <span className="sec">Sin usuario (la llamada no traía sesión)</span> : (
-                          <>
-                            <b>{m.nombre ?? m.correo ?? 'Sin fila en miembros'}</b>
-                            <span className="sm sec adm-sub">{m.correo ?? m.usuario}</span>
-                          </>
-                        )}
-                      </td>
-                      <td className="mono">{m.herramienta.toUpperCase()}</td>
-                      <td className="num">{dolares(m.usd)}</td>
-                      <td className="num">{m.llamadas}</td>
-                      <td className="num">{m.sin_precio}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Tarjeta>
         </>
       )}
       <Ayuda>Hoy cuenta COI. Cada herramienta nueva que llame a un modelo suma aquí cuando anote su costo.</Ayuda>
     </>
+  );
+}
+
+/** Nombre, correo y lo que gastó en el mes (todas sus herramientas). */
+function PersonaCosto({ p }: { p: Persona }) {
+  const nombre = p.sin_usuario ? 'Sin usuario' : p.nombre ?? p.correo ?? 'Sin fila en miembros';
+  const correo = p.sin_usuario ? 'llamadas sin sesión' : p.correo ?? p.usuario;
+  return (
+    <li>
+      <span className="quien">
+        <b>{nombre}</b>
+        <span className="sm sec">{correo}</span>
+      </span>
+      <span className="cuanto">{dolares(p.usd)}</span>
+    </li>
   );
 }
 
@@ -176,8 +199,13 @@ function Costo({ d }: { d: Costos }) {
 const PAGINA = 100;
 
 function VistaMiembros() {
-  const [r, otraVez] = useVista('miembros', muestra.miembros);
-  return <Estado r={r} otraVez={otraVez}>{(d: Miembros) => <ListaMiembros d={d} />}</Estado>;
+  const { r, cargando, otraVez } = useVista('miembros', muestra.miembros);
+  return (
+    <>
+      <Acciones otraVez={otraVez} cargando={cargando} />
+      <Estado r={r} cargando={cargando} otraVez={otraVez}>{(d: Miembros) => <ListaMiembros d={d} />}</Estado>
+    </>
+  );
 }
 
 function ListaMiembros({ d }: { d: Miembros }) {
@@ -253,8 +281,13 @@ function UltimoEnvio({ e }: { e: Envio | null }) {
 // ─────────────────────────────────────────── R3 · invitador
 
 function VistaInvitador() {
-  const [r, otraVez] = useVista('invitador', muestra.invitador);
-  return <Estado r={r} otraVez={otraVez}>{(d: Invitador) => <Invitacion d={d} />}</Estado>;
+  const { r, cargando, otraVez } = useVista('invitador', muestra.invitador);
+  return (
+    <>
+      <Acciones otraVez={otraVez} cargando={cargando} />
+      <Estado r={r} cargando={cargando} otraVez={otraVez}>{(d: Invitador) => <Invitacion d={d} />}</Estado>
+    </>
+  );
 }
 
 const RESULTADOS = ['enviado', 'enviando', 'fallo', 'ensayo'] as const;
@@ -395,35 +428,56 @@ function Invitacion({ d }: { d: Invitador }) {
 
 const ICONO: Record<Vista, typeof Coins> = { costos: Coins, miembros: Users, invitador: Inbox };
 
+const volver = () => {
+  window.location.hash = '#/inicio';
+};
+
 export function Admin() {
   const [vista, setVista] = useState<Vista>('costos');
-  const I = ICONO[vista];
   return (
-    <div className="adm">
-      <header className="adm-top">
-        <Logo />
-        <Insignia tono="inverse">Administrador</Insignia>
-        <span className="sp" />
-        <Boton tam="sm" v="ghost" ico={ArrowLeft} aria-label="Volver al OS" onClick={() => { window.location.hash = '#/inicio'; }}>
-          <span className="adm-volver">Volver al OS</span>
-        </Boton>
-      </header>
-      <main className="adm-main" id="contenido">
-        <div className="wrap-c">
-          <div className="cab">
-            <p className="eb go">Administrador · solo lectura</p>
-            <h1 className="h1">Panel</h1>
-            <p className="sub">Lo que ya tiene datos reales: el gasto en IA, los miembros del export de Skool y el invitador. Se calcula cada vez que lo abres.</p>
-          </div>
-          <div className="row" style={{ marginBottom: 20 }}>
-            <I size={20} aria-hidden />
-            <Pestanas items={PESTANAS} valor={vista} cambia={setVista} etiqueta="Secciones del panel" />
-          </div>
-          {vista === 'costos' && <VistaCostos />}
-          {vista === 'miembros' && <VistaMiembros />}
-          {vista === 'invitador' && <VistaInvitador />}
+    <div className="shell adm">
+      <nav className="side adm-side" aria-label="Secciones del panel">
+        <a className="side-marca" href="#/inicio" aria-label="Ir al inicio del OS"><Logo /></a>
+        <span className="adm-rol"><Insignia tono="inverse">Administrador</Insignia></span>
+        {PESTANAS.map(([v, t]) => {
+          const I = ICONO[v];
+          const on = v === vista;
+          return (
+            <button key={v} type="button" className={`ni${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => setVista(v)}>
+              <I size={20} aria-hidden />
+              <span className="sp">{t}</span>
+            </button>
+          );
+        })}
+        <div className="side-pie">
+          <button type="button" className="ni" onClick={volver}>
+            <ArrowLeft size={20} aria-hidden />
+            <span className="sp">Volver al OS</span>
+          </button>
         </div>
-      </main>
+      </nav>
+      <div className="cuerpo">
+        <header className="adm-top">
+          <Logo />
+          <Insignia tono="inverse">Administrador</Insignia>
+          <span className="sp" />
+          <Boton tam="sm" v="ghost" ico={ArrowLeft} aria-label="Volver al OS" onClick={volver} />
+        </header>
+        <main className="adm-main" id="contenido">
+          <div className="wrap-c">
+            <div className="cab">
+              <h1 className="h1">Panel</h1>
+              <p className="sub">Lo que ya tiene datos reales: el gasto en IA, los miembros del export de Skool y el invitador. Se calcula cada vez que lo abres.</p>
+            </div>
+            <div className="adm-secciones">
+              <Pestanas items={PESTANAS} valor={vista} cambia={setVista} etiqueta="Secciones del panel" />
+            </div>
+            {vista === 'costos' && <VistaCostos />}
+            {vista === 'miembros' && <VistaMiembros />}
+            {vista === 'invitador' && <VistaInvitador />}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

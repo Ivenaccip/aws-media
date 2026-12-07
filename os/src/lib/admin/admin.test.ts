@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { muestra } from '../../data/muestraAdmin';
 import { interpretar, ruta } from './api';
-import { dia, dolares, estadoMiembro, fechaHora, filtrar, mesesRecientes, nombreMes, resultado } from './formato';
+import {
+  cifraMetrica, dia, diaCorto, diasConEtiqueta, dolares, eje, estadoMiembro, fechaHora, filtrar, marcaEje, mesesRecientes, nombreMes, resultado,
+} from './formato';
 import type { Miembro } from './tipos';
 
 describe('formato', () => {
@@ -45,6 +47,49 @@ describe('formato', () => {
   });
 });
 
+describe('la gráfica día a día', () => {
+  it('el eje va de 0 a un tope redondo, en pasos de 1, 2, 2.5 o 5', () => {
+    expect(eje(0.0174, false)).toEqual([0, 0.005, 0.01, 0.015, 0.02]);
+    expect(eje(13, true)).toEqual([0, 5, 10, 15]);
+    expect(eje(100, true)).toEqual([0, 25, 50, 75, 100]);
+    expect(eje(0.9, false)).toEqual([0, 0.25, 0.5, 0.75, 1]);
+  });
+
+  it('los conteos van en enteros aunque sean pocos', () => {
+    expect(eje(2, true)).toEqual([0, 1, 2]);
+    expect(eje(1, true)).toEqual([0, 1]);
+    for (const v of eje(7, true)) expect(Number.isInteger(v)).toBe(true);
+  });
+
+  it('sin datos el eje no se cae', () => {
+    expect(eje(0, true)).toEqual([0, 1]);
+    expect(eje(0, false)).toEqual([0, 0.001]);
+  });
+
+  it('el tope siempre alcanza al máximo', () => {
+    for (const max of [0.0001, 0.0031, 0.07, 3, 17, 99, 101, 1234]) {
+      const m = eje(max, max >= 1);
+      expect(m[m.length - 1]).toBeGreaterThanOrEqual(max);
+      expect(m[0]).toBe(0);
+    }
+  });
+
+  it('las marcas del eje y las cifras', () => {
+    expect(marcaEje('usd', 0.005)).toBe('$0.005');
+    expect(marcaEje('usd', 0)).toBe('$0');
+    expect(marcaEje('llamadas', 1200)).toBe('1,200');
+    expect(cifraMetrica('usd', 0.0674)).toBe('$0.0674 dólares');
+    expect(cifraMetrica('miembros', 4)).toBe('4');
+  });
+
+  it('los días: «7 dic», y el 1 más cada 5 (cada 10 si no cabe)', () => {
+    expect(diaCorto('2026-12-07')).toBe('7 dic');
+    expect(diasConEtiqueta(31, 600)).toEqual([1, 5, 10, 15, 20, 25, 30]);
+    expect(diasConEtiqueta(31, 250)).toEqual([1, 10, 20, 30]);
+    expect(diasConEtiqueta(28, 600)).toEqual([1, 5, 10, 15, 20, 25]);
+  });
+});
+
 describe('filtros de miembros', () => {
   const lista = muestra.miembros().miembros;
 
@@ -71,8 +116,10 @@ describe('filtros de miembros', () => {
 });
 
 describe('la muestra', () => {
+  const HOY = new Date('2026-12-07T18:00:00Z');
+
   it('se parece a lo real: el total de costos es la suma de las herramientas', () => {
-    const c = muestra.costos('2026-11');
+    const c = muestra.costos('2026-11', HOY);
     expect(c.mes).toBe('2026-11');
     const suma = Object.values(c.herramientas).reduce((a, h) => a + h.usd, 0);
     expect(c.total.usd).toBeCloseTo(suma, 6);
@@ -80,10 +127,37 @@ describe('la muestra', () => {
     expect(c.por_miembro.map((m) => m.usd)).toEqual([...c.por_miembro.map((m) => m.usd)].sort((a, b) => b - a));
   });
 
+  it('el mes es la suma de sus días, y cada miembro de sus llamadas', () => {
+    const c = muestra.costos('2026-11', HOY);
+    expect(c.dias).toHaveLength(30);
+    expect(c.dias.reduce((a, d) => a + d.llamadas, 0)).toBe(c.total.llamadas);
+    expect(c.dias.reduce((a, d) => a + d.sin_precio, 0)).toBe(c.total.sin_precio);
+    expect(c.dias.reduce((a, d) => a + d.usd, 0)).toBeCloseTo(c.total.usd, 5);
+    expect(c.por_persona.reduce((a, p) => a + p.usd, 0)).toBeCloseTo(c.total.usd, 5);
+    for (const d of c.dias) expect(d.miembros).toBeLessThanOrEqual(c.total.miembros);
+  });
+
+  it('el costo por miembro va del uso más reciente al más viejo', () => {
+    const ult = muestra.costos('2026-11', HOY).por_persona.map((p) => p.ultima ?? '');
+    expect(ult).toEqual([...ult].sort().reverse());
+  });
+
+  it('el mes en curso no tiene llamadas en el futuro, y un mes futuro está vacío', () => {
+    const c = muestra.costos('2026-12', HOY);
+    expect(c.dias).toHaveLength(31);
+    expect(c.dias.slice(7).every((d) => d.llamadas === 0)).toBe(true);
+    expect(c.total.llamadas).toBeGreaterThan(0);
+    expect(muestra.costos('2027-01', HOY).total.llamadas).toBe(0);
+  });
+
+  it('es la misma cada vez que se abre el mes', () => {
+    expect(muestra.costos('2026-10', HOY)).toEqual(muestra.costos('2026-10', HOY));
+  });
+
   it('usa correos de ejemplo, no de gente real', () => {
     const correos = [
       ...muestra.miembros().miembros.map((m) => m.correo),
-      ...muestra.costos('2026-12').por_miembro.map((m) => m.correo ?? ''),
+      ...muestra.costos('2026-11', HOY).por_persona.map((m) => m.correo ?? ''),
       ...muestra.invitador().recientes.map((e) => e.correo),
     ].filter(Boolean);
     expect(correos.length).toBeGreaterThan(5);
@@ -113,9 +187,13 @@ describe('el cliente', () => {
     expect(interpretar(401, { detail: 'Inicia sesión para continuar' }, m).tipo).toBe('error');
   });
 
-  it('un entorno que todavía lee Aurora enseña la muestra con el aviso del servidor', () => {
+  it('un entorno con API que todavía lee Aurora es un error, nunca la muestra (la pantalla ya no avisa)', () => {
     const r = interpretar(503, { detail: { codigo: 'no_nube', texto: 'Todavía no.' } }, m);
-    expect(r).toEqual({ tipo: 'muestra', datos: m, motivo: 'Todavía no.' });
+    expect(r).toEqual({ tipo: 'error', motivo: 'Todavía no.' });
+  });
+
+  it('sin API detrás (404) sí es la muestra', () => {
+    expect(interpretar(404, null, m).tipo).toBe('muestra');
   });
 
   it('si DynamoDB falló es un error, no la muestra', () => {

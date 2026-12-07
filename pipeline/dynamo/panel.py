@@ -3,8 +3,10 @@
 SOLO LEE. Nada de aquí escribe una fila: el panel es un monitor (D-H3). Las vistas se calculan
 al abrir el panel (D-H5), sin tareas programadas: con ~1,200 miembros es leer tablas chicas.
 
-    costos(mes)       R1 · el contador de costos de IA del mes (`costos.del_mes`) con el correo
-                      y el nombre de cada miembro (índice `por_sub` de `miembros`)
+    costos(mes)       R1 · el contador de costos de IA del mes (`costos.del_mes`, con su
+                      desglose por día) con el correo y el nombre de cada miembro (índice
+                      `por_sub` de `miembros`), y `por_persona`: lo de cada miembro sumando
+                      todas sus herramientas, del que usó IA más recientemente al más viejo
     miembros()        R2 · las filas de `miembros` (el export de Skool y quién tiene cuenta) con
                       la última invitación de cada quien (`actividad`, índice `por_tipo`)
     invitador(ahora)  R3 · el interruptor y su historial, las cargas del CSV, el cupo de hoy,
@@ -62,8 +64,8 @@ def correos_de(subs) -> dict[str, dict]:
 
 def costos(mes: str | None = None) -> dict:
     """`costos.del_mes(mes)` con `correo` y `nombre` en cada fila de `por_miembro` (None si el
-    sub no tiene fila en `miembros`, o si la llamada no traía usuario). Un mes con otro formato
-    es ValueError."""
+    sub no tiene fila en `miembros`, o si la llamada no traía usuario), más `por_persona`. Un
+    mes con otro formato es ValueError."""
     datos = costos_.del_mes(mes)
     nombres = correos_de(m["usuario"] for m in datos["por_miembro"])
     for m in datos["por_miembro"]:
@@ -71,7 +73,31 @@ def costos(mes: str | None = None) -> dict:
         m["correo"] = quien.get("correo")
         m["nombre"] = quien.get("nombre")
         m["sin_usuario"] = m["usuario"] == costos_.SIN_USUARIO
+    datos["por_persona"] = _por_persona(datos["por_miembro"])
     return datos
+
+
+def _por_persona(por_miembro: list[dict]) -> list[dict]:
+    """Una fila por miembro con lo de todas sus herramientas: {usuario, correo, nombre,
+    sin_usuario, usd, llamadas, sin_precio, ultima}. Va del uso más reciente al más viejo; las
+    filas sin `ultima` (anotadas antes del desglose por día) al final, de la que más gastó a la
+    que menos."""
+    gente: dict[str, dict] = {}
+    for m in por_miembro:
+        p = gente.setdefault(m["usuario"], {
+            "usuario": m["usuario"], "correo": m["correo"], "nombre": m["nombre"],
+            "sin_usuario": m["sin_usuario"], "usd": 0.0, "llamadas": 0, "sin_precio": 0,
+            "ultima": None})
+        p["usd"] += m["usd"]
+        p["llamadas"] += m["llamadas"]
+        p["sin_precio"] += m["sin_precio"]
+        if m["ultima"] and (p["ultima"] is None or m["ultima"] > p["ultima"]):
+            p["ultima"] = m["ultima"]
+    lista = sorted(gente.values(), key=lambda p: (-round(p["usd"], 6), p["usuario"]))
+    for p in lista:
+        p["usd"] = round(p["usd"], 6)
+    # estable: entre los que no tienen `ultima` queda el orden por gasto
+    return sorted(lista, key=lambda p: p["ultima"] or "", reverse=True)
 
 
 # ---------------------------------------------------------------------------

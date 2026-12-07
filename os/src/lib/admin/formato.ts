@@ -145,3 +145,58 @@ export function modo(m: string): { texto: string; tono: Tono } {
   if (m === 'ensayo') return { texto: 'Ensayo · anota sin mandar', tono: 'soft' };
   return { texto: 'Apagado', tono: 'neutral' };
 }
+
+// ─────────────────────────────────────────── la gráfica de costos por día
+
+/** Las cuatro cifras de costos: cada una se puede ver día a día. */
+export type Metrica = 'usd' | 'llamadas' | 'miembros' | 'sin_precio';
+
+export const METRICAS: Record<Metrica, { cifra: string; grafica: string }> = {
+  usd: { cifra: 'Gasto', grafica: 'Gasto por día' },
+  llamadas: { cifra: 'Llamadas', grafica: 'Llamadas por día' },
+  miembros: { cifra: 'Miembros que usaron IA', grafica: 'Miembros que usaron IA por día' },
+  sin_precio: { cifra: 'Sin tarifa', grafica: 'Llamadas sin tarifa por día' },
+};
+
+/** Una cifra completa: dólares con «dólares», lo demás como conteo. */
+export function cifraMetrica(m: Metrica, v: number): string {
+  return m === 'usd' ? dolares(v) : v.toLocaleString('en-US');
+}
+
+/** La marca del eje: «$0.005» (sin «dólares», cabe junto a la gráfica), «1,200». */
+export function marcaEje(m: Metrica, v: number): string {
+  if (m !== 'usd') return v.toLocaleString('en-US');
+  return `$${v.toLocaleString('en-US', { maximumFractionDigits: 4 })}`;
+}
+
+/**
+ * Las marcas redondas del eje vertical, de 0 al tope, unas `cuantas`: pasos de 1, 2, 2.5 o
+ * 5 por potencia de 10. Los conteos van en enteros. Sin datos, un eje mínimo para que la
+ * línea base no quede sola.
+ */
+export function eje(max: number, entero: boolean, cuantas = 4): number[] {
+  if (!(max > 0)) return entero ? [0, 1] : [0, 0.001];
+  const crudo = max / cuantas;
+  const mag = 10 ** Math.floor(Math.log10(crudo));
+  const n = crudo / mag;
+  let paso = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag;
+  if (entero && !Number.isInteger(paso)) paso = Math.ceil(paso);
+  const tope = Math.ceil(max / paso - 1e-9) * paso;
+  const marcas: number[] = [];
+  for (let i = 0; i * paso <= tope + paso * 1e-9; i++) marcas.push(Number((i * paso).toFixed(10)));
+  return marcas;
+}
+
+/** «2026-12-07» → «7 dic». */
+export function diaCorto(dia: string): string {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(dia);
+  return m ? `${Number(m[2])} ${MESES[Number(m[1]) - 1]}` : dia;
+}
+
+/** Qué días llevan su número bajo el eje: el 1 y cada 5 (cada 10 si el ancho no da). */
+export function diasConEtiqueta(total: number, anchoPx: number): number[] {
+  const cada = anchoPx / total < 14 ? 10 : 5;
+  const out = [1];
+  for (let n = cada; n <= total; n += cada) out.push(n);
+  return out;
+}

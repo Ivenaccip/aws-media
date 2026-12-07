@@ -22,6 +22,31 @@ export interface GastoMiembro {
   correo: string | null;
   nombre: string | null;
   sin_usuario: boolean;
+  /** La última llamada (texto UTC). null si la fila es de antes del desglose por día. */
+  ultima: string | null;
+}
+
+/** Un día del mes (UTC), en ceros si no hubo llamadas. */
+export interface Dia {
+  /** «2026-12-07» */
+  dia: string;
+  usd: number;
+  llamadas: number;
+  sin_precio: number;
+  /** Miembros distintos que usaron IA ese día. */
+  miembros: number;
+}
+
+/** Lo de un miembro sumando todas sus herramientas. */
+export interface Persona {
+  usuario: string;
+  correo: string | null;
+  nombre: string | null;
+  sin_usuario: boolean;
+  usd: number;
+  llamadas: number;
+  sin_precio: number;
+  ultima: string | null;
 }
 
 export interface Costos {
@@ -29,8 +54,14 @@ export interface Costos {
   mes: string;
   total: Gasto;
   herramientas: Record<string, Gasto>;
-  /** Del que más gasta al que menos. */
+  /** Del que más gasta al que menos, por herramienta. */
   por_miembro: GastoMiembro[];
+  /** Todos los días del mes, del 1 al último. */
+  dias: Dia[];
+  /** Lo del total que no tiene día (anotado antes del desglose): total = días + sin_dia. */
+  sin_dia: { usd: number; llamadas: number; sin_precio: number };
+  /** Del uso más reciente al más viejo (los sin `ultima` al final, por gasto). */
+  por_persona: Persona[];
 }
 
 export interface Envio {

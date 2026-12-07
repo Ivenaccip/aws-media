@@ -1,7 +1,7 @@
 // Datos de MUESTRA del panel de administrador: la misma forma que devuelve
 // /api/admin/panel/* (lib/admin/tipos.ts). Se enseñan solo cuando no hay API
 // detrás (D-H6) y siempre con su aviso. Correos @ejemplo.com: nadie real.
-import type { Costos, Envio, Invitador, Miembro, Miembros } from '../lib/admin/tipos';
+import type { Costos, Dia, Envio, GastoMiembro, Invitador, Miembro, Miembros, Persona } from '../lib/admin/tipos';
 
 const DOM = '@ejemplo.com';
 
@@ -69,18 +69,87 @@ function miembros(): Miembros {
   };
 }
 
-function costos(mes: string): Costos {
-  const filas = [
-    { herramienta: 'coi', usuario: 'sub-camila', usd: 0.0412, llamadas: 31, sin_precio: 0, correo: 'camila' + DOM, nombre: 'Camila Duarte', sin_usuario: false },
-    { herramienta: 'coi', usuario: 'sub-marisol', usd: 0.0187, llamadas: 14, sin_precio: 2, correo: 'marisol' + DOM, nombre: 'Marisol Vega', sin_usuario: false },
-    { herramienta: 'coi', usuario: 'sub-sofia', usd: 0.0064, llamadas: 5, sin_precio: 0, correo: 'sofia' + DOM, nombre: 'Sofía Cárdenas', sin_usuario: false },
-    { herramienta: 'coi', usuario: '-', usd: 0.0011, llamadas: 1, sin_precio: 0, correo: null, nombre: null, sin_usuario: true },
-  ];
-  const usd = Math.round(filas.reduce((a, f) => a + f.usd, 0) * 1e6) / 1e6;
-  const llamadas = filas.reduce((a, f) => a + f.llamadas, 0);
-  const sin = filas.reduce((a, f) => a + f.sin_precio, 0);
-  const gasto = { usd, llamadas, sin_precio: sin, miembros: filas.length };
-  return { mes, total: gasto, herramientas: { coi: { ...gasto } }, por_miembro: filas };
+// Costos: una lista de llamadas inventadas (pocas al día, COI) de la que sale TODO
+// lo demás (el total, cada día, cada miembro), así que siempre cuadran entre sí.
+const QUIENES: readonly (readonly [string, string | null, number])[] = [
+  // [usuario, nombre (null: sin usuario), qué tan seguido usa IA de 0 a 1]
+  ['sub-camila', 'Camila Duarte', 0.7],
+  ['sub-marisol', 'Marisol Vega', 0.45],
+  ['sub-sofia', 'Sofía Cárdenas', 0.3],
+  ['sub-andres', 'Andrés Molina', 0.25],
+  ['sub-lucia', 'Lucía Fernández', 0.15],
+  ['-', null, 0.05],
+];
+
+/** Pseudoaleatorio con semilla (mulberry32): la misma muestra cada vez que se abre un mes. */
+function azar(semilla: string): () => number {
+  let h = 2166136261;
+  for (const c of semilla) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => {
+    h = (h + 0x6d2b79f5) | 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const r6 = (x: number) => Math.round(x * 1e6) / 1e6;
+
+function costos(mes: string, ahora: Date = new Date()): Costos {
+  const [anio, num] = mes.split('-').map(Number) as [number, number];
+  const enMes = new Date(Date.UTC(anio, num, 0)).getUTCDate();
+  const actual = ahora.getUTCFullYear() * 12 + ahora.getUTCMonth();
+  const este = anio * 12 + (num - 1);
+  const hasta = este < actual ? enMes : este === actual ? ahora.getUTCDate() : 0;
+  const rnd = azar(mes);
+  const filas = new Map<string, GastoMiembro>();
+  const dias: Dia[] = Array.from({ length: enMes }, (_, i) => ({
+    dia: `${mes}-${String(i + 1).padStart(2, '0')}`, usd: 0, llamadas: 0, sin_precio: 0, miembros: 0,
+  }));
+  for (let n = 1; n <= hasta; n++) {
+    const dia = dias[n - 1]!;
+    for (const [usuario, nombre, ganas] of QUIENES) {
+      if (rnd() > ganas) continue;
+      const veces = 1 + Math.floor(rnd() * 4);
+      const f = filas.get(usuario) ?? {
+        herramienta: 'coi', usuario, usd: 0, llamadas: 0, sin_precio: 0, ultima: null, sin_usuario: usuario === '-',
+        nombre, correo: nombre ? `${usuario.slice(4)}${DOM}` : null,
+      };
+      for (let k = 0; k < veces; k++) {
+        const sinTarifa = rnd() < 0.04;
+        const usd = sinTarifa ? 0 : r6(0.0008 + rnd() * 0.0018);
+        f.llamadas += 1;
+        dia.llamadas += 1;
+        if (sinTarifa) {
+          f.sin_precio += 1;
+          dia.sin_precio += 1;
+        }
+        f.usd = r6(f.usd + usd);
+        dia.usd = r6(dia.usd + usd);
+      }
+      const hora = String(8 + Math.floor(rnd() * 14)).padStart(2, '0');
+      f.ultima = `${dia.dia} ${hora}:${String(Math.floor(rnd() * 60)).padStart(2, '0')}:00.000000`;
+      dia.miembros += 1;
+      filas.set(usuario, f);
+    }
+  }
+  const por_miembro = [...filas.values()].sort((a, b) => b.usd - a.usd || b.llamadas - a.llamadas);
+  const gasto = {
+    usd: r6(por_miembro.reduce((a, f) => a + f.usd, 0)),
+    llamadas: por_miembro.reduce((a, f) => a + f.llamadas, 0),
+    sin_precio: por_miembro.reduce((a, f) => a + f.sin_precio, 0),
+    miembros: por_miembro.length,
+  };
+  const por_persona: Persona[] = por_miembro
+    .map((f): Persona => ({
+      usuario: f.usuario, correo: f.correo, nombre: f.nombre, sin_usuario: f.sin_usuario,
+      usd: f.usd, llamadas: f.llamadas, sin_precio: f.sin_precio, ultima: f.ultima,
+    }))
+    .sort((a, b) => (b.ultima ?? '').localeCompare(a.ultima ?? ''));
+  return {
+    mes, total: gasto, herramientas: gasto.llamadas ? { coi: { ...gasto } } : {}, por_miembro, dias,
+    sin_dia: { usd: 0, llamadas: 0, sin_precio: 0 }, por_persona,
+  };
 }
 
 function invitador(): Invitador {
