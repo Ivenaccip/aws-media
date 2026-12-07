@@ -34,7 +34,7 @@ chica. Faltan R4, R6, R7 completa y R8 (sección 6).
 
 - **Todo lo real corre en la máquina del dueño**, no en la sesión en la nube: Windows con cmder,
   repo en `D:\aws-project`, venv de Python 3.10 en la raíz, ffmpeg en el PATH. Desde la nube no hay
-  salida a Pinecone, OpenAI, AssemblyAI ni OneDrive. Tú escribes y pruebas el código con dobles; el
+  salida a Pinecone ni a OneDrive (las demás APIs no se han probado desde ahí). Tú escribes y pruebas el código con dobles; el
   dueño corre los comandos y pega la salida.
 - **Comandos desde la raíz del repo**, cada uno en su propio bloque para copiar. En cmd no hay
   `export`: una variable va como línea dentro del `.env` (`notepad .env`), no como comando.
@@ -120,7 +120,7 @@ Pinecone aplica las escrituras en segundo plano.
    con solape de un segmento; una cola de menos de 400 se funde con el anterior. Un texto embebido
    de más de 2800 caracteres truena: nunca se corta en silencio.
 4. **Embedding de Pinecone `llama-text-embed-v2` + rerank `bge-reranker-v2-m3`.** El handoff
-   original proponía comparar contra `multilingual-e5-large`; con los resultados del piloto no se
+   original proponía comparar contra `multilingual-e5-large`; con los resultados del piloto no
    ha hecho falta.
 5. **Resumen y contexto («Contextual Retrieval») con gpt-5-mini, una llamada por lección, sin Batch
    API** (el dueño lo pidió así: es barato y se ve al momento). La llamada devuelve resumen, temas
