@@ -360,6 +360,10 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
 > ajustes para que empate con la vista de miembro de hoy están en
 > [`ADMIN-V6.md`](ADMIN-V6.md) (10 ajustes, 8 cosas nuevas que medir y 3
 > decisiones: D-A1 a D-A3).
+>
+> **7 dic 2026:** el handoff para construirlo (lo que existe, de dónde salen los
+> datos, qué se va con Aurora y en qué orden) está en
+> [`HANDOFF-ADMIN.md`](HANDOFF-ADMIN.md).
 
 - **12 · Lo que mide y lo que atiende**: Pulso (30 y 7 días), Activación «de que
   entran a que empiezan» (30 y 7 días), Miembros con estados y filtros, Miembro

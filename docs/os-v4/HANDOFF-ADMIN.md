@@ -1,0 +1,336 @@
+# HANDOFF — Pantalla de administrador del OS (Irremplazables OS v4)
+
+**Fecha:** 2026-12-07 · **Estado:** el admin de hoy funciona sobre Aurora y se va con ella; el admin
+nuevo (Fase 3) está diseñado y no tiene código. · **Para:** el dueño (secciones 0 y 4) y la sesión de IA
+que lo construya (todo). · **Origen:** la migración a DynamoDB (`MIGRACION-DYNAMO.md`) y la Fase 3 de
+`FASES.md`.
+
+Marcas: **[V]** = lo verifiqué en el repo el 7 dic 2026. **[DUEÑO]** = lo decide el dueño; no se
+construye por suposición.
+
+Antes de tocar nada, lee también: `CLAUDE.md` (reglas duras del repo), `docs/os-v4/FASES.md`,
+`docs/os-v4/ADMIN-V6.md` y `docs/os-v4/MIGRACION-DYNAMO.md`.
+
+---
+
+## 0. Resumen en una pantalla (para el dueño)
+
+**Hay dos administradores:**
+
+1. **El de hoy**, en `/estudio/admin/`. Tiene 4 pestañas: Ingresos, Costos, Flujo y Clases. Las tres
+   primeras leen créditos, costos y películas de Aurora, así que **se van con Aurora**. Clases se queda:
+   ya funciona sobre DynamoDB.
+2. **El nuevo** (Fase 3), diseñado en el lienzo v6: Pulso, Activación, Miembros, Mensajes, Contenido,
+   Beneficios y sesiones, y el rol coach. **Casi todo depende del avance de los miembros** (pasos,
+   ficha, medallas), que todavía no tiene back: hoy vive en el navegador con datos de muestra.
+
+**Lo que ya se puede construir con datos reales,** sin esperar al back de miembros:
+
+- **Costos de IA del mes**, por herramienta y por miembro. El contador ya existe en DynamoDB (D-M4).
+- **Miembros del export de Skool**: plan, categoría, precio, fecha de ingreso, estado
+  (ok / revisar / excluido) y si ya tiene cuenta en el OS.
+- **El invitador**: invitaciones y recordatorios enviados, el interruptor (modo, tope, cada cuántos
+  días), las cargas del CSV y el cupo del día. Hoy se maneja solo por consola.
+- **Clases**: ya está.
+
+**Lo que el dueño dijo (7 dic 2026):** saldos y usuarios van a S3 con la exportación de Aurora. Cómo se
+junta la sesión del panel lo define el dueño después. Esta sesión **no migra** las vistas de Ingresos,
+Costos (la vieja) ni Flujo.
+
+**Decisiones pendientes:** sección 4 (D-H1 a D-H5, y D-A1 a D-A3 de `ADMIN-V6.md`).
+
+---
+
+## 1. Lo que YA existe (no reconstruir)
+
+### 1.1 El admin de hoy: `/estudio/admin/` [V]
+
+- **Front:** `web/src/pantallas/admin/` (React + Vite, sistema de diseño de `web/`). `Admin.tsx` arma las
+  4 pestañas: `1 · Ingresos`, `2 · Costos`, `3 · Flujo` y `4 · Clases`. La lógica pura está en
+  `logica.ts` y `logicaClases.ts`; las pruebas, en `Admin.test.tsx` y `Clases.test.tsx`. Entra por
+  `web/estudio/admin/index.html`.
+- **La versión vieja,** `static/admin.html`, tiene las mismas 3 primeras vistas. `docs/migracion/admin.md`
+  explica la paridad entre las dos.
+- **Back de las vistas 1 a 3:** `server/admin_api.py`.
+
+| Ruta | Qué hace | De dónde lee |
+|---|---|---|
+| `GET /api/admin/resumen` | Margen por usuario: créditos cobrados, costo directo, tiempo de cómputo, bytes en S3, Aurora del mes | Aurora (`monedero`, `monedero_movimientos`, `costes`, `proyectos_gen`), S3 (`work/<sub>/`), CloudWatch |
+| `GET /api/admin/usuarios/{uid}` | Detalle de un usuario: costo por corrida y trazas | Aurora (`costes`, `proyectos_gen`) |
+| `POST /api/admin/costes/sync` | El botón «sincronizar ahora»: Langfuse → `costes` | Langfuse (solo prod tiene claves) |
+
+**Todo eso se va con Aurora (M6).** Las tablas van a S3 en la exportación. No se migran.
+
+### 1.2 Clases (pestaña 4): se queda [V]
+
+- **Back:** `server/clases_admin_api.py`, bajo `/api/admin/clases`. Crea, edita, sube el video directo a
+  S3 con URL firmada, confirma, mide la duración con ffprobe, archiva y restaura.
+- **Ya está migrado:** usa `db.clases_*`, que con `OS_BACKEND=dynamo` van a `pipeline/dynamo/clases.py`.
+- **Sus reglas valen para todo endpoint nuevo de admin:**
+  - El permiso va en el ROUTER (`dependencies=[Depends(_exigir_admin)]`), no ruta por ruta.
+    `tests/test_clases_admin.py` recorre `app.routes` y exige 401 sin token y 403 sin el grupo.
+  - Nada del navegador es una clave de S3, un precio ni una duración.
+  - Nada se borra en S3: el rol de la Lambda no tiene `s3:DeleteObject`.
+  - Ni URLs firmadas, ni ARNs, ni texto de nadie en los logs.
+  - Los errores son `{"codigo", "texto"}`, con el texto listo para mostrarse.
+
+### 1.3 El invitador: hoy solo por consola [V]
+
+`tools/invitaciones.py` tiene las acciones `cargar` (el CSV de Skool), `aprobar`, `excluir`,
+`historial`, `modo` (apagado / ensayo / activo, con `--tope` y `--cada`), `hoy` (lo que haría el bot) y
+`estado`. El docstring del archivo explica cada una. Con `OS_BACKEND=dynamo` y `OS_TABLAS` trabaja
+contra DynamoDB. **No hay pantalla de admin para esto** (decisión D-H3).
+
+### 1.4 El contador de costos de IA (D-M4): listo, sin pantalla [V]
+
+- **Módulo:** `pipeline/dynamo/costos.py`. `del_mes("2026-12")` devuelve:
+
+  ```text
+  {"mes", "total": {usd, llamadas, sin_precio, miembros},
+   "herramientas": {"coi": {usd, llamadas, sin_precio, miembros}, …},
+   "por_miembro": [{herramienta, usuario (sub), usd, llamadas, sin_precio}, …]}   # del que más gasta al que menos
+  ```
+
+- **Lo que cuenta:**
+  - Hoy cuenta COI. Cada herramienta nueva que llame a un modelo debe llamar `costos.sumar(...)`.
+    `server/coi_api.py` (`_anotar_costo`) es el ejemplo.
+  - El mes es el de UTC.
+  - `sin_precio` > 0 significa que hubo llamadas sin tarifa en `tools/pricing.json`: el total en
+    dólares se queda corto y la pantalla tiene que decirlo.
+- **Consola de solo lectura:** `tools/costos_os.py --entorno dev`. Su función `correos()` traduce el sub
+  al correo con el índice `por_sub`; reúsala.
+- **No hay endpoint todavía:** es la rebanada R1 (sección 6).
+
+### 1.5 Quién es admin [V]
+
+- **El grupo `admin` de Cognito.** `server/auth.py → es_admin()` lo lee del token. Un anónimo del camino
+  público nunca es admin.
+- **Cuidado en local:** sin Cognito (`auth.activo()` falso) **todos son admin**. No pruebes permisos a
+  mano en local; pruébalos con el test que recorre las rutas.
+- **Para hacer admin a alguien:** `venv\Scripts\python tools\usuarios.py admin <correo>`. Solo toca
+  Cognito, no Aurora. La persona tiene que cerrar sesión y volver a entrar para que su token traiga el
+  grupo.
+- **El rol coach no existe** (D-H4).
+
+### 1.6 El diseño del admin nuevo [V]
+
+- **`docs/os-v4/ADMIN-V6.md`:**
+  - §1: qué se toma tal cual del lienzo v6.
+  - §2: 10 ajustes de texto para que hable de nuestra app.
+  - §3: 8 cosas que la app ya tiene y el admin no mide.
+  - §4: lo que depende de algo que el miembro aún no tiene.
+  - §5: las decisiones D-A1 a D-A3.
+- **`docs/os-v4/FASES.md`, «Fase 3 · Administrador»:**
+  - Las secciones 12, 13 y 14 del prototipo.
+  - Las 7 reglas de mensajes:
+
+    | Regla | Cuándo | Por dónde |
+    |---|---|---|
+    | R1 · Bienvenida | 24 h sin abrir el OS | correo |
+    | R2 · Sin roadmap | 48 h | correo + aviso |
+    | R3 · Sin primer paso | 72 h | correo + aviso |
+    | R4 · Enfriándose | 7 días | Skool, manual |
+    | R5 · En garantía sin actividad | menos de 14 días | Skool, manual |
+    | R6 · Hito de cuatro pasos | al completar el paso 4 | aviso |
+    | R7 · Temporada terminada | al terminar | correo |
+
+  - Las notas del prototipo: Skool llega una vez al día; lo del OS, al momento; los mensajes en Skool
+    los manda una persona.
+- **El lienzo:** es un artifact de claude.ai (`ef53f158-4f53-4091-86ff-fde71cced5a4`, «Experiencia
+  guiada v6»). **Pídeselo al dueño** si tu herramienta no lo puede abrir: `ADMIN-V6.md` lo resume, no lo
+  reemplaza.
+
+### 1.7 El front del miembro: `os/` [V]
+
+- **Qué es:** React 19, Vite 8, TypeScript y Vitest. `npm run build` corre `tsc` y luego `vite build`.
+- **Datos:** de muestra, guardados en `localStorage` (`os/src/state/store.tsx`). Sin back y sin deploy.
+- **Lo que el admin querrá editar (D-A3) hoy está fijo en `os/src/data/contenido.ts`:** `PASOS` (lo que
+  deja cada paso y sus minutos), `PREGUNTAS` (la pregunta del día), `MEDALLAS` (umbrales) y `EVENTO_URL`
+  (las ligas de las sesiones).
+- **La ficha** son 4 llaves en `os/src/lib/ficha.ts`.
+
+---
+
+## 2. Los datos: dónde vive cada cosa
+
+Cinco tablas de DynamoDB por entorno, en modo bajo demanda. Prefijo `aws-media-os-dev` en dev y
+`aws-media-os` en prod; el código lo lee de `OS_TABLAS`. Todas usan `pk` / `sk` de texto. Definición:
+`pipeline/dynamo/tablas.py`. Diseño completo: `MIGRACION-DYNAMO.md` §2.
+
+### 2.1 Lo que ya tiene filas [V]
+
+| Tabla | Filas | Lo que el admin puede mostrar |
+|---|---|---|
+| `miembros` | `pk=<correo en minúsculas>`, `sk=MIEMBRO`: nombre, plan, categoría, precio, ingreso, `visto_en` (está en el export vigente), `estado` (ok / revisar / excluido), `sub` si ya tiene cuenta. Índice `por_sub` | La lista de miembros, quién tiene cuenta y quién no («Sin conectar»), quién espera aprobación |
+| `actividad` | `pk=<correo>`, `sk=<fecha UTC>#INVITACION#<id>`, `tipo=INVITACION`: paso 0 a 3, origen, resultado. Índices `por_tipo` y `por_aprobar` (este, vacío: es la cola futura de R1–R7) | La historia de invitaciones y recordatorios de cada persona |
+| `sistema` | `INTERRUPTOR#invitaciones` (historial; vale el último), `CARGA` (cada carga del CSV), `CUPO` (envíos vivos por día), `IP#…` (con caducidad), `COSTO#AAAA-MM` (el contador) | El estado del invitador, la última carga y los costos |
+| `herramientas` | `pk=<sub>`: `COI` (usos de HOY, sin historial), `PROMPT#…`, `PROMPT_CLAVE#…`, `FIJADOS` | Cuántos prompts guardó cada quien. De COI, mejor el contador de costos (trae llamadas por mes) |
+| `clases` | `pk=<id>`, `sk=CLASE`, más filas candado | Ya lo usa la pestaña Clases |
+
+Los encabezados de `pipeline/dynamo/invitaciones.py`, `coi.py`, `biblioteca.py`, `clases.py` y
+`costos.py` documentan cada llave y cada campo. Léelos antes de leer filas a mano.
+
+### 2.2 Lo que todavía no existe (lo necesita casi toda la Fase 3)
+
+Planeado en `MIGRACION-DYNAMO.md` §1.D:
+
+- **El avance del OS** (paso actual, ficha, medallas y estado: nuevo, sin empezar, arrancó, constante,
+  enfriándose, dormido, terminó) va en la fila de `miembros`.
+- **Lo que hace cada miembro** («Su historia») va en `actividad`.
+- **Los mensajes R1 a R7,** por aprobar e historial, van en `actividad`, con el índice `por_aprobar`.
+- **Las fotos del panel** (los números calculados cada hora) van en `sistema`.
+
+Nada de eso tiene escritor todavía: lo escribe el back de la Fase 1 («Fase 1 · Lógica / back» en
+`FASES.md`). **No inventes filas que nadie escribe.** Una pantalla de Fase 3 se puede maquetar con datos
+de muestra, pero se conecta cuando exista quien escriba esas filas.
+
+### 2.3 Estado de los entornos (7 dic 2026)
+
+- **Dev:** `OS_BACKEND=dynamo` entra con el PR
+  [Ivenaccip/aws-media#210](https://github.com/Ivenaccip/aws-media/pull/210) y el deploy de
+  `aws-media-api-dev` (M4). Hasta ese deploy, dev sigue leyendo Aurora.
+- **Prod:** sigue en Aurora hasta M5.
+- **Consecuencia:** un endpoint nuevo que solo sabe leer DynamoDB tiene que responder 503
+  `{"codigo": "no_nube", …}` cuando `db.os_backend() != "dynamo"`, igual que clases responde 503 en
+  local con JSON.
+
+---
+
+## 3. Lo que se va del admin de hoy
+
+| Vista | Por qué se va | Qué se hace |
+|---|---|---|
+| 1 · Ingresos | Lee créditos (`monedero*`), que se apagan (OS·45) | Nada: las tablas van a S3. El dueño define el panel nuevo |
+| 2 · Costos | Lee `costes` de Aurora (Langfuse + la app de edición) | La reemplaza la vista de costos de IA sobre el contador (R1) |
+| 3 · Flujo | Lee `proyectos_gen` (la app de edición) | Nada: se va con la app de edición |
+| Botón «sincronizar» | Langfuse → `costes` | Se apaga con la Aurora de prod |
+
+**Mientras Aurora siga viva en un entorno,** las vistas viejas siguen funcionando ahí. No las borres
+antes de que el dueño apague esa Aurora. Escóndelas o quítalas en el mismo cambio que suelta Aurora de
+ese entorno (R4).
+
+---
+
+## 4. Decisiones del dueño
+
+| # | Pregunta | Propuesta |
+|---|---|---|
+| D-H1 | ¿Dónde vive el admin nuevo: en `os/` o en `web/estudio/admin/`? | **En `os/`**, en una ruta `/admin` que solo ve el grupo `admin`: es la misma app y el mismo prototipo que la vista de miembro, y `FASES.md` dice que `os/` no toca `web/` ni `static/`. Mientras `os/` no esté desplegado, la vista de costos (R1) puede ser una quinta pestaña de `/estudio/admin/` y mudarse después |
+| D-H2 | ¿Qué entra primero? | Lo que ya tiene datos reales: costos de IA (R1), miembros del export (R2), invitador en solo lectura (R3) |
+| D-H3 | ¿El invitador se maneja desde el panel? | Primero solo ver (`estado` y `hoy`). Cambiar el modo, aprobar y excluir después, con confirmación. Cargar el CSV se queda en consola hasta que se decida Zapier (`MIGRACION-DYNAMO.md` §8) |
+| D-H4 | ¿Cómo se crea el rol coach? | Un grupo `coach` de Cognito y un `es_coach()` junto a `es_admin()`. Ve Miembros y Mensajes; las reglas en solo lectura (`FASES.md`, sección 14) |
+| D-H5 | ¿Fotos cada hora o sumar al abrir? | Sumar al abrir mientras haya menos de ~2,000 miembros: es leer una tabla chica. La foto en `sistema` cuando una vista tarde o la Lambda se acerque a su corte de 29 s |
+| D-A1 a D-A3 | Beneficios por nivel, dónde sale el aviso dentro del OS, si el admin edita o solo mide | En `ADMIN-V6.md` §5 |
+| — | Cómo se junta «la sesión del panel» | **[DUEÑO]**: lo va a definir. No construir sin su indicación |
+
+---
+
+## 5. Cómo se escribe un endpoint de admin aquí
+
+1. **Un router propio con el permiso en el router,** como `server/clases_admin_api.py`. Sigue su
+   catálogo de errores (`no_admin` 403, `no_nube` 503) y agrega su ruta a la prueba que recorre
+   `app.routes` (`tests/test_clases_admin.py` es el modelo).
+2. **Regístralo en `server/app.py` ANTES del mount de `static/`** (al final del archivo). Si no, la ruta
+   cae en StaticFiles y devuelve un 404 en HTML.
+3. **Las lecturas van en `pipeline/dynamo/`.**
+   - Lo que solo necesita el panel va en un módulo nuevo, por ejemplo `pipeline/dynamo/panel.py`. Aurora
+     se va, así que no hace falta su gemelo en `db.py`.
+   - Usa los ayudantes de `pipeline/dynamo/base.py`: `tabla()`, `consultar_todo()`, `recorrer_todo()`
+     (scan, solo para tablas chicas como `miembros`), `limpio()` (Decimal → int/float) y `texto_utc()`.
+4. **Fechas y montos:**
+   - El día de las cuotas es el de México (`base.dia_mexico`).
+   - El mes de los costos es el de UTC (`costos.mes_de`).
+   - Los precios salen SOLO de `tools/pricing.json` y se escriben «$0.21 dólares», nunca «centavos».
+5. **Respuestas:**
+   - `Cache-Control: no-store`.
+   - Nada de texto de personas ni correos en los logs; los ids sí.
+   - Un correo se muestra en la pantalla, nunca en el log.
+6. **Permisos de AWS:** las Lambdas del API ya tienen lectura y escritura en las 5 tablas
+   (`ACCIONES_OS` en `infra/stacks/estado_os.py`, aplicado en `infra/stacks/api.py → _estado_os`).
+   Leer o escribir ahí no pide CDK nuevo.
+7. **Pruebas:**
+   - La fixture `os_dynamo` de `tests/conftest.py` da un DynamoDB falso (moto) con las 5 tablas reales
+     y un reloj fijable (`os_dynamo.reloj("2026-12-07 18:00:00+00")`).
+   - Copia el estilo de `tests/test_dynamo_costos.py`.
+   - Fechas siempre relativas a hoy: dos pruebas se rompieron este mes por fechas fijas que ya pasaron.
+   - El código debe correr en Python 3.10, que es la versión de la imagen.
+
+**El front:**
+
+- **Si va en `os/`:** usa sus componentes (`os/src/components/ui.tsx`) y su estilo (`app.css`). Datos de
+  muestra primero y el endpoint después. Pruebas con Vitest.
+- **Si va en `web/`:** sigue `docs/DISENO.md` (la skill `/diseno-ui`) y los componentes de `web/src/ui/`
+  (`Pestanas`, `TablaDatos`, `Tarjeta`). Pruebas con Vitest y Playwright (`npm run e2e`).
+
+---
+
+## 6. Plan en rebanadas (propuesta, sujeta a D-H1 y D-H2)
+
+| # | Qué | Datos | Listo cuando |
+|---|---|---|---|
+| R1 | **Costos de IA del mes:** total, por herramienta y por miembro (con correo), selector de mes, aviso si `sin_precio` > 0. `GET /api/admin/costos?mes=AAAA-MM` sobre `costos.del_mes()` | Reales (el contador) | En dev se ve la llamada de un COI hecho a mano |
+| R2 | **Miembros del export:** lista con plan, estado, ingreso, si tiene cuenta y su última invitación. Filtros: sin cuenta, por revisar | Reales (`miembros` + `actividad`) | Cuadra con `tools/invitaciones.py estado` |
+| R3 | **Invitador en solo lectura:** modo, tope, cada cuántos días, la última carga, el cupo de hoy y lo que haría el bot | Reales (`sistema`; las funciones `invitaciones_*` de `db.py`) | Cuadra con `tools/invitaciones.py hoy` |
+| R4 | **Soltar las vistas viejas** (Ingresos, Costos, Flujo) en el entorno cuya Aurora se apaga | — | El dueño confirma el apagado de ese entorno |
+| R5+ | **Fase 3 del v6:** Pulso, Activación, Miembros con estados, Miembro, Mensajes, Contenido, Beneficios y sesiones, coach | De muestra hasta que exista el back de avance (2.2) | Por definir con el dueño |
+
+---
+
+## 7. Operación y seguridad
+
+- **Claves:** las API keys van en `.env` (copia de `.env.example`), que nunca se comitea. Las claves de
+  Skool, Zapier o AWS las pega el dueño donde van; nunca en el chat ni en el repo.
+- **⚠️ El `.env` de la máquina del dueño es de PROD.** Un agente que importe `pipeline/` desde un worktree
+  lo hereda. Antes de correr algo que lea o escriba datos, fija `OS_TABLAS=aws-media-os-dev` (y, si aún
+  toca Aurora, los ARNs de dev). **Nada de POST contra prod.** Las herramientas de consola
+  (`aurora_a_dynamo.py`, `costos_os.py`) toman el prefijo de `--entorno`, no del `.env`.
+- **Despliegues y merges:** `cdk deploy` y el merge de PRs los corre el dueño. Los deploys de
+  `aws-media-api-*` y `aws-media-jobs-*` van con `IMAGE_TAG` fijado. El comando exacto está en
+  `MIGRACION-DYNAMO.md` §4, «Los comandos, en orden».
+- **Ramas:** `claude/*` → PR → `dev` → PR → `main`. El CI (`.github/workflows/docker.yml`) corre las
+  pruebas dentro de la imagen y solo entonces publica `dev-<sha>` (dev) o `latest` (main).
+- **Windows:** el dueño trabaja en cmd. Un comando por línea, desde la raíz del repo, con
+  `venv\Scripts\python`.
+- **Privacidad:** el panel muestra correos y nombres de miembros, así que solo lo abre el grupo `admin`
+  (y lo que se decida para `coach`). Los mensajes automáticos que cambien lo que dice el aviso de
+  privacidad (`static/privacidad.html`) esperan a que el dueño cambie ese texto.
+
+---
+
+## 8. Trampas conocidas
+
+- **El token no trae el grupo nuevo** hasta que la persona cierra sesión y vuelve a entrar.
+- **En local sin Cognito todos son admin** (1.5).
+- **`db.usuario_actual()` revienta en el camino público,** a propósito: un anónimo nunca es «el piloto».
+- **El correo en DynamoDB está en minúsculas;** en Aurora estaba como venía del export. Compara siempre en
+  minúsculas.
+- **Un miembro sin cuenta no tiene `sub`.** Sale como «Sin conectar», no como error.
+- **Las fechas de DynamoDB son texto UTC con 6 decimales** (`2026-12-07 18:00:00.000000`). Ordenar el
+  texto es ordenar el tiempo; no las conviertas a la hora local antes de ordenar.
+- **moto no es atómico entre hilos** sin el candado que pone `os_dynamo`. Para pruebas de carreras, usa
+  esa fixture.
+- **`tests/test_e2_medicion.py` falla en Python 3.12 o más nuevo** (cambió `sum()`); en CI (3.10) pasa. No
+  es tuyo.
+- **En los routers, las rutas de segmento fijo van antes de las de `/{id}`.**
+- **API Gateway corta a los 30 s y la Lambda a los 29 s.** Una vista que suma mucho va con foto (D-H5),
+  no con un scan dentro de la petición.
+
+---
+
+## Referencias
+
+| Qué | Dónde |
+|---|---|
+| Reglas del repo | `CLAUDE.md` |
+| Plan por fases y Fase 3 | `docs/os-v4/FASES.md` |
+| Admin del lienzo v6, ajustes y D-A1 a D-A3 | `docs/os-v4/ADMIN-V6.md` |
+| Migración a DynamoDB, comandos, D-M1 a D-M4, Zapier (§8) | `docs/os-v4/MIGRACION-DYNAMO.md` |
+| Admin de hoy (front) | `web/src/pantallas/admin/`, `web/estudio/admin/index.html`, `static/admin.html` |
+| Admin de hoy (back) | `server/admin_api.py`, `server/clases_admin_api.py`, `server/auth.py` |
+| Tablas y llaves | `pipeline/dynamo/tablas.py` y el encabezado de cada `pipeline/dynamo/<sección>.py` |
+| Contador de costos | `pipeline/dynamo/costos.py`, `tools/costos_os.py`, `tests/test_dynamo_costos.py` |
+| Invitador | `tools/invitaciones.py`, `pipeline/invitaciones.py`, `worker/invitador.py` |
+| Permisos de las Lambdas sobre las tablas | `infra/stacks/estado_os.py` (`ACCIONES_OS`), `infra/stacks/api.py` (`_estado_os`) |
+| Entornos (prefijos, `os_dynamo`) | `infra/entornos.py` |
+| Front del miembro | `os/` (`src/data/contenido.ts`, `src/lib/ficha.ts`, `src/state/store.tsx`) |
+| Diseño de `web/` | `docs/DISENO.md` |
