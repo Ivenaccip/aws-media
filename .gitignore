@@ -53,6 +53,7 @@ media/projects/
 # así que respáldalos aparte) y el registro de transcripciones en curso
 media/library/aula/transcripts/
 media/library/aula/resumenes/
+media/library/aula/catalogo.borrador.json
 .youtube/
 
 # Chrome Headless Shell que descarga Remotion
