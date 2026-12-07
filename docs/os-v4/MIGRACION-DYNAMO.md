@@ -238,7 +238,8 @@ Dev es el ensayo de M6: se apaga primero ahí.
    igual que hoy.
 2. **Langfuse sigue igual**, para el detalle por persona y por llamada; el contador
    es el resumen que lee el panel (unas pocas filas al mes).
-3. **La corrida diaria** Langfuse → `costes` se apaga junto con Aurora, primero en dev.
+3. **La corrida diaria** Langfuse → `costes` solo existe en prod (dev no tiene claves de
+   Langfuse): se apaga con la Aurora de prod. En dev los costos no frenan nada.
 4. **Las fuentes 2 y 3** se van con la app de edición: no se migran.
 5. **La tabla `costes`** va a S3 en la exportación de M6.
 
