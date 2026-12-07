@@ -39,7 +39,7 @@ from pipeline.dynamo import base
 log = logging.getLogger("costos_os")
 
 PK = "COSTO#"
-_MES = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
+MES = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 _HERRAMIENTA = re.compile(r"[a-z][a-z0-9_]{0,31}")
 SIN_USUARIO = "-"
 
@@ -101,7 +101,7 @@ def del_mes(mes: str | None = None) -> dict:
     `por_miembro` va del que más gastó al que menos. Si DynamoDB no responde, la excepción
     SALE: quien lee un reporte tiene que saber que no se pudo, no ver ceros."""
     mes = mes or mes_de()
-    if not isinstance(mes, str) or not _MES.fullmatch(mes):
+    if not isinstance(mes, str) or not MES.fullmatch(mes):
         raise ValueError(f"mes no válido: {mes!r} (se espera «AAAA-MM»)")
     filas = base.limpio(base.consultar_todo(
         base.tabla("sistema"), KeyConditionExpression="pk = :pk",
