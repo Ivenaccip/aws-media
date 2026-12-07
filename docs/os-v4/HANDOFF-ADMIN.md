@@ -21,7 +21,7 @@ Antes de tocar nada, lee también: `CLAUDE.md` (reglas duras del repo), `docs/os
    primeras leen créditos, costos y películas de Aurora, así que **se van con Aurora**. Clases se queda:
    ya funciona sobre DynamoDB.
 2. **El nuevo** (Fase 3), diseñado en el lienzo v6: Pulso, Activación, Miembros, Mensajes, Contenido,
-   Beneficios y sesiones, y el rol coach. **Casi todo depende del avance de los miembros** (pasos,
+   Beneficios y sesiones (el rol coach del lienzo, en pausa: D-H4). **Casi todo depende del avance de los miembros** (pasos,
    ficha, medallas), que todavía no tiene back: hoy vive en el navegador con datos de muestra.
 
 **Lo que ya se puede construir con datos reales,** sin esperar al back de miembros:
@@ -79,7 +79,8 @@ Costos (la vieja) ni Flujo.
 `tools/invitaciones.py` tiene las acciones `cargar` (el CSV de Skool), `aprobar`, `excluir`,
 `historial`, `modo` (apagado / ensayo / activo, con `--tope` y `--cada`), `hoy` (lo que haría el bot) y
 `estado`. El docstring del archivo explica cada una. Con `OS_BACKEND=dynamo` y `OS_TABLAS` trabaja
-contra DynamoDB. **No hay pantalla de admin para esto** (decisión D-H3).
+contra DynamoDB. **No hay pantalla de admin para esto** (decisión D-H3). Las altas de pago van a llegar
+por Zapier en lugar de `cargar` (`MIGRACION-DYNAMO.md` §8, en pausa); el CSV se queda para las bajas.
 
 ### 1.4 El contador de costos de IA (D-M4): listo, sin pantalla [V]
 
@@ -110,7 +111,7 @@ contra DynamoDB. **No hay pantalla de admin para esto** (decisión D-H3).
 - **Para hacer admin a alguien:** `venv\Scripts\python tools\usuarios.py admin <correo>`. Solo toca
   Cognito, no Aurora. La persona tiene que cerrar sesión y volver a entrar para que su token traiga el
   grupo.
-- **El rol coach no existe** (D-H4).
+- **No hay otro rol.** El «coach» del lienzo v6 está en pausa (D-H4): no lo construyas.
 
 ### 1.6 El diseño del admin nuevo [V]
 
@@ -178,7 +179,8 @@ Planeado en `MIGRACION-DYNAMO.md` §1.D:
   enfriándose, dormido, terminó) va en la fila de `miembros`.
 - **Lo que hace cada miembro** («Su historia») va en `actividad`.
 - **Los mensajes R1 a R7,** por aprobar e historial, van en `actividad`, con el índice `por_aprobar`.
-- **Las fotos del panel** (los números calculados cada hora) van en `sistema`.
+- **El último resultado del panel** (para calcular por diferencia al abrir, D-H5) va en `sistema`. No hay
+  cálculo cada hora.
 
 Nada de eso tiene escritor todavía: lo escribe el back de la Fase 1 («Fase 1 · Lógica / back» en
 `FASES.md`). **No inventes filas que nadie escribe.** Una pantalla de Fase 3 se puede maquetar con datos
@@ -215,11 +217,11 @@ ese entorno (R4).
 
 | # | Pregunta | Propuesta |
 |---|---|---|
-| D-H1 | ¿Dónde vive el admin nuevo: en `os/` o en `web/estudio/admin/`? | **En `os/`**, en una ruta `/admin` que solo ve el grupo `admin`: es la misma app y el mismo prototipo que la vista de miembro, y `FASES.md` dice que `os/` no toca `web/` ni `static/`. Mientras `os/` no esté desplegado, la vista de costos (R1) puede ser una quinta pestaña de `/estudio/admin/` y mudarse después |
+| D-H1 | ¿En cuál de las dos apps vive el admin nuevo? Hay dos: **el OS** (`os/`, la app nueva del miembro: Inicio, roadmap, medallas; sin desplegar) y **el Estudio** (`web/estudio/`, la de hoy: COI, Imagen, edición y el admin de hoy) | **En el OS**, en una ruta `/admin` que solo ve el grupo `admin`: el admin nuevo mide lo que el miembro hace en el OS (pasos, ficha, medallas), con los mismos datos y componentes; el Estudio es la app que se va apagando con Aurora; y `FASES.md` dice que `os/` no toca `web/` ni `static/`. Mientras el OS no esté desplegado, la vista de costos (R1) puede ser una quinta pestaña de `/estudio/admin/` y mudarse después. **[DUEÑO]** pendiente |
 | D-H2 | ¿Qué entra primero? | Lo que ya tiene datos reales: costos de IA (R1), miembros del export (R2), invitador en solo lectura (R3) |
-| D-H3 | ¿El invitador se maneja desde el panel? | Primero solo ver (`estado` y `hoy`). Cambiar el modo, aprobar y excluir después, con confirmación. Cargar el CSV se queda en consola hasta que se decida Zapier (`MIGRACION-DYNAMO.md` §8) |
-| D-H4 | ¿Cómo se crea el rol coach? | Un grupo `coach` de Cognito y un `es_coach()` junto a `es_admin()`. Ve Miembros y Mensajes; las reglas en solo lectura (`FASES.md`, sección 14) |
-| D-H5 | ¿Fotos cada hora o sumar al abrir? | Sumar al abrir mientras haya menos de ~2,000 miembros: es leer una tabla chica. La foto en `sistema` cuando una vista tarde o la Lambda se acerque a su corte de 29 s |
+| D-H3 | ¿El invitador se maneja desde el panel? | **Las altas de pago van a llegar por Zapier** (`MIGRACION-DYNAMO.md` §8; en pausa al 7 dic 2026, la invitación oficial va en prod). Zapier solo trae el alta: lo demás del invitador sigue igual y vive en el sistema (el tope de 50 correos al día de Cognito, el bot que invita y manda los recordatorios, los que quedan en «revisar», y el CSV cada 3 días para las bajas y los de $0 que Zapier no avisa). Por eso el panel **no carga nada**: es un monitor de solo lectura (qué altas llegaron y por dónde, a quién se invitó, quién espera por el tope, quién está en revisar). Aprobar, excluir y cambiar el modo, después y con confirmación |
+| D-H4 | ¿Un segundo rol, «coach»? | **En pausa: no se construye hasta que el dueño lo pida.** Viene de la sección 14 del lienzo v6 («Primer día y vista de coach»): alguien del equipo que da seguimiento a miembros (ve Miembros y Mensajes, aprueba mensajes, ve las reglas sin cambiarlas) y no ve dinero ni costos. Si solo el dueño entra al panel, basta el grupo `admin` |
+| D-H5 | ¿Cuándo se calculan los números? | **Decidido (7 dic 2026): al abrir el panel. Sin tareas programadas** (nada que corra cada hora sin que nadie lo vea). Mientras sea rápido, se suma todo al abrir: con ~400 miembros es leer tablas chicas. Si una vista se pone lenta, se calcula **por diferencia, también al abrir**: se guarda el último resultado con su hora en `sistema` y al abrir se suma solo lo nuevo desde entonces. Eso sirve para lo que solo se agrega (eventos de `actividad`); lo que cambia (el estado de un miembro) se recalcula por miembro. Dos admins abriendo a la vez no deben contar doble: la escritura del resultado va condicionada a la versión anterior. Los costos ya no necesitan cálculo: el contador suma en cada llamada |
 | D-A1 a D-A3 | Beneficios por nivel, dónde sale el aviso dentro del OS, si el admin edita o solo mide | En `ADMIN-V6.md` §5 |
 | — | Cómo se junta «la sesión del panel» | **[DUEÑO]**: lo va a definir. No construir sin su indicación |
 
@@ -270,9 +272,9 @@ ese entorno (R4).
 |---|---|---|---|
 | R1 | **Costos de IA del mes:** total, por herramienta y por miembro (con correo), selector de mes, aviso si `sin_precio` > 0. `GET /api/admin/costos?mes=AAAA-MM` sobre `costos.del_mes()` | Reales (el contador) | En dev se ve la llamada de un COI hecho a mano |
 | R2 | **Miembros del export:** lista con plan, estado, ingreso, si tiene cuenta y su última invitación. Filtros: sin cuenta, por revisar | Reales (`miembros` + `actividad`) | Cuadra con `tools/invitaciones.py estado` |
-| R3 | **Invitador en solo lectura:** modo, tope, cada cuántos días, la última carga, el cupo de hoy y lo que haría el bot | Reales (`sistema`; las funciones `invitaciones_*` de `db.py`) | Cuadra con `tools/invitaciones.py hoy` |
+| R3 | **Invitador en solo lectura:** modo, tope, cada cuántos días, la última carga, el cupo de hoy, lo que haría el bot y las altas que llegaron (CSV hoy; Zapier cuando se conecte). Sin botón de cargar | Reales (`sistema`; las funciones `invitaciones_*` de `db.py`) | Cuadra con `tools/invitaciones.py hoy` |
 | R4 | **Soltar las vistas viejas** (Ingresos, Costos, Flujo) en el entorno cuya Aurora se apaga | — | El dueño confirma el apagado de ese entorno |
-| R5+ | **Fase 3 del v6:** Pulso, Activación, Miembros con estados, Miembro, Mensajes, Contenido, Beneficios y sesiones, coach | De muestra hasta que exista el back de avance (2.2) | Por definir con el dueño |
+| R5+ | **Fase 3 del v6:** Pulso, Activación, Miembros con estados, Miembro, Mensajes, Contenido, Beneficios y sesiones (sin coach: D-H4) | De muestra hasta que exista el back de avance (2.2) | Por definir con el dueño |
 
 ---
 
@@ -292,7 +294,7 @@ ese entorno (R4).
 - **Windows:** el dueño trabaja en cmd. Un comando por línea, desde la raíz del repo, con
   `venv\Scripts\python`.
 - **Privacidad:** el panel muestra correos y nombres de miembros, así que solo lo abre el grupo `admin`
-  (y lo que se decida para `coach`). Los mensajes automáticos que cambien lo que dice el aviso de
+  (el rol coach está en pausa, D-H4). Los mensajes automáticos que cambien lo que dice el aviso de
   privacidad (`static/privacidad.html`) esperan a que el dueño cambie ese texto.
 
 ---
@@ -312,8 +314,8 @@ ese entorno (R4).
 - **`tests/test_e2_medicion.py` falla en Python 3.12 o más nuevo** (cambió `sum()`); en CI (3.10) pasa. No
   es tuyo.
 - **En los routers, las rutas de segmento fijo van antes de las de `/{id}`.**
-- **API Gateway corta a los 30 s y la Lambda a los 29 s.** Una vista que suma mucho va con foto (D-H5),
-  no con un scan dentro de la petición.
+- **API Gateway corta a los 30 s y la Lambda a los 29 s.** Si una vista se acerca a ese corte, pasa al
+  cálculo por diferencia al abrir (D-H5). Nada de tareas programadas.
 
 ---
 

@@ -55,7 +55,7 @@ y no se migran. El plazo de borrado sigue sin decidir (`plazo_peticion` en
 | Avance del OS: paso actual, ficha, medallas, estado (activo, enfriándose…) | `os-miembros` |
 | Lo que hace cada miembro en el OS (para «Su historia» en el panel) | `os-actividad` |
 | Mensajes R1 a R7: por aprobar e historial | `os-actividad` |
-| Fotos del panel de administrador (los números, cada hora) | `os-sistema` |
+| El último resultado del panel de administrador (se calcula al abrir, sin tarea programada: D-H5 en `HANDOFF-ADMIN.md`) | `os-sistema` |
 | `temporadas` (planeada en `HANDOFF-RAG.md`, paso R6) | `os-herramientas` |
 
 ---
@@ -131,7 +131,7 @@ falta.
 | **M5 · Cambio en prod** | Una ventana corta, de noche: invitador en apagado → copia → comparar conteos → cambiar → encender. Con unas 400 filas la copia tarda segundos. Aurora queda prendida y quieta 1 o 2 semanas como respaldo | Dueño corre, Claude acompaña | Sí, pero lo escrito en DynamoDB después del cambio no regresa solo a Aurora |
 | **M6 · Apagar** | Exportación final de las 26 tablas a S3, una carpeta con fecha y un archivo por tabla, para tenerlas guardadas (créditos y `/automatiza` incluidos). Luego quitar la protección contra borrado y borrar el stack de la base (deja una instantánea). En el mismo paso, o en otro, se apaga la app de edición | Dueño, con confirmación | **No** |
 
-Lo nuevo del OS (avance, actividad, mensajes, fotos del panel) no se migra: se
+Lo nuevo del OS (avance, actividad, mensajes, el último resultado del panel) no se migra: se
 construye en Fase 1 sobre las tablas nuevas una vez que M4 funciona.
 
 ### Los comandos, en orden (dev primero)
