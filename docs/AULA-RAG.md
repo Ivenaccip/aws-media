@@ -1,6 +1,7 @@
 # RAG del Aula — lo construido y en qué se aparta del handoff
 
 Para seguir en otro chat: `docs/AULA-RAG-HANDOFF.md`.
+Para darle el contexto a otra sesión que no lo construye (RAG + Loom): `docs/AULA-CONTEXTO.md`.
 
 Base: `docs/os-v4/HANDOFF-RAG.md` (rama `claude/zen-hamilton-2o4fus`, 3-dic-2026). Esto es la
 rebanada de ingesta, con los videos como camino principal (la mayoría del corpus son videos,
