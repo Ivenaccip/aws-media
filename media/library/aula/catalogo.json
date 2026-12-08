@@ -1,0 +1,909 @@
+{
+  "version": 1,
+  "familias": [
+    {
+      "nombre": "Academia de Fundamentos",
+      "primero": true,
+      "cursos": [
+        "Prompting",
+        "Flash Básico"
+      ]
+    },
+    {
+      "nombre": "Claude",
+      "cursos": [
+        "Claude 101",
+        "Claude Chrome",
+        "Claude Cowork"
+      ]
+    },
+    {
+      "nombre": "Marketing",
+      "cursos": [
+        "Marketing v2.0",
+        "Marketing y Creación de Contenido con IA",
+        "Blotato"
+      ]
+    },
+    {
+      "nombre": "Automatizaciones",
+      "cursos": [
+        "Vende 24/7 en WhatsApp"
+      ]
+    }
+  ],
+  "lecciones": [
+    {
+      "id": "blotato-01",
+      "curso": "Blotato",
+      "orden": 1,
+      "titulo": "Introducción",
+      "url": "https://www.skool.com/POR-LLENAR-blotato-01",
+      "archivo": "Blotato Listo/BLOTATO_1. Introducción.mp4"
+    },
+    {
+      "id": "blotato-02",
+      "curso": "Blotato",
+      "orden": 2,
+      "titulo": "Resumen",
+      "url": "https://www.skool.com/POR-LLENAR-blotato-02",
+      "archivo": "Blotato Listo/BLOTATO_2. resumen.mp4"
+    },
+    {
+      "id": "blotato-03",
+      "curso": "Blotato",
+      "orden": 3,
+      "titulo": "Plataformas",
+      "url": "https://www.skool.com/POR-LLENAR-blotato-03",
+      "archivo": "Blotato Listo/BLOTATO_3.Plataformas.mp4"
+    },
+    {
+      "id": "blotato-04",
+      "curso": "Blotato",
+      "orden": 4,
+      "titulo": "Creación de videos",
+      "url": "https://www.skool.com/POR-LLENAR-blotato-04",
+      "archivo": "Blotato Listo/BLOTATO_4.Creacion de videos.mp4"
+    },
+    {
+      "id": "blotato-05",
+      "curso": "Blotato",
+      "orden": 5,
+      "titulo": "Métricas",
+      "url": "https://www.skool.com/POR-LLENAR-blotato-05",
+      "archivo": "Blotato Listo/BLOTATO_5.Metricas.mp4"
+    },
+    {
+      "id": "blotato-06",
+      "curso": "Blotato",
+      "orden": 6,
+      "titulo": "Automatizaciones",
+      "url": "https://www.skool.com/POR-LLENAR-blotato-06",
+      "archivo": "Blotato Listo/BLOTATO_6.Automatizacionnes.mp4"
+    },
+    {
+      "id": "blotato-07",
+      "curso": "Blotato",
+      "orden": 7,
+      "titulo": "Otras herramientas",
+      "url": "https://www.skool.com/POR-LLENAR-blotato-07",
+      "archivo": "Blotato Listo/BLOTATO_7.Otras herramientas.mp4"
+    },
+    {
+      "id": "bot-wpp-01",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 1,
+      "titulo": "Formas de conectar",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-01",
+      "archivo": "Bot WPP/FIA_WPP_1_Formas de conectar.mp4"
+    },
+    {
+      "id": "bot-wpp-02",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 2,
+      "titulo": "Builder Bot",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-02",
+      "archivo": "Bot WPP/FIA_WPP_2_Builder Bot.mp4"
+    },
+    {
+      "id": "bot-wpp-03",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 3,
+      "titulo": "Builder Bot: página web",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-03",
+      "archivo": "Bot WPP/FIA_WPP_3_Builder Bot Pagina We.mp4"
+    },
+    {
+      "id": "bot-wpp-04",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 4,
+      "titulo": "Builder Bot: conectores y API (4 y 5)",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-04",
+      "archivo": "Bot WPP/FIA_WPP_4_Builder Bot Conectores + API (4 y 5).mp4"
+    },
+    {
+      "id": "bot-wpp-06",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 6,
+      "titulo": "Prueba en WhatsApp",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-06",
+      "archivo": "Bot WPP/FIA_WPP_6_Prueba en WPP.mp4"
+    },
+    {
+      "id": "bot-wpp-07",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 7,
+      "titulo": "Segundo método",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-07",
+      "archivo": "Bot WPP/FIA_WPP_7_Segundo metodo.mp4"
+    },
+    {
+      "id": "bot-wpp-08",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 8,
+      "titulo": "Plantilla de seguimiento",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-08",
+      "archivo": "Bot WPP/FIA_WPP_8_Plantilla de seguimiento.mp4"
+    },
+    {
+      "id": "bot-wpp-09",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 9,
+      "titulo": "DigitalOcean",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-09",
+      "archivo": "Bot WPP/FIA_WPP_9_Digital Ocean.mp4"
+    },
+    {
+      "id": "bot-wpp-10",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 10,
+      "titulo": "n8n",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-10",
+      "archivo": "Bot WPP/FIA_WPP_10_n8n.mp4"
+    },
+    {
+      "id": "bot-wpp-11",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 11,
+      "titulo": "Permisos de seguridad (11 y 12)",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-11",
+      "archivo": "Bot WPP/FIA_WPP_11y12_Permisos de seguridad.mp4"
+    },
+    {
+      "id": "bot-wpp-13",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 13,
+      "titulo": "Código",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-13",
+      "archivo": "Bot WPP/FIA_WPP_13_Codigo.mp4"
+    },
+    {
+      "id": "bot-wpp-14",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 14,
+      "titulo": "Conectar n8n",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-14",
+      "archivo": "Bot WPP/FIA_WPP_14_Conectar n8n.mp4"
+    },
+    {
+      "id": "bot-wpp-15",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 15,
+      "titulo": "Flujo en n8n",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-15",
+      "archivo": "Bot WPP/FIA_WPP_15_Flujo en n8n.mp4"
+    },
+    {
+      "id": "bot-wpp-16",
+      "curso": "Vende 24/7 en WhatsApp",
+      "orden": 16,
+      "titulo": "Preguntas y respuestas",
+      "url": "https://www.skool.com/POR-LLENAR-bot-wpp-16",
+      "archivo": "Bot WPP/FIA_WPP_16_QnA.mp4"
+    },
+    {
+      "id": "claude-chrome-01",
+      "curso": "Claude Chrome",
+      "orden": 1,
+      "titulo": "Claude Chrome",
+      "url": "https://www.skool.com/POR-LLENAR-claude-chrome-01",
+      "archivo": "Claude Chrome/1. Claude Chrome.mp4"
+    },
+    {
+      "id": "claude-chrome-02",
+      "curso": "Claude Chrome",
+      "orden": 2,
+      "titulo": "Descarga de Claude Chrome",
+      "url": "https://www.skool.com/POR-LLENAR-claude-chrome-02",
+      "archivo": "Claude Chrome/2. Claude Chrome descarga.mp4"
+    },
+    {
+      "id": "claude-chrome-03",
+      "curso": "Claude Chrome",
+      "orden": 3,
+      "titulo": "Claude Chrome y Cowork",
+      "url": "https://www.skool.com/POR-LLENAR-claude-chrome-03",
+      "archivo": "Claude Chrome/3. Claude Chrome Cowork.mp4"
+    },
+    {
+      "id": "claude-chrome-04",
+      "curso": "Claude Chrome",
+      "orden": 4,
+      "titulo": "Cosas que Claude hace por ti",
+      "url": "https://www.skool.com/POR-LLENAR-claude-chrome-04",
+      "archivo": "Claude Chrome/4. Cosas que Claude hace por ti.mp4"
+    },
+    {
+      "id": "claude-chrome-05",
+      "curso": "Claude Chrome",
+      "orden": 5,
+      "titulo": "Lo que Claude no puede hacer",
+      "url": "https://www.skool.com/POR-LLENAR-claude-chrome-05",
+      "archivo": "Claude Chrome/5. Lo que Claude no puede hacer.mp4"
+    },
+    {
+      "id": "claude-chrome-06",
+      "curso": "Claude Chrome",
+      "orden": 6,
+      "titulo": "Enseña a Claude",
+      "url": "https://www.skool.com/POR-LLENAR-claude-chrome-06",
+      "archivo": "Claude Chrome/6. Enseña a Claude.mp4"
+    },
+    {
+      "id": "claude-chrome-07",
+      "curso": "Claude Chrome",
+      "orden": 7,
+      "titulo": "Claude Chrome programado",
+      "url": "https://www.skool.com/POR-LLENAR-claude-chrome-07",
+      "archivo": "Claude Chrome/7. Claude Chrome programado.mp4"
+    },
+    {
+      "id": "claude-chrome-08",
+      "curso": "Claude Chrome",
+      "orden": 8,
+      "titulo": "Claude investiga por ti",
+      "url": "https://www.skool.com/POR-LLENAR-claude-chrome-08",
+      "archivo": "Claude Chrome/8. Claude investiga por ti.mp4"
+    },
+    {
+      "id": "claude-cowork-01",
+      "curso": "Claude Cowork",
+      "orden": 1,
+      "titulo": "Introducción a Claude Cowork",
+      "url": "https://www.skool.com/POR-LLENAR-claude-cowork-01",
+      "archivo": "Claude Cowork Listo/1. Claude Cowork Intro.mp4"
+    },
+    {
+      "id": "claude-cowork-02",
+      "curso": "Claude Cowork",
+      "orden": 2,
+      "titulo": "Claude Cowork en nuestro computador",
+      "url": "https://www.skool.com/POR-LLENAR-claude-cowork-02",
+      "archivo": "Claude Cowork Listo/2. Claude Cowork En nuestro computador.mp4"
+    },
+    {
+      "id": "claude-cowork-03",
+      "curso": "Claude Cowork",
+      "orden": 3,
+      "titulo": "Tres herramientas de Claude",
+      "url": "https://www.skool.com/POR-LLENAR-claude-cowork-03",
+      "archivo": "Claude Cowork Listo/3. Tres herramientas Claude.mp4"
+    },
+    {
+      "id": "claude-cowork-04",
+      "curso": "Claude Cowork",
+      "orden": 4,
+      "titulo": "Arquitecturas de agentes con Claude",
+      "url": "https://www.skool.com/POR-LLENAR-claude-cowork-04",
+      "archivo": "Claude Cowork Listo/4. Arquitecturas Claude Agentes.mp4"
+    },
+    {
+      "id": "claude-cowork-05",
+      "curso": "Claude Cowork",
+      "orden": 5,
+      "titulo": "Programa tus tareas",
+      "url": "https://www.skool.com/POR-LLENAR-claude-cowork-05",
+      "archivo": "Claude Cowork Listo/5. Programa tus tareas.mp4"
+    },
+    {
+      "id": "claude-cowork-06",
+      "curso": "Claude Cowork",
+      "orden": 6,
+      "titulo": "Claude trabaja en tu PC",
+      "url": "https://www.skool.com/POR-LLENAR-claude-cowork-06",
+      "archivo": "Claude Cowork Listo/6. Claude trabaja en tu PC.mp4"
+    },
+    {
+      "id": "claude-cowork-07",
+      "curso": "Claude Cowork",
+      "orden": 7,
+      "titulo": "Claude Dispatch",
+      "url": "https://www.skool.com/POR-LLENAR-claude-cowork-07",
+      "archivo": "Claude Cowork Listo/7. Claude Dispatch.mp4"
+    },
+    {
+      "id": "claude-cowork-08",
+      "curso": "Claude Cowork",
+      "orden": 8,
+      "titulo": "Empecemos a aplicar",
+      "url": "https://www.skool.com/POR-LLENAR-claude-cowork-08",
+      "archivo": "Claude Cowork Listo/8. Empecemos a aplicar.mp4"
+    },
+    {
+      "id": "claude-101-01",
+      "curso": "Claude 101",
+      "orden": 1,
+      "titulo": "Introducción",
+      "url": "https://www.skool.com/POR-LLENAR-claude-101-01",
+      "archivo": "Curso Claude/Claude 101 Intro.mp4"
+    },
+    {
+      "id": "claude-101-02",
+      "curso": "Claude 101",
+      "orden": 2,
+      "titulo": "Versión 1",
+      "url": "https://www.skool.com/POR-LLENAR-claude-101-02",
+      "archivo": "Curso Claude/Claude 101 V1.mp4"
+    },
+    {
+      "id": "claude-101-03",
+      "curso": "Claude 101",
+      "orden": 3,
+      "titulo": "Índice (versión 2)",
+      "url": "https://www.skool.com/POR-LLENAR-claude-101-03",
+      "archivo": "Curso Claude/Claude 101 Indice V2.mp4"
+    },
+    {
+      "id": "claude-101-04",
+      "curso": "Claude 101",
+      "orden": 4,
+      "titulo": "Límites",
+      "url": "https://www.skool.com/POR-LLENAR-claude-101-04",
+      "archivo": "Curso Claude/Claude 101 Limites.mp4"
+    },
+    {
+      "id": "claude-101-05",
+      "curso": "Claude 101",
+      "orden": 5,
+      "titulo": "Instrucciones, projects y skills",
+      "url": "https://www.skool.com/POR-LLENAR-claude-101-05",
+      "archivo": "Curso Claude/Claude 101_Instrucciones_projects_skills.mp4"
+    },
+    {
+      "id": "claude-101-06",
+      "curso": "Claude 101",
+      "orden": 6,
+      "titulo": "Skills",
+      "url": "https://www.skool.com/POR-LLENAR-claude-101-06",
+      "archivo": "Curso Claude/Claude 101 Skills.mp4"
+    },
+    {
+      "id": "claude-101-07",
+      "curso": "Claude 101",
+      "orden": 7,
+      "titulo": "Skills prediseñadas",
+      "url": "https://www.skool.com/POR-LLENAR-claude-101-07",
+      "archivo": "Curso Claude/Claude 101 Preset Skills.mp4"
+    },
+    {
+      "id": "claude-101-08",
+      "curso": "Claude 101",
+      "orden": 8,
+      "titulo": "Editar skills",
+      "url": "https://www.skool.com/POR-LLENAR-claude-101-08",
+      "archivo": "Curso Claude/Claude 101 Edit Skills.mp4"
+    },
+    {
+      "id": "claude-101-09",
+      "curso": "Claude 101",
+      "orden": 9,
+      "titulo": "Compartir skills",
+      "url": "https://www.skool.com/POR-LLENAR-claude-101-09",
+      "archivo": "Curso Claude/Claude 101 Share Skills.mp4"
+    },
+    {
+      "id": "claude-101-10",
+      "curso": "Claude 101",
+      "orden": 10,
+      "titulo": "Prompt injection: prompts maliciosos",
+      "url": "https://www.skool.com/POR-LLENAR-claude-101-10",
+      "archivo": "Curso Claude/Claude 101 Injection Prompt maliciosos.mp4"
+    },
+    {
+      "id": "mk-contenido-01",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 1,
+      "titulo": "Bienvenida",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-01",
+      "archivo": "Curso MK y C_C listo/00. FIA_MK Bienvienida.mp4"
+    },
+    {
+      "id": "mk-contenido-02",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 2,
+      "titulo": "Fundamentos de la generación de imágenes",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-02",
+      "archivo": "Curso MK y C_C listo/01. Fundamentos de la generacion de imagenes .mp4"
+    },
+    {
+      "id": "mk-contenido-03",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 3,
+      "titulo": "Proveedores en el mercado (imágenes)",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-03",
+      "archivo": "Curso MK y C_C listo/02. Provedores en el mercado.mp4"
+    },
+    {
+      "id": "mk-contenido-04",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 4,
+      "titulo": "Cómo replicar los mismos resultados",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-04",
+      "archivo": "Curso MK y C_C listo/03. Como replicar los mismos resultados.mp4"
+    },
+    {
+      "id": "mk-contenido-05",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 5,
+      "titulo": "Sentido común visual con herramientas de IA",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-05",
+      "archivo": "Curso MK y C_C listo/04. Sentido comun visual con herramientas ia.mp4"
+    },
+    {
+      "id": "mk-contenido-06",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 6,
+      "titulo": "Caso práctico de negocio",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-06",
+      "archivo": "Curso MK y C_C listo/05. Caso práctico de negocio.mp4"
+    },
+    {
+      "id": "mk-contenido-07",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 7,
+      "titulo": "Parte 2: generación de video",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-07",
+      "archivo": "Curso MK y C_C listo/06. Parte 2 Generacion de video.mp4"
+    },
+    {
+      "id": "mk-contenido-08",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 8,
+      "titulo": "Generación de videos con IA",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-08",
+      "archivo": "Curso MK y C_C listo/06. Generacion de vidoes con IA.mp4"
+    },
+    {
+      "id": "mk-contenido-09",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 9,
+      "titulo": "El mercado de los videos de IA",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-09",
+      "archivo": "Curso MK y C_C listo/07. El mercado de los videos de ia.mp4"
+    },
+    {
+      "id": "mk-contenido-10",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 10,
+      "titulo": "Proveedores en el mercado (video)",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-10",
+      "archivo": "Curso MK y C_C listo/08. Provedores en el mercado.mp4"
+    },
+    {
+      "id": "mk-contenido-11",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 11,
+      "titulo": "Conocimientos básicos de cine",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-11",
+      "archivo": "Curso MK y C_C listo/09. Conocimientos basicos de cine.mp4"
+    },
+    {
+      "id": "mk-contenido-12",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 12,
+      "titulo": "Herramientas dentro de Veo 3",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-12",
+      "archivo": "Curso MK y C_C listo/10. herramientas dentro de veo 3.mp4"
+    },
+    {
+      "id": "mk-contenido-13",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 13,
+      "titulo": "JSON prompt para videos",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-13",
+      "archivo": "Curso MK y C_C listo/11. Json Prompt para videos.mp4"
+    },
+    {
+      "id": "mk-contenido-14",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 14,
+      "titulo": "Entradas en la generación de videos con IA",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-14",
+      "archivo": "Curso MK y C_C listo/12. Entradas en la generacion de videos con i.mp4"
+    },
+    {
+      "id": "mk-contenido-15",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 15,
+      "titulo": "Caso práctico de negocio 2",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-15",
+      "archivo": "Curso MK y C_C listo/13. Caso practico de negocio 2.mp4"
+    },
+    {
+      "id": "mk-contenido-16",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 16,
+      "titulo": "Parte 3: identidad digital y agregadores",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-16",
+      "archivo": "Curso MK y C_C listo/14.0 Parte 3 Identidad digital y agregadores .mp4"
+    },
+    {
+      "id": "mk-contenido-17",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 17,
+      "titulo": "Mercado de gemelos digitales",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-17",
+      "archivo": "Curso MK y C_C listo/14. Mercado de gemelos digitales.mp4"
+    },
+    {
+      "id": "mk-contenido-18",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 18,
+      "titulo": "Creación de avatares",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-18",
+      "archivo": "Curso MK y C_C listo/15. Creacion de avatares.mp4"
+    },
+    {
+      "id": "mk-contenido-19",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 19,
+      "titulo": "Clonación de voz",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-19",
+      "archivo": "Curso MK y C_C listo/16. Clonacion de voz.mp4"
+    },
+    {
+      "id": "mk-contenido-20",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 20,
+      "titulo": "Agregadores de APIs",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-20",
+      "archivo": "Curso MK y C_C listo/17. Agregadores de APIS.mp4"
+    },
+    {
+      "id": "mk-contenido-21",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 21,
+      "titulo": "Caso práctico de negocio 3",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-21",
+      "archivo": "Curso MK y C_C listo/18. Caso practico de negocio 3.mp4"
+    },
+    {
+      "id": "mk-contenido-22",
+      "curso": "Marketing y Creación de Contenido con IA",
+      "orden": 22,
+      "titulo": "Agradecimiento",
+      "url": "https://www.skool.com/POR-LLENAR-mk-contenido-22",
+      "archivo": "Curso MK y C_C listo/000. FIA_Agradecimiento.mp4"
+    },
+    {
+      "id": "prompting-01",
+      "curso": "Prompting",
+      "orden": 1,
+      "titulo": "Introducción",
+      "url": "https://www.skool.com/POR-LLENAR-prompting-01",
+      "archivo": "Curso Prompting Listo/00.Intro Prompting.mp4"
+    },
+    {
+      "id": "prompting-02",
+      "curso": "Prompting",
+      "orden": 2,
+      "titulo": "Prompting básico",
+      "url": "https://www.skool.com/POR-LLENAR-prompting-02",
+      "archivo": "Curso Prompting Listo/01. Prompting basico.mp4"
+    },
+    {
+      "id": "prompting-03",
+      "curso": "Prompting",
+      "orden": 3,
+      "titulo": "Estructuras de prompting",
+      "url": "https://www.skool.com/POR-LLENAR-prompting-03",
+      "archivo": "Curso Prompting Listo/02. Estructuras de prompting.mp4"
+    },
+    {
+      "id": "prompting-04",
+      "curso": "Prompting",
+      "orden": 4,
+      "titulo": "Role prompting",
+      "url": "https://www.skool.com/POR-LLENAR-prompting-04",
+      "archivo": "Curso Prompting Listo/03. Role Prompting.mp4"
+    },
+    {
+      "id": "prompting-05",
+      "curso": "Prompting",
+      "orden": 5,
+      "titulo": "Shot prompting",
+      "url": "https://www.skool.com/POR-LLENAR-prompting-05",
+      "archivo": "Curso Prompting Listo/04. Shoot Prompting.mp4"
+    },
+    {
+      "id": "prompting-06",
+      "curso": "Prompting",
+      "orden": 6,
+      "titulo": "Markdown",
+      "url": "https://www.skool.com/POR-LLENAR-prompting-06",
+      "archivo": "Curso Prompting Listo/05. Markdown.mp4"
+    },
+    {
+      "id": "prompting-07",
+      "curso": "Prompting",
+      "orden": 7,
+      "titulo": "Fórmulas",
+      "url": "https://www.skool.com/POR-LLENAR-prompting-07",
+      "archivo": "Curso Prompting Listo/06. Formulas.mp4"
+    },
+    {
+      "id": "prompting-08",
+      "curso": "Prompting",
+      "orden": 8,
+      "titulo": "Prompting avanzado",
+      "url": "https://www.skool.com/POR-LLENAR-prompting-08",
+      "archivo": "Curso Prompting Listo/07. Prompting avanzado.mp4"
+    },
+    {
+      "id": "prompting-09",
+      "curso": "Prompting",
+      "orden": 9,
+      "titulo": "Chaining",
+      "url": "https://www.skool.com/POR-LLENAR-prompting-09",
+      "archivo": "Curso Prompting Listo/08.chaining.mp4"
+    },
+    {
+      "id": "prompting-10",
+      "curso": "Prompting",
+      "orden": 10,
+      "titulo": "JSON prompt",
+      "url": "https://www.skool.com/POR-LLENAR-prompting-10",
+      "archivo": "Curso Prompting Listo/09. JSON Prompt.mp4"
+    },
+    {
+      "id": "empieza-aqui-01",
+      "curso": "Empieza aquí",
+      "orden": 1,
+      "titulo": "Empieza aquí 1",
+      "url": "https://www.skool.com/POR-LLENAR-empieza-aqui-01",
+      "archivo": "Empieza aqui 2 Listos/FIA_EA_1.mp4"
+    },
+    {
+      "id": "empieza-aqui-02",
+      "curso": "Empieza aquí",
+      "orden": 2,
+      "titulo": "Empieza aquí 2",
+      "url": "https://www.skool.com/POR-LLENAR-empieza-aqui-02",
+      "archivo": "Empieza aqui 2 Listos/FIA_EA_2.mp4"
+    },
+    {
+      "id": "empieza-aqui-03",
+      "curso": "Empieza aquí",
+      "orden": 3,
+      "titulo": "Empieza aquí 3",
+      "url": "https://www.skool.com/POR-LLENAR-empieza-aqui-03",
+      "archivo": "Empieza aqui 2 Listos/FIA_EA_3.mp4"
+    },
+    {
+      "id": "empieza-aqui-04",
+      "curso": "Empieza aquí",
+      "orden": 4,
+      "titulo": "Empieza aquí 4",
+      "url": "https://www.skool.com/POR-LLENAR-empieza-aqui-04",
+      "archivo": "Empieza aqui 2 Listos/FIA_EA_4.mp4"
+    },
+    {
+      "id": "empieza-aqui-05",
+      "curso": "Empieza aquí",
+      "orden": 5,
+      "titulo": "Empieza aquí 5",
+      "url": "https://www.skool.com/POR-LLENAR-empieza-aqui-05",
+      "archivo": "Empieza aqui 2 Listos/FIA_EA_5.mp4"
+    },
+    {
+      "id": "empieza-aqui-06",
+      "curso": "Empieza aquí",
+      "orden": 6,
+      "titulo": "Empieza aquí 6",
+      "url": "https://www.skool.com/POR-LLENAR-empieza-aqui-06",
+      "archivo": "Empieza aqui 2 Listos/FIA_EA_6.mp4"
+    },
+    {
+      "id": "flash-01",
+      "curso": "Flash Básico",
+      "orden": 1,
+      "titulo": "Introducción",
+      "url": "https://www.skool.com/POR-LLENAR-flash-01",
+      "archivo": "Flash Basico Listo/FIA_Flash_Intro.mp4"
+    },
+    {
+      "id": "flash-02",
+      "curso": "Flash Básico",
+      "orden": 2,
+      "titulo": "IA generativa",
+      "url": "https://www.skool.com/POR-LLENAR-flash-02",
+      "archivo": "Flash Basico Listo/FIA_FLASH_1_IA GENERATIVA.mp4"
+    },
+    {
+      "id": "flash-03",
+      "curso": "Flash Básico",
+      "orden": 3,
+      "titulo": "Centros de datos y entrenamiento",
+      "url": "https://www.skool.com/POR-LLENAR-flash-03",
+      "archivo": "Flash Basico Listo/FIA_FLASH_2_Centro de datos y entrenamiento.mp4"
+    },
+    {
+      "id": "flash-04",
+      "curso": "Flash Básico",
+      "orden": 4,
+      "titulo": "Cómo entiende la IA",
+      "url": "https://www.skool.com/POR-LLENAR-flash-04",
+      "archivo": "Flash Basico Listo/FIA_FLASH_3_Como entiende la IA.mp4"
+    },
+    {
+      "id": "flash-05",
+      "curso": "Flash Básico",
+      "orden": 5,
+      "titulo": "Cuánto recuerda la IA",
+      "url": "https://www.skool.com/POR-LLENAR-flash-05",
+      "archivo": "Flash Basico Listo/FIA_FLASH_4_Cuanto recuerda la IA.mp4"
+    },
+    {
+      "id": "flash-06",
+      "curso": "Flash Básico",
+      "orden": 6,
+      "titulo": "Cuánto cuesta la IA",
+      "url": "https://www.skool.com/POR-LLENAR-flash-06",
+      "archivo": "Flash Basico Listo/FIA_FLASH_5_Cuanto cuesta la IA.mp4"
+    },
+    {
+      "id": "marketing-v2-01",
+      "curso": "Marketing v2.0",
+      "orden": 1,
+      "titulo": "No te saltes",
+      "url": "https://www.skool.com/POR-LLENAR-marketing-v2-01",
+      "archivo": "Marketing v2.0/No te saltes.mp4"
+    },
+    {
+      "id": "marketing-v2-02",
+      "curso": "Marketing v2.0",
+      "orden": 2,
+      "titulo": "Comando Actualizar",
+      "url": "https://www.skool.com/POR-LLENAR-marketing-v2-02",
+      "archivo": "Marketing v2.0/FIA_Comando Actualizar.mp4"
+    },
+    {
+      "id": "onboarding-01",
+      "curso": "Onboarding",
+      "orden": 1,
+      "titulo": "Diferencia entre VIP y Premium",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-01",
+      "archivo": "Onboarding Listos/FAI_1. Diferencia entre vip y premium.mp4"
+    },
+    {
+      "id": "onboarding-02",
+      "curso": "Onboarding",
+      "orden": 2,
+      "titulo": "La bóveda",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-02",
+      "archivo": "Onboarding Listos/FIA_2.La boveda.mp4"
+    },
+    {
+      "id": "onboarding-03",
+      "curso": "Onboarding",
+      "orden": 3,
+      "titulo": "Masterclass cada 15 (parte 1)",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-03",
+      "archivo": "Onboarding Listos/FIA_3.1 Masterclass cada 15.mp4"
+    },
+    {
+      "id": "onboarding-04",
+      "curso": "Onboarding",
+      "orden": 4,
+      "titulo": "Masterclass cada 15 (parte 2)",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-04",
+      "archivo": "Onboarding Listos/FIA_3.2 Masterclass cada 15.mp4"
+    },
+    {
+      "id": "onboarding-05",
+      "curso": "Onboarding",
+      "orden": 5,
+      "titulo": "Cursos",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-05",
+      "archivo": "Onboarding Listos/FIA_4. Cursos.mp4"
+    },
+    {
+      "id": "onboarding-06",
+      "curso": "Onboarding",
+      "orden": 6,
+      "titulo": "Más ventajas de VIP y Premium",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-06",
+      "archivo": "Onboarding Listos/FIA_Mas ventajas VIP premium.mp4"
+    },
+    {
+      "id": "onboarding-pro-01",
+      "curso": "Onboarding Pro NEO",
+      "orden": 1,
+      "titulo": "Bienvenida",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-pro-01",
+      "archivo": "Onboarding Pro NEO/Onboarding_Bienvenida.mp4"
+    },
+    {
+      "id": "onboarding-pro-02",
+      "curso": "Onboarding Pro NEO",
+      "orden": 2,
+      "titulo": "Idioma",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-pro-02",
+      "archivo": "Onboarding Pro NEO/Onboarding_Idioma.mp4"
+    },
+    {
+      "id": "onboarding-pro-03",
+      "curso": "Onboarding Pro NEO",
+      "orden": 3,
+      "titulo": "Reglas",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-pro-03",
+      "archivo": "Onboarding Pro NEO/Onboarding_Reglas.mp4"
+    },
+    {
+      "id": "onboarding-pro-04",
+      "curso": "Onboarding Pro NEO",
+      "orden": 4,
+      "titulo": "Niveles",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-pro-04",
+      "archivo": "Onboarding Pro NEO/Onboarding_Niveles.mp4"
+    },
+    {
+      "id": "onboarding-pro-05",
+      "curso": "Onboarding Pro NEO",
+      "orden": 5,
+      "titulo": "Aula",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-pro-05",
+      "archivo": "Onboarding Pro NEO/Onboarding_Aula.mp4"
+    },
+    {
+      "id": "onboarding-pro-06",
+      "curso": "Onboarding Pro NEO",
+      "orden": 6,
+      "titulo": "Classroom",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-pro-06",
+      "archivo": "Onboarding Pro NEO/Onboarding_Classroom.mp4"
+    },
+    {
+      "id": "onboarding-pro-07",
+      "curso": "Onboarding Pro NEO",
+      "orden": 7,
+      "titulo": "Calendario",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-pro-07",
+      "archivo": "Onboarding Pro NEO/Onboarding_Calendario.mp4"
+    },
+    {
+      "id": "onboarding-pro-08",
+      "curso": "Onboarding Pro NEO",
+      "orden": 8,
+      "titulo": "WhatsApp",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-pro-08",
+      "archivo": "Onboarding Pro NEO/Onboarding_WPP.mp4"
+    },
+    {
+      "id": "onboarding-pro-09",
+      "curso": "Onboarding Pro NEO",
+      "orden": 9,
+      "titulo": "Soporte",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-pro-09",
+      "archivo": "Onboarding Pro NEO/Onboarding_Soporte.mp4"
+    },
+    {
+      "id": "onboarding-pro-10",
+      "curso": "Onboarding Pro NEO",
+      "orden": 10,
+      "titulo": "Afiliados",
+      "url": "https://www.skool.com/POR-LLENAR-onboarding-pro-10",
+      "archivo": "Onboarding Pro NEO/Onboarding_Afiliado.mp4"
+    }
+  ]
+}
