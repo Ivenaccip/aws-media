@@ -57,6 +57,14 @@ def nuevo() -> str:
     return "u-" + uuid.uuid4().hex[:10]
 
 
+# Las carreras de «pestañas» corren HASTA llegar a su meta (3 usos, 20 fallos) y ahí paran
+# solas. El reloj es solo la guarda para que una regresión (un candado que nunca se suelta)
+# no cuelgue la suite: no es parte de lo que se prueba. Con 2–3 s se quedaba corto en el
+# runner de CI (8 hilos peleando pocos núcleos: 10 de 20 fallos en 3 s, 8 dic 2026) y la
+# prueba fallaba sin que COI tuviera nada mal. Queda por debajo del join(60) de en_hilos.
+_GUARDA_SEGUNDOS = 30
+
+
 def en_hilos(n, fn):
     """Corre fn(i) en n hilos a la vez (arrancan juntos) y devuelve sus resultados en orden."""
     salida, errores, tope = [None] * n, [], threading.Barrier(n)
@@ -278,7 +286,7 @@ def test_hilos_que_repiten_el_ciclo_completo_nunca_pasan_de_3_contadas(dyn):
     """8 «pestañas» que intentan una y otra vez estado → candado → (modelo) → suma, sin pausa."""
     u = nuevo()
     contadas, lock = [], threading.Lock()
-    fin = time.monotonic() + 2
+    fin = time.monotonic() + _GUARDA_SEGUNDOS
 
     def pestana(i):
         n = 0
@@ -428,7 +436,7 @@ def test_hilos_que_fallan_una_y_otra_vez_nunca_pasan_del_tope_de_intentos(dyn):
     """8 «pestañas» que repiten estado → candado → fallo, sin pausa: el tope está EN el candado."""
     u = nuevo()
     anotados, lock = [], threading.Lock()
-    fin = time.monotonic() + 3
+    fin = time.monotonic() + _GUARDA_SEGUNDOS
 
     def pestana(i):
         n = 0
@@ -446,7 +454,8 @@ def test_hilos_que_fallan_una_y_otra_vez_nunca_pasan_del_tope_de_intentos(dyn):
 
     en_hilos(8, pestana)
     e = db.coi_estado(u)
-    assert len(anotados) == 20 and (e["fallos"], e["usos"], e["en_curso"]) == (20, 0, False)
+    assert len(anotados) == 20, f"{len(anotados)} de 20 fallos en {_GUARDA_SEGUNDOS} s"
+    assert (e["fallos"], e["usos"], e["en_curso"]) == (20, 0, False)
 
 
 # ---------------------------------------------------------------------------
