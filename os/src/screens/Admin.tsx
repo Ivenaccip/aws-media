@@ -16,8 +16,8 @@ import { Ayuda, Barra, Boton, Err, Insignia, Logo, Pestanas, Tarjeta } from '../
 import { muestra } from '../data/muestraAdmin';
 import { pedir, type FiltroCostos, type Resultado } from '../lib/admin/api';
 import {
-  dia, dolares, estadoMiembro, fechaHora, FILTROS, filtrar, mesesRecientes, METRICAS, modo, nombreHerramienta, nombreMes, ORIGEN,
-  resultado, cifraMetrica, type Filtro, type Metrica,
+  dia, dolares, enPeriodo, estadoMiembro, fechaHora, FILTROS, filtrar, mesesRecientes, METRICAS, modo, nombreHerramienta, nombreMes,
+  ORIGEN, PERIODOS, porIngreso, resultado, resumir, cifraMetrica, type Filtro, type Metrica, type Periodo,
 } from '../lib/admin/formato';
 import type { Costos, Datos, Envio, Invitador, Miembros, Persona, Vista } from '../lib/admin/tipos';
 
@@ -192,7 +192,10 @@ function Costo({ d }: { d: Costos }) {
           </Tarjeta>}
         </>
       )}
-      <Ayuda>Hoy cuenta COI. Cada herramienta nueva que llame a un modelo suma aquí cuando anote su costo.</Ayuda>
+      <Ayuda>
+        Hoy solo COI llama a un modelo. La Biblioteca de prompts no usa IA (guardar o copiar un prompt no cuesta), así que sale en
+        ceros. Cada herramienta nueva que llame a un modelo suma aquí cuando anote su costo.
+      </Ayuda>
     </>
   );
 }
@@ -214,24 +217,36 @@ function PersonaCosto({ p }: { p: Persona }) {
 
 // ─────────────────────────────────────────── R2 · miembros
 
-const PAGINA = 100;
+/** La lista se enseña de 10 en 10 (lo pidió el dueño). */
+const PAGINA = 10;
 
 function VistaMiembros() {
-  const { r, cargando, otraVez } = useVista('miembros', muestra.miembros);
+  const [periodo, setPeriodo] = useState<Periodo>('total');
+  const { r, cargando, otraVez } = useVista('miembros', () => muestra.miembros());
   return (
     <>
-      <Acciones otraVez={otraVez} cargando={cargando} />
-      <Estado r={r} cargando={cargando} otraVez={otraVez}>{(d: Miembros) => <ListaMiembros d={d} />}</Estado>
+      <Acciones otraVez={otraVez} cargando={cargando}>
+        <select className="in adm-mes" aria-label="Periodo de ingreso" value={periodo} onChange={(ev) => setPeriodo(ev.target.value as Periodo)}>
+          {PERIODOS.map(([p, t]) => <option key={p} value={p}>{t}</option>)}
+        </select>
+      </Acciones>
+      <Estado r={r} cargando={cargando} otraVez={otraVez}>{(d: Miembros) => <ListaMiembros d={d} periodo={periodo} />}</Estado>
     </>
   );
 }
 
-function ListaMiembros({ d }: { d: Miembros }) {
-  const [filtro, setFiltro] = useState<Filtro>('export');
+function ListaMiembros({ d, periodo }: { d: Miembros; periodo: Periodo }) {
+  const [filtro, setFiltro] = useState<Filtro>('todos');
   const [busca, setBusca] = useState('');
   const [cuantos, setCuantos] = useState(PAGINA);
-  const lista = useMemo(() => filtrar(d.miembros, filtro, busca), [d.miembros, filtro, busca]);
-  const s = d.resumen;
+  // «hoy» es el de cuando llegaron los datos: «Actualizar» lo mueve
+  const ahora = useMemo(() => new Date(), [d]);
+  // el periodo filtra por fecha de ingreso; las cifras se cuentan sobre el periodo
+  const delPeriodo = useMemo(() => porIngreso(d.miembros.filter((m) => enPeriodo(m.ingreso, periodo, ahora))), [d.miembros, periodo, ahora]);
+  const lista = useMemo(() => filtrar(delPeriodo, filtro, busca), [delPeriodo, filtro, busca]);
+  useEffect(() => setCuantos(PAGINA), [periodo]);
+  const s = resumir(delPeriodo);
+  const vistos = Math.min(cuantos, lista.length);
   return (
     <>
       <div className="adm-cifras">
@@ -246,7 +261,7 @@ function ListaMiembros({ d }: { d: Miembros }) {
           onChange={(ev) => { setBusca(ev.target.value); setCuantos(PAGINA); }} />
       </div>
       <Tarjeta className="adm-t" eb={`${lista.length} de ${s.total}`} titulo="Miembros">
-        {lista.length === 0 ? <p className="sub">Nadie con ese filtro.</p> : (
+        {lista.length === 0 ? <p className="sub">{s.total === 0 ? 'Nadie ingresó en ese periodo.' : 'Nadie con ese filtro.'}</p> : (
           <div className="adm-tabla-w">
             <table className="adm-tabla">
               <thead><tr><th>Miembro</th><th>Plan</th><th>Ingreso</th><th>Export</th><th>Cuenta</th><th>Último correo</th><th className="num">Enviados</th></tr></thead>
@@ -269,10 +284,12 @@ function ListaMiembros({ d }: { d: Miembros }) {
             </table>
           </div>
         )}
-        {lista.length > cuantos && (
-          <div className="row" style={{ marginTop: 14 }}>
-            <Boton tam="sm" onClick={() => setCuantos((n) => n + PAGINA)}>Ver {Math.min(PAGINA, lista.length - cuantos)} más</Boton>
-            <Boton tam="sm" v="ghost" onClick={() => setCuantos(lista.length)}>Ver los {lista.length}</Boton>
+        {lista.length > 0 && (
+          <div className="adm-pagina">
+            <span className="sm sec" role="status">Ves {vistos} de {lista.length}</span>
+            {lista.length > cuantos && (
+              <Boton tam="sm" onClick={() => setCuantos((n) => n + PAGINA)}>Cargar {Math.min(PAGINA, lista.length - cuantos)} más</Boton>
+            )}
           </div>
         )}
       </Tarjeta>

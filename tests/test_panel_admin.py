@@ -233,11 +233,12 @@ def test_costos_de_una_herramienta_y_las_opciones_del_selector(dyn, cliente):
     costos.sumar("imagen", "sub-ana", 0.01)
     costos.sumar("imagen", "sub-beto", 0.02)
     todo = cliente.get(PREFIJO + "/costos?mes=2026-12").json()
-    assert todo["herramienta"] is None and todo["opciones"] == ["coi", "imagen"]
+    # primero las que elige el dueño, en su orden; después las del mes que no están ahí
+    assert todo["herramienta"] is None and todo["opciones"] == ["coi", "biblioteca", "imagen"]
     r = cliente.get(PREFIJO + "/costos", params={"mes": "2026-12", "herramienta": "imagen"})
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
     d = r.json()
-    assert d["herramienta"] == "imagen" and d["opciones"] == ["coi", "imagen"]
+    assert d["herramienta"] == "imagen" and d["opciones"] == ["coi", "biblioteca", "imagen"]
     assert d["total"] == {"usd": 0.03, "llamadas": 2, "sin_precio": 0, "miembros": 2}
     # misma `ultima` (mismo reloj): desempata el gasto; ana solo con lo suyo de imagen
     assert [(p["usuario"], p["usd"], p["correo"]) for p in d["por_persona"]] == [
@@ -249,9 +250,18 @@ def test_costos_de_una_herramienta_y_las_opciones_del_selector(dyn, cliente):
 
 def test_un_mes_vacio_igual_ofrece_las_herramientas_que_anotan(cliente):
     d = cliente.get(PREFIJO + "/costos?mes=2026-01").json()
-    assert d["opciones"] == sorted(costos.CONOCIDAS) and "coi" in d["opciones"]
+    assert d["opciones"] == ["coi", "biblioteca"] == list(costos.CONOCIDAS)
     d = cliente.get(PREFIJO + "/costos?mes=2026-01&herramienta=coi").json()
     assert d["herramienta"] == "coi" and d["total"]["llamadas"] == 0
+
+
+def test_la_biblioteca_sale_en_ceros_aunque_coi_gaste(dyn, cliente):
+    """La Biblioteca de prompts no llama a ningún modelo: en el selector, pero en ceros."""
+    costos.sumar("coi", "sub-ana", 0.004)
+    d = cliente.get(PREFIJO + "/costos?mes=2026-12&herramienta=biblioteca").json()
+    assert d["herramienta"] == "biblioteca" and d["presentes"] == ["coi"]
+    assert d["total"] == {"usd": 0, "llamadas": 0, "sin_precio": 0, "miembros": 0}
+    assert d["por_persona"] == [] and d["herramientas"] == {}
 
 
 @pytest.mark.parametrize("herramienta", ["COI", "coi#x", "a b", "1coi", "x" * 40, "../coi"])

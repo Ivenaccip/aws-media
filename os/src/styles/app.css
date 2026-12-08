@@ -675,6 +675,7 @@ button.bv-pt { cursor: pointer; }
 .gd-tip span { font-size: 12px; color: var(--ink-300); }
 .adm-filtros { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
 .adm-busca { height: 44px; max-width: 320px; font-size: 15px; }
+.adm-pagina { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
 .adm-tabla-w { overflow-x: auto; margin: 0 -8px; }
 .adm-tabla { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; }
 .adm-tabla th { padding: 8px; text-align: left; font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--text-secondary); border-bottom: 1px solid var(--border-default); white-space: nowrap; }

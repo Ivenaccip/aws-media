@@ -67,11 +67,12 @@ def correos_de(subs) -> dict[str, dict]:
 def costos(mes: str | None = None, herramienta: str | None = None) -> dict:
     """`costos.del_mes(mes, herramienta)` con `correo` y `nombre` en cada fila de `por_miembro`
     (None si el sub no tiene fila en `miembros`, o si la llamada no traía usuario), más
-    `por_persona` y `opciones`: las herramientas del selector, las que hoy anotan
-    (`costos.CONOCIDAS`) más las que tengan llamadas ese mes, en orden alfabético. Un mes o una
-    herramienta con otro formato es ValueError."""
+    `por_persona` y `opciones`: las herramientas del selector, primero `costos.CONOCIDAS` en su
+    orden y después, en orden alfabético, las que tengan llamadas ese mes sin estar ahí. Un mes o
+    una herramienta con otro formato es ValueError."""
     datos = costos_.del_mes(mes, herramienta)
-    datos["opciones"] = sorted(set(costos_.CONOCIDAS) | set(datos["presentes"]))
+    datos["opciones"] = list(costos_.CONOCIDAS) + sorted(
+        set(datos["presentes"]) - set(costos_.CONOCIDAS))
     nombres = correos_de(m["usuario"] for m in datos["por_miembro"])
     for m in datos["por_miembro"]:
         quien = nombres.get(m["usuario"]) or {}

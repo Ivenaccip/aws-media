@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { muestra } from '../../data/muestraAdmin';
 import { interpretar, ruta } from './api';
 import {
-  cifraMetrica, dia, diaCorto, diasConEtiqueta, dolares, eje, estadoMiembro, fechaHora, filtrar, marcaEje, mesesRecientes, nombreHerramienta,
-  nombreMes, resultado,
+  cifraMetrica, dia, diaCentro, diaCorto, diasConEtiqueta, diasDesde, dolares, eje, enPeriodo, estadoMiembro, fechaHora, FILTROS, filtrar,
+  marcaEje, mesesRecientes, nombreHerramienta, nombreMes, PERIODOS, porIngreso, resultado, resumir,
 } from './formato';
 import type { Miembro } from './tipos';
 
@@ -37,6 +37,7 @@ describe('formato', () => {
 
   it('el nombre de cada herramienta en el selector', () => {
     expect(nombreHerramienta('coi')).toBe('COI');
+    expect(nombreHerramienta('biblioteca')).toBe('Biblioteca de prompts');
     expect(nombreHerramienta('imagen')).toBe('Imagen');
     expect(nombreHerramienta('copia_estilos')).toBe('Copia estilos');
   });
@@ -110,6 +111,52 @@ describe('filtros de miembros', () => {
     expect(filtrar(lista, 'fuera')).toHaveLength(resumen.total - resumen.en_export);
   });
 
+  it('abre con «Todos», y el periodo va hoy, semana, mes y total', () => {
+    expect(FILTROS[0]).toEqual(['todos', 'Todos']);
+    expect(PERIODOS.map(([, t]) => t)).toEqual(['Hoy', 'Última semana', 'Último mes', 'Total']);
+  });
+
+  it('el resumen calculado aquí es el del servidor', () => {
+    const { resumen, miembros } = muestra.miembros();
+    expect(resumir(miembros)).toEqual(resumen);
+    expect(resumir([])).toEqual({ total: 0, en_export: 0, con_cuenta: 0, sin_cuenta: 0, revisar: 0, excluidos: 0, nunca_invitados: 0 });
+  });
+
+  it('del ingreso más reciente al más viejo, y sin fecha al final', () => {
+    const orden = porIngreso(lista).map((m) => m.ingreso);
+    const fechas = orden.filter((x): x is string => x !== null);
+    expect(fechas).toEqual([...fechas].sort().reverse());
+    expect(orden.slice(fechas.length).every((x) => x === null)).toBe(true);
+  });
+
+  it('el periodo: hoy en hora centro, la semana son 7 días y el mes 30, contando hoy', () => {
+    // 8 dic 2026, 03:00 UTC: todavía es 7 de diciembre en hora centro
+    const ahora = new Date('2026-12-08T03:00:00Z');
+    expect(diaCentro(ahora)).toBe('2026-12-07');
+    const ing = (d: string) => `${d} 00:00:00.000000`;
+    expect(diasDesde(ing('2026-12-07'), ahora)).toBe(0);
+    expect(enPeriodo(ing('2026-12-07'), 'hoy', ahora)).toBe(true);
+    expect(enPeriodo(ing('2026-12-08'), 'hoy', ahora)).toBe(true);           // ya es 8 en UTC: cuenta como hoy
+    expect(enPeriodo(ing('2026-12-09'), 'hoy', ahora)).toBe(false);
+    expect(enPeriodo(ing('2026-12-09'), 'mes', ahora)).toBe(false);
+    expect(enPeriodo(ing('2026-12-06'), 'hoy', ahora)).toBe(false);
+    expect(enPeriodo(ing('2026-12-01'), 'semana', ahora)).toBe(true);        // hace 6 días
+    expect(enPeriodo(ing('2026-11-30'), 'semana', ahora)).toBe(false);       // hace 7
+    expect(enPeriodo(ing('2026-11-08'), 'mes', ahora)).toBe(true);           // hace 29
+    expect(enPeriodo(ing('2026-11-07'), 'mes', ahora)).toBe(false);          // hace 30
+    expect(enPeriodo(null, 'mes', ahora)).toBe(false);
+    expect(enPeriodo(null, 'total', ahora)).toBe(true);
+  });
+
+  it('la muestra trae a alguien de hoy, de la semana y del mes', () => {
+    const ahora = new Date('2026-12-07T18:00:00Z');
+    const de = (p: 'hoy' | 'semana' | 'mes') => muestra.miembros(ahora).miembros.filter((m) => enPeriodo(m.ingreso, p, ahora)).map((m) => m.correo);
+    expect(de('hoy')).toEqual(['lucia@ejemplo.com']);
+    expect(de('semana').length).toBeGreaterThan(de('hoy').length);
+    expect(de('mes').length).toBeGreaterThan(de('semana').length);
+    expect(muestra.miembros(ahora).miembros.filter((m) => m.ingreso).every((m) => dia(m.ingreso) !== '—')).toBe(true);
+  });
+
   it('la búsqueda ignora acentos y mayúsculas, por correo o por nombre', () => {
     const m = (correo: string, nombre: string): Miembro => ({
       correo, nombre, plan: null, categoria: null, precio: null, ingreso: null, estado: 'ok', en_export: true,
@@ -160,15 +207,15 @@ describe('la muestra', () => {
   it('trae las herramientas del selector y filtra como el servidor', () => {
     const todas = muestra.costos('2026-11', HOY);
     expect(todas.herramienta).toBeNull();
-    expect(todas.opciones).toEqual(['coi']);
+    expect(todas.opciones).toEqual(['coi', 'biblioteca']);
     // la muestra solo tiene COI: filtrar por COI es lo mismo, y por otra son ceros
     expect({ ...muestra.costos('2026-11', HOY, 'coi'), herramienta: null }).toEqual(todas);
-    const otra = muestra.costos('2026-11', HOY, 'imagen');
-    expect(otra.herramienta).toBe('imagen');
+    const otra = muestra.costos('2026-11', HOY, 'biblioteca');
+    expect(otra.herramienta).toBe('biblioteca');
     expect(otra.total).toEqual({ usd: 0, llamadas: 0, sin_precio: 0, miembros: 0 });
     expect(otra.por_persona).toEqual([]);
     expect(otra.dias).toHaveLength(30);
-    expect(otra.opciones).toEqual(['coi']);
+    expect(otra.opciones).toEqual(['coi', 'biblioteca']);
   });
 
   it('es la misma cada vez que se abre el mes', () => {

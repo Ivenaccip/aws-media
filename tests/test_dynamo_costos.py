@@ -183,9 +183,18 @@ def test_leer_con_una_herramienta_rara_es_error(os_dynamo, herramienta):
         costos.del_mes("2026-12", herramienta)
 
 
-def test_las_conocidas_son_nombres_validos_y_coi_esta():
-    assert "coi" in costos.CONOCIDAS
+def test_las_conocidas_son_nombres_validos_y_coi_va_primero():
+    assert costos.CONOCIDAS[:2] == ("coi", "biblioteca")
     assert all(costos.HERRAMIENTA.fullmatch(h) for h in costos.CONOCIDAS)
+    assert len(set(costos.CONOCIDAS)) == len(costos.CONOCIDAS)
+
+
+def test_la_biblioteca_no_anota_costos():
+    """Si un día la Biblioteca llama a un modelo, tiene que anotar con `sumar("biblioteca", …)`:
+    hoy su API no importa el contador, ni a ningún cliente de modelos."""
+    from pathlib import Path
+    texto = (Path(__file__).resolve().parent.parent / "server" / "biblioteca_api.py").read_text("utf-8")
+    assert "costos" not in texto and "llm" not in texto
 
 
 @pytest.mark.parametrize("usd", [None, float("nan"), float("inf"), -0.01, True, "0.01"])

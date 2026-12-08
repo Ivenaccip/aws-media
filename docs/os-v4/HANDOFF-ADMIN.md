@@ -121,9 +121,12 @@ por Zapier en lugar de `cargar` (`MIGRACION-DYNAMO.md` §8, en pausa); el CSV se
 - **Lo que cuenta:**
   - Hoy cuenta COI. Cada herramienta nueva que llame a un modelo debe llamar `costos.sumar(...)`.
     `server/coi_api.py` (`_anotar_costo`) es el ejemplo.
-  - **`costos.CONOCIDAS`** (hoy `("coi",)`) son las herramientas que anotan: el selector del panel las
-    ofrece aunque el mes no tenga llamadas suyas. La herramienta nueva se agrega ahí el mismo día que
-    empieza a llamar a `sumar`; si se olvida, igual sale en el selector en los meses en que anote.
+  - **`costos.CONOCIDAS`** (hoy `("coi", "biblioteca")`, en ese orden) son las herramientas del selector
+    del panel, aunque el mes no tenga llamadas suyas. Las elige el dueño (8 dic 2026: COI y la Biblioteca
+    de prompts; el resto lo dirá después). **La Biblioteca no llama a ningún modelo** (guardar o copiar
+    un prompt no cuesta IA): sale en ceros, y una prueba vigila que su API no anote. Una herramienta que
+    cueste IA llama a `sumar("<nombre>", …)` y se agrega ahí; si se olvida, igual sale en el selector en
+    los meses en que anote.
   - El mes es el de UTC.
   - `sin_precio` > 0 significa que hubo llamadas sin tarifa en `tools/pricing.json`: el total en
     dólares se queda corto y la pantalla tiene que decirlo.
@@ -191,11 +194,14 @@ Hecho el 7 dic 2026, encima del PR #210 (necesita `pipeline/dynamo/`).
   - `GET /api/admin/panel/costos?mes=AAAA-MM&herramienta=coi`: `costos.del_mes()` (con `dias` y
     `sin_dia`) con correo y nombre de cada sub, más `por_persona`: cada miembro sumando sus herramientas,
     del que usó IA más recientemente al más viejo (los que no tienen `ultima`, al final por gasto), y
-    `opciones`: las herramientas del selector (`CONOCIDAS` más las que tuvieron llamadas ese mes). Con
+    `opciones`: las herramientas del selector (`CONOCIDAS` en su orden y después, en orden alfabético,
+    las que tuvieron llamadas ese mes sin estar ahí). Con
     `herramienta`, todo (cifras, días, `sin_dia`, por miembro) es solo de ella; sin ella o vacía, todas.
   - `GET /api/admin/panel/miembros`: cada fila de `miembros` con si está en el export vigente, si tiene
     cuenta (`sub`), su último envío y cuántos salieron; más un resumen (en el export, sin cuenta, nunca
-    invitados, por revisar, excluidos).
+    invitados, por revisar, excluidos). **El plan (mensual, anual, FAI) y el precio salen del CSV** de
+    Skool (`Price` y `Recurring Interval`): el disparador de Zapier no los trae (`MIGRACION-DYNAMO.md`
+    §8), así que quien llegue solo por Zapier sale sin plan («—») hasta el siguiente export.
   - `GET /api/admin/panel/invitador`: interruptor y su historial, avisos (tope 0, frecuencia de más de 7
     días), reloj (siguiente salida, si toca, última y próxima corrida), cupo de hoy, envíos de hoy por
     origen y resultado, cargas del CSV, por revisar, altas de los últimos 14 días, los 50 envíos más
@@ -222,6 +228,13 @@ Hecho el 7 dic 2026, encima del PR #210 (necesita `pipeline/dynamo/`).
     reciente al más viejo. Sin textos de «solo lectura», ni la etiqueta del mes, ni aviso de muestra.
     Con una herramienta elegida no va la tabla «Por herramienta» (sería una fila igual a las cifras). Si
     no caben en un renglón, los selectores bajan (nunca menos de 220 px); en celular, uno por renglón.
+  - **Miembros (lo pidió el dueño el 8 dic):** en la fila de arriba, el periodo por **fecha de ingreso**:
+    Hoy, Última semana (7 días contando hoy), Último mes (30) y Total (por defecto). Un ingreso de
+    «mañana» cuenta como de hoy: la fecha va en UTC y de las 18:00 a medianoche en hora centro el UTC ya
+    es el día siguiente. Las cuatro cifras se cuentan sobre el periodo (`resumir()` en `formato.ts`, con
+    las mismas reglas que el servidor; con Total da su `resumen`, lo fija una prueba). La lista abre en
+    «Todos» (la primera pestaña), va del ingreso más reciente al más viejo y se enseña de 10 en 10
+    («Cargar 10 más»). El periodo y la paginación son en el navegador: el servidor ya manda a todos.
   - **Qué enseña:** 200 lo real; 403 nada; sin API detrás (Vite solo, o un servidor estático) la muestra,
     sin aviso; 503 `no_nube` es un error con el texto del servidor, ya no la muestra: sin aviso, un admin
     la tomaría por lo real; cualquier otro error, el texto del servidor. Al actualizar, lo anterior se
@@ -354,7 +367,7 @@ ese entorno (R4).
 | # | Qué | Datos | Listo cuando |
 |---|---|---|---|
 | R1 | **Hecho (7 dic).** Costos de IA del mes: total, por herramienta y por miembro (con correo), selector de mes, aviso si `sin_precio` > 0; cifras que se eligen para la gráfica día a día, costo por miembro por uso reciente y selector de herramienta. `GET /api/admin/panel/costos?mes=AAAA-MM&herramienta=coi` sobre `costos.del_mes()` | Reales (el contador) | Falta verlo en dev: la llamada de un COI hecho a mano (necesita D-H6 y el deploy de M4) |
-| R2 | **Hecho (7 dic).** Miembros: lista con plan, estado, ingreso, si tiene cuenta y su última invitación. Filtros: en el export, sin cuenta, nunca invitados, por revisar, fuera del export, todos; búsqueda por nombre o correo. `GET /api/admin/panel/miembros` | Reales (`miembros` + `actividad`) | Cuadra con el export vigente y los «revisar» de `tools/invitaciones.py estado` (lo fija la prueba). «Tiene cuenta» ver §8 |
+| R2 | **Hecho (7 dic).** Miembros: lista con plan, estado, ingreso, si tiene cuenta y su última invitación. Filtros: todos (por defecto), en el export, sin cuenta, nunca invitados, por revisar, fuera del export; búsqueda por nombre o correo; periodo de ingreso (hoy, semana, mes, total); de 10 en 10. `GET /api/admin/panel/miembros` | Reales (`miembros` + `actividad`) | Cuadra con el export vigente y los «revisar» de `tools/invitaciones.py estado` (lo fija la prueba). «Tiene cuenta» ver §8 |
 | R3 | **Hecho (7 dic), sin «lo que haría el bot».** Invitador en solo lectura: modo, tope, cada cuántos días, historial, cargas del CSV, cupo de hoy, envíos de hoy por origen, recientes, atorados, por revisar y altas (CSV hoy; Zapier cuando se conecte). Sin botón de cargar. `GET /api/admin/panel/invitador` | Reales (`sistema` y `actividad`) | El cupo cuadra con `invitaciones_gastado_desde` (lo fija la prueba). «Lo que haría el bot» espera D-H7 |
 | R4 | **Soltar las vistas viejas** (Ingresos, Costos, Flujo) en el entorno cuya Aurora se apaga | — | El dueño confirma el apagado de ese entorno |
 | R5+ | **Fase 3 del v6:** Pulso, Activación, Miembros con estados, Miembro, Mensajes, Contenido, Beneficios y sesiones | De muestra hasta que exista el back de avance (2.2) | Por definir con el dueño |

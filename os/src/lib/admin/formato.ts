@@ -1,7 +1,7 @@
 // Cómo enseña el panel los números, las fechas y los estados. Puro: se prueba
 // sin navegador (formato.test.ts).
 import type { Tono } from '../../components/ui';
-import type { Envio, Miembro } from './tipos';
+import type { Envio, Miembro, Miembros } from './tipos';
 
 /** La zona del dueño: las horas del panel son «hora centro». */
 export const ZONA = 'America/Mexico_City';
@@ -58,7 +58,7 @@ export function nombreMes(mes: string): string {
 }
 
 /** Cómo se llama una herramienta del contador en pantalla: «coi» → «COI», «copia_estilos» → «Copia estilos». */
-const NOMBRES_HERRAMIENTA: Readonly<Record<string, string>> = { coi: 'COI' };
+const NOMBRES_HERRAMIENTA: Readonly<Record<string, string>> = { coi: 'COI', biblioteca: 'Biblioteca de prompts' };
 export function nombreHerramienta(h: string): string {
   const fijo = NOMBRES_HERRAMIENTA[h];
   if (fijo) return fijo;
@@ -112,14 +112,87 @@ export function estadoMiembro(m: Pick<Miembro, 'estado' | 'en_export'>): { texto
 
 export type Filtro = 'export' | 'sin_cuenta' | 'nunca' | 'revisar' | 'fuera' | 'todos';
 
+/** «Todos» primero: el panel abre con todo el mundo. */
 export const FILTROS: readonly (readonly [Filtro, string])[] = [
+  ['todos', 'Todos'],
   ['export', 'En el export'],
   ['sin_cuenta', 'Sin cuenta'],
   ['nunca', 'Nunca invitados'],
   ['revisar', 'Por revisar'],
   ['fuera', 'Fuera del export'],
-  ['todos', 'Todos'],
 ];
+
+// ── el periodo de la vista de miembros, por su fecha de ingreso
+
+export type Periodo = 'hoy' | 'semana' | 'mes' | 'total';
+
+/** Como lo pidió el dueño: hoy, la última semana, el último mes y total. */
+export const PERIODOS: readonly (readonly [Periodo, string])[] = [
+  ['hoy', 'Hoy'],
+  ['semana', 'Última semana'],
+  ['mes', 'Último mes'],
+  ['total', 'Total'],
+];
+
+/** Días hacia atrás que entran (hoy cuenta como el día 0): la semana son 7 días, el mes 30. */
+const DIAS_PERIODO: Readonly<Record<Exclude<Periodo, 'total'>, number>> = { hoy: 0, semana: 6, mes: 29 };
+
+/** «2026-12-07»: el día de un instante en hora centro. */
+export function diaCentro(d: Date): string {
+  const p = partes(d);
+  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+}
+
+/**
+ * Cuántos días pasaron desde el ingreso hasta hoy (en hora centro). El ingreso se
+ * lee como su día en UTC, igual que lo enseña `dia()`: lo que filtra es lo que se ve
+ * en la columna. Sin fecha: null.
+ */
+export function diasDesde(ingreso: string | null | undefined, ahora: Date): number | null {
+  const d = deUtc(ingreso);
+  if (!d) return null;
+  const [y, m, dd] = diaCentro(ahora).split('-').map(Number) as [number, number, number];
+  return Math.round((Date.UTC(y, m - 1, dd) - Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())) / 86_400_000);
+}
+
+/**
+ * Si un ingreso cae en el periodo. «Total» es todo, también quien no trae fecha.
+ * Un ingreso de MAÑANA cuenta como de hoy: la fecha va en UTC, y de las 18:00 a la
+ * medianoche en hora centro el UTC ya es el día siguiente (quien entra a esa hora
+ * trae la fecha de mañana). Más adelante que eso no entra en ningún periodo.
+ */
+export function enPeriodo(ingreso: string | null | undefined, periodo: Periodo, ahora: Date): boolean {
+  if (periodo === 'total') return true;
+  const n = diasDesde(ingreso, ahora);
+  return n !== null && n >= -1 && n <= DIAS_PERIODO[periodo];
+}
+
+/** Del ingreso más reciente al más viejo (sin fecha al final); empates por correo. */
+export function porIngreso(lista: readonly Miembro[]): Miembro[] {
+  return [...lista].sort((a, b) => {
+    const x = deUtc(a.ingreso)?.getTime() ?? -Infinity;
+    const y = deUtc(b.ingreso)?.getTime() ?? -Infinity;
+    return x === y ? a.correo.localeCompare(b.correo) : y - x;
+  });
+}
+
+/**
+ * El resumen de una lista, con las MISMAS reglas que el servidor
+ * (pipeline/dynamo/panel.py `miembros`): con la lista completa da el `resumen` que
+ * manda el servidor; con la de un periodo, el de ese periodo.
+ */
+export function resumir(lista: readonly Miembro[]): Miembros['resumen'] {
+  const del = lista.filter((m) => m.en_export);
+  return {
+    total: lista.length,
+    en_export: del.length,
+    con_cuenta: lista.filter((m) => m.tiene_cuenta).length,
+    sin_cuenta: del.filter((m) => !m.tiene_cuenta).length,
+    revisar: del.filter((m) => m.estado === 'revisar').length,
+    excluidos: del.filter((m) => m.estado === 'excluido').length,
+    nunca_invitados: del.filter((m) => !m.tiene_cuenta && m.enviados === 0 && m.estado !== 'excluido').length,
+  };
+}
 
 /** Sin acentos ni mayúsculas, para buscar «maria» y encontrar «María». */
 export function normal(t: string): string {

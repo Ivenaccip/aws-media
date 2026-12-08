@@ -1,6 +1,7 @@
 // Datos de MUESTRA del panel de administrador: la misma forma que devuelve
 // /api/admin/panel/* (lib/admin/tipos.ts). Se enseñan solo cuando no hay API
 // detrás (D-H6) y siempre con su aviso. Correos @ejemplo.com: nadie real.
+import { diaCentro } from '../lib/admin/formato';
 import type { Costos, Dia, Envio, GastoMiembro, Invitador, Miembro, Miembros, Persona } from '../lib/admin/tipos';
 
 const DOM = '@ejemplo.com';
@@ -25,37 +26,49 @@ function envio(id: number, correo: string, paso: number, origen: Envio['origen']
   };
 }
 
-function lista(): Miembro[] {
-  // [tiene cuenta, estado, en el export, envíos que salieron, último envío]
-  const casos: readonly [boolean, Miembro['estado'], boolean, number, Envio | null][] = [
-    [true, 'ok', true, 1, envio(101, 'camila' + DOM, 0, 'historial', 'enviado', '2026-11-21 16:00:00.000000')],
-    [false, 'ok', true, 2, envio(140, 'tomas' + DOM, 1, 'bot', 'enviado', '2026-12-07 16:00:02.000000')],
-    [true, 'ok', true, 1, envio(102, 'marisol' + DOM, 0, 'historial', 'enviado', '2026-11-21 16:00:00.000000')],
-    [false, 'revisar', true, 0, null],
-    [false, 'ok', true, 0, envio(141, 'renata' + DOM, 0, 'bot', 'fallo:InvalidParameterException', '2026-12-07 16:00:03.000000')],
-    [false, 'ok', true, 1, envio(142, 'andres' + DOM, 0, 'pagina', 'enviado', '2026-12-07 14:12:40.000000')],
-    [false, 'ok', true, 0, null],
-    [false, 'excluido', true, 0, null],
-    [false, 'ok', false, 3, envio(90, 'valeria' + DOM, 2, 'bot', 'enviado', '2026-11-28 16:00:01.000000')],
-    [true, null, false, 0, null],
+/** Texto UTC del servidor («2026-12-07 18:00:00.000000») de `horas` antes de `ahora`. */
+function antes(ahora: Date, horas: number): string {
+  return new Date(ahora.getTime() - horas * 3_600_000).toISOString().replace('T', ' ').replace(/\.(\d{3})Z$/, '.$1000');
+}
+
+/** El ingreso como lo guarda la carga del CSV: el día (en hora centro) de hace `dias`, a medianoche. */
+function ingresoHace(ahora: Date, dias: number): string {
+  return `${diaCentro(new Date(ahora.getTime() - dias * 86_400_000))} 00:00:00.000000`;
+}
+
+function lista(ahora: Date): Miembro[] {
+  // [tiene cuenta, estado, en el export, envíos que salieron, días desde el ingreso
+  //  (null: nunca vino en un export), [paso, origen, resultado, horas atrás] del último envío]
+  const casos: readonly [boolean, Miembro['estado'], boolean, number, number | null, [number, Envio['origen'], string, number] | null][] = [
+    [true, 'ok', true, 1, 40, [0, 'historial', 'enviado', 16 * 24]],
+    [false, 'ok', true, 2, 9, [1, 'bot', 'enviado', 3]],
+    [true, 'ok', true, 1, 35, [0, 'historial', 'enviado', 16 * 24]],
+    [false, 'revisar', true, 0, 2, null],
+    [false, 'ok', true, 0, 5, [0, 'bot', 'fallo:InvalidParameterException', 3]],
+    [false, 'ok', true, 1, 1, [0, 'pagina', 'enviado', 5]],
+    [false, 'ok', true, 0, 0, null],
+    [false, 'excluido', true, 0, 26, null],
+    [false, 'ok', false, 3, 80, [2, 'bot', 'enviado', 9 * 24]],
+    [true, null, false, 0, null, null],
   ];
   return GENTE.map(([u, nombre, plan], i) => {
-    const [cuenta, estado, enExport, enviados, ultima] = casos[i]!;
+    const [cuenta, estado, enExport, enviados, dias, ult] = casos[i]!;
+    const correo = u + DOM;
     return {
-      correo: u + DOM, nombre, plan, categoria: plan, precio: plan === 'fai' ? '$0' : plan === 'anual' ? '$197' : '$29',
-      ingreso: estado ? `2026-${i < 6 ? '10' : '11'}-${String(3 + i).padStart(2, '0')} 00:00:00.000000` : null,
+      correo, nombre, plan, categoria: plan, precio: plan === 'fai' ? '$0' : plan === 'anual' ? '$197' : '$29',
+      ingreso: dias === null ? null : ingresoHace(ahora, dias),
       estado, en_export: enExport, tiene_cuenta: cuenta,
-      creado: estado ? (i >= 6 ? '2026-12-05 12:00:00.000000' : '2026-11-20 12:00:00.000000') : null,
-      enviados, ultima,
+      creado: dias === null ? null : antes(ahora, Math.max(0, dias - 1) * 24 + 2),
+      enviados, ultima: ult ? envio(100 + i, correo, ult[0], ult[1], ult[2], antes(ahora, ult[3])) : null,
     };
   }).sort((a, b) => a.correo.localeCompare(b.correo));
 }
 
-function miembros(): Miembros {
-  const todos = lista();
+function miembros(ahora: Date = new Date()): Miembros {
+  const todos = lista(ahora);
   const del = todos.filter((m) => m.en_export);
   return {
-    vigente_desde: '2026-12-05 10:00:00.000000',
+    vigente_desde: antes(ahora, 2 * 24),
     resumen: {
       total: todos.length,
       en_export: del.length,
@@ -95,8 +108,8 @@ function azar(semilla: string): () => number {
 
 const r6 = (x: number) => Math.round(x * 1e6) / 1e6;
 
-/** Las herramientas de la muestra: como el servidor hoy (`costos.CONOCIDAS`), solo COI. */
-const OPCIONES = ['coi'];
+/** Las del selector, como el servidor (`costos.CONOCIDAS`). Solo COI gasta: la Biblioteca no llama a un modelo. */
+const OPCIONES = ['coi', 'biblioteca'];
 
 function costos(mes: string, ahora: Date = new Date(), herramienta = ''): Costos {
   const [anio, num] = mes.split('-').map(Number) as [number, number];
@@ -159,7 +172,8 @@ function costos(mes: string, ahora: Date = new Date(), herramienta = ''): Costos
 }
 
 function invitador(): Invitador {
-  const recientes = lista().map((m) => m.ultima).filter((e): e is Envio => e !== null)
+  // el invitador de muestra está fijo en el 7 dic 2026, 18:00 UTC (su `ahora`)
+  const recientes = lista(new Date('2026-12-07T18:00:00Z')).map((m) => m.ultima).filter((e): e is Envio => e !== null)
     .sort((a, b) => b.creado.localeCompare(a.creado));
   const interruptor = { modo: 'activo' as const, tope: 40, cada_dias: 3, frecuencia: 'cada 3 días', nota: 'arranca el bot', creado: '2026-12-01 17:40:00.000000', nunca_puesto: false };
   return {

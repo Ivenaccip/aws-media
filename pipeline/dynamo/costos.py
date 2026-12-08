@@ -52,11 +52,13 @@ log = logging.getLogger("costos_os")
 PK = "COSTO#"
 MES = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 HERRAMIENTA = re.compile(r"[a-z][a-z0-9_]{0,31}")
-# Las herramientas que HOY anotan en este contador (las que llaman a `sumar`). El panel las ofrece
-# en su selector aunque el mes no tenga llamadas suyas. Una herramienta nueva que cueste IA se
-# agrega aquí el mismo día que empieza a llamar a `sumar("<nombre>", …)`; si se olvida, igual
-# aparece en el selector del mes en que anote (`presentes`), solo no en los meses vacíos.
-CONOCIDAS = ("coi",)
+# Las herramientas que el panel ofrece en su selector aunque el mes no tenga llamadas suyas, en
+# este orden (las elige el dueño). «coi» anota en cada respuesta. «biblioteca» (la Biblioteca de
+# prompts) NO llama a ningún modelo: guardar o copiar un prompt no cuesta IA, así que sale en
+# ceros; está porque el dueño la quiere como filtro (7 dic 2026). Una herramienta nueva que cueste
+# IA llama a `sumar("<nombre>", …)` y se agrega aquí; si se olvida, igual aparece en el selector
+# del mes en que anote (`presentes`), solo no en los meses vacíos.
+CONOCIDAS = ("coi", "biblioteca")
 SIN_USUARIO = "-"
 _DIA = re.compile(r"d(0[1-9]|[12][0-9]|3[01])_(usd|llamadas|sin_precio)")
 _CUENTAS = ("usd", "llamadas", "sin_precio")
