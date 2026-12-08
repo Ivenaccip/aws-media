@@ -3,7 +3,7 @@
 // corchetes — [DESCUENTO], [fecha], [Clase de COI]… — lo llena el dueño.
 import type { LucideIcon } from 'lucide-react';
 import {
-  Bot, CalendarClock, Eye, FileText, Flame, GraduationCap, Image, Library, MessageCircle, Palette, RefreshCw, Sparkles, TrendingUp, Video, Workflow,
+  Bot, CalendarClock, Eye, FileText, Flame, GraduationCap, Library, MessageCircle, RefreshCw, Sparkles, TrendingUp, Video, Workflow,
 } from 'lucide-react';
 
 export const SKOOL = 'https://www.skool.com/irremplazables';
@@ -94,9 +94,9 @@ export const PASOS: readonly Paso[] = [
   { s: 1, t: 'Anota lo que más te preguntan', m: 40, c: 'Responde a tus clientes el triple de rápido con Text Blaze', obra: { tipo: 'Texto', t: 'Tus respuestas a lo que más te preguntan' } },
   { s: 1, t: 'Enséñale tu menú y tus precios', m: 60, c: 'Claude 101: Instrucciones, Projects y Skills', obra: { tipo: 'Proyecto', t: 'Tu proyecto con tu menú y tus precios' } },
   { s: 1, t: 'Tu lista de lo que se repite', m: 30, ent: true, obra: { tipo: 'Entrega', t: 'Tu lista de lo que se repite' } },
-  { s: 2, t: 'Crea la foto de tu pastel estrella', m: 30, c: 'Crea tu primera imagen con IA', h: 'Imagen', obra: { tipo: 'Imagen', t: 'La foto de tu pastel estrella' } },
+  { s: 2, t: 'Crea la foto de tu pastel estrella', m: 30, c: 'Crea tu primera imagen con IA', obra: { tipo: 'Imagen', t: 'La foto de tu pastel estrella' } },
   { s: 2, t: 'Dicta diez textos para tus fotos', m: 45, c: 'Hablar es 4 veces más rápido que escribir: Wispr Flow', obra: { tipo: 'Texto', t: 'Diez textos para tus fotos' } },
-  { s: 2, t: 'Adapta tu foto para historias', m: 30, h: 'Imagen', obra: { tipo: 'Imagen', t: 'Tu foto para historias' } },
+  { s: 2, t: 'Adapta tu foto para historias', m: 30, c: 'Una foto, cada red: historias, reels y publicaciones', obra: { tipo: 'Imagen', t: 'Tu foto para historias' } },
   { s: 2, t: 'Tres publicaciones con tu producto', m: 40, ent: true, obra: { tipo: 'Entrega', t: 'Tres publicaciones con tu producto' } },
   { s: 3, t: 'Entiende el método antes de cotizar', m: 30, c: 'Por qué necesitas una metodología antes de usar IA' },
   { s: 3, t: 'Crea tu proyecto de cotización', m: 45, c: 'Metodología Maya Cero: descargar la plantilla y crear el proyecto', obra: { tipo: 'Proyecto', t: 'Tu proyecto de cotización' } },
@@ -136,12 +136,10 @@ export const HERR: readonly Herramienta[] = [
   { cat: 'Central', t: 'COI', ico: FileText, d: 'Diseña un prompt: Contexto, Objetivo e Instrucciones.', premio: true },
   { cat: 'Central', t: 'Biblioteca de prompts', ico: Library, d: 'Prompts listos para copiar, usar y fijar.' },
   { cat: 'Central', t: 'Pregúntale a la clase', ico: MessageCircle, d: 'Pregunta algo y te responde con la clase y el minuto. También vive en cada paso de tu roadmap.' },
-  { cat: 'Marketing', t: 'Imagen', ico: Image, d: 'Crea una imagen desde un texto o edita una que ya tengas.' },
   { cat: 'Marketing', t: 'Agenda tus publicaciones', ico: CalendarClock, d: 'Programa tus posts en todas tus redes.', nota: 'Con Blotato, aparte' },
   { cat: 'Marketing', t: 'Investiga tu competencia', ico: Eye, d: 'Qué le está funcionando a quien vigilas.', nota: 'Con Blotato, aparte' },
   { cat: 'Marketing', t: 'Ver mis métricas', ico: TrendingUp, d: 'Cómo rinden tus publicaciones.', nota: 'Con Blotato, aparte' },
   { cat: 'Marketing', t: 'Publicaciones automáticas', ico: RefreshCw, d: 'Una publicación al día, sola, desde una foto tuya.', nota: 'Con Blotato, aparte' },
-  { cat: 'Marketing', t: 'Copiadora de estilos', ico: Palette, d: 'Recrea el estilo visual de un contenido que te guste.' },
   { cat: 'Automatizaciones', t: 'Constructor', ico: Workflow, d: 'Arma tu flujo cuadro por cuadro y descárgalo para n8n.' },
   { cat: 'Automatizaciones', t: 'Asistente', ico: Sparkles, d: 'Cuéntanos qué quieres automatizar y te armamos el flujo.', nota: 'Modo prueba' },
 ];
@@ -237,7 +235,6 @@ export interface Medalla {
 export const MEDALLAS: readonly Medalla[] = [
   { k: 'coi', t: 'COI', ico: FileText, forma: 'circulo', u: ['COI armado', 'COIs armados'], niveles: [1, 5, 15, 40], como: 'Arma tu primer COI' },
   { k: 'prompts', t: 'Prompts', ico: Library, forma: 'hexagono', u: ['prompt guardado', 'prompts guardados'], niveles: [3, 10, 25, 60], como: 'Guarda 3 prompts en tu biblioteca' },
-  { k: 'imagen', t: 'Imagen', ico: Image, forma: 'octagono', u: ['imagen creada', 'imágenes creadas'], niveles: [1, 10, 30, 50], como: 'Crea tu primera imagen' },
   { k: 'envivo', t: 'En vivo', ico: Video, forma: 'escudo', u: ['sesión en vivo', 'sesiones en vivo'], niveles: [1, 3, 8, 20], como: 'Entra a una sesión en vivo' },
   { k: 'constancia', t: 'Constancia', ico: Flame, forma: 'circulo', u: ['semana seguida', 'semanas seguidas'], niveles: [1, 2, 4, 8], como: 'Avanza una semana completa' },
   // Diamante = el certificado: terminar el curso (20 lecciones de muestra).
