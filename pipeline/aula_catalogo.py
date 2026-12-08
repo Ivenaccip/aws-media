@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
@@ -31,6 +32,9 @@ NIVELES = ("cero", "a_veces", "diario", "construye")  # OPC_NIVEL de os/src/lib/
 CAMPOS = {"id", "curso", "modulo", "orden", "titulo", "url", "archivo", "texto",
           "duracion_min", "nivel", "herramienta", "visible"}
 OBLIGATORIOS = ("id", "curso", "orden", "titulo", "url")
+# Opcional, junto a "lecciones": "cursos": ["Curso A", "Curso B", …], en qué orden se
+# recorren los cursos (lo decide el dueño). Sirve para mostrar la ruta de una búsqueda
+# en el orden del Aula; los cursos que no estén ahí van después, por orden alfabético.
 MAX_TITULO = 200   # el curso y el título van dentro de cada trozo embebido
 
 
@@ -137,15 +141,41 @@ def validar(datos: dict) -> list[Leccion]:
                 url=url, modulo=f.get("modulo"), archivo=archivo, texto=texto or "",
                 duracion_min=dur, nivel=f.get("nivel"), herramienta=f.get("herramienta"),
                 visible=f.get("visible", True)))
+    errores += _errores_cursos(datos.get("cursos"), filas)
     if errores:
         raise CatalogoInvalido(errores)
     return lecciones
 
 
-def cargar(ruta: Path = RUTA) -> list[Leccion]:
+def _errores_cursos(cursos, filas: list) -> list[str]:
+    """El campo opcional «cursos»: una lista sin repetidos con nombres de curso que existen.
+    Un nombre mal escrito mandaría ese curso al final sin que nadie lo note: es error."""
+    if cursos is None:
+        return []
+    if not isinstance(cursos, list) or not all(_texto(c) for c in cursos):
+        return ["«cursos» debe ser una lista de nombres de curso"]
+    existentes = {f["curso"].strip() for f in filas if isinstance(f, dict) and _texto(f.get("curso"))}
+    errores, vistos = [], set()
+    for c in (c.strip() for c in cursos):
+        if c in vistos:
+            errores.append(f"«cursos»: «{c}» está repetido")
+        elif c not in existentes:
+            errores.append(f"«cursos»: «{c}» no es el curso de ninguna lección (¿mal escrito?)")
+        vistos.add(c)
+    return errores
+
+
+def cargar_con_cursos(ruta: Path = RUTA) -> tuple[list[Leccion], list[str]]:
+    """Las lecciones y el orden de los cursos («cursos»; vacío si el catálogo no lo trae)."""
     if not ruta.exists():
         raise CatalogoInvalido([f"no existe {ruta} — cópialo de {EJEMPLO.name} y llénalo"])
-    return validar(json.loads(ruta.read_text(encoding="utf-8")))
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    lecciones = validar(datos)
+    return lecciones, [c.strip() for c in datos.get("cursos") or []]
+
+
+def cargar(ruta: Path = RUTA) -> list[Leccion]:
+    return cargar_con_cursos(ruta)[0]
 
 
 def por_id(lecciones: list[Leccion]) -> dict[str, Leccion]:
@@ -156,6 +186,44 @@ def ids_buscables(lecciones: list[Leccion], cursos: list[str] | None = None) -> 
     """Las lecciones que pueden salir en una búsqueda: visibles y, si se pide,
     de esos cursos. Se manda a Pinecone como filtro; ocultar es inmediato."""
     return [l.id for l in lecciones if l.visible and (cursos is None or l.curso in cursos)]
+
+
+def _alfabetico(texto: str) -> str:
+    sin_acentos = "".join(c for c in unicodedata.normalize("NFKD", texto)
+                          if not unicodedata.combining(c))
+    return sin_acentos.casefold()
+
+
+def orden_de_lecciones(lecciones: list[Leccion],
+                       cursos: list[str] = ()) -> tuple[dict[str, tuple], list[str]]:
+    """La llave con la que se recorre el Aula, por lección: (curso, módulo, orden).
+
+    - Cursos: en el orden de «cursos»; los que no están ahí van después, por orden
+      alfabético, y se devuelven aparte para avisar.
+    - Módulos de un curso: en el orden en que aparecen en el catálogo (no hay otro dato).
+    - Dentro del módulo: «orden».
+    """
+    lugar = {c: i for i, c in enumerate(cursos)}
+    faltan = sorted({l.curso for l in lecciones} - set(lugar), key=_alfabetico)
+    for c in faltan:
+        lugar[c] = len(lugar)
+    modulo: dict[tuple, int] = {}
+    for l in lecciones:
+        modulo.setdefault((l.curso, l.modulo), len(modulo))
+    llaves = {l.id: (lugar[l.curso], modulo[(l.curso, l.modulo)], l.orden) for l in lecciones}
+    return llaves, faltan
+
+
+def anterior(lecciones: list[Leccion], leccion_id: str,
+             llaves: dict[str, tuple]) -> Leccion | None:
+    """La lección visible que va justo antes en el mismo curso (salta los números que falten);
+    None si es la primera. Una sola: nada de cadenas largas."""
+    actual = por_id(lecciones).get(leccion_id)
+    if actual is None:
+        return None
+    antes = [l for l in lecciones if l.curso == actual.curso and l.visible
+             and llaves[l.id] < llaves[actual.id]]
+    return max(antes, key=lambda l: llaves[l.id], default=None)
 
 
 def minuto(segundos: float) -> str:

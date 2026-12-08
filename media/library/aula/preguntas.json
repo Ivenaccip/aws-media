@@ -1,5 +1,5 @@
 {
- "nota": "Preguntas de prueba para `python tools/ingesta_aula.py evaluar`. «leccion»: el id del catálogo donde está la respuesta (null = de control: no hay clase sobre eso y el puntaje debería salir bajo). «minuto»: más o menos dónde se dice (m:ss); se acepta a ±1 minuto del trozo que salió. Agrega preguntas reales de los alumnos conforme entren lecciones.",
+ "nota": "Preguntas de prueba para `python tools/ingesta_aula.py evaluar`. «leccion»: el id del catálogo donde está la respuesta (null = de control: no hay clase sobre eso y el puntaje debería salir bajo). «minuto»: más o menos dónde se dice (m:ss); se acepta a ±1 minuto del trozo que salió. «ruta_esperada» (opcional): los ids de lección en el orden en que deberían salir en la ruta del curso, p. ej. [\"bot-wpp-01\", \"bot-wpp-02\"]. Agrega preguntas reales de los alumnos conforme entren lecciones.",
  "preguntas": [
   {"pregunta": "¿Necesito un número nuevo para el bot de WhatsApp?", "leccion": "bot-wpp-02", "minuto": "0:30"},
   {"pregunta": "¿Qué es Builder Bot Cloud?", "leccion": "bot-wpp-02", "minuto": "0:15"},

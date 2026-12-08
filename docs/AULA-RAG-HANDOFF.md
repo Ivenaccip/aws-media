@@ -64,13 +64,13 @@ dueño lo corra. Faltan R4, R6, R7 completa y R8 (sección 6).
 | Cliente de AssemblyAI para buscar (no para cortar) | `pipeline/transcripcion.py` |
 | Troceo por tiempo + línea de contexto + registro de resumen | `pipeline/aula_trozos.py` |
 | Resumen, temas y contexto por lección (gpt-5-mini, HTTP directo) | `pipeline/aula_resumen.py` |
-| Interfaz `buscar()` y motor falso | `pipeline/buscador.py` |
+| Interfaz `buscar()`, motor falso y la ruta en el curso (`ruta_por_curso`) | `pipeline/buscador.py` |
 | Motor Pinecone (el ÚNICO archivo que importa `pinecone`; una prueba lo vigila) | `pipeline/buscador_pinecone.py` |
 | La herramienta que corre el dueño | `tools/ingesta_aula.py` |
 | Términos clave de AssemblyAI (hoy una sola lista global) | `media/library/aula/terminos.txt` |
 | Preguntas de prueba para `evaluar` | `media/library/aula/preguntas.json` |
 | Borrador del catálogo desde los nombres de los videos (no los abre) | `pipeline/aula_borrador.py` |
-| Pruebas (cero red, todo con dobles): 103 pasan en Python 3.10 | `tests/test_aula_rag.py`, `tests/test_aula_borrador.py` |
+| Pruebas (cero red, todo con dobles): 156 pasan en Python 3.10 | `tests/test_aula_rag.py`, `tests/test_aula_borrador.py`, `tests/test_aula_loom.py` |
 | Decisiones y resultados | `docs/AULA-RAG.md` |
 
 Fuera de git (en la máquina del dueño): `media/library/aula/transcripts/` (los canónicos, que
@@ -88,8 +88,8 @@ python tools/ingesta_aula.py resumir [--rehacer] [--confirmar]   # OpenAI gpt-5-
 python tools/ingesta_aula.py probar-pinecone --confirmar         # prueba de punta a punta
 python tools/ingesta_aula.py crear-indice --confirmar
 python tools/ingesta_aula.py subir [--confirmar]
-python tools/ingesta_aula.py buscar "pregunta" [--curso X]
-python tools/ingesta_aula.py evaluar                   # preguntas.json: lugar, minuto y controles
+python tools/ingesta_aula.py buscar "pregunta" [--curso X] [--corte 0.3]   # directa + ruta en el curso
+python tools/ingesta_aula.py evaluar [--corte 0.3]     # preguntas.json: lugar, minuto, controles y ruta
 ```
 
 `--solo id1,id2` limita cualquier paso. Después de `subir`, esperar ~10 s antes de buscar:
@@ -172,6 +172,9 @@ Pinecone aplica las escrituras en segundo plano.
 - El minuto real de «¿Qué es Builder Bot Cloud?» para corregir `preguntas.json`.
 - En `catalogo.json`: el curso «Bot de WhatsApp» (la carpeta dice «Bot WPP»), el título de la
   lección 3 («Builder Bot: página web») y las ligas reales (hoy `https://www.skool.com/POR-LLENAR-…`).
+- **El orden de los cursos** (`"cursos": [...]` en `catalogo.json`, decisión 8 de
+  `docs/AULA-RAG.md`). No lo inventes: mientras falte, la ruta los pone por orden alfabético y lo
+  avisa.
 
 ## 6. Lo que sigue (en este orden)
 
@@ -213,10 +216,13 @@ Pinecone aplica las escrituras en segundo plano.
    `ninguna`). Primera pista: los aciertos quedaron en ≥ 0.898 con contexto, los controles en ≤ 0.005,
    y sin contexto un acierto en segundo lugar sacó 0.435, así que un corte alrededor de 0.3 tiene
    margen. Si se compara otro modelo de embedding, es otro índice (el modelo no se cambia en uno
-   existente).
+   existente). Ese corte ya existe como `buscador.CORTE` (0.3, `--corte` en `buscar` y
+   `evaluar`) y decide qué entra a la ruta en el curso; agrega `ruta_esperada` a las preguntas
+   que contesten varias lecciones seguidas.
 6. **R4, «Pregúntale a la clase»** (contrato en §5.2 del handoff original): `POST /api/os/pregunta`,
    10–500 caracteres, sin IA en v1 (solo búsqueda), respuesta con `cobertura`, `mejor` (lección,
-   título, url, `inicio_s`, fragmento de 140 caracteres) y `otras`. Orden: validar → tope del día
+   título, url, `inicio_s`, fragmento de 140 caracteres), `otras` y, desde el 8-dic, `ruta` (y
+   `antes`, opcional) con la forma de la decisión 8 de `docs/AULA-RAG.md`. Orden: validar → tope del día
    (20 por persona, día de México) → moderar → buscar → agrupar por lección → sumar el uso solo si
    hubo resultado. Sin umbrales responde `no_disponible`. Necesita la clave de Pinecone de dev en el
    servidor (SSM) y juntar las dos ramas para conectar la pantalla de `os/`.
@@ -228,7 +234,10 @@ pasaron y una depende de la precisión de `sum` en Python 3.13).
 
 ## 7. Trampas
 
-- **Una lección larga acapara los resultados:** siempre `mejor_por_leccion` antes de mostrar.
+- **Una lección larga acapara los resultados:** siempre `mejor_por_leccion` (la directa) o
+  `ruta_por_curso` (la ruta) antes de mostrar, nunca los trozos crudos.
+- **Ordenar por curso sin corte sube basura a la cabeza:** el corte va antes de reordenar
+  (`ruta_por_curso` ya lo hace así).
 - **Si una lección entra por su resumen**, el minuto y el fragmento salen del mejor trozo de esa
   lección (`_para_mostrar` en la herramienta); el resumen no es prueba de nada.
 - **Correr un comando desde `tools/` o en la otra rama** da «no se encontró» o errores raros:

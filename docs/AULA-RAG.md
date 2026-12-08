@@ -31,6 +31,7 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
 | Herramienta | `tools/ingesta_aula.py` |
 | Términos clave | `media/library/aula/terminos.txt` |
 | Subida a Loom (MCP de Atlassian) | `pipeline/aula_loom.py`; `media/library/aula/loom-lista.txt` y `loom.json` (fuera de git) |
+| Ruta en el curso (qué sale y en qué orden se muestra) | `pipeline/buscador.py` (`ruta_por_curso`), orden en `pipeline/aula_catalogo.py` (`orden_de_lecciones`, `anterior`) |
 | Pruebas (cero red) | `tests/test_aula_rag.py`, `tests/test_aula_borrador.py`, `tests/test_aula_loom.py` |
 
 ## Decisiones que cambian el handoff
@@ -83,6 +84,51 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
    `catalogo-borrador --lista` solo propone lecciones de los videos de la lista (las que ya están en
    el catálogo se quedan, con aviso si no están en la lista).
 
+8. **La búsqueda se lee como un recorrido del curso** (8-dic-2026). Antes salía un trozo por
+   lección, ordenado solo por puntaje: lecciones en desorden (5, 2, 7…) y cada una en un minuto
+   suelto. Ahora se separa *qué sale* de *en qué orden se muestra*:
+   - **Qué sale** lo decide el rerank, con un corte mínimo (`buscador.CORTE`, hoy 0.3, provisional
+     hasta R7; se cambia con `--corte`). El corte se aplica ANTES de reordenar: si no, ordenar por
+     curso subiría basura a la cabeza. Está pensado para el puntaje del rerank; con `--rerank 0` el
+     puntaje es de similitud y la herramienta lo avisa.
+   - **Respuesta directa:** la lección de más puntaje, primero y aparte, como antes. Si ni esa pasa
+     el corte, no hay ruta: «Ninguna lección pasó el corte» y lo más parecido, para calibrar.
+   - **Ruta en el curso** (`buscador.ruta_por_curso`): las lecciones que pasaron el corte en el
+     orden del Aula: curso → módulo → `orden`. Dentro de cada lección, sus trozos que pasaron en
+     orden de tiempo; los contiguos o encimados (a menos de 30 s) se funden en un tramo
+     «12:40–18:10»; a lo más 3 tramos por lección (los de más puntaje). El resumen nunca es un
+     tramo: si la lección pasó solo por su resumen, el minuto sale de su mejor trozo, como en la
+     respuesta directa. `mejor_por_leccion` no cambió.
+   - **Orden de los cursos:** campo opcional `"cursos": ["Curso A", "Curso B", …]` en
+     `catalogo.json`, junto a `"lecciones"`. Lo decide el dueño; el validador rechaza un nombre que
+     no es el curso de ninguna lección (un nombre mal escrito mandaría ese curso al final sin que
+     nadie lo note) y uno repetido. Los cursos que no están en la lista van después, por orden
+     alfabético, y `buscar` lo avisa cuando la ruta cruza cursos. Los módulos de un curso van en el
+     orden en que aparecen en el catálogo. `catalogo-borrador` copia `cursos` al borrador.
+   - **Antes de esto:** si la mejor es la lección N y la anterior del mismo curso no salió, una
+     línea «Antes de la lección N conviene ver: Lección N-1 · título» (la anterior visible, aunque
+     falten números; solo una, sin IA).
+   - **`evaluar`:** las cuentas de siempre no cambian. Cada pregunta enseña la ruta que dejaría el
+     corte; con `"ruta_esperada": ["id", …]` en `preguntas.json` dice si salió igual, y cuenta los
+     controles que no dejan ruta (lo que tiene que pasar con una pregunta sin clase).
+   - **Contrato de R4** (§5.2 del handoff original), para que la pantalla de `os/` herede esto:
+     además de `cobertura`, `mejor` y `otras`, la respuesta trae
+
+     ```json
+     "ruta": [
+       {"leccion_id": "mk-contenido-09", "curso": "Marketing y Creación de Contenido con IA",
+        "orden": 9, "titulo": "El mercado de los videos de IA", "url": "https://…",
+        "tramos": [{"inicio_s": 275.0, "fin_s": 340.0, "fragmento": "…140 caracteres…"}]}
+     ],
+     "antes": {"leccion_id": "mk-contenido-08", "orden": 8, "titulo": "…", "url": "https://…"}
+     ```
+
+     `ruta` va en el orden del Aula y la mejor es la de `mejor.leccion_id`. `tramos` va en orden
+     de tiempo y puede venir vacía si la lección entró solo por su resumen; `inicio_s` y `fin_s`
+     en `null` son texto escrito de la lección, sin minuto. `antes` es opcional (`null` si no
+     aplica). Con `cobertura: "ninguna"`, `ruta` va vacía. Lo que se ve es lo que se dijo: ni el
+     resumen ni la línea de contexto salen como fragmento.
+
 ## Verificado
 
 - 3-dic-2026, en la máquina del dueño: `probar-pinecone --confirmar` pasó completo contra el
@@ -131,6 +177,15 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
   se movió; la página de herramientas soportadas solo cobra las marcadas «Enriched», y las de Loom
   no lo están).
 
+- 8-dic-2026, con el corpus ya en Pinecone, 3 preguntas escritas sin las palabras del título:
+  «¿Cómo hago que la IA me conteste como si fuera un experto…?» → Prompting 4 (Role prompting) en
+  primer lugar [0.818]; «¿Qué gano si me paso de Premium a VIP?» → Onboarding 1 en primer lugar
+  [0.852]; «¿Puedo hacer que una IA hable con mi propia voz?» → Clonación de voz (Marketing 19) en
+  tercer lugar [0.542], detrás de la 9 [0.932, avatares «gemelo digital»] y la 18 [0.566,
+  avatares]. Las tres buscaron entre todos los cursos y no se mezclaron temas ajenos arriba. Con
+  el corte de 0.3, «Más ventajas de VIP y Premium» (Onboarding 6, 0.297) quedaría fuera de la
+  ruta: otra señal de que el corte se fija con preguntas reales (R7).
+
 ## Pendiente
 
 - Precio de Pinecone en `tools/pricing.json`: el dueño dio las dimensiones de base de datos; faltan
@@ -145,5 +200,7 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
   visibilidad final (para verlos desde Skool hace falta `public`), si Loom AI respeta el título que
   se pone y cuándo pasa la liga de Loom al catálogo. Puede correr a la par del RAG (otra
   terminal): `transcribir` solo manda el audio (~30 MB por hora de clase).
+- El orden de los cursos («cursos» en `catalogo.json`): lo decide el dueño. Mientras no esté,
+  la ruta ordena los cursos por orden alfabético y lo avisa.
 - Lo demás del handoff sigue igual: «Pregúntale a la clase» (R4), armar la temporada (R6), eval y
   umbrales (R7), producción (R8).

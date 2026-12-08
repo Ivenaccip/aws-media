@@ -735,6 +735,7 @@ def test_las_preguntas_del_repo_apuntan_a_lecciones_del_catalogo():
     preguntas = ingesta_aula.leer_preguntas()
     assert any(q["leccion"] is None for q in preguntas)
     assert all(q["leccion"] in ids for q in preguntas if q["leccion"])
+    assert all(x in ids for q in preguntas for x in q.get("ruta_esperada") or [])
 
 
 def test_un_tema_largo_se_quita_con_aviso_y_no_tumba_la_leccion():
@@ -755,3 +756,162 @@ def test_evaluar_ensena_lo_que_gano_cuando_falla(capsys):
     ingesta_aula.cmd_evaluar([leccion(), l2], motor=motor,
                              preguntas=[{"pregunta": "pizzería", "leccion": "sjc-03"}])
     assert "«la pizzería de la orilla…»" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------ la ruta en el curso
+
+def hallazgo(clave: str, puntaje: float, inicio=None, fin=None, texto="Curso\nlo que se dijo"):
+    return buscador.Hallazgo(clave, clave.split("#")[0], puntaje, inicio, fin, texto)
+
+
+def lecciones_ruta(cursos=None):
+    filas = [fila(id="b-02", curso="Bot", orden=2, titulo="Builder Bot"),
+             fila(id="b-01", curso="Bot", orden=1, titulo="Conectar WhatsApp"),
+             fila(id="b-03", curso="Bot", orden=3, titulo="Prompt"),
+             fila(id="b-06", curso="Bot", orden=6, titulo="Pagos"),
+             fila(id="a-01", curso="Avatares", orden=1, titulo="Voz")]
+    datos = catalogo(*filas)
+    if cursos is not None:
+        datos["cursos"] = cursos
+    return aula_catalogo.validar(datos)
+
+
+def test_el_orden_de_cursos_es_opcional_y_se_valida():
+    assert len(lecciones_ruta(["Bot", "Avatares"])) == 5
+    with pytest.raises(aula_catalogo.CatalogoInvalido) as e:
+        lecciones_ruta(["Bot", "Bott", "Bot"])
+    assert any("«Bott» no es el curso" in x for x in e.value.errores)
+    assert any("«Bot» está repetido" in x for x in e.value.errores)
+    with pytest.raises(aula_catalogo.CatalogoInvalido):
+        lecciones_ruta("Bot")
+
+
+def test_la_llave_sigue_cursos_y_si_falta_va_alfabetico():
+    ls = lecciones_ruta()
+    llaves, faltan = aula_catalogo.orden_de_lecciones(ls, [])
+    assert faltan == ["Avatares", "Bot"]
+    assert sorted(llaves, key=llaves.get) == ["a-01", "b-01", "b-02", "b-03", "b-06"]
+    llaves, faltan = aula_catalogo.orden_de_lecciones(ls, ["Bot"])
+    assert faltan == ["Avatares"]
+    assert sorted(llaves, key=llaves.get) == ["b-01", "b-02", "b-03", "b-06", "a-01"]
+
+
+def test_la_ruta_va_en_el_orden_del_curso_no_del_puntaje():
+    llaves, _ = aula_catalogo.orden_de_lecciones(lecciones_ruta(), ["Bot", "Avatares"])
+    hs = [hallazgo("b-03#v#2", 0.95, 100, 160), hallazgo("a-01#v#0", 0.80, 0, 60),
+          hallazgo("b-01#v#4", 0.70, 300, 360), hallazgo("b-02#v#1", 0.40, 60, 120)]
+    ruta = buscador.ruta_por_curso(hs, llaves, corte=0.3)
+    assert [p.leccion_id for p in ruta] == ["b-01", "b-02", "b-03", "a-01"]
+    assert buscador.mejor_por_leccion(hs)[0].leccion_id == "b-03"   # la directa no cambia
+
+
+def test_el_corte_va_antes_de_reordenar_y_un_control_no_entra():
+    llaves, _ = aula_catalogo.orden_de_lecciones(lecciones_ruta(), ["Bot", "Avatares"])
+    # b-01 va primero en el curso, pero no pasó el corte: no sube a la cabeza de la ruta.
+    hs = [hallazgo("b-03#v#2", 0.90, 100, 160), hallazgo("b-01#v#0", 0.10, 0, 60),
+          hallazgo("b-01#r#0", 0.20)]
+    assert [p.leccion_id for p in buscador.ruta_por_curso(hs, llaves, corte=0.3)] == ["b-03"]
+    control = [hallazgo("b-01#v#0", 0.005, 0, 60), hallazgo("a-01#v#3", 0.001, 90, 150)]
+    assert buscador.ruta_por_curso(control, llaves, corte=0.3) == []
+    # Una lección que ya no está en el catálogo no sale aunque tenga puntaje.
+    assert buscador.ruta_por_curso([hallazgo("vieja#v#0", 0.99, 0, 60)], llaves) == []
+
+
+def test_los_trozos_contiguos_se_funden_en_tramos_en_orden_de_tiempo():
+    llaves, _ = aula_catalogo.orden_de_lecciones(lecciones_ruta(), [])
+    hs = [hallazgo("b-02#v#9", 0.50, 900, 960),
+          hallazgo("b-02#v#1", 0.60, 60, 125, "Curso\nel mejor del primer tramo"),
+          hallazgo("b-02#v#0", 0.40, 0, 65),       # se enciman con el 1
+          hallazgo("b-02#v#3", 0.45, 150, 210),    # 25 s después del 1: mismo tramo
+          hallazgo("b-02#v#5", 0.35, 300, 360),    # 90 s después: otro tramo
+          hallazgo("b-02#v#7", 0.31, 600, 660)]    # cuarto tramo: se queda fuera (tope 3)
+    (p,) = buscador.ruta_por_curso(hs, llaves, corte=0.3)
+    assert [(t.inicio_s, t.fin_s) for t in p.tramos] == [(0, 210), (300, 360), (900, 960)]
+    assert p.tramos[0].puntaje == 0.60 and p.tramos[0].mejor.cuerpo == "el mejor del primer tramo"
+    assert p.puntaje == 0.60 and not p.por_resumen
+
+
+def test_si_entra_por_el_resumen_el_minuto_sale_de_su_mejor_trozo():
+    llaves, _ = aula_catalogo.orden_de_lecciones(lecciones_ruta(), [])
+    hs = [hallazgo("b-02#r#0", 0.90), hallazgo("b-02#v#4", 0.20, 240, 300),
+          hallazgo("b-02#v#1", 0.10, 60, 120), hallazgo("b-03#r#0", 0.80)]
+    b2, b3 = buscador.ruta_por_curso(hs, llaves, corte=0.3)
+    assert b2.por_resumen and [t.mejor.clave for t in b2.tramos] == ["b-02#v#4"]
+    assert b3.por_resumen and b3.tramos == ()
+
+
+def test_la_antecesora_es_la_anterior_visible_del_mismo_curso():
+    ls = lecciones_ruta()
+    llaves, _ = aula_catalogo.orden_de_lecciones(ls, [])
+    assert aula_catalogo.anterior(ls, "b-06", llaves).id == "b-03"    # no hay 4 ni 5
+    assert aula_catalogo.anterior(ls, "b-01", llaves) is None
+    assert aula_catalogo.anterior(ls, "a-01", llaves) is None         # otro curso no cuenta
+
+
+def _motor_ruta():
+    motor = buscador.BuscadorFalso()
+    motor.subir([
+        {"_id": "b-03#v#0", "leccion_id": "b-03", "inicio_s": 40.0, "fin_s": 100.0,
+         "texto": "Curso\nbot whatsapp prompt pizzeria"},
+        {"_id": "b-01#v#2", "leccion_id": "b-01", "inicio_s": 120.0, "fin_s": 180.0,
+         "texto": "Curso\nbot whatsapp numero nuevo conectar"},
+        {"_id": "b-01#v#3", "leccion_id": "b-01", "inicio_s": 175.0, "fin_s": 240.0,
+         "texto": "Curso\nbot whatsapp precio"},
+        {"_id": "a-01#v#0", "leccion_id": "a-01", "inicio_s": 0.0, "fin_s": 60.0,
+         "texto": "Curso\nclonar voz con ia"}])
+    return motor
+
+
+def test_buscar_muestra_la_directa_y_debajo_la_ruta(capsys):
+    ls = lecciones_ruta()
+    assert ingesta_aula.cmd_buscar(ls, "bot whatsapp prompt pizzeria", cursos=None, k=20,
+                                   rerank=8, motor=_motor_ruta(), corte=0.3,
+                                   orden_cursos=["Bot", "Avatares"]) == 0
+    salida = capsys.readouterr().out
+    directa, ruta = salida.split("Ruta en el curso")
+    assert "Lección 3: Prompt — desde el 0:40" in directa
+    assert ruta.index("Lección 1: Conectar WhatsApp") < ruta.index("Lección 3: Prompt   ← la mejor")
+    assert "2:00–4:00" in ruta                       # los dos trozos de b-01 en un tramo
+    assert "Antes de la lección 3 conviene ver: Lección 2 · Builder Bot" in salida
+    assert "Avatares" not in salida and "Ojo" not in salida
+
+
+def test_buscar_sin_nada_arriba_del_corte_no_arma_ruta(capsys):
+    ingesta_aula.cmd_buscar(lecciones_ruta(), "bot whatsapp prompt pizzeria", cursos=None, k=20,
+                            rerank=8, motor=_motor_ruta(), corte=0.99)
+    salida = capsys.readouterr().out
+    assert "Ninguna lección pasó el corte de 0.99" in salida and "Ruta en el curso" not in salida
+
+
+def test_buscar_avisa_si_la_ruta_cruza_cursos_sin_orden(capsys):
+    def buscar(orden_cursos):
+        ingesta_aula.cmd_buscar(lecciones_ruta(), "bot whatsapp voz ia", cursos=None, k=20,
+                                rerank=8, motor=_motor_ruta(), corte=0.1, orden_cursos=orden_cursos)
+        return capsys.readouterr().out
+    assert "Ojo: el catálogo no dice en qué orden van los cursos" in buscar([])
+    salida = buscar(["Bot"])
+    assert "Ojo: el catálogo no dice en qué lugar van Avatares" in salida
+    assert salida.index("  Bot\n") < salida.index("  Avatares\n")
+    assert "Ojo" not in buscar(["Bot", "Avatares"])
+
+
+def test_evaluar_compara_la_ruta_sin_cambiar_las_cuentas(capsys):
+    preguntas = [{"pregunta": "bot whatsapp prompt pizzeria", "leccion": "b-03",
+                  "ruta_esperada": ["b-01", "b-03"]},
+                 {"pregunta": "bot whatsapp precio", "leccion": "b-01", "ruta_esperada": ["b-01"]},
+                 {"pregunta": "premiere", "leccion": None}]
+    assert ingesta_aula.cmd_evaluar(lecciones_ruta(), preguntas=preguntas, motor=_motor_ruta(),
+                                    corte=0.3, orden_cursos=["Bot"]) == 0
+    salida = capsys.readouterr().out
+    assert "Primer lugar: 2/2" in salida
+    assert "ruta: b-01 → b-03 (igual a la esperada)" in salida
+    assert "Ruta igual a la esperada: 1/2" in salida and "(DISTINTA)" in salida
+    assert "Controles sin ruta (nada pasó el corte de 0.30): 1/1" in salida
+
+
+def test_ruta_esperada_mal_escrita_truena(tmp_path):
+    ruta = tmp_path / "p.json"
+    ruta.write_text(json.dumps({"preguntas": [{"pregunta": "x", "leccion": None,
+                                               "ruta_esperada": "b-01"}]}), encoding="utf-8")
+    with pytest.raises(SystemExit, match="ruta_esperada"):
+        ingesta_aula.leer_preguntas(ruta)

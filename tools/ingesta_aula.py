@@ -12,7 +12,8 @@
     python tools/ingesta_aula.py probar-pinecone --confirmar     # prueba la clave de punta a punta
     python tools/ingesta_aula.py crear-indice --confirmar        # una vez por proyecto de Pinecone
     python tools/ingesta_aula.py subir --confirmar               # sube los trozos a Pinecone
-    python tools/ingesta_aula.py buscar "¿cómo le doy contexto a Claude?"
+    python tools/ingesta_aula.py buscar "¿cómo le doy contexto a Claude?"   # la directa y la ruta
+        [--corte 0.3]                                            #   en el orden del curso
     python tools/ingesta_aula.py evaluar                         # las preguntas de prueba, con su lección
     python tools/ingesta_aula.py subir-loom --crear-lista         # tu lista de videos para Loom, para editar
         [--excluir "Carpeta 1" "Carpeta 2"]                    #   (esas carpetas quedan fuera)
@@ -34,7 +35,10 @@ DE DÓNDE SALE CADA COSA
 - Modelo de `resumir`: gpt-5-mini (AULA_RESUMEN_MODELO lo cambia; tiene que tener
   precio en tools/pricing.json §rag.modelos o no corre).
 - Preguntas de `evaluar`: media/library/aula/preguntas.json (pregunta, lección
-  esperada y minuto; lección null = de control, no debería salir nada fuerte).
+  esperada y minuto; lección null = de control, no debería salir nada fuerte;
+  `ruta_esperada` opcional: las lecciones en el orden en que deberían salir).
+- Orden de los cursos en la ruta de `buscar`: «cursos» en catalogo.json (opcional; sin
+  él van por orden alfabético).
 - Términos clave: media/library/aula/terminos.txt (uno por línea). Mejoran la
   jerga en inglés y suben la tarifa (tools/pricing.json); `--sin-terminos` los apaga.
 
@@ -247,13 +251,15 @@ def cmd_catalogo_borrador(videos: Path, *, catalogo: Path, destino: Path = BORRA
         raise SystemExit(f"Ya existe {destino}. Si ya lo editaste, guárdalo con otro nombre; "
                          "para generarlo de nuevo, agrega --reemplazar.")
     filas: list[dict] = []
+    cursos: list[str] = []
     if catalogo.exists():
         try:
             aula_catalogo.cargar(catalogo)
         except aula_catalogo.CatalogoInvalido as e:
             print(f"{e}\nArregla el catálogo primero: el borrador copia sus lecciones tal cual.")
             return 2
-        filas = json.loads(catalogo.read_text(encoding="utf-8"))["lecciones"]
+        datos = json.loads(catalogo.read_text(encoding="utf-8"))
+        filas, cursos = datos["lecciones"], datos.get("cursos") or []
     archivos = [(p.relative_to(videos).as_posix(), p.stat().st_size) for p in listar_videos(videos)]
     if lista is not None:
         # Solo los videos de la lista del dueño: la misma que decide qué sube a Loom.
@@ -271,6 +277,9 @@ def cmd_catalogo_borrador(videos: Path, *, catalogo: Path, destino: Path = BORRA
         archivos = [(a, t) for a, t in archivos if a in en_lista]
         print(f"Solo los {len(archivos)} videos de tu lista ({_mostrar(lista)}).")
     borrador = aula_borrador.proponer(archivos, filas)
+    if cursos:      # el orden de los cursos que ya decidiste viaja con sus lecciones
+        borrador = {"version": borrador["version"], "cursos": cursos,
+                    **{c: v for c, v in borrador.items() if c != "version"}}
     if borrador["lecciones"]:
         aula_catalogo.validar(borrador)          # si no pasa es un error nuestro: que truene aquí
     destino.parent.mkdir(parents=True, exist_ok=True)
@@ -986,27 +995,82 @@ def _fragmento(h) -> str:
     return "«" + (cuerpo[:140].rsplit(" ", 1)[0] if len(cuerpo) > 140 else cuerpo) + "…»"
 
 
+def _tramo(t) -> str:
+    if t.inicio_s is None:
+        return "en el texto de la lección"
+    if t.fin_s is None or t.fin_s - t.inicio_s < 1:
+        return f"desde el {aula_catalogo.minuto(t.inicio_s)}"
+    return f"{aula_catalogo.minuto(t.inicio_s)}–{aula_catalogo.minuto(t.fin_s)}"
+
+
+def _imprimir_uso(motor) -> None:
+    uso = getattr(motor, "uso", None)
+    if uso:
+        print(f"\nUso de Pinecone: {uso} (sin precio confirmado)")
+
+
 def cmd_buscar(lecciones: list, consulta: str, *, cursos: list[str] | None, k: int,
-               rerank: int | None, motor=None) -> int:
+               rerank: int | None, motor=None, corte: float = buscador.CORTE,
+               orden_cursos: list[str] = ()) -> int:
+    """Primero la respuesta directa (la de más puntaje); debajo, la ruta: las lecciones que
+    pasaron el corte, en el orden en que se recorre el Aula, cada una con sus momentos."""
     ids = aula_catalogo.ids_buscables(lecciones, cursos)
     motor = motor or buscador.obtener("pinecone")
     hallazgos = buscador.buscar(consulta, lecciones=ids, k=k, rerank=rerank, motor=motor)
     catalogo = aula_catalogo.por_id(lecciones)
-    mejores = buscador.mejor_por_leccion(hallazgos)
+    # En Pinecone pero ya no en el catálogo: no se muestra.
+    mejores = [h for h in buscador.mejor_por_leccion(hallazgos) if h.leccion_id in catalogo]
     if not mejores:
         print("Sin resultados.")
-    for n, h in enumerate(mejores, 1):
-        l = catalogo.get(h.leccion_id)
-        if l is None:   # en Pinecone pero ya no en el catálogo: no se muestra
-            continue
-        m = _para_mostrar(h, hallazgos)
-        desde = f" — desde el {aula_catalogo.minuto(m.inicio_s)}" if m.inicio_s is not None else ""
-        via = " (por el resumen)" if h.es_resumen else ""
-        print(f"{n}. [{h.puntaje:.3f}] {l.curso} · Lección {l.orden}: {l.titulo}{desde}{via}\n"
-              f"   {l.url}\n   {_fragmento(m)}")
-    uso = getattr(motor, "uso", None)
-    if uso:
-        print(f"\nUso de Pinecone: {uso} (sin precio confirmado)")
+        _imprimir_uso(motor)
+        return 0
+    h = mejores[0]
+    l, m = catalogo[h.leccion_id], _para_mostrar(h, hallazgos)
+    desde = f" — desde el {aula_catalogo.minuto(m.inicio_s)}" if m.inicio_s is not None else ""
+    via = " (por el resumen)" if h.es_resumen else ""
+    linea = (f"[{h.puntaje:.3f}] {l.curso} · Lección {l.orden}: {l.titulo}{desde}{via}\n"
+             f"   {l.url}\n   {_fragmento(m)}")
+    sin_rerank = ("\n(Sin rerank el puntaje es de similitud: el corte está pensado para el rerank; "
+                  "ajústalo con --corte.)" if rerank is None else "")
+    if h.puntaje < corte:
+        print(f"Ninguna lección pasó el corte de {corte:.2f}: no hay una clase que conteste "
+              f"esto con seguridad.\nLo más parecido: {linea}{sin_rerank}")
+        _imprimir_uso(motor)
+        return 0
+    print(f"Respuesta directa\n   {linea}")
+
+    llaves, sin_orden = aula_catalogo.orden_de_lecciones(lecciones, orden_cursos)
+    ruta = buscador.ruta_por_curso(hallazgos, llaves, corte=corte)
+    print(f"\nRuta en el curso: {len(ruta)} lección(es) con puntaje desde {corte:.2f}, "
+          "en el orden del Aula")
+    curso = None
+    for p in ruta:
+        lp = catalogo[p.leccion_id]
+        if lp.curso != curso:
+            curso = lp.curso
+            print(f"  {curso}")
+        marca = "   ← la mejor" if p.leccion_id == h.leccion_id else ""
+        via = " (por el resumen)" if p.por_resumen else ""
+        print(f"  · Lección {lp.orden}: {lp.titulo}{via}{marca}\n      {lp.url}")
+        if not p.tramos:
+            print("      (entró por el resumen de la lección; ningún minuto salió entre los mejores)")
+        for t in p.tramos:
+            print(f"      {_tramo(t)} [{t.puntaje:.3f}] {_fragmento(t.mejor)}")
+    antes = aula_catalogo.anterior(lecciones, h.leccion_id, llaves)
+    if antes is not None and antes.id not in {p.leccion_id for p in ruta}:
+        print(f"\nAntes de la lección {l.orden} conviene ver: Lección {antes.orden} · {antes.titulo}"
+              f"\n   {antes.url}")
+    en_ruta = {catalogo[p.leccion_id].curso for p in ruta}
+    if len(en_ruta) > 1 and en_ruta & set(sin_orden):
+        cuales = ", ".join(sorted(en_ruta & set(sin_orden)))
+        print("\nOjo: " + (f"el catálogo no dice en qué lugar van {cuales}: van después de los "
+                           "que sí, por orden alfabético." if orden_cursos else
+                           "el catálogo no dice en qué orden van los cursos: por ahora van por "
+                           "orden alfabético.")
+              + " El orden se pone en «cursos» de catalogo.json (docs/AULA-RAG.md, decisión 8).")
+    if sin_rerank:
+        print(sin_rerank)
+    _imprimir_uso(motor)
     return 0
 
 
@@ -1023,7 +1087,8 @@ def _segundos(minuto: str) -> float:
 
 
 def leer_preguntas(ruta: Path = PREGUNTAS) -> list[dict]:
-    """{"preguntas": [{"pregunta", "leccion" (null = control), "minuto" opcional "m:ss"}]}"""
+    """{"preguntas": [{"pregunta", "leccion" (null = control), "minuto" opcional "m:ss",
+    "ruta_esperada" opcional: los ids de lección en el orden en que deberían salir}]}"""
     datos = json.loads(ruta.read_text(encoding="utf-8"))
     preguntas = datos.get("preguntas") if isinstance(datos, dict) else None
     if not isinstance(preguntas, list) or not preguntas:
@@ -1036,32 +1101,54 @@ def leer_preguntas(ruta: Path = PREGUNTAS) -> list[dict]:
                 _segundos(str(q["minuto"]))
             except ValueError:
                 ok = False
+        esperada = q.get("ruta_esperada") if isinstance(q, dict) else None
+        if ok and esperada is not None and not (
+                isinstance(esperada, list) and all(isinstance(x, str) and x for x in esperada)):
+            ok = False
         if not ok:
             raise SystemExit(f"{ruta.name}: la pregunta {i} necesita «pregunta», «leccion» "
-                             "(id o null) y, si trae «minuto», en forma m:ss")
+                             "(id o null), y si los trae, «minuto» en forma m:ss y "
+                             "«ruta_esperada» como lista de ids")
     return preguntas
 
 
 TOLERANCIA_S = 60
 
 
+def _ruta_texto(ids: list[str]) -> str:
+    return " → ".join(ids) if ids else "vacía"
+
+
 def cmd_evaluar(lecciones: list, *, preguntas: list[dict], k: int = 20, rerank: int | None = 8,
-                motor=None) -> int:
+                motor=None, corte: float = buscador.CORTE, orden_cursos: list[str] = ()) -> int:
     """Cada pregunta contra el índice: ¿salió primero la lección esperada, y cerca del minuto?
-    Las de control (lección null) dicen qué tan alto puntúa algo que no está en las clases."""
+    Las de control (lección null) dicen qué tan alto puntúa algo que no está en las clases.
+    Aparte (no cambia esas cuentas): la ruta que dejaría el corte, contra «ruta_esperada»."""
     ids = aula_catalogo.ids_buscables(lecciones)
+    llaves, _ = aula_catalogo.orden_de_lecciones(lecciones, orden_cursos)
     motor = motor or buscador.obtener("pinecone")
     positivas = primero = entre3 = con_minuto = minuto_ok = 0
+    con_ruta = ruta_ok = controles_vacios = 0
     puntajes_bien, controles = [], []
     for q in preguntas:
         hallazgos = buscador.buscar(q["pregunta"], lecciones=ids, k=k, rerank=rerank, motor=motor)
         mejores = buscador.mejor_por_leccion(hallazgos)
+        ruta = [p.leccion_id for p in buscador.ruta_por_curso(hallazgos, llaves, corte=corte)]
+        linea_ruta = f"\n         ruta: {_ruta_texto(ruta)}"
+        if q.get("ruta_esperada") is not None:
+            con_ruta += 1
+            igual = ruta == q["ruta_esperada"]
+            ruta_ok += igual
+            linea_ruta += (" (igual a la esperada)" if igual else
+                           f" · esperada: {_ruta_texto(q['ruta_esperada'])} (DISTINTA)")
         esperada = q.get("leccion")
         if esperada is None:
             arriba = mejores[0] if mejores else None
             controles.append(arriba.puntaje if arriba else 0.0)
+            controles_vacios += not ruta
             print(f"CONTROL  {q['pregunta']}\n         mejor: "
-                  + (f"[{arriba.puntaje:.3f}] {arriba.leccion_id}" if arriba else "nada"))
+                  + (f"[{arriba.puntaje:.3f}] {arriba.leccion_id}" if arriba else "nada")
+                  + linea_ruta)
             continue
         positivas += 1
         lugar = next((i for i, h in enumerate(mejores, 1) if h.leccion_id == esperada), None)
@@ -1095,9 +1182,15 @@ def cmd_evaluar(lecciones: list, *, preguntas: list[dict], k: int = 20, rerank: 
             detalle += (f"; primero salió {mejores[0].leccion_id}{desde} [{mejores[0].puntaje:.3f}]"
                         f"\n         {_fragmento(ganador)}")
         espera = f" ~{q['minuto']}" if q.get("minuto") else ""
-        print(f"{marca:<8} {q['pregunta']}\n         esperada {esperada}{espera}: {detalle}")
+        print(f"{marca:<8} {q['pregunta']}\n         esperada {esperada}{espera}: {detalle}"
+              + linea_ruta)
     print(f"\nPrimer lugar: {primero}/{positivas} · entre los 3 primeros: {entre3}/{positivas} · "
           f"minuto a ±{TOLERANCIA_S // 60} min: {minuto_ok}/{con_minuto}")
+    if controles:
+        print(f"Controles sin ruta (nada pasó el corte de {corte:.2f}): "
+              f"{controles_vacios}/{len(controles)}")
+    if con_ruta:
+        print(f"Ruta igual a la esperada: {ruta_ok}/{con_ruta}")
     if controles and puntajes_bien:
         print(f"Puntajes: el acierto más bajo {min(puntajes_bien):.3f} · el control más alto "
               f"{max(controles):.3f}. Entre esos dos va el umbral de «no hay clase sobre eso».")
@@ -1149,10 +1242,14 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--curso", action="append", help="limita a ese curso (se puede repetir)")
     b.add_argument("--k", type=int, default=20)
     b.add_argument("--rerank", type=int, default=8, help="0 = sin rerank")
+    b.add_argument("--corte", type=float, default=buscador.CORTE,
+                   help=f"puntaje mínimo para entrar a la ruta (omisión {buscador.CORTE})")
     ev = sub.add_parser("evaluar", help="corre las preguntas de prueba y dice cuáles acertó")
     ev.add_argument("--preguntas", type=Path, default=PREGUNTAS)
     ev.add_argument("--k", type=int, default=20)
     ev.add_argument("--rerank", type=int, default=8, help="0 = sin rerank")
+    ev.add_argument("--corte", type=float, default=buscador.CORTE,
+                    help=f"puntaje mínimo para entrar a la ruta (omisión {buscador.CORTE})")
     lm = sub.add_parser("subir-loom", help="sube los videos a Loom por el MCP de Atlassian")
     lm.add_argument("--videos")
     cual = lm.add_mutually_exclusive_group()
@@ -1195,7 +1292,7 @@ def main(argv: list[str] | None = None) -> int:
                                      destino=args.salida, reemplazar=args.reemplazar,
                                      lista=args.lista)
     try:
-        lecciones = aula_catalogo.cargar(args.catalogo)
+        lecciones, orden_cursos = aula_catalogo.cargar_con_cursos(args.catalogo)
     except aula_catalogo.CatalogoInvalido as e:
         print(e)
         return 2
@@ -1257,9 +1354,10 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_subir(seleccionar(lecciones, args.solo), confirmar=args.confirmar)
         if args.accion == "evaluar":
             return cmd_evaluar(lecciones, preguntas=leer_preguntas(args.preguntas), k=args.k,
-                               rerank=args.rerank or None)
+                               rerank=args.rerank or None, corte=args.corte,
+                               orden_cursos=orden_cursos)
         return cmd_buscar(lecciones, args.consulta, cursos=args.curso, k=args.k,
-                          rerank=args.rerank or None)
+                          rerank=args.rerank or None, corte=args.corte, orden_cursos=orden_cursos)
     except aula_resumen.ResumenInvalido as e:
         print(f"{e}. Corrige el archivo o bórralo y vuelve a correr `resumir`.")
         return 2

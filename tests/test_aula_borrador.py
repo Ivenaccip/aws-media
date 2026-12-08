@@ -222,6 +222,16 @@ def test_escribe_el_borrador_y_no_toca_el_catalogo(entorno, capsys):
     assert "validar" in salida
 
 
+def test_el_orden_de_los_cursos_viaja_al_borrador(entorno):
+    videos, catalogo, destino = entorno
+    curso = PILOTO[0]["curso"]
+    catalogo.write_text(json.dumps({"version": 1, "cursos": [curso], "lecciones": PILOTO},
+                                   ensure_ascii=False), encoding="utf-8")
+    assert ingesta_aula.cmd_catalogo_borrador(videos, catalogo=catalogo, destino=destino) == 0
+    b = json.loads(destino.read_text(encoding="utf-8"))
+    assert list(b)[:3] == ["version", "cursos", "lecciones"] and b["cursos"] == [curso]
+
+
 def test_no_pisa_un_borrador_que_ya_existe(entorno):
     videos, catalogo, destino = entorno
     destino.write_text("lo que ya edité", encoding="utf-8")

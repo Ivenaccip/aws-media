@@ -17,7 +17,7 @@ import os
 import re
 from collections import Counter
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Mapping, Protocol
 
 from pipeline.aula_trozos import MARCA_CONTEXTO
 
@@ -129,3 +129,85 @@ def mejor_por_leccion(hallazgos: list[Hallazgo]) -> list[Hallazgo]:
         if h.leccion_id not in mejores or h.puntaje > mejores[h.leccion_id].puntaje:
             mejores[h.leccion_id] = h
     return sorted(mejores.values(), key=lambda h: -h.puntaje)
+
+
+# ------------------------------------------------------------------ la ruta en el curso
+
+# Provisional hasta R7 (preguntas reales): en el piloto los aciertos quedaron en ≥ 0.898
+# y los controles en ≤ 0.005, y un acierto en segundo lugar sin contexto sacó 0.435.
+# Es para el puntaje del rerank; sin rerank el puntaje es de similitud y no se compara igual.
+CORTE = 0.3
+TOLERANCIA_TRAMO_S = 30     # dos trozos a menos de esto se leen como un solo tramo
+MAX_TRAMOS = 3              # por lección
+
+
+@dataclass(frozen=True)
+class Tramo:
+    inicio_s: float | None      # None: texto escrito de la lección, sin minuto
+    fin_s: float | None
+    puntaje: float              # el del mejor trozo del tramo
+    mejor: Hallazgo             # de ahí sale el fragmento que se muestra
+
+
+@dataclass(frozen=True)
+class Parada:
+    """Una lección de la ruta, con sus momentos en orden de tiempo."""
+    leccion_id: str
+    puntaje: float              # el mejor de la lección (su resumen incluido)
+    por_resumen: bool           # su mejor hallazgo fue el resumen
+    tramos: tuple[Tramo, ...]   # vacío si solo salió el resumen y ningún minuto
+
+
+def _tramos(trozos: list[Hallazgo], tolerancia_s: float, maximo: int) -> tuple[Tramo, ...]:
+    grupos: list[list] = []     # [inicio, fin, [trozos]]
+    for h in sorted((h for h in trozos if h.inicio_s is not None),
+                    key=lambda h: (h.inicio_s, h.fin_s if h.fin_s is not None else h.inicio_s)):
+        fin = h.fin_s if h.fin_s is not None else h.inicio_s
+        if grupos and h.inicio_s <= grupos[-1][1] + tolerancia_s:
+            grupos[-1][1] = max(grupos[-1][1], fin)
+            grupos[-1][2].append(h)
+        else:
+            grupos.append([h.inicio_s, fin, [h]])
+    tramos = [Tramo(i, f, max(x.puntaje for x in hs), max(hs, key=lambda x: x.puntaje))
+              for i, f, hs in grupos]
+    tramos += [Tramo(None, None, h.puntaje, h) for h in trozos if h.inicio_s is None]
+    mejores = sorted(tramos, key=lambda t: -t.puntaje)[:maximo]
+    return tuple(sorted(mejores, key=lambda t: (t.inicio_s is None,
+                                                t.inicio_s if t.inicio_s is not None else 0.0,
+                                                -t.puntaje)))
+
+
+def ruta_por_curso(hallazgos: list[Hallazgo], orden: Mapping[str, tuple], *,
+                   corte: float = CORTE, tolerancia_s: float = TOLERANCIA_TRAMO_S,
+                   max_tramos: int = MAX_TRAMOS) -> list[Parada]:
+    """Las lecciones que contestan, en el orden en que se recorre el curso.
+
+    1. Qué sale lo decide el puntaje: solo los hallazgos con puntaje ≥ `corte`. El corte va
+       ANTES de reordenar; si no, ordenar por curso subiría basura a la cabeza.
+    2. En qué orden: `orden` es la llave de cada lección (aula_catalogo.orden_de_lecciones:
+       curso, módulo, orden). Una lección que no está ahí no sale.
+    3. Dentro de cada lección: sus trozos que pasaron, en orden de tiempo; los contiguos o
+       encimados (a menos de `tolerancia_s`) se funden en un tramo; a lo más `max_tramos`
+       (los de más puntaje). El resumen nunca es un tramo: si la lección pasó solo por su
+       resumen, el minuto sale de su mejor trozo aunque no haya pasado el corte (como
+       `_para_mostrar` en la herramienta), y si no salió ninguno, la parada va sin tramos.
+
+    No reemplaza a `mejor_por_leccion`: la respuesta directa sigue siendo la de más puntaje.
+    """
+    por_leccion: dict[str, list[Hallazgo]] = {}
+    for h in hallazgos:
+        if h.leccion_id in orden:
+            por_leccion.setdefault(h.leccion_id, []).append(h)
+    paradas = []
+    for leccion_id, hs in por_leccion.items():
+        pasaron = [h for h in hs if h.puntaje >= corte]
+        if not pasaron:
+            continue
+        mejor = max(pasaron, key=lambda h: h.puntaje)
+        trozos = [h for h in pasaron if not h.es_resumen]
+        if not trozos:
+            otros = [h for h in hs if not h.es_resumen]
+            trozos = [max(otros, key=lambda h: h.puntaje)] if otros else []
+        paradas.append(Parada(leccion_id, mejor.puntaje, mejor.es_resumen,
+                              _tramos(trozos, tolerancia_s, max_tramos)))
+    return sorted(paradas, key=lambda p: (orden[p.leccion_id], -p.puntaje))
