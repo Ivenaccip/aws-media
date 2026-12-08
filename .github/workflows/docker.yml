@@ -61,8 +61,14 @@ jobs:
           pip install --quiet pytest -r infra/requirements.txt
           python -m pytest tests/test_entornos.py -q --noconftest
 
+      # Sin atestaciones: Lambda solo acepta una imagen con UN manifiesto. Desde
+      # ubuntu-26.04 (8 dic 2026) Docker guarda las imágenes en containerd y
+      # BuildKit les cuelga una atestación de origen, así que a ECR llegaba un
+      # índice (manifest list) y Lambda lo rechazó a medio deploy: «The image
+      # manifest, config or layer media type ... is not supported». Con estas
+      # dos banderas sale un solo manifiesto, como con ubuntu-24.04.
       - name: Build de la imagen
-        run: docker build -t aws-media:ci .
+        run: docker build --provenance=false --sbom=false -t aws-media:ci .
 
       - name: Suite de tests dentro del contenedor
         run: docker run --rm aws-media:ci python -m pytest tests -q
@@ -113,6 +119,10 @@ jobs:
           docker tag aws-media:ci $ECR/aws-media:latest
           docker tag aws-media:ci $ECR/aws-media:${{ github.sha }}
           docker push --all-tags $ECR/aws-media
+          # Lo que recibió ECR tiene que ser UN manifiesto (ver «Build de la imagen»).
+          tipo=$(docker buildx imagetools inspect --raw $ECR/aws-media:${{ github.sha }} | jq -r '.mediaType')
+          echo "manifiesto en ECR: $tipo"
+          case "$tipo" in *manifest.list*|*image.index*) echo "::error::ECR recibió un índice ($tipo) y Lambda no lo acepta"; exit 1;; esac
 
       # Entorno dev: la misma imagen validada, con una etiqueta que ningún
       # stack de producción consume. Se despliega a mano (docs/OPERACION.md,
@@ -131,3 +141,7 @@ jobs:
           aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $ECR
           docker tag aws-media:ci $ECR/aws-media:dev-${{ github.sha }}
           docker push $ECR/aws-media:dev-${{ github.sha }}
+          # Lo que recibió ECR tiene que ser UN manifiesto (ver «Build de la imagen»).
+          tipo=$(docker buildx imagetools inspect --raw $ECR/aws-media:dev-${{ github.sha }} | jq -r '.mediaType')
+          echo "manifiesto en ECR: $tipo"
+          case "$tipo" in *manifest.list*|*image.index*) echo "::error::ECR recibió un índice ($tipo) y Lambda no lo acepta"; exit 1;; esac

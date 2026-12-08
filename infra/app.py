@@ -83,7 +83,7 @@ def _digest_de(ref: str) -> str:
         import boto3
         img = boto3.client("ecr", region_name="us-east-1").describe_images(
             repositoryName="aws-media", imageIds=[{"imageTag": ref}])
-        return img["imageDetails"][0]["imageDigest"]
+        detalle = img["imageDetails"][0]
     except Exception as e:  # noqa: BLE001
         if ref != "latest":
             raise SystemExit(
@@ -93,6 +93,34 @@ def _digest_de(ref: str) -> str:
         print(f"AVISO: sin digest de :latest ({e}); se usa el tag 'latest' y "
               "CloudFormation puede NO actualizar el código", file=sys.stderr)
         return "latest"
+    _exigir_un_solo_manifiesto(ref, detalle)
+    return detalle["imageDigest"]
+
+
+# Lo que ECR llama «índice»: una lista de manifiestos en lugar de uno solo.
+_INDICES = ("application/vnd.docker.distribution.manifest.list.v2+json",
+            "application/vnd.oci.image.index.v1+json")
+
+
+def _exigir_un_solo_manifiesto(ref: str, detalle: dict) -> None:
+    """Para el deploy si la imagen es un índice: Lambda solo acepta UN manifiesto.
+
+    Con ubuntu-26.04 (8 dic 2026), el Docker del CI guarda las imágenes en
+    containerd y BuildKit les cuelga una atestación de origen. Lo que llegó a
+    ECR fue un índice con dos manifiestos, y Lambda lo rechazó a medio deploy
+    («The image manifest, config or layer media type ... is not supported»).
+    aws-media-jobs-dev hizo rollback. El arreglo está en el CI (`docker build
+    --provenance=false --sbom=false`). Esto es la red: si otra imagen así se
+    cuela, el deploy se para aquí, antes de CloudFormation, con el porqué."""
+    tipo = detalle.get("imageManifestMediaType")
+    if tipo in _INDICES:
+        raise SystemExit(
+            f"ERROR: la imagen '{ref}' es un índice ({tipo}), no una imagen "
+            "simple, y Lambda no la acepta: el deploy fallaría a medias y "
+            "CloudFormation haría rollback. La construyó un CI sin "
+            "`--provenance=false --sbom=false` en «Build de la imagen» "
+            "(.github/workflows/docker.yml). Despliega la imagen de un commit "
+            "posterior a ese arreglo.")
 
 
 def _avisar_si_no_es_la_mas_nueva(ref: str, digest: str) -> None:
