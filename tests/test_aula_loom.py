@@ -457,3 +457,43 @@ def test_subir_desde_la_lista(tmp_path):
     assert loom.llamadas[-1] == ("titular", "ari:clase-3-ads.mov", "Marketing · 3. Ads")
     estado = json.loads((tmp_path / "loom.json").read_text(encoding="utf-8"))
     assert estado["videos"]["Marketing/Clase 3 - Ads.mp4"]["leccion"] is None
+
+
+def test_carpeta_excluida_sin_acentos_ni_mayusculas_y_a_cualquier_nivel():
+    fuera = ["Empieza aquí FIX", "Grabaciones"]
+    assert aula_loom.carpeta_excluida("Empieza aqui fix/Clase 1.mp4", fuera) == "Empieza aquí FIX"
+    assert aula_loom.carpeta_excluida("Viejo/grabaciones/x.mp4", fuera) == "Grabaciones"
+    assert aula_loom.carpeta_excluida("Bot WPP/Grabaciones.mp4", fuera) is None   # el archivo no cuenta
+    assert aula_loom.carpeta_excluida("Grabaciones 2/x.mp4", fuera) is None       # nombre completo
+
+
+def test_crear_lista_deja_fuera_las_carpetas_comentadas(tmp_path, capsys):
+    videos = carpeta_videos(tmp_path, "bot-wpp-01")
+    for rel in ("Grabaciones/Zoom 1.mp4", "Empieza aquí FIX/Bienvenida.mp4"):
+        (videos / rel).parent.mkdir(parents=True, exist_ok=True)
+        (videos / rel).write_bytes(b"v" * 10)
+    lista = tmp_path / "lista.txt"
+    assert ingesta_aula.cmd_crear_lista_loom(
+        videos, lista, excluir=["grabaciones", "Empieza aqui FIX"]) == 0
+    texto = lista.read_text(encoding="utf-8")
+    assert "# ===== Grabaciones =====" in texto
+    assert "# (carpeta fuera: grabaciones) Grabaciones/Zoom 1.mp4" in texto
+    disponibles = ["Bot WPP/bot-wpp-01.mp4", "Grabaciones/Zoom 1.mp4", "Empieza aquí FIX/Bienvenida.mp4"]
+    rutas, errores = aula_loom.leer_lista(texto, disponibles)
+    assert rutas == ["Bot WPP/bot-wpp-01.mp4"] and errores == []
+    salida = capsys.readouterr().out
+    assert "1 videos van" in salida and "fuera: grabaciones (1 videos)" in salida
+
+
+def test_crear_lista_no_se_escribe_si_una_carpeta_no_existe(tmp_path, capsys):
+    videos = carpeta_videos(tmp_path, "bot-wpp-01")
+    lista = tmp_path / "lista.txt"
+    assert ingesta_aula.cmd_crear_lista_loom(videos, lista, excluir=["Grabacione"]) == 2
+    assert not lista.exists()
+    salida = capsys.readouterr().out
+    assert "«Grabacione»" in salida and "  Bot WPP" in salida
+
+
+def test_excluir_solo_va_con_crear_lista():
+    with pytest.raises(SystemExit, match="--excluir va con --crear-lista"):
+        ingesta_aula.main(["subir-loom", "--lista", "--excluir", "X"])

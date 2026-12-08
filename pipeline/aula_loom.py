@@ -520,18 +520,46 @@ def pieza_de_archivo(archivo: str, lecciones: list) -> Pieza:
 
 
 ENCABEZADO_LISTA = """\
-# Videos que `python tools/ingesta_aula.py subir-loom --lista` sube a Loom.
-# Uno por línea, con la ruta dentro de la carpeta de videos (como los muestra el
+# Los videos que van: `subir-loom --lista` los sube a Loom y `catalogo-borrador --lista`
+# arma con ellos el borrador del catálogo (el RAG). Uno por línea, con la ruta dentro de la carpeta de videos (como los muestra el
 # comando `videos`). También sirve solo el nombre del archivo, si no hay otro igual.
 # Borra (o pon # al inicio de) los que NO quieras subir. Las líneas con # no cuentan.
 """
 
 
-def texto_lista_inicial(archivos: list[tuple[str, int]]) -> str:
-    """La lista para editar, con todos los videos. Los de 0 bytes van comentados."""
+def _comparable(texto: str) -> str:
+    """Sin acentos, sin mayúsculas y sin espacios en las orillas: «Empieza aqui fix» encuentra
+    la carpeta «Empieza aquí FIX» aunque en la terminal no se pueda escribir la «í»."""
+    sin = "".join(c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c))
+    return " ".join(sin.casefold().split())
+
+
+def carpeta_excluida(archivo: str, excluir) -> str | None:
+    """La carpeta de `excluir` en la que está el video, en cualquier nivel, o None."""
+    claves = {_comparable(e.strip().strip("/\\")): e for e in excluir}
+    for parte in archivo.replace("\\", "/").split("/")[:-1]:
+        if _comparable(parte) in claves:
+            return claves[_comparable(parte)]
+    return None
+
+
+def texto_lista_inicial(archivos: list[tuple[str, int]], excluir=()) -> str:
+    """La lista para editar, agrupada por carpeta. Van comentados (no se suben) los de
+    0 bytes y los que están en una carpeta de `excluir`: se ven, y quitar el # los regresa."""
     lineas = [ENCABEZADO_LISTA]
+    actual = None
     for rel, tam in archivos:
-        lineas.append(f"# (0 bytes, no tiene video) {rel}" if tam == 0 else rel)
+        carpeta = rel.split("/", 1)[0] if "/" in rel else "(sueltos, sin carpeta)"
+        if carpeta != actual:
+            lineas.append(f"\n# ===== {carpeta} =====")
+            actual = carpeta
+        fuera = carpeta_excluida(rel, excluir)
+        if tam == 0:
+            lineas.append(f"# (0 bytes, no tiene video) {rel}")
+        elif fuera:
+            lineas.append(f"# (carpeta fuera: {fuera}) {rel}")
+        else:
+            lineas.append(rel)
     return "\n".join(lineas) + "\n"
 
 

@@ -14,6 +14,8 @@
     python tools/ingesta_aula.py buscar "¿cómo le doy contexto a Claude?"
     python tools/ingesta_aula.py evaluar                         # las preguntas de prueba, con su lección
     python tools/ingesta_aula.py subir-loom --crear-lista         # tu lista de videos para Loom, para editar
+        [--excluir "Carpeta 1" "Carpeta 2"]                    #   (esas carpetas quedan fuera)
+    python tools/ingesta_aula.py catalogo-borrador --lista       # el borrador, solo con los videos de tu lista
     python tools/ingesta_aula.py subir-loom --lista               # ENSAYO: qué videos de tu lista subiría
     python tools/ingesta_aula.py subir-loom --lista --confirmar   # los sube a Loom (privados)
     python tools/ingesta_aula.py subir-loom --solo bot-wpp-01 --confirmar   # o por lección del catálogo
@@ -202,7 +204,7 @@ def cmd_videos(videos: Path, lecciones: list) -> int:
 # ------------------------------------------------------------------ catálogo (borrador)
 
 def cmd_catalogo_borrador(videos: Path, *, catalogo: Path, destino: Path = BORRADOR,
-                          reemplazar: bool = False) -> int:
+                          reemplazar: bool = False, lista: Path | None = None) -> int:
     """Propone el catálogo a partir de los nombres de los videos (pipeline/aula_borrador.py).
 
     Escribe `destino`, nunca `catalogo`: las lecciones que ya están van tal cual, las nuevas
@@ -222,6 +224,21 @@ def cmd_catalogo_borrador(videos: Path, *, catalogo: Path, destino: Path = BORRA
             return 2
         filas = json.loads(catalogo.read_text(encoding="utf-8"))["lecciones"]
     archivos = [(p.relative_to(videos).as_posix(), p.stat().st_size) for p in listar_videos(videos)]
+    if lista is not None:
+        # Solo los videos de la lista del dueño: la misma que decide qué sube a Loom.
+        if not lista.exists():
+            raise SystemExit(f"No existe la lista {_mostrar(lista)}. Créala con "
+                             "`subir-loom --crear-lista`.")
+        rutas, errores = aula_loom.leer_lista(aula_loom.leer_texto(lista),
+                                              [a for a, _ in archivos], videos)
+        if errores:
+            print(f"No escribí el borrador: la lista tiene {len(errores)} línea(s) que no sirven:")
+            for e in errores:
+                print(f"  {e}")
+            return 2
+        en_lista = set(rutas)
+        archivos = [(a, t) for a, t in archivos if a in en_lista]
+        print(f"Solo los {len(archivos)} videos de tu lista ({_mostrar(lista)}).")
     borrador = aula_borrador.proponer(archivos, filas)
     if borrador["lecciones"]:
         aula_catalogo.validar(borrador)          # si no pasa es un error nuestro: que truene aquí
@@ -237,7 +254,11 @@ def cmd_catalogo_borrador(videos: Path, *, catalogo: Path, destino: Path = BORRA
     print(f"  {r['por_revisar']:>4} por revisar (no entran a «lecciones» hasta que decidas)")
     for item in borrador["revisar"]:
         print(f"    - {item['archivo']}: {'; '.join(item['motivos'])}")
-    if r["del_catalogo_sin_archivo"]:
+    if r["del_catalogo_sin_archivo"] and lista is not None:
+        print(f"\nOjo: {len(r['del_catalogo_sin_archivo'])} lección(es) del catálogo no están en tu "
+              f"lista ({', '.join(r['del_catalogo_sin_archivo'])}). Siguen en el borrador tal cual: "
+              "quítalas si ya no van.")
+    elif r["del_catalogo_sin_archivo"]:
         print(f"\nOjo: {len(r['del_catalogo_sin_archivo'])} lección(es) del catálogo no están en esta "
               f"carpeta ({', '.join(r['del_catalogo_sin_archivo'])}). ¿Es la carpeta correcta?")
     ruta = destino.resolve()
@@ -606,16 +627,37 @@ def _corto(pieza) -> str:
     return pieza.leccion_id or Path(pieza.archivo).name
 
 
-def cmd_crear_lista_loom(videos: Path, destino: Path = LISTA_LOOM) -> int:
+def cmd_crear_lista_loom(videos: Path, destino: Path = LISTA_LOOM, excluir=()) -> int:
     """Escribe la lista con TODOS los videos de la carpeta para que el dueño borre los que
-    no quiere subir. Nunca encima de una que ya existe (puede traer sus cambios)."""
+    no quiere. Los de las carpetas de `excluir` van comentados. Nunca encima de una que ya
+    existe (puede traer sus cambios), y no se escribe si una carpeta de `excluir` no existe:
+    un nombre mal escrito dejaría dentro lo que se quería fuera."""
     if destino.exists():
         raise SystemExit(f"Ya existe {_mostrar(destino)}. Edítala, o bórrala si quieres una nueva.")
     archivos = [(p.relative_to(videos).as_posix(), p.stat().st_size) for p in listar_videos(videos)]
+    fuera: dict[str, int] = {e: 0 for e in excluir}
+    for rel, tam in archivos:
+        cual = aula_loom.carpeta_excluida(rel, excluir)
+        if cual and tam:
+            fuera[cual] += 1
+    no_estan = [e for e, n in fuera.items() if n == 0]
+    if no_estan:
+        carpetas = sorted({r.split("/", 1)[0] for r, _ in archivos if "/" in r})
+        print("No escribí la lista: no encontré videos en " + ", ".join(f"«{e}»" for e in no_estan)
+              + ".\nRevisa el nombre. Las carpetas que hay son:")
+        for c in carpetas:
+            print(f"  {c}")
+        return 2
     destino.parent.mkdir(parents=True, exist_ok=True)
-    destino.write_text(aula_loom.texto_lista_inicial(archivos), encoding="utf-8")
-    print(f"Lista con {len(archivos)} videos en {_mostrar(destino)}.")
-    print("Ábrela, borra los que NO quieras subir, guárdala y corre `subir-loom --lista`.")
+    destino.write_text(aula_loom.texto_lista_inicial(archivos, excluir), encoding="utf-8")
+    vacios = sum(1 for _, t in archivos if t == 0)
+    quedan = len(archivos) - vacios - sum(fuera.values())
+    print(f"Lista en {_mostrar(destino)}: {quedan} videos van; "
+          f"{sum(fuera.values())} quedan fuera por carpeta y {vacios} vacíos (comentados con #).")
+    for e, n in fuera.items():
+        print(f"  fuera: {e} ({n} videos)")
+    print("Ábrela para revisar o quitar más, guárdala y sigue con `catalogo-borrador --lista` "
+          "(RAG) y `subir-loom --lista` (Loom).")
     return 0
 
 
@@ -989,6 +1031,8 @@ def main(argv: list[str] | None = None) -> int:
     cb.add_argument("--videos")
     cb.add_argument("--salida", type=Path, default=BORRADOR)
     cb.add_argument("--reemplazar", action="store_true", help="vuelve a generar el borrador")
+    cb.add_argument("--lista", nargs="?", const=AULA / "loom-lista.txt", type=Path,
+                    metavar="ARCHIVO", help="solo los videos de tu lista (la de subir-loom)")
     v = sub.add_parser("validar")
     v.add_argument("--videos")
     t = sub.add_parser("transcribir")
@@ -1028,6 +1072,8 @@ def main(argv: list[str] | None = None) -> int:
                            f"(sin ARCHIVO: {LISTA_LOOM.relative_to(RAIZ).as_posix()})")
     cual.add_argument("--crear-lista", nargs="?", const=LISTA_LOOM, type=Path, metavar="ARCHIVO",
                       help="escribe la lista con todos los videos para que borres los que no van")
+    lm.add_argument("--excluir", nargs="+", metavar="CARPETA", default=[],
+                    help="con --crear-lista: carpetas que no van (entre comillas si llevan espacios)")
     lm.add_argument("--visibilidad", choices=["owner", "workspace", "public"], default="owner",
                     help="owner = solo tú (omisión); workspace = tu equipo de Loom; "
                          "public = cualquiera con la liga")
@@ -1054,7 +1100,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_videos(carpeta_videos(args.videos), lecciones)
     if args.accion == "catalogo-borrador":
         return cmd_catalogo_borrador(carpeta_videos(args.videos), catalogo=args.catalogo,
-                                     destino=args.salida, reemplazar=args.reemplazar)
+                                     destino=args.salida, reemplazar=args.reemplazar,
+                                     lista=args.lista)
     try:
         lecciones = aula_catalogo.cargar(args.catalogo)
     except aula_catalogo.CatalogoInvalido as e:
@@ -1081,11 +1128,14 @@ def main(argv: list[str] | None = None) -> int:
                 print("No se mandó nada a AssemblyAI: no se cobró nada.")
             return 1
     if args.accion == "subir-loom":
+        if args.excluir and not args.crear_lista:
+            raise SystemExit("--excluir va con --crear-lista. Si ya tienes la lista, pon # a "
+                             "esos videos, o bórrala y créala de nuevo con --excluir.")
         if args.confirmar and not shutil.which("ffprobe"):
             raise SystemExit("Falta ffprobe en el PATH.")
         videos = carpeta_videos(args.videos)
         if args.crear_lista:
-            return cmd_crear_lista_loom(videos, args.crear_lista)
+            return cmd_crear_lista_loom(videos, args.crear_lista, excluir=args.excluir)
         if args.lista:
             piezas, errores = piezas_de_lista(args.lista, videos, lecciones)
         else:

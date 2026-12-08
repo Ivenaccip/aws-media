@@ -178,7 +178,10 @@ Pinecone aplica las escrituras en segundo plano.
 0. **Subir las clases a Loom** (construido el 7-dic: `subir-loom`, decisión 7 de
    `docs/AULA-RAG.md`). Falta la primera corrida real: el dueño activa el token de API del MCP de
    Atlassian, llena `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` y `LOOM_SITIO` en su `.env`, arma su
-   lista con `subir-loom --crear-lista` (borra los videos que no van) y corre
+   lista con `subir-loom --crear-lista --excluir "Carpeta"…` (el 8-dic eligió dejar fuera
+   «Empieza aquí FIX», «Grabaciones», «Listo Skool - ChatGPT», «Listo Deepseek», «Listos Gemini
+   Skool», «Marketing con IA Listos», «Notebook LM Listo» y «Zero Listos»), la revisa, arma el
+   catálogo con `catalogo-borrador --lista` (la misma lista decide qué entra al RAG) y corre
    `subir-loom --lista --confirmar`. Luego decidir la visibilidad final y cuándo pasar la liga de
    Loom al catálogo.
 

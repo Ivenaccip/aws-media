@@ -269,3 +269,33 @@ def test_desde_la_linea_de_comandos_y_el_borrador_se_valida(entorno, monkeypatch
     assert ingesta_aula.main(["--catalogo", str(destino), "validar"]) == 0
     salida = capsys.readouterr().out
     assert "Catálogo OK: 6 lecciones" in salida and "Liga pendiente" in salida
+
+
+def test_con_lista_solo_entran_los_videos_de_la_lista(entorno, capsys):
+    videos, catalogo, destino = entorno
+    lista = entorno[0].parent / "lista.txt"
+    lista.write_text("# ===== Bot WPP =====\nBot WPP/FIA_WPP_1_Formas de conectar.mp4\n"
+                     "# (carpeta fuera: Automatizaciones) Automatizaciones/Clase 10 - Make.mp4\n"
+                     "Veo_3.1.mp4\n", encoding="utf-8")
+    assert ingesta_aula.cmd_catalogo_borrador(videos, catalogo=catalogo, destino=destino,
+                                              lista=lista) == 0
+    b = json.loads(destino.read_text(encoding="utf-8"))
+    assert b == borrador({"Bot WPP/FIA_WPP_1_Formas de conectar.mp4": 10, "IA Video/Veo_3.1.mp4": 10})
+    assert not any(f.get("archivo", "").startswith("Automatizaciones/") for f in b["lecciones"])
+    salida = capsys.readouterr().out
+    assert "Solo los 2 videos de tu lista" in salida
+    assert "2 lección(es) del catálogo no están en tu lista (Bot WPP/FIA_WPP_2_Builder Bot.mp4" in salida
+    assert "¿Es la carpeta correcta?" not in salida
+
+
+def test_con_errores_en_la_lista_no_hay_borrador(entorno, capsys):
+    videos, catalogo, destino = entorno
+    lista = entorno[0].parent / "lista.txt"
+    lista.write_text("Bot WPP/no-existe.mp4\n", encoding="utf-8")
+    assert ingesta_aula.cmd_catalogo_borrador(videos, catalogo=catalogo, destino=destino,
+                                              lista=lista) == 2
+    assert not destino.exists()
+    assert "línea 1: no existe" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="subir-loom --crear-lista"):
+        ingesta_aula.cmd_catalogo_borrador(videos, catalogo=catalogo, destino=destino,
+                                           lista=lista.parent / "otra.txt")

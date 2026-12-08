@@ -76,8 +76,12 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
    (privado por omisión) justo después de publicar. El ensayo no abre los videos: con OneDrive «a
    petición» los descargaría. Qué se sube lo decide el dueño en una lista
    (`media/library/aula/loom-lista.txt`, un video por línea; `--crear-lista` la escribe con todos
-   para que borre los que no van). Un video que no está en el catálogo saca curso y título del
-   nombre, como `catalogo-borrador`; una línea que no se encuentra frena la subida entera.
+   para que borre los que no van, y `--excluir "Carpeta"…` deja comentadas carpetas enteras, sin
+   distinguir acentos ni mayúsculas; si una no existe no escribe nada y enseña las que hay). Un
+   video que no está en el catálogo saca curso y título del nombre, como `catalogo-borrador`; una
+   línea que no se encuentra frena la subida entera. **La misma lista manda en el RAG:**
+   `catalogo-borrador --lista` solo propone lecciones de los videos de la lista (las que ya están en
+   el catálogo se quedan, con aviso si no están en la lista).
 
 ## Verificado
 
