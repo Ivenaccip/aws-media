@@ -212,7 +212,8 @@ def proponer(archivos: list[tuple[str, int]], filas: list[dict]) -> dict:
 
 
 def _llave(archivo) -> str:
-    return str(archivo).replace("\\", "/").casefold()
+    # NFC: una carpeta que pasó por una Mac trae los acentos separados («o» + acento).
+    return unicodedata.normalize("NFC", str(archivo).replace("\\", "/")).casefold()
 
 
 def _fila(v: Video, curso_de_carpeta: dict[str, str], usados: set[str]) -> dict:

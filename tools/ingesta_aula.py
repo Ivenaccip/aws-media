@@ -79,7 +79,8 @@ import shutil
 import subprocess
 import sys
 import time
-from pathlib import Path
+import unicodedata
+from pathlib import Path, PurePosixPath
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
@@ -183,9 +184,32 @@ def listar_videos(videos: Path) -> list[Path]:
                   and not p.name.startswith("._"))
 
 
+def ruta_video(videos: Path, archivo: str) -> Path:
+    """Dónde está en disco el video de `archivo`. El catálogo guarda los acentos compuestos
+    (NFC: «ó» es un carácter) y una carpeta que pasó por una Mac los trae descompuestos (NFD:
+    «o» + acento); se ven igual, pero Windows no los iguala. Si no está tal cual, se busca
+    carpeta por carpeta sin distinguir esas dos formas ni mayúsculas. Solo lee nombres: no
+    abre nada (OneDrive «a petición» no descarga). Si no aparece, devuelve la ruta tal cual."""
+    directa = videos / archivo
+    if directa.is_file():
+        return directa
+    actual = videos
+    for parte in PurePosixPath(str(archivo).replace("\\", "/")).parts:
+        if (actual / parte).exists():
+            actual = actual / parte
+            continue
+        clave = unicodedata.normalize("NFC", parte).casefold()
+        try:
+            actual = next(h for h in actual.iterdir()
+                          if unicodedata.normalize("NFC", h.name).casefold() == clave)
+        except (OSError, StopIteration):
+            return directa
+    return actual
+
+
 def cmd_videos(videos: Path, lecciones: list) -> int:
     """Lista los videos de la carpeta con la ruta que va en `archivo` del catálogo."""
-    en_catalogo = {l.archivo.replace("\\", "/"): l.id for l in lecciones if l.archivo}
+    en_catalogo = {aula_loom._llave(l.archivo): l.id for l in lecciones if l.archivo}
     archivos = listar_videos(videos)
     print(f"Carpeta: {videos} ({len(archivos)} videos)")
     vacios = 0
@@ -193,7 +217,8 @@ def cmd_videos(videos: Path, lecciones: list) -> int:
         rel = p.relative_to(videos).as_posix()
         tam = p.stat().st_size
         vacios += tam == 0
-        marca = f"  → en el catálogo como {en_catalogo[rel]}" if rel in en_catalogo else ""
+        id_ = en_catalogo.get(aula_loom._llave(rel))
+        marca = f"  → en el catálogo como {id_}" if id_ else ""
         aviso = "  (VACÍO: 0 bytes)" if tam == 0 else ""
         print(f"  {tam / 1024**2:>9,.0f} MB  {rel}{aviso}{marca}")
     if vacios:
@@ -281,7 +306,7 @@ def cmd_validar(lecciones: list, videos: Path | None) -> int:
     faltan = []
     for l in con_video:
         estado = "transcrita" if ruta_canonico(l.id).exists() else "sin transcribir"
-        if videos is not None and not (videos / l.archivo).is_file():
+        if videos is not None and not ruta_video(videos, l.archivo).is_file():
             faltan.append(l)
             estado += " · ARCHIVO NO ENCONTRADO"
         print(f"  {l.id:<24} {estado:<20} {l.archivo}")
@@ -342,7 +367,7 @@ def cmd_transcribir(lecciones: list, *, videos: Path, terminos: list[str], confi
 
     duraciones = {}
     if nuevas:
-        faltan = [l for l in nuevas if not (videos / l.archivo).is_file()]
+        faltan = [l for l in nuevas if not ruta_video(videos, l.archivo).is_file()]
         if faltan:
             raise SystemExit("No encuentro estos archivos en " + str(videos) + ":\n" +
                              "\n".join(f"  {l.id}: {l.archivo}" for l in faltan))
@@ -352,7 +377,7 @@ def cmd_transcribir(lecciones: list, *, videos: Path, terminos: list[str], confi
               f"{', con términos clave' if terminos else ''}; se cobra por segundo):")
         total = 0.0
         for l in nuevas:
-            duraciones[l.id] = duracion_s(videos / l.archivo)
+            duraciones[l.id] = duracion_s(ruta_video(videos, l.archivo))
             costo = transcripcion.costo_usd(duraciones[l.id], bool(terminos))
             total += costo
             print(f"  {l.id:<24} {aula_catalogo.minuto(duraciones[l.id]):>8}  ≈ {_dolares(costo)}")
@@ -369,7 +394,7 @@ def cmd_transcribir(lecciones: list, *, videos: Path, terminos: list[str], confi
 
     if nuevas and confirmar:
         for l in nuevas:
-            audio = extraer_audio(videos / l.archivo, trabajo / "audio" / f"{l.id}.m4a")
+            audio = extraer_audio(ruta_video(videos, l.archivo), trabajo / "audio" / f"{l.id}.m4a")
             url = cli.subir_audio(audio)
             tid = cli.crear(url, terminos or None)
             pendientes[l.id] = {"transcript_id": tid, "archivo": l.archivo, "audio": str(audio),
@@ -750,7 +775,7 @@ def cmd_subir_loom(piezas: list, *, videos: Path, confirmar: bool, visibilidad: 
           + (" (solo tú)" if visibilidad == "OWNER" else ""))
     trabajo, bytes_por_subir = [], 0
     for pz in piezas:
-        ruta = videos / pz.archivo
+        ruta = ruta_video(videos, pz.archivo)
         situacion = _situacion_loom(pz, estado["videos"].get(pz.archivo), visibilidad)
         tam = ruta.stat().st_size if ruta.exists() else None
         if situacion == "por subir":
@@ -787,7 +812,7 @@ def cmd_subir_loom(piezas: list, *, videos: Path, confirmar: bool, visibilidad: 
     hechas, fallas, sin_carpeta = 0, [], set()
     for pz in trabajo:
         try:
-            ok = _subir_una_a_loom(pz, videos / pz.archivo, estado=estado,
+            ok = _subir_una_a_loom(pz, ruta_video(videos, pz.archivo), estado=estado,
                                    ruta_estado=ruta_estado, loom=loom, visibilidad=visibilidad,
                                    leer_ficha=leer_ficha, transferir=transferir,
                                    sin_carpeta=sin_carpeta)

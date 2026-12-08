@@ -508,3 +508,20 @@ def test_crear_lista_no_se_escribe_si_una_carpeta_no_existe(tmp_path, capsys):
 def test_excluir_solo_va_con_crear_lista():
     with pytest.raises(SystemExit, match="--excluir va con --crear-lista"):
         ingesta_aula.main(["subir-loom", "--lista", "--excluir", "X"])
+
+
+def test_acentos_de_mac_en_disco_y_compuestos_en_el_catalogo(tmp_path):
+    # El 8-dic: «Introducción», «Enseña» y «práctico» salían como ARCHIVO NO ENCONTRADO.
+    import unicodedata
+    videos = tmp_path / "Mate - FAI"
+    nfd = unicodedata.normalize("NFD", "Blotato Listo/BLOTATO_1. Introducción.mp4")
+    (videos / nfd).parent.mkdir(parents=True)
+    (videos / nfd).write_bytes(b"v" * 10)
+    nfc = unicodedata.normalize("NFC", nfd)
+    ruta = ingesta_aula.ruta_video(videos, nfc)
+    assert ruta.is_file() and ruta.stat().st_size == 10
+    assert ingesta_aula.ruta_video(videos, "Blotato Listo/no-existe.mp4") == videos / "Blotato Listo/no-existe.mp4"
+    lec = aula_catalogo.validar({"version": 1, "lecciones": [
+        {"id": "blotato-01", "curso": "Blotato", "orden": 1, "titulo": "Introducción",
+         "url": "https://www.skool.com/x", "archivo": nfc}]})
+    assert ingesta_aula.cmd_validar(lec, videos) == 0
