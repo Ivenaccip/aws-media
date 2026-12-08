@@ -142,6 +142,19 @@ def test_la_composicion_de_prod_no_pasa_entorno():
     assert "entorno=" not in codigo
 
 
+def test_una_imagen_que_es_un_indice_para_el_deploy_antes_de_cloudformation():
+    """Lambda solo acepta un manifiesto. El 8 dic 2026 llegó a ECR un índice (el
+    Docker de ubuntu-26.04 le colgó una atestación) y aws-media-jobs-dev falló a
+    medio deploy, con rollback. Ahora el synth se para antes y dice por qué."""
+    cuerpo = APP[APP.index("def _digest_de"):APP.index("def _avisar_si_no_es_la_mas_nueva")]
+    assert "_exigir_un_solo_manifiesto(ref, detalle)" in cuerpo
+    for tipo in ("application/vnd.docker.distribution.manifest.list.v2+json",
+                 "application/vnd.oci.image.index.v1+json"):
+        assert f'"{tipo}"' in cuerpo, f"no reconoce {tipo}"
+    principio = cuerpo.index("def _exigir_un_solo_manifiesto")
+    assert "raise SystemExit" in cuerpo[principio:], "un índice tiene que PARAR el deploy"
+
+
 # ---------------------------------------------------------------------------
 # 3. síntesis real
 
@@ -181,6 +194,17 @@ def monkeypatch_modulo():
     mp.undo()
 
 
+def test_el_synth_distingue_un_indice_de_una_imagen_simple(cdk):
+    infra_app = importlib.import_module("app")
+    for tipo in infra_app._INDICES:
+        with pytest.raises(SystemExit, match="es un índice"):
+            infra_app._exigir_un_solo_manifiesto("dev-abc", {"imageManifestMediaType": tipo})
+    for detalle in ({"imageManifestMediaType": "application/vnd.oci.image.manifest.v1+json"},
+                    {"imageManifestMediaType": "application/vnd.docker.distribution.manifest.v2+json"},
+                    {}):   # ECR no siempre trae el campo: sin él, se deja pasar
+        infra_app._exigir_un_solo_manifiesto("dev-abc", detalle)
+
+
 def _de_tipo(template, tipo):
     return {k: r for k, r in template["Resources"].items() if r["Type"] == tipo}
 
@@ -189,6 +213,31 @@ def _uno(template, tipo):
     rs = _de_tipo(template, tipo)
     assert len(rs) == 1, f"se esperaba un {tipo}, hay {len(rs)}"
     return next(iter(rs.values()))["Properties"]
+
+
+def test_el_rol_de_ci_puede_preguntar_por_un_manifiesto_y_solo_en_su_repo(prod):
+    """El Docker de ubuntu-26.04 pregunta por el manifiesto antes de subirlo
+    (HEAD /v2/aws-media/manifests/<digest>) y ECR pide ecr:BatchGetImage: sin
+    él, el push de CI cayó con 403 (8 dic 2026). Lo único sobre «*» es el token
+    de login; todo lo demás, solo sobre el repo aws-media, y nada de borrar."""
+    import json
+
+    sobre_repo, sobre_todo = set(), set()
+    for p in _de_tipo(prod["aws-media-base"], "AWS::IAM::Policy").values():
+        for st in p["Properties"]["PolicyDocument"]["Statement"]:
+            acciones = st["Action"] if isinstance(st["Action"], list) else [st["Action"]]
+            assert st["Effect"] == "Allow"
+            if st["Resource"] == "*":
+                sobre_todo.update(acciones)
+            else:
+                recurso = json.dumps(st["Resource"])
+                assert recurso.endswith('repository/aws-media"]]}'), recurso
+                sobre_repo.update(acciones)
+    assert sobre_todo == {"ecr:GetAuthorizationToken"}
+    assert {"ecr:BatchGetImage", "ecr:PutImage", "ecr:InitiateLayerUpload",
+            "ecr:UploadLayerPart", "ecr:CompleteLayerUpload",
+            "ecr:BatchCheckLayerAvailability"} <= sobre_repo
+    assert not [a for a in sobre_repo | sobre_todo if "Delete" in a or a.endswith("*")]
 
 
 def test_construir_arma_los_seis_stacks_de_prod(prod):

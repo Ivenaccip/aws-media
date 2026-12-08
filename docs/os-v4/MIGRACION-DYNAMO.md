@@ -252,6 +252,11 @@ tamaño) para que cualquiera encuentre lo de una persona sin cruzar tablas.
 1. **Contador en DynamoDB** (`pipeline/dynamo/costos.py`; hecho el 7 dic 2026 y
    conectado a COI). En `sistema`, una fila por mes, herramienta y miembro:
    `pk = COSTO#2026-12`, `sk = coi#<sub>`, con `usd`, `llamadas` y `sin_precio`.
+   Desde el 7 dic 2026 la misma escritura suma también en el día (`d07_usd`,
+   `d07_llamadas`, `d07_sin_precio`, día en UTC) y deja `ultima` (la hora de la última
+   llamada), para la gráfica día a día del panel. Lo anotado antes no trae días: va al
+   total y a `sin_dia`, nunca a un día inventado. El panel filtra por herramienta al leer
+   (`del_mes(mes, "coi")`: la misma consulta del mes, filtrada por el prefijo de `sk`).
    - Cada llamada le SUMA con `ADD`, de forma atómica: no se lee antes de escribir y dos
      llamadas a la vez no se pisan.
    - El total por herramienta se suma al leer: cada llamada es UNA escritura.

@@ -742,6 +742,16 @@ set "PATH=D:\aws-project\venv\Scripts;C:\Program Files\nodejs;%PATH%" && set "IM
 Sin `--app` no pasa nada malo (esos nombres no existen en `app.py`). Ojo: las
 imágenes de dev cuentan para las 30 que conserva la regla del ECR.
 
+**«The image manifest, config or layer media type … is not supported».** Lambda
+solo acepta una imagen con un manifiesto. Si el deploy se cae con ese mensaje y
+CloudFormation hace rollback, la imagen es un índice (manifest list). La armó un
+CI sin `--provenance=false --sbom=false` en «Build de la imagen». Pasó el 8 dic
+2026 con `dev-b962dc2…`, la primera imagen construida en ubuntu-26.04. Volver a
+desplegar la misma imagen no lo arregla: hace falta la de un commit posterior a
+ese arreglo. Desde el arreglo, `app.py` y `app_dev.py` se paran antes de llegar a
+CloudFormation con un `ERROR` que lo explica, y la CI se cae si ECR recibe un
+índice.
+
 **En dev se navega por las pantallas nuevas.** La Lambda de `aws-media-api-dev`
 lleva `UI_ETAPA_MINIMA=todos`: cada URL vieja (`/clip.html`, `/crear.html`,
 `/index.html`…) responde 302 a su pantalla nueva (`/estudio/<p>/`; la del inicio,

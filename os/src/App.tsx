@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 import { Escenarios } from './components/Escenarios';
 import { Recorrido } from './components/Recorrido';
 import { Shell } from './components/Shell';
-import { PUERTA, useRuta, ve } from './lib/router';
+import { PUERTA, SIN_SESION_DEMO, useRuta, ve } from './lib/router';
+import { Admin } from './screens/Admin';
 import { Beneficios } from './screens/Beneficios';
 import { Bienvenida, Premio } from './screens/Bienvenida';
 import { Entrar } from './screens/Entrar';
@@ -20,7 +21,8 @@ function Pantalla() {
   const r = useRuta();
   const { e } = useOS();
   // Sin sesión solo se ven las pantallas de acceso (atrás no te regresa adentro).
-  const fuera = !e.sesion && !PUERTA.includes(r);
+  // El panel de administrador no depende de la sesión de la demo.
+  const fuera = !e.sesion && !PUERTA.includes(r) && !SIN_SESION_DEMO.includes(r);
   useEffect(() => {
     if (fuera) ve('entrar');
   }, [fuera]);
@@ -57,12 +59,15 @@ function Pantalla() {
         return <Shell activa="beneficios"><Beneficios /></Shell>;
       case 'miembros':
         return <Shell activa="miembros"><Miembros /></Shell>;
+      case 'admin':
+        return <Admin />;
     }
   })();
   return (
     <>
       {vista}
-      <Escenarios ruta={r} />
+      {/* el panel de administrador no usa la sesión de la demo: su botón le tapaba la barra */}
+      {!SIN_SESION_DEMO.includes(r) && <Escenarios ruta={r} />}
     </>
   );
 }

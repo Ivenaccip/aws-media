@@ -62,6 +62,7 @@ from server.coi_api import router as coi_router
 from server.automatiza_api import router as automatiza_router
 from server.biblioteca_api import router as biblioteca_router
 from server.clases_admin_api import router as clases_admin_router
+from server.panel_admin_api import router as panel_admin_router
 
 
 def _configurar_logging() -> None:
@@ -163,6 +164,9 @@ app.include_router(biblioteca_router)
 # Guía de clases · S1: /api/admin/clases (solo admin, por el router). Antes del mount de static/ de
 # más abajo: si no, cae en StaticFiles y devuelve su 404 en HTML
 app.include_router(clases_admin_router)
+# El panel de administrador del OS (HANDOFF-ADMIN R1–R3): /api/admin/panel/*, solo admin y solo
+# lectura, sobre DynamoDB. También antes del mount de static/
+app.include_router(panel_admin_router)
 
 
 # Aurora dormida (mín 0 ACU) puede tardar más en despertar que el presupuesto
