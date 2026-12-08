@@ -172,6 +172,12 @@ Pinecone aplica las escrituras en segundo plano.
 
 ## 6. Lo que sigue (en este orden)
 
+0. **Subir las clases a Loom** (construido el 7-dic: `subir-loom`, decisión 7 de
+   `docs/AULA-RAG.md`). Falta la primera corrida real: el dueño activa el token de API del MCP de
+   Atlassian, llena `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` y `LOOM_SITIO` en su `.env`, y corre
+   `subir-loom --solo bot-wpp-01 --confirmar`. Luego decidir la visibilidad final y cuándo pasar
+   la liga de Loom al catálogo.
+
 1. **Generador de borrador del catálogo** (propuesto, no construido). Un comando, por ejemplo
    `catalogo-borrador`, que lea la carpeta como `videos` (salta `._*`, marca los de 0 bytes) y
    proponga `id`, `curso`, `orden`, `titulo` y `archivo` a partir del nombre

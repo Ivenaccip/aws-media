@@ -12,6 +12,8 @@
     python tools/ingesta_aula.py subir --confirmar               # sube los trozos a Pinecone
     python tools/ingesta_aula.py buscar "¿cómo le doy contexto a Claude?"
     python tools/ingesta_aula.py evaluar                         # las preguntas de prueba, con su lección
+    python tools/ingesta_aula.py subir-loom                      # ENSAYO: qué videos subiría a Loom
+    python tools/ingesta_aula.py subir-loom --solo bot-wpp-01 --confirmar   # sube a Loom (privado)
 
 `--solo id1,id2` limita cualquier paso a esas lecciones.
 
@@ -42,6 +44,16 @@ LO QUE SE GUARDA
   archivo. Si el troceo cambia, el resumen queda «desactualizado» y no se usa
   hasta volver a correr `resumir`.
 - Trozos del último `trocear`: work/aula/trozos.jsonl.
+- Lo subido a Loom: media/library/aula/loom.json (fuera de git): ari, liga, carpeta,
+  visibilidad y título por lección. Se guarda tras cada paso; volver a correr
+  `subir-loom` sigue donde se quedó y no vuelve a subir lo que ya está.
+
+LOOM (pipeline/aula_loom.py): por el servidor MCP de Atlassian, con un token de API.
+En el .env: ATLASSIAN_EMAIL, ATLASSIAN_API_TOKEN (con permisos de Loom; el admin de la
+organización tiene que activar el acceso por token) y LOOM_SITIO (p. ej.
+tusitio.atlassian.net). Cada curso va a su carpeta. Loom no deja leer la visibilidad
+con la que nace un video: se fija justo después de publicar (`--visibilidad`,
+privado por omisión).
 
 SUBIR REEMPLAZA: las claves son `<id>#v#<n>`; se suben los trozos nuevos y luego
 se borran los de esa lección que ya no existen. Así no quedan trozos fantasma.
@@ -60,7 +72,10 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
-from pipeline import aula_catalogo, aula_resumen, aula_trozos, buscador, transcripcion  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
+
+from pipeline import (aula_catalogo, aula_loom, aula_resumen, aula_trozos, buscador,  # noqa: E402
+                      transcripcion)
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -510,6 +525,145 @@ def _indice() -> str:
     return buscador_pinecone.INDICE
 
 
+# ------------------------------------------------------------------ Loom
+
+LOOM = AULA / "loom.json"
+VELOCIDAD_PRUEBA_MBIT = 30       # la subida de prueba del 2026-12-07 fue a ~32 Mbit/s
+
+
+def _mostrar(ruta: Path) -> str:
+    return ruta.relative_to(RAIZ).as_posix() if ruta.is_relative_to(RAIZ) else str(ruta)
+
+
+def _situacion_loom(leccion, registro: dict | None, visibilidad: str) -> str:
+    if not registro or not registro.get("ari"):
+        return "por subir"
+    if (registro.get("visibilidad") != visibilidad
+            or registro.get("titulo") != aula_loom.titulo_de(leccion)):
+        return "falta terminar"
+    return "en Loom"
+
+
+def _subir_una_a_loom(leccion, ruta: Path, *, estado: dict, ruta_estado: Path, loom,
+                      visibilidad: str, leer_ficha, transferir, sin_carpeta: set) -> bool:
+    """Sube, publica, fija la visibilidad y pone el título, guardando tras cada paso."""
+    def guardar():
+        aula_loom.guardar_estado(estado, ruta_estado)
+
+    reg = estado["lecciones"].get(leccion.id) or {}
+    if not reg.get("ari"):
+        ficha = leer_ficha(ruta)
+        malos = aula_loom.problemas(ficha)
+        if malos:
+            print(f"  {leccion.id}: no se sube: {'; '.join(malos)}")
+            return False
+        print(f"  {leccion.id}: subiendo {ficha.bytes / 1024 ** 2:,.0f} MB como {ficha.tipo}…")
+        receta = loom.receta(f"{leccion.id}{ficha.extension}", ficha.tipo, ficha.bytes)
+        segundos = transferir(ruta, receta, avisar=lambda p: print(f"    {p:.0%}"))
+        print(f"    100% en {segundos:.0f} s "
+              f"({ficha.bytes * 8 / max(segundos, 0.001) / 1e6:.0f} Mbit/s)")
+        carpeta = estado["carpetas"].get(leccion.curso)
+        if not carpeta and leccion.curso not in sin_carpeta:
+            try:
+                carpeta = loom.crear_carpeta(
+                    leccion.curso, (receta.get("completionPayload") or {}).get("workspaceArn"))
+                estado["carpetas"][leccion.curso] = carpeta
+                guardar()
+                print(f"    carpeta «{leccion.curso}» creada (privada)")
+            except aula_loom.SinAcceso:
+                raise
+            except aula_loom.ErrorLoom as e:
+                sin_carpeta.add(leccion.curso)
+                print(f"    No se pudo crear la carpeta «{leccion.curso}» ({e}). "
+                      "Los videos de ese curso quedan sueltos en tu biblioteca.")
+        publicado = loom.publicar(receta, carpeta)
+        reg = {"ari": publicado["ari"], "url": publicado["url"], "carpeta": carpeta,
+               "bytes": ficha.bytes, "tipo": ficha.tipo,
+               "subido": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        estado["lecciones"][leccion.id] = reg
+        guardar()
+        print(f"    publicado: {publicado['url']}")
+    if reg.get("visibilidad") != visibilidad:
+        loom.visibilidad(reg["ari"], visibilidad)
+        reg["visibilidad"] = visibilidad
+        guardar()
+    titulo = aula_loom.titulo_de(leccion)
+    if reg.get("titulo") != titulo:
+        loom.titular(reg["ari"], titulo)
+        reg["titulo"] = titulo
+        guardar()
+    print(f"  {leccion.id}: listo, {visibilidad} — {reg['url']}")
+    return True
+
+
+def cmd_subir_loom(lecciones: list, *, videos: Path, confirmar: bool, visibilidad: str = "OWNER",
+                   loom=None, ruta_estado: Path = LOOM, leer_ficha=None, transferir=None) -> int:
+    """Ensayo sin --confirmar: solo nombres y tamaños, sin abrir los videos (con OneDrive
+    «a petición», abrirlos los descargaría). Con --confirmar sube lo que falte."""
+    estado = aula_loom.cargar_estado(ruta_estado)
+    con_video = [l for l in lecciones if l.archivo]
+    sitio = os.getenv("LOOM_SITIO", "").strip() or "(falta LOOM_SITIO en el .env)"
+    print(f"{len(con_video)} lecciones con video → Loom en {sitio}. "
+          f"Visibilidad final: {visibilidad}"
+          + (" (solo tú)" if visibilidad == "OWNER" else ""))
+    trabajo, bytes_por_subir = [], 0
+    for l in con_video:
+        ruta = videos / l.archivo
+        situacion = _situacion_loom(l, estado["lecciones"].get(l.id), visibilidad)
+        tam = ruta.stat().st_size if ruta.exists() else None
+        if situacion == "por subir":
+            if tam is None:
+                situacion = "falta el archivo"
+            elif tam == 0:
+                situacion = "vacío (0 bytes)"
+            elif tam > aula_loom.MAX_BYTES:
+                situacion = "pasa de 4 GB"
+            else:
+                bytes_por_subir += tam
+        if situacion in ("por subir", "falta terminar"):
+            trabajo.append(l)
+        megas = f"{tam / 1024 ** 2:>8,.0f} MB" if tam is not None else " " * 11
+        print(f"  {l.id:<14} {megas}  {situacion:<16} {aula_loom.titulo_de(l)}")
+    subir_n = sum(1 for l in trabajo if not (estado["lecciones"].get(l.id) or {}).get("ari"))
+    minutos = bytes_por_subir * 8 / (VELOCIDAD_PRUEBA_MBIT * 1e6) / 60
+    print(f"Por subir: {subir_n} video(s), {bytes_por_subir / 1000 ** 3:.2f} GB "
+          f"(~{max(minutos, 1):.0f} min a {VELOCIDAD_PRUEBA_MBIT} Mbit/s, la velocidad de la "
+          f"prueba; depende de tu internet). Por terminar: {len(trabajo) - subir_n}.")
+    print("Costo: subir no se cobra aparte (va en tu plan de Loom). No está confirmado si estas "
+          "llamadas gastan créditos de Rovo: verifica tu crédito en el panel de Atlassian.")
+    if not confirmar:
+        print("Ensayo: no se subió nada ni se abrió ningún video. Agrega --confirmar para subir.")
+        return 0
+    if not trabajo:
+        print("Nada que hacer.")
+        return 0
+    loom = loom or aula_loom.desde_entorno()
+    loom.mcp.iniciar()                   # si el token está mal, que truene antes de subir nada
+    leer_ficha = leer_ficha or aula_loom.leer_ficha
+    transferir = transferir or aula_loom.transferir
+    hechas, fallas, sin_carpeta = 0, [], set()
+    for l in trabajo:
+        try:
+            ok = _subir_una_a_loom(l, videos / l.archivo, estado=estado, ruta_estado=ruta_estado,
+                                   loom=loom, visibilidad=visibilidad, leer_ficha=leer_ficha,
+                                   transferir=transferir, sin_carpeta=sin_carpeta)
+        except aula_loom.SinAcceso:
+            raise
+        except aula_loom.ErrorLoom as e:
+            print(f"  {l.id}: se detuvo: {e}")
+            ok = False
+        if ok:
+            hechas += 1
+        else:
+            fallas.append(l.id)
+    print(f"Listo: {hechas} en Loom" + (f"; sin terminar: {', '.join(fallas)} (volver a correr "
+                                        "sigue donde se quedó)" if fallas else "")
+          + f". Las ligas quedan en {_mostrar(ruta_estado)}.")
+    if hechas:
+        print("Revisa en Loom que el título no lo haya cambiado Loom AI al procesar el video.")
+    return 1 if fallas else 0
+
+
 # Una «lección» que el catálogo nunca puede tener (el validador no acepta «_»): sus
 # registros jamás salen en una búsqueda real, aunque la prueba se cortara a la mitad.
 LECCION_PRUEBA = "_prueba"
@@ -759,6 +913,13 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--preguntas", type=Path, default=PREGUNTAS)
     ev.add_argument("--k", type=int, default=20)
     ev.add_argument("--rerank", type=int, default=8, help="0 = sin rerank")
+    lm = sub.add_parser("subir-loom", help="sube los videos a Loom por el MCP de Atlassian")
+    lm.add_argument("--videos")
+    lm.add_argument("--solo")
+    lm.add_argument("--visibilidad", choices=["owner", "workspace", "public"], default="owner",
+                    help="owner = solo tú (omisión); workspace = tu equipo de Loom; "
+                         "public = cualquiera con la liga")
+    lm.add_argument("--confirmar", action="store_true", help="sube; sin esto, ensayo")
     args = ap.parse_args(argv)
 
     from dotenv import load_dotenv
@@ -803,6 +964,19 @@ def main(argv: list[str] | None = None) -> int:
                       f"{PENDIENTES.name} y volver a correr `transcribir` las retoma sin pagar otra vez.")
             else:
                 print("No se mandó nada a AssemblyAI: no se cobró nada.")
+            return 1
+    if args.accion == "subir-loom":
+        if args.confirmar and not shutil.which("ffprobe"):
+            raise SystemExit("Falta ffprobe en el PATH.")
+        try:
+            return cmd_subir_loom(seleccionar(lecciones, args.solo),
+                                  videos=carpeta_videos(args.videos), confirmar=args.confirmar,
+                                  visibilidad=args.visibilidad.upper())
+        except aula_loom.ErrorLoom as e:
+            print(f"Se detuvo: {e}")
+            if LOOM.exists():
+                print(f"Lo que ya se subió quedó anotado en {_mostrar(LOOM)}: volver a correr "
+                      "sigue donde se quedó.")
             return 1
     try:
         if args.accion == "trocear":

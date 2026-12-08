@@ -12,6 +12,8 @@ unas 30 horas en la carpeta de OneDrive del dueño).
 catálogo  →  transcribir (AssemblyAI)  →  trocear  →  resumir (OpenAI)  →  subir (Pinecone)  →  buscar / evaluar
 ```
 
+Aparte, `subir-loom` sube los videos a Loom (ver la decisión 7); no depende de los demás pasos.
+
 Todo con `python tools/ingesta_aula.py <paso>`; el docstring de la herramienta trae los comandos.
 Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin `--confirmar`.
 `resumir` es opcional: sin él, los trozos suben sin contexto.
@@ -27,7 +29,8 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
 | Motor Pinecone (único que importa `pinecone`) | `pipeline/buscador_pinecone.py` |
 | Herramienta | `tools/ingesta_aula.py` |
 | Términos clave | `media/library/aula/terminos.txt` |
-| Pruebas (cero red) | `tests/test_aula_rag.py` |
+| Subida a Loom (MCP de Atlassian) | `pipeline/aula_loom.py`, `media/library/aula/loom.json` (fuera de git) |
+| Pruebas (cero red) | `tests/test_aula_rag.py`, `tests/test_aula_loom.py` |
 
 ## Decisiones que cambian el handoff
 
@@ -61,6 +64,17 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
    de `tools/pricing.json`: menos de $0.01 dólares por una clase de 20 minutos. La Batch API
    ahorraría centavos a cambio de hasta 24 h de espera.
 
+7. **Las clases suben a Loom por el servidor MCP de Atlassian.** Loom no tiene API REST abierta y
+   sus SDK no suben archivos que ya existen. Lo único documentado es el MCP de Atlassian
+   (`https://mcp.atlassian.com/v2/mcp`): `createLoomObjectUpload` da una receta (S3 con
+   credenciales temporales), se manda el archivo con un `PUT` firmado SigV4 y `publishLoomObject`
+   lo publica. El script habla con el servidor sin Claude, con un token de API de Atlassian que
+   el admin tiene que activar. Detalles que costaron: la hora del `keyPath` trae dos puntos y la
+   firma los quiere como `%3A`; los videos son QuickTime con extensión `.mp4` y se declaran como
+   `video/quicktime`; la visibilidad con la que nace un video no se puede leer, así que se fija
+   (privado por omisión) justo después de publicar. El ensayo no abre los videos: con OneDrive «a
+   petición» los descargaría.
+
 ## Verificado
 
 - 3-dic-2026, en la máquina del dueño: `probar-pinecone --confirmar` pasó completo contra el
@@ -91,6 +105,11 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
   la pregunta del número; el 0:15 esperado era una aproximación. Ojo: son 6 preguntas escritas
   conociendo las clases; la prueba que cuenta es con preguntas reales y más lecciones (R7).
 
+- 7-dic-2026, subida a Loom a mano con Claude Code y OAuth (recorte de 20 s de bot-wpp-01):
+  receta → un `PUT` de 11.9 MB a S3 en 2.9 s (~32 Mbit/s) → publicado → visibilidad a OWNER
+  (`changed: true`: no nacía privado). Loom AI le cambió el título solo («Sesión de teoría y temas
+  futuros»). `subir-loom` replica ese flujo; su firma da lo mismo que botocore.
+
 ## Pendiente
 
 - Precio de Pinecone en `tools/pricing.json`: el dueño dio las dimensiones de base de datos; faltan
@@ -100,5 +119,9 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
   faltan las ligas reales y confirmar el curso («Bot de WhatsApp») y el título de la lección 3.
 - Si los términos clave meten palabras que no se dijeron (ver «otro n8n»), pasar de una lista
   global a una por curso.
+- Loom: primera corrida real de `subir-loom` con token de API. Confirma los nombres de entrada de
+  `updateLoomObjectVisibility` y cómo devuelve el id `createLoomObjectFolder` (si falla, el video
+  sube igual, fuera de carpeta). Decidir la visibilidad final (para verlos desde Skool hace falta
+  `public`), si Loom AI respeta el título que se pone y cuándo pasa la liga de Loom al catálogo.
 - Lo demás del handoff sigue igual: «Pregúntale a la clase» (R4), armar la temporada (R6), eval y
   umbrales (R7), producción (R8).
