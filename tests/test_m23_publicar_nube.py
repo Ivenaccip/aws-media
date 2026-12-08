@@ -5,6 +5,7 @@ import asyncio
 import io
 import json
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -625,10 +626,18 @@ def test_publicar_ahora_sube_crea_y_espera_el_resultado(worker):
         "publicado", "post-1", "https://x.com/v/1")
 
 
+def _en_dias(dias: int, hora: str = "15:00:00") -> datetime:
+    """Una fecha que SIEMPRE está en el futuro. Con fechas fijas («2026-12-01») las pruebas de
+    agendar caducaban solas al pasar el día (visto el 7 dic 2026)."""
+    dia = (datetime.now(timezone.utc) + timedelta(days=dias)).date()
+    return datetime.fromisoformat(f"{dia}T{hora}+00:00")
+
+
 def test_programar_no_espera_y_queda_programada(worker):
-    reg = _pendiente(cuando="2026-12-01T15:00:00+00:00")
+    cuando = _en_dias(30).isoformat()
+    reg = _pendiente(cuando=cuando)
     publicar_task.ejecutar(USER, "gen-abc", reg["id"], _video)
-    assert worker["publicar"][0]["cuando"] == "2026-12-01T15:00:00+00:00"
+    assert worker["publicar"][0]["cuando"] == cuando
     assert worker["estado"] == []
     assert _estado(reg["id"])["estado"] == "programado"
 
@@ -1120,10 +1129,11 @@ def test_agendar_no_espera_a_blotato_mas_de_la_cuenta(nube, monkeypatch):
 
 
 def test_agendar_programado_guarda_la_hora_en_utc(nube):
+    dia = _en_dias(35).date()
     r = nube.post("/editor/gen-abc/api/publicar/agendar",
-                  json=dict(TIKTOK, cuando="2027-01-10T09:30:00.000-06:00"))
+                  json=dict(TIKTOK, cuando=f"{dia}T09:30:00.000-06:00"))
     assert r.status_code == 202
-    assert r.json()["publicacion"]["cuando"] == "2027-01-10T15:30:00+00:00"
+    assert r.json()["publicacion"]["cuando"] == f"{dia}T15:30:00+00:00"
 
 
 def test_youtube_sin_texto_usa_el_titulo(nube):

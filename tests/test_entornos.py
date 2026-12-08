@@ -68,10 +68,12 @@ def test_los_nombres_de_prod_son_los_que_existen_en_la_cuenta():
     assert PROD.maquina_producir == "aws-media-producir"
     assert PROD.api == "aws-media"
     assert PROD.dominio_publico == "https://irremplazables.xyz"
+    assert PROD.tablas_os == "aws-media-os"
 
 
 @pytest.mark.parametrize("campo", [
     "pool", "dominio_cognito", "ssm_env", "ssm_usuarios", "maquina_producir", "api",
+    "tablas_os",
 ])
 def test_dev_no_comparte_ningun_nombre_con_prod(campo):
     assert getattr(DEV, campo) != getattr(PROD, campo)
@@ -189,8 +191,8 @@ def _uno(template, tipo):
     return next(iter(rs.values()))["Properties"]
 
 
-def test_construir_arma_los_cinco_stacks_de_prod(prod):
-    assert set(prod) == {"aws-media-base", "aws-media-db", "aws-media-media",
+def test_construir_arma_los_seis_stacks_de_prod(prod):
+    assert set(prod) == {"aws-media-base", "aws-media-db", "aws-media-os", "aws-media-media",
                          "aws-media-jobs", "aws-media-api"}
 
 
@@ -377,11 +379,11 @@ def dev(cdk):
     return {s.stack_name: s.template for s in ensamblado.stacks}
 
 
-def test_app_dev_arma_los_cuatro_stacks_y_ninguno_mas(dev):
+def test_app_dev_arma_los_cinco_stacks_y_ninguno_mas(dev):
     """`base`, `alertas` y `dominio` no se instancian a propósito: el rol OIDC
     es único y ya existe, las alertas llevan los ids de producción cableados
     (vigilarían prod con nombre de dev) y el dominio es irremplazables.xyz."""
-    assert set(dev) == {"aws-media-db-dev", "aws-media-media-dev",
+    assert set(dev) == {"aws-media-db-dev", "aws-media-os-dev", "aws-media-media-dev",
                         "aws-media-jobs-dev", "aws-media-api-dev"}
 
 
@@ -396,16 +398,16 @@ def test_app_dev_solo_sintetiza_bajo_main():
         assert llamada not in cabecera
 
 
-def test_app_dev_le_pasa_entorno_a_los_cuatro_stacks():
-    """El default de los cuatro es PROD. Olvidar un `entorno=DEV` no rompe el
+def test_app_dev_le_pasa_entorno_a_los_cinco_stacks():
+    """El default de los cinco es PROD. Olvidar un `entorno=DEV` no rompe el
     synth: deja ese stack de dev hablando con los nombres de producción."""
     cuerpo = APP_DEV[APP_DEV.index("def construir"):
                      APP_DEV.index('if __name__ == "__main__":')]
     codigo = cuerpo.split('"""')[2]   # sin el docstring, que también los nombra
-    for stack in ("DbStack(", "MediaStack(", "JobsStack(", "ApiStack("):
+    for stack in ("DbStack(", "EstadoOsStack(", "MediaStack(", "JobsStack(", "ApiStack("):
         assert stack in codigo, f"falta {stack}"
-    assert codigo.count("entorno=DEV") == 4, (
-        "los cuatro stacks de dev tienen que recibir entorno=DEV")
+    assert codigo.count("entorno=DEV") == 5, (
+        "los cinco stacks de dev tienen que recibir entorno=DEV")
 
 
 def test_app_dev_no_toca_los_stacks_de_una_sola_cuenta():
@@ -1006,3 +1008,106 @@ def test_acceso_no_pisa_el_throttling_publico_de_dev(dev):
     for k, r in rutas.items():
         if r["Properties"]["RouteKey"] != "$default":
             assert k in etapa["DependsOn"], r["Properties"]["RouteKey"]
+
+
+
+# ---------------------------------------------------------------------------
+# Migración a DynamoDB (M1): las 5 tablas del OS (docs/os-v4/MIGRACION-DYNAMO.md)
+
+def _tablas(template):
+    return {r["Properties"]["TableName"]: r for r in _de_tipo(template, "AWS::DynamoDB::Table").values()}
+
+
+def _llaves_de_tablas_py():
+    """Lo que `pipeline/dynamo/tablas.py` dice (el mismo archivo con el que las pruebas
+    crean las tablas en el DynamoDB falso)."""
+    sys.path.insert(0, str(RAIZ))
+    from pipeline.dynamo import tablas
+    return tablas
+
+
+@pytest.mark.parametrize("cual", ["prod", "dev"])
+def test_las_cinco_tablas_con_las_llaves_e_indices_de_tablas_py(prod, dev, cual):
+    template = prod["aws-media-os"] if cual == "prod" else dev["aws-media-os-dev"]
+    e = PROD if cual == "prod" else DEV
+    tablas = _llaves_de_tablas_py()
+    reales = _tablas(template)
+    assert set(reales) == {f"{e.tablas_os}-{n}" for n in tablas.TABLAS}
+    for nombre, definicion in tablas.TABLAS.items():
+        props = reales[f"{e.tablas_os}-{nombre}"]["Properties"]
+        esperado = tablas.definicion_create_table(e.tablas_os, nombre)
+        assert props["KeySchema"] == esperado["KeySchema"], nombre
+        assert sorted(props["AttributeDefinitions"], key=lambda a: a["AttributeName"]) == \
+            esperado["AttributeDefinitions"], nombre
+        indices = {g["IndexName"]: g["KeySchema"] for g in props.get("GlobalSecondaryIndexes", [])}
+        assert indices == {g["IndexName"]: g["KeySchema"]
+                           for g in esperado.get("GlobalSecondaryIndexes", [])}, nombre
+        assert props["BillingMode"] == "PAY_PER_REQUEST", "bajo demanda: sin piso"
+        assert props["TableClass"] == "STANDARD"
+        assert props["PointInTimeRecoverySpecification"] == {"PointInTimeRecoveryEnabled": True}
+        if definicion["ttl"]:
+            assert props["TimeToLiveSpecification"] == {"AttributeName": definicion["ttl"],
+                                                        "Enabled": True}
+        else:
+            assert "TimeToLiveSpecification" not in props
+
+
+def test_las_tablas_de_prod_no_se_borran_y_las_de_dev_si(prod, dev):
+    for t in _tablas(prod["aws-media-os"]).values():
+        assert t["Properties"]["DeletionProtectionEnabled"] is True
+        assert t["DeletionPolicy"] == "Retain" and t["UpdateReplacePolicy"] == "Retain"
+    for t in _tablas(dev["aws-media-os-dev"]).values():
+        assert t["Properties"].get("DeletionProtectionEnabled") in (None, False)
+        assert t["DeletionPolicy"] == "Delete"
+
+
+def test_el_stack_de_tablas_no_se_amarra_a_otros_stacks(prod, dev):
+    """Sin exports ni imports: el API recibe el prefijo y los permisos por nombre, así
+    que este stack se despliega o se tira sin arrastrar a nadie."""
+    import json
+    for template in (prod["aws-media-os"], dev["aws-media-os-dev"]):
+        assert "Fn::ImportValue" not in json.dumps(template)
+        assert all("Export" not in o for o in template.get("Outputs", {}).values())
+    for nombre, template in {**prod, **dev}.items():
+        texto = json.dumps(template)
+        assert '"aws-media-os:' not in texto and '"aws-media-os-dev:' not in texto, (
+            f"{nombre} importa algo del stack de tablas")
+
+
+@pytest.mark.parametrize("cual", ["prod", "dev"])
+def test_la_api_y_el_invitador_alcanzan_solo_las_tablas_de_su_entorno(prod, dev, cual):
+    import json
+    api = prod["aws-media-api"] if cual == "prod" else dev["aws-media-api-dev"]
+    propio, ajeno = (PROD, DEV) if cual == "prod" else (DEV, PROD)
+    tablas = _llaves_de_tablas_py()
+    for id_fn, fn in (_la_api(api), _invitador(api)):
+        env = fn["Properties"]["Environment"]["Variables"]
+        assert env["OS_TABLAS"] == propio.tablas_os
+        (st,) = [s for s in _sentencias_de(api, id_fn)
+                 if any(a.startswith("dynamodb:") for a in _acciones(s))]
+        assert not any(a in _acciones(st) for a in (
+            "dynamodb:DeleteTable", "dynamodb:CreateTable", "dynamodb:UpdateTable", "dynamodb:*"))
+        recursos = st["Resource"]
+        esperados = []
+        for n in tablas.TABLAS:
+            base = f"arn:aws:dynamodb:us-east-1:191241816158:table/{propio.tablas_os}-{n}"
+            esperados += [base, f"{base}/index/*"]
+        assert sorted(recursos) == sorted(esperados)
+        texto = json.dumps(recursos)
+        assert "*:table/" not in texto and f"table/{propio.tablas_os}-*" not in texto, (
+            "nada de comodín en el prefijo: el de prod alcanzaría las de dev")
+        assert f"table/{ajeno.tablas_os}-" not in texto.replace(f"table/{propio.tablas_os}-", "")
+
+
+def test_el_cambio_a_dynamo_esta_encendido_en_dev_y_apagado_en_prod(prod, dev):
+    """M4 (dev) y M5 (prod) son cambiar `os_dynamo` a True con su deploy. Dev ya cambió
+    (la copia de dev cuadró el 7 dic 2026); prod espera a M5: encenderlo antes de su copia
+    deja a todos con el estado vacío."""
+    assert DEV.os_dynamo is True
+    assert PROD.os_dynamo is False
+    for _, fn in (_la_api(dev["aws-media-api-dev"]), _invitador(dev["aws-media-api-dev"])):
+        variables = fn["Properties"]["Environment"]["Variables"]
+        assert variables["OS_BACKEND"] == "dynamo"
+        assert variables["OS_TABLAS"] == "aws-media-os-dev"
+    for _, fn in (_la_api(prod["aws-media-api"]), _invitador(prod["aws-media-api"])):
+        assert "OS_BACKEND" not in fn["Properties"]["Environment"]["Variables"]

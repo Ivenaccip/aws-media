@@ -40,7 +40,9 @@ mandaría.
 
 Necesita credenciales AWS (cognito-idp de lectura + Data API) y los ARNs de la
 base (DB_CLUSTER_ARN / DB_SECRET_ARN o --cluster-arn/--secret-arn), como
-tools/usuarios.py. Pool por COGNITO_POOL_ID o --pool.
+tools/usuarios.py. Pool por COGNITO_POOL_ID o --pool. Desde el cambio a DynamoDB
+(M4 en dev, M5 en prod), en vez de los ARNs: OS_BACKEND=dynamo y OS_TABLAS (el
+prefijo de las tablas del entorno: aws-media-os-dev o aws-media-os).
 """
 from __future__ import annotations
 
@@ -150,7 +152,16 @@ def leer_reenvios(carpeta: Path) -> list[tuple[str, date | None, list[str]]]:
 # ---------------------------------------------------------------------------
 # cargar el export de Skool
 
+_FALTA_DB = ("faltan --cluster-arn/--secret-arn (o DB_CLUSTER_ARN/DB_SECRET_ARN); con el estado "
+             "ya en DynamoDB, OS_BACKEND=dynamo y OS_TABLAS (docs/os-v4/MIGRACION-DYNAMO.md)")
+
+
 def _hay_db() -> bool:
+    """¿Hay dónde leer y guardar el estado del invitador? Aurora (sus ARNs) o, desde el cambio
+    de M4/M5, DynamoDB: OS_BACKEND=dynamo con el prefijo de las tablas en OS_TABLAS (todas las
+    funciones `db.invitaciones_*` que usa esta herramienta cambian solas con OS_BACKEND)."""
+    if os.getenv("OS_BACKEND") == "dynamo":
+        return bool(os.getenv("OS_TABLAS"))
     return bool(os.getenv("DB_CLUSTER_ARN") and os.getenv("DB_SECRET_ARN"))
 
 
@@ -174,7 +185,7 @@ def cargar(pool: str, ruta: Path, carpeta: Path, *, ejecutar: bool = False) -> i
             if ejecutar:
                 sys.exit("No se carga nada sin la tabla.")
     elif ejecutar:
-        sys.exit("faltan --cluster-arn/--secret-arn (o DB_CLUSTER_ARN/DB_SECRET_ARN)")
+        sys.exit(_FALTA_DB)
     cuentas = {u["correo"] for u in leer_pool(pool)}
     por_correo = {f["correo"]: f for f in previos}
     conflictos = {c: (n, primero, otro) for n, c, primero, otro in exp.conflictos}
@@ -515,12 +526,11 @@ def main() -> None:
         ap.error(f"no existe la carpeta {args.dir}")
     # El ensayo de `cargar` se puede correr sin base (solo no compara contra el
     # export anterior); lo demás la necesita.
-    if not (args.accion == "cargar" and not args.ejecutar):
-        if not args.cluster_arn or not args.secret_arn:
-            ap.error("faltan --cluster-arn/--secret-arn (o DB_CLUSTER_ARN/DB_SECRET_ARN)")
     if args.cluster_arn and args.secret_arn:
         os.environ["DB_CLUSTER_ARN"] = args.cluster_arn
         os.environ["DB_SECRET_ARN"] = args.secret_arn
+    if not (args.accion == "cargar" and not args.ejecutar) and not _hay_db():
+        ap.error(_FALTA_DB)
     os.environ.setdefault("AWS_DEFAULT_REGION", args.pool.split("_")[0])
     hermano = args.pool_hermano
     if hermano is None:

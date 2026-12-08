@@ -7,8 +7,10 @@ habría cambiado el pool de Cognito al stack VIVO. Aquí no hay forma de que eso
 pase: este archivo no toca ningún nombre de producción y `app.py` no importa
 este módulo.
 
-CUATRO STACKS, NO SIETE
+CINCO STACKS, NO OCHO
   aws-media-db-dev    Aurora con suelo 0 y auto-pausa (ver stacks/db.py).
+  aws-media-os-dev    las 5 tablas del OS en DynamoDB (migración, M1).
+                      Se despliega antes que el api, que las usa por nombre.
   aws-media-media-dev bucket y CDN propios, con la misma lista blanca de
                       prefijos que prod (pipeline/media_rutas.py).
   aws-media-jobs-dev  cola, worker, Fargate y su máquina de estados.
@@ -72,6 +74,7 @@ from app import ENV, _avisar_si_no_es_la_mas_nueva, _digest_de
 from entornos import DEV
 from stacks.api import ApiStack
 from stacks.db import DbStack
+from stacks.estado_os import EstadoOsStack
 from stacks.jobs import JobsStack
 from stacks.media import MediaStack
 
@@ -83,7 +86,7 @@ IMAGE_TAG = os.getenv("IMAGE_TAG", "latest")
 
 
 def construir(app: cdk.App, image_ref: str) -> None:
-    """Los cuatro stacks de dev.
+    """Los cinco stacks de dev.
 
     Todos reciben `entorno=DEV` explícitamente, incluido `MediaStack`: de ahí
     sale el CORS de su bucket, y con el default (PROD) el bucket de dev diría
@@ -91,6 +94,7 @@ def construir(app: cdk.App, image_ref: str) -> None:
     `test_nada_de_dev_apunta_a_produccion` la primera vez que `MediaStack`
     recibió el parámetro."""
     db = DbStack(app, "aws-media-db-dev", env=ENV, entorno=DEV)
+    EstadoOsStack(app, "aws-media-os-dev", env=ENV, entorno=DEV)
     media = MediaStack(app, "aws-media-media-dev", env=ENV, entorno=DEV)
     jobs = JobsStack(app, "aws-media-jobs-dev", env=ENV, cluster_db=db.cluster,
                      media_bucket=media.bucket,

@@ -104,7 +104,7 @@ def _exigir_admin() -> None:
     token: sin él ni llega aquí); 503 si el estado no vive en Postgres (dev local con json)."""
     if not auth.es_admin():
         raise falla("no_admin")
-    if db.backend() != "postgres":
+    if not db.os_en_nube():
         raise falla("no_nube")
 
 

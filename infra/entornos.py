@@ -132,6 +132,16 @@ class Entorno:
     # (exactas) o prefijos («ivenaccip+» cubre los alias del dueño). Lo demás se
     # anota como ensayo. En prod no aplica y va vacía.
     invitador_permitidos: tuple[str, ...] = ()
+    # Migración a DynamoDB (docs/os-v4/MIGRACION-DYNAMO.md). El prefijo de las 5
+    # tablas del OS: «<prefijo>-miembros», «<prefijo>-actividad»… Lo crea el stack
+    # `estado_os` y lo leen las Lambdas en OS_TABLAS. Es un nombre con datos dentro,
+    # igual que el pool: cambiarlo crea tablas nuevas y vacías.
+    tablas_os: str = ""
+    # El interruptor del cambio (M4 en dev, M5 en prod): con True las Lambdas llevan
+    # OS_BACKEND=dynamo y el invitador, COI, la biblioteca y las clases leen y escriben
+    # en DynamoDB. Va en False hasta que la copia de Aurora (tools/aurora_a_dynamo.py)
+    # esté hecha y comparada: encenderlo antes deja a todos con el estado vacío.
+    os_dynamo: bool = False
 
     @property
     def es_prod(self) -> bool:
@@ -150,6 +160,7 @@ PROD = Entorno(
     dominio_publico="https://irremplazables.xyz",
     pool_cuota_compartida="us-east-1_XChDzHHjw",   # el pool de dev
     throttle_acceso=(1, 3),
+    tablas_os="aws-media-os",
 )
 
 # Sin dominio público a propósito: con el de prod, el correo de invitación de
@@ -193,4 +204,9 @@ DEV = Entorno(
     rag_modelo="claude-opus-5-5",
     # las pruebas del invitador en dev: solo el dueño y sus alias
     invitador_permitidos=("ivenaccip@gmail.com", "ivenaccip+"),
+    tablas_os="aws-media-os-dev",
+    # M4 (7 dic 2026): el ensayo de la copia en dev cuadró (26 filas). Se enciende con el
+    # deploy de aws-media-api-dev, DESPUÉS de `tools/aurora_a_dynamo.py --entorno dev
+    # --ejecutar` y con una imagen que ya traiga pipeline/dynamo/.
+    os_dynamo=True,
 )
