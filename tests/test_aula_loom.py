@@ -525,3 +525,25 @@ def test_acentos_de_mac_en_disco_y_compuestos_en_el_catalogo(tmp_path):
         {"id": "blotato-01", "curso": "Blotato", "orden": 1, "titulo": "Introducción",
          "url": "https://www.skool.com/x", "archivo": nfc}]})
     assert ingesta_aula.cmd_validar(lec, videos) == 0
+
+
+def test_la_subida_dice_el_avance_general(tmp_path, capsys):
+    assert correr(tmp_path, lecciones("bot-wpp-01", "bot-wpp-02"), LoomFalso()) == 0
+    salida = capsys.readouterr().out
+    assert "[1/2] Bot WPP/bot-wpp-01.mp4" in salida and "[2/2] Bot WPP/bot-wpp-02.mp4" in salida
+    assert "Avance: 1 de 2 videos" in salida and "Avance: 2 de 2 videos" in salida and "(100%)" in salida
+
+
+def test_las_corridas_largas_dejan_registro(tmp_path, monkeypatch, capsys):
+    import sys
+    al_salir = []
+    monkeypatch.setattr(ingesta_aula.atexit, "register", al_salir.append)
+    monkeypatch.setattr(sys, "stdout", sys.stdout)
+    monkeypatch.setattr(sys, "stderr", sys.stderr)
+    ruta = ingesta_aula.registrar("subir-loom", tmp_path / "registros")
+    print("  Avance: 1 de 2 videos · ñandú")
+    al_salir[0]()
+    texto = ruta.read_text(encoding="utf-8")
+    assert ruta.name.startswith("subir-loom-") and "Avance: 1 de 2 videos · ñandú" in texto
+    assert "== Fin de la corrida" in texto
+    assert "Avance: 1 de 2" in capsys.readouterr().out          # y la pantalla lo sigue viendo

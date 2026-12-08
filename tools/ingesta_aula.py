@@ -50,6 +50,10 @@ LO QUE SE GUARDA
   archivo. Si el troceo cambia, el resumen queda «desactualizado» y no se usa
   hasta volver a correr `resumir`.
 - Trozos del último `trocear`: work/aula/trozos.jsonl.
+- Registro de cada corrida con --confirmar (transcribir, resumir, subir, subir-loom):
+  work/aula/registros/<acción>-<fecha>.log, lo mismo que sale en pantalla, renglón por
+  renglón; termina con «== Fin de la corrida ==». Sirve para seguir el avance desde otra
+  ventana o que otra sesión de Claude lo lea sin tomar la ventana.
 - Lo subido a Loom: media/library/aula/loom.json (fuera de git): ari, liga, carpeta,
   visibilidad y título por video (la llave es la ruta del video). Se guarda tras cada
   paso; volver a correr `subir-loom` sigue donde se quedó y no vuelve a subir lo que ya está.
@@ -74,6 +78,7 @@ se borran los de esa lección que ya no existen. Así no quedan trozos fantasma.
 from __future__ import annotations
 
 import argparse
+import atexit
 import json
 import os
 import shutil
@@ -657,6 +662,46 @@ LISTA_LOOM = AULA / "loom-lista.txt"
 VELOCIDAD_PRUEBA_MBIT = 7        # la primera subida real (8-dic, 412 MB desde OneDrive) fue a 7 Mbit/s
 
 
+REGISTROS = TRABAJO / "registros"
+CON_REGISTRO = ("transcribir", "resumir", "subir", "subir-loom")   # las corridas largas que cuestan
+
+
+class _Copia:
+    """Lo que se imprime va a la pantalla y a un archivo, renglón por renglón: el dueño ve la
+    ventana en vivo y otra sesión (u otra ventana) sigue el avance leyendo el archivo."""
+
+    def __init__(self, pantalla, archivo):
+        self.pantalla, self.archivo = pantalla, archivo
+
+    def write(self, texto):
+        self.pantalla.write(texto)
+        self.pantalla.flush()
+        self.archivo.write(texto)
+        self.archivo.flush()
+        return len(texto)
+
+    def flush(self):
+        self.pantalla.flush()
+        self.archivo.flush()
+
+    def __getattr__(self, nombre):
+        return getattr(self.pantalla, nombre)
+
+
+def registrar(accion: str, carpeta: Path = REGISTROS) -> Path:
+    """Copia la salida (y los errores) de esta corrida a work/aula/registros/<acción>-<fecha>.log.
+    Al salir, por la razón que sea, escribe «== Fin de la corrida ==» para que quien lo lea
+    sepa que ya terminó."""
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = carpeta / f"{accion}-{datetime.now():%Y%m%d-%H%M%S}.log"
+    archivo = open(ruta, "a", encoding="utf-8")
+    sys.stdout = _Copia(sys.stdout, archivo)
+    sys.stderr = _Copia(sys.stderr, archivo)
+    print(f"Registro de esta corrida: {_mostrar(ruta)} (empezó {datetime.now():%Y-%m-%d %H:%M})")
+    atexit.register(lambda: print(f"== Fin de la corrida ({datetime.now():%Y-%m-%d %H:%M}) =="))
+    return ruta
+
+
 def _mostrar(ruta: Path) -> str:
     return ruta.relative_to(RAIZ).as_posix() if ruta.is_relative_to(RAIZ) else str(ruta)
 
@@ -786,7 +831,7 @@ def cmd_subir_loom(piezas: list, *, videos: Path, confirmar: bool, visibilidad: 
     sitio = os.getenv("LOOM_SITIO", "").strip() or "(falta LOOM_SITIO en el .env)"
     print(f"{len(piezas)} video(s) → Loom en {sitio}. Visibilidad final: {visibilidad}"
           + (" (solo tú)" if visibilidad == "OWNER" else ""))
-    trabajo, bytes_por_subir = [], 0
+    trabajo, bytes_por_subir, por_subir = [], 0, {}
     for pz in piezas:
         ruta = ruta_video(videos, pz.archivo)
         situacion = _situacion_loom(pz, estado["videos"].get(pz.archivo), visibilidad)
@@ -800,6 +845,7 @@ def cmd_subir_loom(piezas: list, *, videos: Path, confirmar: bool, visibilidad: 
                 situacion = "pasa de 4 GB"
             else:
                 bytes_por_subir += tam
+                por_subir[pz.archivo] = tam
         if situacion in ("por subir", "falta terminar"):
             trabajo.append(pz)
         megas = f"{tam / 1024 ** 2:>8,.0f} MB" if tam is not None else " " * 11
@@ -822,8 +868,9 @@ def cmd_subir_loom(piezas: list, *, videos: Path, confirmar: bool, visibilidad: 
     loom.mcp.iniciar()                   # si el token está mal, que truene antes de subir nada
     leer_ficha = leer_ficha or aula_loom.leer_ficha
     transferir = transferir or aula_loom.transferir
-    hechas, fallas, sin_carpeta = 0, [], set()
-    for pz in trabajo:
+    hechas, fallas, sin_carpeta, subidos = 0, [], set(), 0
+    for k, pz in enumerate(trabajo, 1):
+        print(f"[{k}/{len(trabajo)}] {pz.archivo}")
         try:
             ok = _subir_una_a_loom(pz, ruta_video(videos, pz.archivo), estado=estado,
                                    ruta_estado=ruta_estado, loom=loom, visibilidad=visibilidad,
@@ -836,8 +883,12 @@ def cmd_subir_loom(piezas: list, *, videos: Path, confirmar: bool, visibilidad: 
             ok = False
         if ok:
             hechas += 1
+            subidos += por_subir.get(pz.archivo, 0)
         else:
             fallas.append(_corto(pz))
+        print(f"  Avance: {k} de {len(trabajo)} videos · {subidos / 1000 ** 3:.1f} de "
+              f"{bytes_por_subir / 1000 ** 3:.1f} GB ({subidos / max(bytes_por_subir, 1):.0%})"
+              + (f" · sin terminar: {len(fallas)}" if fallas else ""))
     print(f"Listo: {hechas} en Loom" + (f"; sin terminar: {', '.join(fallas)} (volver a correr "
                                         "sigue donde se quedó)" if fallas else "")
           + f". Las ligas quedan en {_mostrar(ruta_estado)}.")
@@ -1122,6 +1173,8 @@ def main(argv: list[str] | None = None) -> int:
     from dotenv import load_dotenv
     load_dotenv(RAIZ / ".env")
     load_dotenv(RAIZ / ".env.local", override=True)     # igual que pipeline/config.py
+    if args.accion in CON_REGISTRO and getattr(args, "confirmar", False):
+        registrar(args.accion)
 
     if args.accion == "crear-indice":
         return cmd_crear_indice(confirmar=args.confirmar)
