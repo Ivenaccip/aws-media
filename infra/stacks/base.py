@@ -34,7 +34,12 @@ class BaseStack(Stack):
             max_session_duration=cdk.Duration.hours(1),
         )
         repo = ecr.Repository.from_repository_name(self, "Repo", "aws-media")
-        repo.grant_push(role)
+        # Subir Y leer, solo en este repo. Con `grant_push` a secas bastó hasta que
+        # GitHub movió ubuntu-latest a 26.04 (8 dic 2026): su Docker, antes de
+        # subir el manifiesto, pregunta si ya existe (HEAD /v2/aws-media/manifests/
+        # <digest>), y ECR pide ecr:BatchGetImage para eso. Sin él, el push de CI
+        # se cae con 403 después de subir todas las capas.
+        repo.grant_pull_push(role)
         role.add_to_policy(iam.PolicyStatement(
             actions=["ecr:GetAuthorizationToken"], resources=["*"]))
 
