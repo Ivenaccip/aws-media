@@ -8,7 +8,7 @@
 // API detrás (el OS solo con Vite) enseña los datos de muestra, sin aviso: los
 // correos son @ejemplo.com. Va fuera de «Tu espacio» (sin Shell): no es una sección
 // del miembro.
-import { ArrowLeft, Coins, Inbox, RefreshCw, TriangleAlert, Users } from 'lucide-react';
+import { ArrowLeft, Clapperboard, Coins, Inbox, MessagesSquare, RefreshCw, TriangleAlert, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { GraficaDias } from '../components/GraficaDias';
@@ -21,10 +21,15 @@ import {
 } from '../lib/admin/formato';
 import type { Costos, Datos, Envio, Invitador, Miembros, Persona, Vista } from '../lib/admin/tipos';
 
-const PESTANAS: readonly (readonly [Vista, string])[] = [
+/** Las secciones del panel: las tres que leen el API y dos que el dueño definirá (8 dic 2026). */
+type Seccion = Vista | 'comunicacion' | 'grabaciones';
+
+const PESTANAS: readonly (readonly [Seccion, string])[] = [
   ['costos', 'Costos de IA'],
   ['miembros', 'Miembros'],
   ['invitador', 'Invitador'],
+  ['comunicacion', 'Comunicación'],
+  ['grabaciones', 'Grabaciones'],
 ];
 
 /**
@@ -461,14 +466,25 @@ function Invitacion({ d }: { d: Invitador }) {
 
 // ─────────────────────────────────────────── la pantalla
 
-const ICONO: Record<Vista, typeof Coins> = { costos: Coins, miembros: Users, invitador: Inbox };
+const ICONO: Record<Seccion, typeof Coins> = {
+  costos: Coins, miembros: Users, invitador: Inbox, comunicacion: MessagesSquare, grabaciones: Clapperboard,
+};
+
+/** Una sección que ya está en la barra pero cuyo contenido falta definir: sin datos inventados. */
+function PorDefinir({ titulo }: { titulo: string }) {
+  return (
+    <Tarjeta className="adm-t" titulo={titulo}>
+      <p className="sub">Todavía no hay nada aquí: se arma cuando se defina qué va en esta sección.</p>
+    </Tarjeta>
+  );
+}
 
 const volver = () => {
   window.location.hash = '#/inicio';
 };
 
 export function Admin() {
-  const [vista, setVista] = useState<Vista>('costos');
+  const [vista, setVista] = useState<Seccion>('costos');
   return (
     <div className="shell adm">
       <nav className="side adm-side" aria-label="Secciones del panel">
@@ -510,6 +526,8 @@ export function Admin() {
             {vista === 'costos' && <VistaCostos />}
             {vista === 'miembros' && <VistaMiembros />}
             {vista === 'invitador' && <VistaInvitador />}
+            {vista === 'comunicacion' && <PorDefinir titulo="Comunicación" />}
+            {vista === 'grabaciones' && <PorDefinir titulo="Grabaciones" />}
           </div>
         </main>
       </div>

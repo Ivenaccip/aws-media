@@ -235,6 +235,10 @@ Hecho el 7 dic 2026, encima del PR #210 (necesita `pipeline/dynamo/`).
     las mismas reglas que el servidor; con Total da su `resumen`, lo fija una prueba). La lista abre en
     «Todos» (la primera pestaña), va del ingreso más reciente al más viejo y se enseña de 10 en 10
     («Cargar 10 más»). El periodo y la paginación son en el navegador: el servidor ya manda a todos.
+  - **Comunicación y Grabaciones (8 dic):** dos secciones más en la barra (y en las pestañas del celular),
+    después de Invitador. Por ahora solo enseñan que su contenido falta definir: el dueño dará los
+    detalles. No tienen API ni datos de muestra (nada de filas inventadas); en `Admin.tsx` son
+    `Seccion`, no `Vista`, hasta que lean algo del servidor.
   - **Qué enseña:** 200 lo real; 403 nada; sin API detrás (Vite solo, o un servidor estático) la muestra,
     sin aviso; 503 `no_nube` es un error con el texto del servidor, ya no la muestra: sin aviso, un admin
     la tomaría por lo real; cualquier otro error, el texto del servidor. Al actualizar, lo anterior se
