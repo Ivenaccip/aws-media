@@ -4,7 +4,8 @@
     python tools/ingesta_aula.py catalogo-borrador               # propone el catálogo desde los nombres
     python tools/ingesta_aula.py validar                         # revisa el catálogo y los archivos
     python tools/ingesta_aula.py transcribir                     # ENSAYO: duración y costo, no manda nada
-    python tools/ingesta_aula.py transcribir --confirmar         # AssemblyAI (CUESTA)
+    python tools/ingesta_aula.py transcribir --confirmar         # AssemblyAI (CUESTA): clase por clase,
+                                                                 #   con su costo y el acumulado
     python tools/ingesta_aula.py trocear                         # gratis: parte y da el reporte
     python tools/ingesta_aula.py resumir                         # ENSAYO: costo del resumen por lección
     python tools/ingesta_aula.py resumir --confirmar             # OpenAI (CUESTA): resumen + contextos
@@ -372,19 +373,21 @@ def cmd_transcribir(lecciones: list, *, videos: Path, terminos: list[str], confi
             raise SystemExit("No encuentro estos archivos en " + str(videos) + ":\n" +
                              "\n".join(f"  {l.id}: {l.archivo}" for l in faltan))
         tarifa = transcripcion.tarifa_usd_hora(bool(terminos))
-        print(f"Preview de costo (AssemblyAI {transcripcion.SPEECH_MODELS[0]}, "
-              f"${tarifa:.2f} dólares por hora"
+        print(f"{'Costo' if confirmar else 'Preview de costo'} (AssemblyAI "
+              f"{transcripcion.SPEECH_MODELS[0]}, ${tarifa:.2f} dólares por hora"
               f"{', con términos clave' if terminos else ''}; se cobra por segundo):")
-        total = 0.0
-        for l in nuevas:
-            duraciones[l.id] = duracion_s(ruta_video(videos, l.archivo))
-            costo = transcripcion.costo_usd(duraciones[l.id], bool(terminos))
-            total += costo
-            print(f"  {l.id:<24} {aula_catalogo.minuto(duraciones[l.id]):>8}  ≈ {_dolares(costo)}")
-        horas = sum(duraciones.values()) / 3600
-        print(f"  TOTAL: {len(nuevas)} lección(es), {horas:.2f} h ≈ {_dolares(total)}. "
-              "(Free tier: verifica tu crédito en el dashboard de AssemblyAI.)")
         if not confirmar:
+            # El ensayo mide todo antes. Con --confirmar se mide y se manda clase por clase
+            # (abajo): con OneDrive «a petición», medir todo primero es bajar todo primero.
+            total = 0.0
+            for l in nuevas:
+                duraciones[l.id] = duracion_s(ruta_video(videos, l.archivo))
+                costo = transcripcion.costo_usd(duraciones[l.id], bool(terminos))
+                total += costo
+                print(f"  {l.id:<24} {aula_catalogo.minuto(duraciones[l.id]):>8}  ≈ {_dolares(costo)}")
+            horas = sum(duraciones.values()) / 3600
+            print(f"  TOTAL: {len(nuevas)} lección(es), {horas:.2f} h ≈ {_dolares(total)}. "
+                  "(Free tier: verifica tu crédito en el dashboard de AssemblyAI.)")
             print("Ensayo: no se mandó nada. Agrega --confirmar para transcribir (cuesta).")
 
     if not pendientes and not (nuevas and confirmar):
@@ -393,15 +396,25 @@ def cmd_transcribir(lecciones: list, *, videos: Path, terminos: list[str], confi
         cli = transcripcion.AssemblyAI(os.getenv("ASSEMBLYAI_API_KEY", ""))
 
     if nuevas and confirmar:
-        for l in nuevas:
-            audio = extraer_audio(ruta_video(videos, l.archivo), trabajo / "audio" / f"{l.id}.m4a")
+        total, segundos = 0.0, 0.0
+        for n, l in enumerate(nuevas, 1):
+            video = ruta_video(videos, l.archivo)
+            duraciones[l.id] = duracion_s(video)
+            costo = transcripcion.costo_usd(duraciones[l.id], bool(terminos))
+            total += costo
+            segundos += duraciones[l.id]
+            print(f"  [{n}/{len(nuevas)}] {l.id:<24} {aula_catalogo.minuto(duraciones[l.id]):>8}  "
+                  f"≈ {_dolares(costo)} (van {_dolares(total)})")
+            audio = extraer_audio(video, trabajo / "audio" / f"{l.id}.m4a")
             url = cli.subir_audio(audio)
             tid = cli.crear(url, terminos or None)
             pendientes[l.id] = {"transcript_id": tid, "archivo": l.archivo, "audio": str(audio),
                                 "duracion_s": round(duraciones[l.id], 3),
                                 "terminos": bool(terminos)}
             guardar_pendientes(pendientes, ruta_pendientes)   # ANTES de esperar
-            print(f"  {l.id}: enviada ({tid})")
+            print(f"      enviada ({tid})")
+        print(f"  TOTAL: {len(nuevas)} lección(es), {segundos / 3600:.2f} h ≈ {_dolares(total)}. "
+              "(Free tier: verifica tu crédito en el dashboard de AssemblyAI.)")
 
     if pendientes:
         print(f"Esperando a AssemblyAI ({len(pendientes)}). Si lo cortas, vuelve a correr "

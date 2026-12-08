@@ -399,6 +399,26 @@ def test_transcribir_anota_el_id_antes_de_esperar_y_no_paga_dos_veces(aula):
     assert _transcribir(aula, AaiFalso([])) == 0              # ya existe: no se vuelve a pagar
 
 
+def test_transcribir_confirmado_va_clase_por_clase(aula, monkeypatch, capsys):
+    # Medir todo antes de mandar era bajar de OneDrive los 60 GB antes de la primera.
+    pasos = []
+    monkeypatch.setattr(ingesta_aula, "duracion_s", lambda v: (pasos.append(("mide", v.name)), 1800.0)[1])
+    (aula.videos / "clase 4.mp4").write_bytes(b"video")
+    cli = AaiFalso(["completed", "completed"])
+    cli.crear = lambda url, terminos=None: (pasos.append(("manda", url)), f"t{len(pasos)}")[1]
+    cli.subir_audio = lambda ruta: ruta.name
+    l4 = aula_catalogo.validar({"version": 1, "lecciones": [
+        {"id": "sjc-04", "curso": "SJC", "orden": 4, "titulo": "Cuatro",
+         "url": "https://www.skool.com/x", "archivo": "clase 4.mp4"}]})[0]
+    assert ingesta_aula.cmd_transcribir(
+        [leccion(), l4], videos=aula.videos, terminos=[], confirmar=True, cli=cli,
+        dormir=lambda s: None, base=aula.base, ruta_pendientes=aula.pend, trabajo=aula.trabajo) == 0
+    assert pasos == [("mide", "clase 3.mp4"), ("manda", "sjc-03.m4a"),
+                     ("mide", "clase 4.mp4"), ("manda", "sjc-04.m4a")]
+    salida = capsys.readouterr().out
+    assert "[1/2] sjc-03" in salida and "(van $" in salida and "TOTAL: 2 lección(es), 1.00 h" in salida
+
+
 def test_transcribir_retoma_un_id_anotado_sin_crear_otro(aula):
     ingesta_aula.guardar_pendientes({"sjc-03": {"transcript_id": "viejo", "archivo": "clase 3.mp4"}},
                                     aula.pend)
