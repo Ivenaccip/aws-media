@@ -178,6 +178,7 @@ def _tramos(trozos: list[Hallazgo], tolerancia_s: float, maximo: int) -> tuple[T
 
 
 def ruta_por_curso(hallazgos: list[Hallazgo], orden: Mapping[str, tuple], *,
+                   libres: Mapping[str, str] | None = None,
                    corte: float = CORTE, tolerancia_s: float = TOLERANCIA_TRAMO_S,
                    max_tramos: int = MAX_TRAMOS) -> list[Parada]:
     """Las lecciones que contestan, en el orden en que se recorre el curso.
@@ -185,7 +186,11 @@ def ruta_por_curso(hallazgos: list[Hallazgo], orden: Mapping[str, tuple], *,
     1. Qué sale lo decide el puntaje: solo los hallazgos con puntaje ≥ `corte`. El corte va
        ANTES de reordenar; si no, ordenar por curso subiría basura a la cabeza.
     2. En qué orden: `orden` es la llave de cada lección (aula_catalogo.orden_de_lecciones:
-       curso, módulo, orden). Una lección que no está ahí no sale.
+       bloque, familia, curso, módulo, orden). Una lección que no está ahí no sale.
+       `libres` (opcional): lección → su grupo sin lugar fijo (una familia que no va
+       «primero»). Dentro de su bloque (el primer elemento de la llave), esos grupos van del
+       que trae la lección con más puntaje en ESTA ruta al que menos; dentro de cada grupo
+       manda la llave.
     3. Dentro de cada lección: sus trozos que pasaron, en orden de tiempo; los contiguos o
        encimados (a menos de `tolerancia_s`) se funden en un tramo; a lo más `max_tramos`
        (los de más puntaje). El resumen nunca es un tramo: si la lección pasó solo por su
@@ -210,4 +215,15 @@ def ruta_por_curso(hallazgos: list[Hallazgo], orden: Mapping[str, tuple], *,
             trozos = [max(otros, key=lambda h: h.puntaje)] if otros else []
         paradas.append(Parada(leccion_id, mejor.puntaje, mejor.es_resumen,
                               _tramos(trozos, tolerancia_s, max_tramos)))
-    return sorted(paradas, key=lambda p: (orden[p.leccion_id], -p.puntaje))
+    libres = libres or {}
+    mejor_del_grupo: dict[str, float] = {}
+    for p in paradas:
+        grupo = libres.get(p.leccion_id)
+        if grupo is not None:
+            mejor_del_grupo[grupo] = max(mejor_del_grupo.get(grupo, 0.0), p.puntaje)
+
+    def llave(p: Parada) -> tuple:
+        grupo = libres.get(p.leccion_id)
+        return (orden[p.leccion_id][0], -mejor_del_grupo[grupo] if grupo is not None else 0.0,
+                orden[p.leccion_id], -p.puntaje)
+    return sorted(paradas, key=llave)

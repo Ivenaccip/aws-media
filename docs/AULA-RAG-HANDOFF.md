@@ -70,7 +70,7 @@ dueño lo corra. Faltan R4, R6, R7 completa y R8 (sección 6).
 | Términos clave de AssemblyAI (hoy una sola lista global) | `media/library/aula/terminos.txt` |
 | Preguntas de prueba para `evaluar` | `media/library/aula/preguntas.json` |
 | Borrador del catálogo desde los nombres de los videos (no los abre) | `pipeline/aula_borrador.py` |
-| Pruebas (cero red, todo con dobles): 156 pasan en Python 3.10 | `tests/test_aula_rag.py`, `tests/test_aula_borrador.py`, `tests/test_aula_loom.py` |
+| Pruebas (cero red, todo con dobles): 158 pasan en Python 3.10 | `tests/test_aula_rag.py`, `tests/test_aula_borrador.py`, `tests/test_aula_loom.py` |
 | Decisiones y resultados | `docs/AULA-RAG.md` |
 
 Fuera de git (en la máquina del dueño): `media/library/aula/transcripts/` (los canónicos, que
@@ -170,11 +170,14 @@ Pinecone aplica las escrituras en segundo plano.
   Stripe en la lección 3). Se corrigen los textos de `resumen`, `temas` o `contexto`; nunca `clave`
   ni `huella`. Después: `subir --confirmar`.
 - El minuto real de «¿Qué es Builder Bot Cloud?» para corregir `preguntas.json`.
-- En `catalogo.json`: el curso «Bot de WhatsApp» (la carpeta dice «Bot WPP»), el título de la
-  lección 3 («Builder Bot: página web») y las ligas reales (hoy `https://www.skool.com/POR-LLENAR-…`).
-- **El orden de los cursos** (`"cursos": [...]` en `catalogo.json`, decisión 8 de
-  `docs/AULA-RAG.md`). No lo inventes: mientras falte, la ruta los pone por orden alfabético y lo
-  avisa.
+- En `catalogo.json`: el título de la lección 3 («Builder Bot: página web») y las ligas reales
+  (hoy `https://www.skool.com/POR-LLENAR-…`). El curso ya se llama «Vende 24/7 en WhatsApp»
+  (dicho por el dueño el 8-dic; la carpeta dice «Bot WPP»).
+- **Familias de cursos** (`"familias"` en `catalogo.json`, decisión 8 de `docs/AULA-RAG.md`): el
+  8-dic el dueño dio Fundamentos (Prompting → Flash Básico; la tercera sección no está subida),
+  Claude, Marketing (v2.0 → Marketing con IA → Blotato) y Automatizaciones (empieza con el de
+  WhatsApp). Faltan Empieza aquí, Onboarding y Onboarding Pro NEO: los dice el dueño. No lo
+  inventes: mientras falten, van al final por orden alfabético y la ruta lo avisa.
 
 ## 6. Lo que sigue (en este orden)
 
@@ -226,7 +229,11 @@ Pinecone aplica las escrituras en segundo plano.
    (20 por persona, día de México) → moderar → buscar → agrupar por lección → sumar el uso solo si
    hubo resultado. Sin umbrales responde `no_disponible`. Necesita la clave de Pinecone de dev en el
    servidor (SSM) y juntar las dos ramas para conectar la pantalla de `os/`.
-7. **R6 (armar la temporada) y R8 (producción):** proyecto y clave de Pinecone de prod, ingesta en
+7. **Grabaciones en el panel del admin** (pedido el 8-dic): subir una grabación nueva (RAG + Loom +
+   post con StickyHive), sustituirla o eliminarla. El panel lo hace la sesión del admin con el
+   handoff que se le pasó; **la lógica vive de este lado** (`pipeline/`), la misma para el panel y
+   para la herramienta. Diseño, pasos y decisiones abiertas: `docs/AULA-GRABACIONES.md`.
+8. **R6 (armar la temporada) y R8 (producción):** proyecto y clave de Pinecone de prod, ingesta en
    prod, aviso de privacidad. Ver §6 y §9 del handoff original.
 
 Aparte: 3 pruebas del repo fallan desde antes y no son del RAG (dos usan fechas fijas que ya
@@ -235,7 +242,9 @@ pasaron y una depende de la precisión de `sum` en Python 3.13).
 ## 7. Trampas
 
 - **Una lección larga acapara los resultados:** siempre `mejor_por_leccion` (la directa) o
-  `ruta_por_curso` (la ruta) antes de mostrar, nunca los trozos crudos.
+  `ruta_por_curso` (la ruta) antes de mostrar, nunca los trozos crudos. A `ruta_por_curso` pásale
+  `libres=orden.libres`: sin eso, las familias sin lugar fijo salen en el orden en que están
+  escritas y no por cuál contesta mejor.
 - **Ordenar por curso sin corte sube basura a la cabeza:** el corte va antes de reordenar
   (`ruta_por_curso` ya lo hace así).
 - **Si una lección entra por su resumen**, el minuto y el fragmento salen del mejor trozo de esa

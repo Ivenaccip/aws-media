@@ -764,40 +764,94 @@ def hallazgo(clave: str, puntaje: float, inicio=None, fin=None, texto="Curso\nlo
     return buscador.Hallazgo(clave, clave.split("#")[0], puntaje, inicio, fin, texto)
 
 
-def lecciones_ruta(cursos=None):
+def lecciones_ruta(familias=None):
     filas = [fila(id="b-02", curso="Bot", orden=2, titulo="Builder Bot"),
              fila(id="b-01", curso="Bot", orden=1, titulo="Conectar WhatsApp"),
              fila(id="b-03", curso="Bot", orden=3, titulo="Prompt"),
              fila(id="b-06", curso="Bot", orden=6, titulo="Pagos"),
-             fila(id="a-01", curso="Avatares", orden=1, titulo="Voz")]
+             fila(id="a-01", curso="Avatares", orden=1, titulo="Voz"),
+             fila(id="f-01", curso="Fundamentos", orden=1, titulo="Prompting básico")]
     datos = catalogo(*filas)
-    if cursos is not None:
-        datos["cursos"] = cursos
+    if familias is not None:
+        datos["familias"] = familias
     return aula_catalogo.validar(datos)
 
 
-def test_el_orden_de_cursos_es_opcional_y_se_valida():
-    assert len(lecciones_ruta(["Bot", "Avatares"])) == 5
+FAM = aula_catalogo.Familia
+# Como el Aula: Fundamentos arriba; las otras familias sin orden fijo entre ellas.
+FAMILIAS = [FAM("Academia", ("Fundamentos",), primero=True),
+            FAM("Automatizaciones", ("Bot",)), FAM("Marketing", ("Avatares",))]
+TODO_FIJO = [FAM("Todo", ("Fundamentos", "Bot", "Avatares"), primero=True)]
+
+
+def test_las_familias_son_opcionales_y_se_validan():
+    assert len(lecciones_ruta([{"nombre": "Academia", "primero": True, "cursos": ["Fundamentos"]},
+                               {"nombre": "Auto", "cursos": ["Bot", "Avatares"]}])) == 6
     with pytest.raises(aula_catalogo.CatalogoInvalido) as e:
-        lecciones_ruta(["Bot", "Bott", "Bot"])
-    assert any("«Bott» no es el curso" in x for x in e.value.errores)
-    assert any("«Bot» está repetido" in x for x in e.value.errores)
+        lecciones_ruta([{"nombre": "Auto", "cursos": ["Bot", "Bott"], "primera": True},
+                        {"nombre": "Auto", "cursos": ["Bot"], "primero": "sí"},
+                        {"nombre": "Vacía", "cursos": []}, {"cursos": ["Avatares"]}])
+    errores = "\n".join(e.value.errores)
+    assert "«Bott» no es el curso de ninguna lección" in errores
+    assert "campo desconocido «primera»" in errores
+    assert "la familia está repetida" in errores
+    assert "«Bot» ya está en «Auto»" in errores
+    assert "«primero» es true o false" in errores
+    assert "(Vacía): «cursos» debe ser una lista" in errores
+    assert "familias[3]: falta «nombre»" in errores
     with pytest.raises(aula_catalogo.CatalogoInvalido):
         lecciones_ruta("Bot")
+    datos = catalogo(fila(id="b-01", curso="Bot", orden=1))
+    datos["cursos"] = ["Bot"]          # el campo de antes: que no se ignore en silencio
+    with pytest.raises(aula_catalogo.CatalogoInvalido, match="«cursos» ya no se usa"):
+        aula_catalogo.validar(datos)
 
 
-def test_la_llave_sigue_cursos_y_si_falta_va_alfabetico():
+def test_cargar_devuelve_las_familias(tmp_path):
+    ruta = tmp_path / "catalogo.json"
+    datos = catalogo(fila(id="b-01", curso="Bot", orden=1))
+    datos["familias"] = [{"nombre": "Auto", "cursos": [" Bot "]}]
+    ruta.write_text(json.dumps(datos), encoding="utf-8")
+    lecciones, familias = aula_catalogo.cargar_con_familias(ruta)
+    assert [l.id for l in lecciones] == ["b-01"] and familias == [FAM("Auto", ("Bot",))]
+
+
+def test_la_llave_va_por_bloques_y_sin_familia_al_final_alfabetico():
     ls = lecciones_ruta()
-    llaves, faltan = aula_catalogo.orden_de_lecciones(ls, [])
-    assert faltan == ["Avatares", "Bot"]
-    assert sorted(llaves, key=llaves.get) == ["a-01", "b-01", "b-02", "b-03", "b-06"]
-    llaves, faltan = aula_catalogo.orden_de_lecciones(ls, ["Bot"])
-    assert faltan == ["Avatares"]
-    assert sorted(llaves, key=llaves.get) == ["b-01", "b-02", "b-03", "b-06", "a-01"]
+    o = aula_catalogo.orden_de_lecciones(ls)
+    assert o.sin_familia == ["Avatares", "Bot", "Fundamentos"] and o.libres == {}
+    assert sorted(o.llaves, key=o.llaves.get) == ["a-01", "b-01", "b-02", "b-03", "b-06", "f-01"]
+    o = aula_catalogo.orden_de_lecciones(ls, FAMILIAS)
+    assert o.sin_familia == []
+    assert sorted(o.llaves, key=o.llaves.get) == ["f-01", "b-01", "b-02", "b-03", "b-06", "a-01"]
+    assert o.libres["a-01"] == "Marketing" and o.libres["b-01"] == "Automatizaciones"
+    assert "f-01" not in o.libres and o.familia_de["Fundamentos"] == "Academia"
+    o = aula_catalogo.orden_de_lecciones(ls, FAMILIAS[:1])
+    assert o.sin_familia == ["Avatares", "Bot"]
+    assert sorted(o.llaves, key=o.llaves.get)[0] == "f-01"
+
+
+def test_fundamentos_arriba_y_las_otras_familias_por_su_mejor_puntaje():
+    o = aula_catalogo.orden_de_lecciones(lecciones_ruta(), FAMILIAS)
+
+    def ruta(*hs):
+        return [p.leccion_id for p in buscador.ruta_por_curso(list(hs), o.llaves,
+                                                              libres=o.libres, corte=0.3)]
+    # Marketing trae lo mejor (0.90): va antes que Automatizaciones; Fundamentos, arriba siempre.
+    assert ruta(hallazgo("a-01#v#0", 0.90, 0, 60), hallazgo("b-03#v#1", 0.60, 60, 120),
+                hallazgo("b-01#v#2", 0.50, 120, 180), hallazgo("f-01#v#0", 0.40, 0, 60)) \
+        == ["f-01", "a-01", "b-01", "b-03"]
+    # Si lo mejor es del Bot, se voltea; dentro del curso sigue el orden de las lecciones.
+    assert ruta(hallazgo("a-01#v#0", 0.70, 0, 60), hallazgo("b-03#v#1", 0.95, 60, 120),
+                hallazgo("b-01#v#2", 0.50, 120, 180)) == ["b-01", "b-03", "a-01"]
+    # Sin `libres`, las familias van en el orden en que están escritas.
+    assert [p.leccion_id for p in buscador.ruta_por_curso(
+        [hallazgo("a-01#v#0", 0.90, 0, 60), hallazgo("b-01#v#2", 0.50, 120, 180)],
+        o.llaves, corte=0.3)] == ["b-01", "a-01"]
 
 
 def test_la_ruta_va_en_el_orden_del_curso_no_del_puntaje():
-    llaves, _ = aula_catalogo.orden_de_lecciones(lecciones_ruta(), ["Bot", "Avatares"])
+    llaves = aula_catalogo.orden_de_lecciones(lecciones_ruta(), TODO_FIJO).llaves
     hs = [hallazgo("b-03#v#2", 0.95, 100, 160), hallazgo("a-01#v#0", 0.80, 0, 60),
           hallazgo("b-01#v#4", 0.70, 300, 360), hallazgo("b-02#v#1", 0.40, 60, 120)]
     ruta = buscador.ruta_por_curso(hs, llaves, corte=0.3)
@@ -806,7 +860,7 @@ def test_la_ruta_va_en_el_orden_del_curso_no_del_puntaje():
 
 
 def test_el_corte_va_antes_de_reordenar_y_un_control_no_entra():
-    llaves, _ = aula_catalogo.orden_de_lecciones(lecciones_ruta(), ["Bot", "Avatares"])
+    llaves = aula_catalogo.orden_de_lecciones(lecciones_ruta(), TODO_FIJO).llaves
     # b-01 va primero en el curso, pero no pasó el corte: no sube a la cabeza de la ruta.
     hs = [hallazgo("b-03#v#2", 0.90, 100, 160), hallazgo("b-01#v#0", 0.10, 0, 60),
           hallazgo("b-01#r#0", 0.20)]
@@ -818,7 +872,7 @@ def test_el_corte_va_antes_de_reordenar_y_un_control_no_entra():
 
 
 def test_los_trozos_contiguos_se_funden_en_tramos_en_orden_de_tiempo():
-    llaves, _ = aula_catalogo.orden_de_lecciones(lecciones_ruta(), [])
+    llaves = aula_catalogo.orden_de_lecciones(lecciones_ruta()).llaves
     hs = [hallazgo("b-02#v#9", 0.50, 900, 960),
           hallazgo("b-02#v#1", 0.60, 60, 125, "Curso\nel mejor del primer tramo"),
           hallazgo("b-02#v#0", 0.40, 0, 65),       # se enciman con el 1
@@ -832,7 +886,7 @@ def test_los_trozos_contiguos_se_funden_en_tramos_en_orden_de_tiempo():
 
 
 def test_si_entra_por_el_resumen_el_minuto_sale_de_su_mejor_trozo():
-    llaves, _ = aula_catalogo.orden_de_lecciones(lecciones_ruta(), [])
+    llaves = aula_catalogo.orden_de_lecciones(lecciones_ruta()).llaves
     hs = [hallazgo("b-02#r#0", 0.90), hallazgo("b-02#v#4", 0.20, 240, 300),
           hallazgo("b-02#v#1", 0.10, 60, 120), hallazgo("b-03#r#0", 0.80)]
     b2, b3 = buscador.ruta_por_curso(hs, llaves, corte=0.3)
@@ -842,7 +896,7 @@ def test_si_entra_por_el_resumen_el_minuto_sale_de_su_mejor_trozo():
 
 def test_la_antecesora_es_la_anterior_visible_del_mismo_curso():
     ls = lecciones_ruta()
-    llaves, _ = aula_catalogo.orden_de_lecciones(ls, [])
+    llaves = aula_catalogo.orden_de_lecciones(ls).llaves
     assert aula_catalogo.anterior(ls, "b-06", llaves).id == "b-03"    # no hay 4 ni 5
     assert aula_catalogo.anterior(ls, "b-01", llaves) is None
     assert aula_catalogo.anterior(ls, "a-01", llaves) is None         # otro curso no cuenta
@@ -866,14 +920,15 @@ def test_buscar_muestra_la_directa_y_debajo_la_ruta(capsys):
     ls = lecciones_ruta()
     assert ingesta_aula.cmd_buscar(ls, "bot whatsapp prompt pizzeria", cursos=None, k=20,
                                    rerank=8, motor=_motor_ruta(), corte=0.3,
-                                   orden_cursos=["Bot", "Avatares"]) == 0
+                                   familias=FAMILIAS) == 0
     salida = capsys.readouterr().out
     directa, ruta = salida.split("Ruta en el curso")
     assert "Lección 3: Prompt — desde el 0:40" in directa
+    assert "  Automatizaciones › Bot\n" in ruta
     assert ruta.index("Lección 1: Conectar WhatsApp") < ruta.index("Lección 3: Prompt   ← la mejor")
     assert "2:00–4:00" in ruta                       # los dos trozos de b-01 en un tramo
     assert "Antes de la lección 3 conviene ver: Lección 2 · Builder Bot" in salida
-    assert "Avatares" not in salida and "Ojo" not in salida
+    assert "Avatares" not in salida and "Ojo" not in salida and "Entre familias" not in salida
 
 
 def test_buscar_sin_nada_arriba_del_corte_no_arma_ruta(capsys):
@@ -883,16 +938,17 @@ def test_buscar_sin_nada_arriba_del_corte_no_arma_ruta(capsys):
     assert "Ninguna lección pasó el corte de 0.99" in salida and "Ruta en el curso" not in salida
 
 
-def test_buscar_avisa_si_la_ruta_cruza_cursos_sin_orden(capsys):
-    def buscar(orden_cursos):
+def test_buscar_avisa_si_la_ruta_cruza_cursos_sin_familia(capsys):
+    def buscar(familias):
         ingesta_aula.cmd_buscar(lecciones_ruta(), "bot whatsapp voz ia", cursos=None, k=20,
-                                rerank=8, motor=_motor_ruta(), corte=0.1, orden_cursos=orden_cursos)
+                                rerank=8, motor=_motor_ruta(), corte=0.1, familias=familias)
         return capsys.readouterr().out
     assert "Ojo: el catálogo no dice en qué orden van los cursos" in buscar([])
-    salida = buscar(["Bot"])
-    assert "Ojo: el catálogo no dice en qué lugar van Avatares" in salida
-    assert salida.index("  Bot\n") < salida.index("  Avatares\n")
-    assert "Ojo" not in buscar(["Bot", "Avatares"])
+    salida = buscar([FAM("Automatizaciones", ("Bot",))])
+    assert "Ojo: «Avatares» no está en ninguna familia: va al final" in salida
+    assert salida.index("  Automatizaciones › Bot\n") < salida.index("  Avatares\n")
+    salida = buscar(FAMILIAS)
+    assert "Ojo" not in salida and "Entre familias no hay un orden fijo" in salida
 
 
 def test_evaluar_compara_la_ruta_sin_cambiar_las_cuentas(capsys):
@@ -901,7 +957,7 @@ def test_evaluar_compara_la_ruta_sin_cambiar_las_cuentas(capsys):
                  {"pregunta": "bot whatsapp precio", "leccion": "b-01", "ruta_esperada": ["b-01"]},
                  {"pregunta": "premiere", "leccion": None}]
     assert ingesta_aula.cmd_evaluar(lecciones_ruta(), preguntas=preguntas, motor=_motor_ruta(),
-                                    corte=0.3, orden_cursos=["Bot"]) == 0
+                                    corte=0.3, familias=FAMILIAS) == 0
     salida = capsys.readouterr().out
     assert "Primer lugar: 2/2" in salida
     assert "ruta: b-01 → b-03 (igual a la esperada)" in salida

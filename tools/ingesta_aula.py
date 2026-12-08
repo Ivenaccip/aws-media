@@ -37,8 +37,9 @@ DE DÓNDE SALE CADA COSA
 - Preguntas de `evaluar`: media/library/aula/preguntas.json (pregunta, lección
   esperada y minuto; lección null = de control, no debería salir nada fuerte;
   `ruta_esperada` opcional: las lecciones en el orden en que deberían salir).
-- Orden de los cursos en la ruta de `buscar`: «cursos» en catalogo.json (opcional; sin
-  él van por orden alfabético).
+- Orden de los cursos en la ruta de `buscar`: «familias» en catalogo.json (opcional;
+  docs/AULA-RAG.md, decisión 8). Las que dicen «primero» van arriba; las demás, en cada
+  búsqueda, de la que mejor contesta a la que menos; un curso sin familia va al final.
 - Términos clave: media/library/aula/terminos.txt (uno por línea). Mejoran la
   jerga en inglés y suben la tarifa (tools/pricing.json); `--sin-terminos` los apaga.
 
@@ -251,7 +252,7 @@ def cmd_catalogo_borrador(videos: Path, *, catalogo: Path, destino: Path = BORRA
         raise SystemExit(f"Ya existe {destino}. Si ya lo editaste, guárdalo con otro nombre; "
                          "para generarlo de nuevo, agrega --reemplazar.")
     filas: list[dict] = []
-    cursos: list[str] = []
+    familias: list[dict] = []
     if catalogo.exists():
         try:
             aula_catalogo.cargar(catalogo)
@@ -259,7 +260,7 @@ def cmd_catalogo_borrador(videos: Path, *, catalogo: Path, destino: Path = BORRA
             print(f"{e}\nArregla el catálogo primero: el borrador copia sus lecciones tal cual.")
             return 2
         datos = json.loads(catalogo.read_text(encoding="utf-8"))
-        filas, cursos = datos["lecciones"], datos.get("cursos") or []
+        filas, familias = datos["lecciones"], datos.get("familias") or []
     archivos = [(p.relative_to(videos).as_posix(), p.stat().st_size) for p in listar_videos(videos)]
     if lista is not None:
         # Solo los videos de la lista del dueño: la misma que decide qué sube a Loom.
@@ -277,8 +278,14 @@ def cmd_catalogo_borrador(videos: Path, *, catalogo: Path, destino: Path = BORRA
         archivos = [(a, t) for a, t in archivos if a in en_lista]
         print(f"Solo los {len(archivos)} videos de tu lista ({_mostrar(lista)}).")
     borrador = aula_borrador.proponer(archivos, filas)
-    if cursos:      # el orden de los cursos que ya decidiste viaja con sus lecciones
-        borrador = {"version": borrador["version"], "cursos": cursos,
+    if familias:    # el orden de los cursos que ya decidiste viaja con sus lecciones
+        hay = {f["curso"] for f in borrador["lecciones"]}
+        quedan = [{**f, "cursos": [c for c in f["cursos"] if c in hay]} for f in familias]
+        fuera = [c for f in familias for c in f["cursos"] if c not in hay]
+        if fuera:
+            print(f"Fuera de «familias» en el borrador (ya no tienen lecciones): {', '.join(fuera)}")
+        borrador = {"version": borrador["version"],
+                    "familias": [f for f in quedan if f["cursos"]],
                     **{c: v for c, v in borrador.items() if c != "version"}}
     if borrador["lecciones"]:
         aula_catalogo.validar(borrador)          # si no pasa es un error nuestro: que truene aquí
@@ -1011,7 +1018,7 @@ def _imprimir_uso(motor) -> None:
 
 def cmd_buscar(lecciones: list, consulta: str, *, cursos: list[str] | None, k: int,
                rerank: int | None, motor=None, corte: float = buscador.CORTE,
-               orden_cursos: list[str] = ()) -> int:
+               familias: list = ()) -> int:
     """Primero la respuesta directa (la de más puntaje); debajo, la ruta: las lecciones que
     pasaron el corte, en el orden en que se recorre el Aula, cada una con sus momentos."""
     ids = aula_catalogo.ids_buscables(lecciones, cursos)
@@ -1039,8 +1046,8 @@ def cmd_buscar(lecciones: list, consulta: str, *, cursos: list[str] | None, k: i
         return 0
     print(f"Respuesta directa\n   {linea}")
 
-    llaves, sin_orden = aula_catalogo.orden_de_lecciones(lecciones, orden_cursos)
-    ruta = buscador.ruta_por_curso(hallazgos, llaves, corte=corte)
+    orden = aula_catalogo.orden_de_lecciones(lecciones, familias)
+    ruta = buscador.ruta_por_curso(hallazgos, orden.llaves, libres=orden.libres, corte=corte)
     print(f"\nRuta en el curso: {len(ruta)} lección(es) con puntaje desde {corte:.2f}, "
           "en el orden del Aula")
     curso = None
@@ -1048,7 +1055,8 @@ def cmd_buscar(lecciones: list, consulta: str, *, cursos: list[str] | None, k: i
         lp = catalogo[p.leccion_id]
         if lp.curso != curso:
             curso = lp.curso
-            print(f"  {curso}")
+            familia = orden.familia_de.get(curso)
+            print(f"  {familia} › {curso}" if familia else f"  {curso}")
         marca = "   ← la mejor" if p.leccion_id == h.leccion_id else ""
         via = " (por el resumen)" if p.por_resumen else ""
         print(f"  · Lección {lp.orden}: {lp.titulo}{via}{marca}\n      {lp.url}")
@@ -1056,18 +1064,25 @@ def cmd_buscar(lecciones: list, consulta: str, *, cursos: list[str] | None, k: i
             print("      (entró por el resumen de la lección; ningún minuto salió entre los mejores)")
         for t in p.tramos:
             print(f"      {_tramo(t)} [{t.puntaje:.3f}] {_fragmento(t.mejor)}")
-    antes = aula_catalogo.anterior(lecciones, h.leccion_id, llaves)
+    if len({orden.libres[p.leccion_id] for p in ruta if p.leccion_id in orden.libres}) > 1:
+        print("  (Entre familias no hay un orden fijo: va antes la que mejor contesta.)")
+    antes = aula_catalogo.anterior(lecciones, h.leccion_id, orden.llaves)
     if antes is not None and antes.id not in {p.leccion_id for p in ruta}:
         print(f"\nAntes de la lección {l.orden} conviene ver: Lección {antes.orden} · {antes.titulo}"
               f"\n   {antes.url}")
     en_ruta = {catalogo[p.leccion_id].curso for p in ruta}
-    if len(en_ruta) > 1 and en_ruta & set(sin_orden):
-        cuales = ", ".join(sorted(en_ruta & set(sin_orden)))
-        print("\nOjo: " + (f"el catálogo no dice en qué lugar van {cuales}: van después de los "
-                           "que sí, por orden alfabético." if orden_cursos else
-                           "el catálogo no dice en qué orden van los cursos: por ahora van por "
-                           "orden alfabético.")
-              + " El orden se pone en «cursos» de catalogo.json (docs/AULA-RAG.md, decisión 8).")
+    sueltos = sorted(en_ruta & set(orden.sin_familia), key=aula_catalogo.alfabetico)
+    if len(en_ruta) > 1 and sueltos:
+        if not familias:
+            ojo = ("el catálogo no dice en qué orden van los cursos: por ahora van por orden "
+                   "alfabético.")
+        elif len(sueltos) == 1:
+            ojo = f"«{sueltos[0]}» no está en ninguna familia: va al final, por orden alfabético."
+        else:
+            nombres = ", ".join(f"«{c}»" for c in sueltos[:-1]) + f" y «{sueltos[-1]}»"
+            ojo = f"{nombres} no están en ninguna familia: van al final, por orden alfabético."
+        print(f"\nOjo: {ojo} El orden se pone en «familias» de catalogo.json "
+              "(docs/AULA-RAG.md, decisión 8).")
     if sin_rerank:
         print(sin_rerank)
     _imprimir_uso(motor)
@@ -1120,12 +1135,12 @@ def _ruta_texto(ids: list[str]) -> str:
 
 
 def cmd_evaluar(lecciones: list, *, preguntas: list[dict], k: int = 20, rerank: int | None = 8,
-                motor=None, corte: float = buscador.CORTE, orden_cursos: list[str] = ()) -> int:
+                motor=None, corte: float = buscador.CORTE, familias: list = ()) -> int:
     """Cada pregunta contra el índice: ¿salió primero la lección esperada, y cerca del minuto?
     Las de control (lección null) dicen qué tan alto puntúa algo que no está en las clases.
     Aparte (no cambia esas cuentas): la ruta que dejaría el corte, contra «ruta_esperada»."""
     ids = aula_catalogo.ids_buscables(lecciones)
-    llaves, _ = aula_catalogo.orden_de_lecciones(lecciones, orden_cursos)
+    orden = aula_catalogo.orden_de_lecciones(lecciones, familias)
     motor = motor or buscador.obtener("pinecone")
     positivas = primero = entre3 = con_minuto = minuto_ok = 0
     con_ruta = ruta_ok = controles_vacios = 0
@@ -1133,7 +1148,8 @@ def cmd_evaluar(lecciones: list, *, preguntas: list[dict], k: int = 20, rerank: 
     for q in preguntas:
         hallazgos = buscador.buscar(q["pregunta"], lecciones=ids, k=k, rerank=rerank, motor=motor)
         mejores = buscador.mejor_por_leccion(hallazgos)
-        ruta = [p.leccion_id for p in buscador.ruta_por_curso(hallazgos, llaves, corte=corte)]
+        ruta = [p.leccion_id for p in buscador.ruta_por_curso(
+            hallazgos, orden.llaves, libres=orden.libres, corte=corte)]
         linea_ruta = f"\n         ruta: {_ruta_texto(ruta)}"
         if q.get("ruta_esperada") is not None:
             con_ruta += 1
@@ -1292,7 +1308,7 @@ def main(argv: list[str] | None = None) -> int:
                                      destino=args.salida, reemplazar=args.reemplazar,
                                      lista=args.lista)
     try:
-        lecciones, orden_cursos = aula_catalogo.cargar_con_cursos(args.catalogo)
+        lecciones, familias = aula_catalogo.cargar_con_familias(args.catalogo)
     except aula_catalogo.CatalogoInvalido as e:
         print(e)
         return 2
@@ -1355,9 +1371,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.accion == "evaluar":
             return cmd_evaluar(lecciones, preguntas=leer_preguntas(args.preguntas), k=args.k,
                                rerank=args.rerank or None, corte=args.corte,
-                               orden_cursos=orden_cursos)
+                               familias=familias)
         return cmd_buscar(lecciones, args.consulta, cursos=args.curso, k=args.k,
-                          rerank=args.rerank or None, corte=args.corte, orden_cursos=orden_cursos)
+                          rerank=args.rerank or None, corte=args.corte, familias=familias)
     except aula_resumen.ResumenInvalido as e:
         print(f"{e}. Corrige el archivo o bórralo y vuelve a correr `resumir`.")
         return 2

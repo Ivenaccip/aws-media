@@ -94,17 +94,33 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
    - **Respuesta directa:** la lección de más puntaje, primero y aparte, como antes. Si ni esa pasa
      el corte, no hay ruta: «Ninguna lección pasó el corte» y lo más parecido, para calibrar.
    - **Ruta en el curso** (`buscador.ruta_por_curso`): las lecciones que pasaron el corte en el
-     orden del Aula: curso → módulo → `orden`. Dentro de cada lección, sus trozos que pasaron en
+     orden del Aula: familia → curso → módulo → `orden`. Dentro de cada lección, sus trozos que pasaron en
      orden de tiempo; los contiguos o encimados (a menos de 30 s) se funden en un tramo
      «12:40–18:10»; a lo más 3 tramos por lección (los de más puntaje). El resumen nunca es un
      tramo: si la lección pasó solo por su resumen, el minuto sale de su mejor trozo, como en la
      respuesta directa. `mejor_por_leccion` no cambió.
-   - **Orden de los cursos:** campo opcional `"cursos": ["Curso A", "Curso B", …]` en
-     `catalogo.json`, junto a `"lecciones"`. Lo decide el dueño; el validador rechaza un nombre que
-     no es el curso de ninguna lección (un nombre mal escrito mandaría ese curso al final sin que
-     nadie lo note) y uno repetido. Los cursos que no están en la lista van después, por orden
-     alfabético, y `buscar` lo avisa cuando la ruta cruza cursos. Los módulos de un curso van en el
-     orden en que aparecen en el catálogo. `catalogo-borrador` copia `cursos` al borrador.
+   - **Orden de los cursos: familias** (dichas por el dueño el 8-dic). Campo opcional
+     `"familias"` en `catalogo.json`, junto a `"lecciones"`:
+
+     ```json
+     "familias": [
+       {"nombre": "Academia de Fundamentos", "primero": true, "cursos": ["Prompting", "Flash Básico"]},
+       {"nombre": "Claude", "cursos": ["Claude 101", "Claude Chrome", "Claude Cowork"]},
+       {"nombre": "Marketing", "cursos": ["Marketing v2.0", "Marketing y Creación de Contenido con IA", "Blotato"]},
+       {"nombre": "Automatizaciones", "cursos": ["Vende 24/7 en WhatsApp"]}
+     ]
+     ```
+
+     El Aula está pensada así: primero la Academia de Fundamentos; después cualquiera de los demás
+     cursos, que vienen por familias. Por eso las familias con `"primero": true` van arriba, en el
+     orden en que están escritas, y las demás no tienen orden fijo entre ellas: en cada búsqueda
+     va antes la familia que trae la lección con más puntaje (no se inventa un orden que no
+     existe). Dentro de una familia, los cursos van en el orden de su lista; los módulos de un
+     curso, en el orden en que aparecen en el catálogo. Un curso sin familia va al final, por
+     orden alfabético, y `buscar` lo avisa cuando la ruta cruza cursos. El validador rechaza un
+     curso que no es el de ninguna lección (mal escrito, se iría al final sin que nadie lo note),
+     un curso en dos familias, una familia repetida y el campo `"cursos"` de antes (que no se
+     ignore en silencio). `catalogo-borrador` copia `familias` al borrador.
    - **Antes de esto:** si la mejor es la lección N y la anterior del mismo curso no salió, una
      línea «Antes de la lección N conviene ver: Lección N-1 · título» (la anterior visible, aunque
      falten números; solo una, sin IA).
@@ -116,14 +132,15 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
 
      ```json
      "ruta": [
-       {"leccion_id": "mk-contenido-09", "curso": "Marketing y Creación de Contenido con IA",
-        "orden": 9, "titulo": "El mercado de los videos de IA", "url": "https://…",
+       {"leccion_id": "mk-contenido-09", "familia": "Marketing",
+        "curso": "Marketing y Creación de Contenido con IA", "orden": 9, "titulo": "El mercado de los videos de IA", "url": "https://…",
         "tramos": [{"inicio_s": 275.0, "fin_s": 340.0, "fragmento": "…140 caracteres…"}]}
      ],
      "antes": {"leccion_id": "mk-contenido-08", "orden": 8, "titulo": "…", "url": "https://…"}
      ```
 
-     `ruta` va en el orden del Aula y la mejor es la de `mejor.leccion_id`. `tramos` va en orden
+     `ruta` va en el orden del Aula y la mejor es la de `mejor.leccion_id`; `familia` es `null`
+     si el curso no está en ninguna (la pantalla puede agrupar por familia y curso, como `buscar`). `tramos` va en orden
      de tiempo y puede venir vacía si la lección entró solo por su resumen; `inicio_s` y `fin_s`
      en `null` son texto escrito de la lección, sin minuto. `antes` es opcional (`null` si no
      aplica). Con `cobertura: "ninguna"`, `ruta` va vacía. Lo que se ve es lo que se dijo: ni el
@@ -200,7 +217,13 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
   visibilidad final (para verlos desde Skool hace falta `public`), si Loom AI respeta el título que
   se pone y cuándo pasa la liga de Loom al catálogo. Puede correr a la par del RAG (otra
   terminal): `transcribir` solo manda el audio (~30 MB por hora de clase).
-- El orden de los cursos («cursos» en `catalogo.json`): lo decide el dueño. Mientras no esté,
-  la ruta ordena los cursos por orden alfabético y lo avisa.
+- Familias (8-dic): falta la tercera sección de la Academia de Fundamentos (no está subida; el
+  dueño la sube a mano y se agrega a su familia) y dónde van Empieza aquí, Onboarding y
+  Onboarding Pro NEO (el dueño lo dice). Mientras, esos tres van al final con aviso. El curso
+  «Bot de WhatsApp» se llama «Vende 24/7 en WhatsApp»: ya cambió en el catálogo; lo subido a
+  Pinecone trae el nombre viejo en el encabezado hasta volver a correr `subir` de esas lecciones
+  (no se vuelve a transcribir ni a resumir: la huella es de lo dicho).
+- Grabaciones en el panel del admin (subir, sustituir, eliminar): diseño en
+  `docs/AULA-GRABACIONES.md`. Falta construir la lógica de este lado.
 - Lo demás del handoff sigue igual: «Pregúntale a la clase» (R4), armar la temporada (R6), eval y
   umbrales (R7), producción (R8).

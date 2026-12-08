@@ -32,9 +32,15 @@ NIVELES = ("cero", "a_veces", "diario", "construye")  # OPC_NIVEL de os/src/lib/
 CAMPOS = {"id", "curso", "modulo", "orden", "titulo", "url", "archivo", "texto",
           "duracion_min", "nivel", "herramienta", "visible"}
 OBLIGATORIOS = ("id", "curso", "orden", "titulo", "url")
-# Opcional, junto a "lecciones": "cursos": ["Curso A", "Curso B", …], en qué orden se
-# recorren los cursos (lo decide el dueño). Sirve para mostrar la ruta de una búsqueda
-# en el orden del Aula; los cursos que no estén ahí van después, por orden alfabético.
+# Opcional, junto a "lecciones": "familias", el orden del Aula (lo decide el dueño):
+#   "familias": [{"nombre": "Academia de Fundamentos", "primero": true,
+#                 "cursos": ["Prompting", "Flash Básico"]},
+#                {"nombre": "Claude", "cursos": ["Claude 101", "Claude Chrome", "Claude Cowork"]}]
+# Las familias con "primero" van antes que todo, en el orden en que están escritas. Las
+# demás no tienen orden entre ellas: en cada búsqueda va antes la que trae la lección con
+# más puntaje. Dentro de una familia, los cursos van en el orden de su lista. Un curso que
+# no está en ninguna va al final, por orden alfabético (y `buscar` lo avisa).
+CAMPOS_FAMILIA = {"nombre", "cursos", "primero"}
 MAX_TITULO = 200   # el curso y el título van dentro de cada trozo embebido
 
 
@@ -60,6 +66,13 @@ class Leccion:
     nivel: str | None = None
     herramienta: str | None = None
     visible: bool = True
+
+
+@dataclass(frozen=True)
+class Familia:
+    nombre: str
+    cursos: tuple[str, ...]     # en el orden en que se recorren
+    primero: bool = False       # va antes que todo; si no, su lugar depende de la búsqueda
 
 
 def _texto(valor) -> bool:
@@ -141,41 +154,72 @@ def validar(datos: dict) -> list[Leccion]:
                 url=url, modulo=f.get("modulo"), archivo=archivo, texto=texto or "",
                 duracion_min=dur, nivel=f.get("nivel"), herramienta=f.get("herramienta"),
                 visible=f.get("visible", True)))
-    errores += _errores_cursos(datos.get("cursos"), filas)
+    if "cursos" in datos:
+        errores.append("«cursos» ya no se usa: el orden va en «familias» "
+                       "(docs/AULA-RAG.md, decisión 8)")
+    errores += _leer_familias(datos.get("familias"), filas)[1]
     if errores:
         raise CatalogoInvalido(errores)
     return lecciones
 
 
-def _errores_cursos(cursos, filas: list) -> list[str]:
-    """El campo opcional «cursos»: una lista sin repetidos con nombres de curso que existen.
-    Un nombre mal escrito mandaría ese curso al final sin que nadie lo note: es error."""
-    if cursos is None:
-        return []
-    if not isinstance(cursos, list) or not all(_texto(c) for c in cursos):
-        return ["«cursos» debe ser una lista de nombres de curso"]
+def _leer_familias(valor, filas: list) -> tuple[list[Familia], list[str]]:
+    """El campo opcional «familias». Un curso mal escrito se iría al final sin que nadie lo
+    note, y uno en dos familias no tendría un solo lugar: los dos son error."""
+    if valor is None:
+        return [], []
+    if not isinstance(valor, list):
+        return [], ["«familias» debe ser una lista de {\"nombre\", \"cursos\"}"]
     existentes = {f["curso"].strip() for f in filas if isinstance(f, dict) and _texto(f.get("curso"))}
-    errores, vistos = [], set()
-    for c in (c.strip() for c in cursos):
-        if c in vistos:
-            errores.append(f"«cursos»: «{c}» está repetido")
-        elif c not in existentes:
-            errores.append(f"«cursos»: «{c}» no es el curso de ninguna lección (¿mal escrito?)")
-        vistos.add(c)
-    return errores
+    familias, errores = [], []
+    nombres: set[str] = set()
+    donde_va: dict[str, str] = {}
+    for i, f in enumerate(valor):
+        donde = f"familias[{i}]"
+        if not isinstance(f, dict):
+            errores.append(f"{donde}: debe ser un objeto")
+            continue
+        antes = len(errores)
+        for campo in sorted(set(f) - CAMPOS_FAMILIA):
+            errores.append(f"{donde}: campo desconocido «{campo}»")
+        nombre = f.get("nombre")
+        if not _texto(nombre):
+            errores.append(f"{donde}: falta «nombre»")
+        else:
+            nombre = nombre.strip()
+            donde = f"{donde} ({nombre})"
+            if nombre in nombres:
+                errores.append(f"{donde}: la familia está repetida")
+            nombres.add(nombre)
+        cursos = f.get("cursos")
+        if not isinstance(cursos, list) or not cursos or not all(_texto(c) for c in cursos):
+            errores.append(f"{donde}: «cursos» debe ser una lista con al menos un nombre de curso")
+            cursos = []
+        for c in (c.strip() for c in cursos):
+            if c in donde_va:
+                errores.append(f"{donde}: «{c}» ya está en «{donde_va[c]}»; un curso va en una "
+                               "sola familia")
+            elif c not in existentes:
+                errores.append(f"{donde}: «{c}» no es el curso de ninguna lección (¿mal escrito?)")
+            donde_va.setdefault(c, nombre if _texto(nombre) else donde)
+        if not isinstance(f.get("primero", False), bool):
+            errores.append(f"{donde}: «primero» es true o false")
+        if len(errores) == antes:
+            familias.append(Familia(nombre, tuple(c.strip() for c in cursos), f.get("primero", False)))
+    return familias, errores
 
 
-def cargar_con_cursos(ruta: Path = RUTA) -> tuple[list[Leccion], list[str]]:
-    """Las lecciones y el orden de los cursos («cursos»; vacío si el catálogo no lo trae)."""
+def cargar_con_familias(ruta: Path = RUTA) -> tuple[list[Leccion], list[Familia]]:
+    """Las lecciones y las familias de cursos («familias»; vacía si el catálogo no la trae)."""
     if not ruta.exists():
         raise CatalogoInvalido([f"no existe {ruta} — cópialo de {EJEMPLO.name} y llénalo"])
     datos = json.loads(ruta.read_text(encoding="utf-8"))
     lecciones = validar(datos)
-    return lecciones, [c.strip() for c in datos.get("cursos") or []]
+    return lecciones, _leer_familias(datos.get("familias"), datos["lecciones"])[0]
 
 
 def cargar(ruta: Path = RUTA) -> list[Leccion]:
-    return cargar_con_cursos(ruta)[0]
+    return cargar_con_familias(ruta)[0]
 
 
 def por_id(lecciones: list[Leccion]) -> dict[str, Leccion]:
@@ -188,30 +232,50 @@ def ids_buscables(lecciones: list[Leccion], cursos: list[str] | None = None) -> 
     return [l.id for l in lecciones if l.visible and (cursos is None or l.curso in cursos)]
 
 
-def _alfabetico(texto: str) -> str:
+def alfabetico(texto: str) -> str:
     sin_acentos = "".join(c for c in unicodedata.normalize("NFKD", texto)
                           if not unicodedata.combining(c))
     return sin_acentos.casefold()
 
 
-def orden_de_lecciones(lecciones: list[Leccion],
-                       cursos: list[str] = ()) -> tuple[dict[str, tuple], list[str]]:
-    """La llave con la que se recorre el Aula, por lección: (curso, módulo, orden).
+# El primer elemento de la llave de una lección: en qué bloque del Aula va.
+BLOQUE_PRIMERO, BLOQUE_LIBRE, BLOQUE_SIN_FAMILIA = 0, 1, 2
 
-    - Cursos: en el orden de «cursos»; los que no están ahí van después, por orden
-      alfabético, y se devuelven aparte para avisar.
+
+@dataclass(frozen=True)
+class OrdenAula:
+    llaves: dict[str, tuple]    # por lección: (bloque, familia, curso, módulo, orden)
+    libres: dict[str, str]      # lección → su familia, si esa familia no tiene lugar fijo
+    familia_de: dict[str, str]  # curso → su familia
+    sin_familia: list[str]      # cursos que no están en ninguna, por orden alfabético
+
+
+def orden_de_lecciones(lecciones: list[Leccion], familias: list[Familia] = ()) -> OrdenAula:
+    """Con qué llave se recorre el Aula, por lección: (bloque, familia, curso, módulo, orden).
+
+    - Bloques: primero las familias con «primero», en su orden; luego las demás (en la ruta
+      de una búsqueda se ordenan por puntaje: `libres` le dice a buscador.ruta_por_curso
+      cuáles son); al final los cursos sin familia, por orden alfabético.
+    - Cursos de una familia: en el orden de su lista.
     - Módulos de un curso: en el orden en que aparecen en el catálogo (no hay otro dato).
     - Dentro del módulo: «orden».
     """
-    lugar = {c: i for i, c in enumerate(cursos)}
-    faltan = sorted({l.curso for l in lecciones} - set(lugar), key=_alfabetico)
-    for c in faltan:
-        lugar[c] = len(lugar)
+    lugar: dict[str, tuple] = {}
+    for i, f in enumerate(familias):
+        for j, c in enumerate(f.cursos):
+            lugar[c] = (BLOQUE_PRIMERO if f.primero else BLOQUE_LIBRE, i, j)
+    sin_familia = sorted({l.curso for l in lecciones} - set(lugar), key=alfabetico)
+    for j, c in enumerate(sin_familia):
+        lugar[c] = (BLOQUE_SIN_FAMILIA, 0, j)
     modulo: dict[tuple, int] = {}
     for l in lecciones:
         modulo.setdefault((l.curso, l.modulo), len(modulo))
-    llaves = {l.id: (lugar[l.curso], modulo[(l.curso, l.modulo)], l.orden) for l in lecciones}
-    return llaves, faltan
+    familia_de = {c: f.nombre for f in familias for c in f.cursos}
+    return OrdenAula(
+        llaves={l.id: (*lugar[l.curso], modulo[(l.curso, l.modulo)], l.orden) for l in lecciones},
+        libres={l.id: familia_de[l.curso] for l in lecciones
+                if lugar[l.curso][0] == BLOQUE_LIBRE},
+        familia_de=familia_de, sin_familia=sin_familia)
 
 
 def anterior(lecciones: list[Leccion], leccion_id: str,

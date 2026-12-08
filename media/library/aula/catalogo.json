@@ -1,5 +1,37 @@
 {
   "version": 1,
+  "familias": [
+    {
+      "nombre": "Academia de Fundamentos",
+      "primero": true,
+      "cursos": [
+        "Prompting",
+        "Flash Básico"
+      ]
+    },
+    {
+      "nombre": "Claude",
+      "cursos": [
+        "Claude 101",
+        "Claude Chrome",
+        "Claude Cowork"
+      ]
+    },
+    {
+      "nombre": "Marketing",
+      "cursos": [
+        "Marketing v2.0",
+        "Marketing y Creación de Contenido con IA",
+        "Blotato"
+      ]
+    },
+    {
+      "nombre": "Automatizaciones",
+      "cursos": [
+        "Vende 24/7 en WhatsApp"
+      ]
+    }
+  ],
   "lecciones": [
     {
       "id": "blotato-01",
@@ -59,7 +91,7 @@
     },
     {
       "id": "bot-wpp-01",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 1,
       "titulo": "Formas de conectar",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-01",
@@ -67,7 +99,7 @@
     },
     {
       "id": "bot-wpp-02",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 2,
       "titulo": "Builder Bot",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-02",
@@ -75,7 +107,7 @@
     },
     {
       "id": "bot-wpp-03",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 3,
       "titulo": "Builder Bot: página web",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-03",
@@ -83,7 +115,7 @@
     },
     {
       "id": "bot-wpp-04",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 4,
       "titulo": "Builder Bot: conectores y API (4 y 5)",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-04",
@@ -91,7 +123,7 @@
     },
     {
       "id": "bot-wpp-06",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 6,
       "titulo": "Prueba en WhatsApp",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-06",
@@ -99,7 +131,7 @@
     },
     {
       "id": "bot-wpp-07",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 7,
       "titulo": "Segundo método",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-07",
@@ -107,7 +139,7 @@
     },
     {
       "id": "bot-wpp-08",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 8,
       "titulo": "Plantilla de seguimiento",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-08",
@@ -115,7 +147,7 @@
     },
     {
       "id": "bot-wpp-09",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 9,
       "titulo": "DigitalOcean",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-09",
@@ -123,7 +155,7 @@
     },
     {
       "id": "bot-wpp-10",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 10,
       "titulo": "n8n",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-10",
@@ -131,7 +163,7 @@
     },
     {
       "id": "bot-wpp-11",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 11,
       "titulo": "Permisos de seguridad (11 y 12)",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-11",
@@ -139,7 +171,7 @@
     },
     {
       "id": "bot-wpp-13",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 13,
       "titulo": "Código",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-13",
@@ -147,7 +179,7 @@
     },
     {
       "id": "bot-wpp-14",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 14,
       "titulo": "Conectar n8n",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-14",
@@ -155,7 +187,7 @@
     },
     {
       "id": "bot-wpp-15",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 15,
       "titulo": "Flujo en n8n",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-15",
@@ -163,7 +195,7 @@
     },
     {
       "id": "bot-wpp-16",
-      "curso": "Bot de WhatsApp",
+      "curso": "Vende 24/7 en WhatsApp",
       "orden": 16,
       "titulo": "Preguntas y respuestas",
       "url": "https://www.skool.com/POR-LLENAR-bot-wpp-16",
