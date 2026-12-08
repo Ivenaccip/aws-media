@@ -201,6 +201,17 @@ def test_mcp_error_de_la_herramienta_se_explica():
         aula_loom.Loom(cliente, "s").visibilidad("ari", "OWNER")
 
 
+def test_token_sin_permisos_de_loom_detiene_todo():
+    # Lo que contestó Atlassian el 8-dic a un token sin los scopes de Loom (HTTP 200, isError).
+    texto = json.dumps({"error": True, "statusCode": 401, "message": (
+        'Unable to resolve user scopes from the user-context token for "createLoomObjectUpload". '
+        "The session token is missing the scope claim required to authorize this operation.")})
+    cliente, _ = _cliente_iniciado(resp(200, {"jsonrpc": "2.0", "id": 2, "result": {
+        "isError": True, "content": [{"type": "text", "text": texto}]}}))
+    with pytest.raises(aula_loom.SinAcceso, match="write:loom:agent-interface"):
+        aula_loom.Loom(cliente, "s").receta("a.mov", "video/quicktime", 10)
+
+
 def test_mcp_reintenta_lo_pasajero():
     cliente, http = _cliente_iniciado(
         resp(503, texto="ocupado"),

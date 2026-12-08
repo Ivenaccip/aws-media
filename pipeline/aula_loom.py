@@ -357,7 +357,16 @@ class ClienteMCP:
         res = self._pedir("tools/call", {"name": nombre, "arguments": argumentos})
         texto = _texto_resultado(res)
         if res.get("isError"):
-            raise ErrorLoom(f"{argumentos.get('name') or nombre}: {texto[:500]}")
+            op = argumentos.get("name") or nombre
+            if _sin_permiso(texto):
+                # Pasaría igual con cada video: se detiene todo en vez de abrir (y, con OneDrive
+                # «a petición», descargar) cada archivo para fallar en el mismo lugar.
+                raise SinAcceso(
+                    f"{op}: Atlassian aceptó el token pero no lo deja hacer esto. El token tiene que "
+                    "ser uno CON permisos (scopes) que incluya read:loom:agent-interface y "
+                    "write:loom:agent-interface; si ya los trae, revisa que el admin no haya "
+                    f"apagado las herramientas de Loom del servidor MCP. Atlassian dijo: {texto[:300]}")
+            raise ErrorLoom(f"{op}: {texto[:500]}")
         datos = res.get("structuredContent")
         if datos is None:
             try:
@@ -366,6 +375,17 @@ class ClienteMCP:
                 raise ErrorLoom(f"{argumentos.get('name') or nombre} no devolvió JSON: "
                                 f"{texto[:300]}") from e
         return datos.get("data", datos) if isinstance(datos, dict) else datos
+
+
+def _sin_permiso(texto: str) -> bool:
+    """¿El error de la herramienta es de permisos del token (401/403 o falta un scope)?"""
+    try:
+        datos = json.loads(texto)
+    except json.JSONDecodeError:
+        datos = None
+    if isinstance(datos, dict) and datos.get("statusCode") in (401, 403):
+        return True
+    return "scope" in texto.casefold()
 
 
 class Loom:

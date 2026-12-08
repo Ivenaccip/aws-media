@@ -117,6 +117,12 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
   receta → un `PUT` de 11.9 MB a S3 en 2.9 s (~32 Mbit/s) → publicado → visibilidad a OWNER
   (`changed: true`: no nacía privado). Loom AI le cambió el título solo («Sesión de teoría y temas
   futuros»). `subir-loom` replica ese flujo; su firma da lo mismo que botocore.
+- 8-dic-2026, primera corrida de `subir-loom` con token de API: el servidor aceptó el token (pasó
+  `initialize`), pero `createLoomObjectUpload` contestó `isError` con `statusCode` 401 «missing the
+  scope claim». La página de herramientas soportadas dice que Loom sí funciona con token de API, con
+  `read:loom:agent-interface` y `write:loom:agent-interface`: el token tiene que ser uno *con
+  scopes*. Desde entonces un error de permisos detiene toda la corrida (antes seguía con el
+  siguiente video, y con OneDrive «a petición» lo habría descargado para fallar igual).
 
 ## Pendiente
 
