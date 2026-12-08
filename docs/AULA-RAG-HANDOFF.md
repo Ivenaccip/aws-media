@@ -7,7 +7,7 @@ de tocar código; después lee `docs/AULA-RAG.md` (decisiones y resultados) y `d
 ## Para pegar en el chat nuevo
 
 > Lee `docs/AULA-RAG-HANDOFF.md` en la rama `claude/cool-feynman-zugc41` del repo
-> `ivenaccip/aws-media` y seguimos con el RAG del Aula. Empieza por el punto 1 de «Lo que sigue».
+> `ivenaccip/aws-media` y seguimos con el RAG del Aula. Empieza por «Lo que sigue» (sección 6).
 
 ---
 
@@ -25,7 +25,8 @@ git show origin/claude/zen-hamilton-2o4fus:docs/os-v4/HANDOFF-RAG.md
 **Estado:** la ingesta de punta a punta funciona en un piloto de 3 videos (Bot de WhatsApp 1–3):
 transcribir, trocear, resumir, subir a Pinecone, buscar y evaluar. Del plan original quedan hechas
 R1 (catálogo), R2 (interfaz `buscar()`), R3 (ingesta de texto) y R5 (videos), más una evaluación
-chica. Faltan R4, R6, R7 completa y R8 (sección 6).
+chica. El 7 dic se sumó el generador del borrador del catálogo (`catalogo-borrador`); falta que el
+dueño lo corra. Faltan R4, R6, R7 completa y R8 (sección 6).
 
 **Rama:** `claude/cool-feynman-zugc41`, todo empujado. Las dos ramas (`cool-feynman` con el RAG y
 `zen-hamilton` con `os/`) **no se han juntado**; R4 y R6 necesitan las dos.
@@ -68,7 +69,8 @@ chica. Faltan R4, R6, R7 completa y R8 (sección 6).
 | La herramienta que corre el dueño | `tools/ingesta_aula.py` |
 | Términos clave de AssemblyAI (hoy una sola lista global) | `media/library/aula/terminos.txt` |
 | Preguntas de prueba para `evaluar` | `media/library/aula/preguntas.json` |
-| Pruebas (cero red, todo con dobles): 71 pasan | `tests/test_aula_rag.py` |
+| Borrador del catálogo desde los nombres de los videos (no los abre) | `pipeline/aula_borrador.py` |
+| Pruebas (cero red, todo con dobles): 103 pasan en Python 3.10 | `tests/test_aula_rag.py`, `tests/test_aula_borrador.py` |
 | Decisiones y resultados | `docs/AULA-RAG.md` |
 
 Fuera de git (en la máquina del dueño): `media/library/aula/transcripts/` (los canónicos, que
@@ -78,6 +80,7 @@ costaron) y `media/library/aula/resumenes/` (los resúmenes, editables a mano).
 
 ```
 python tools/ingesta_aula.py videos                    # lista la carpeta (no pide catálogo)
+python tools/ingesta_aula.py catalogo-borrador [--reemplazar]   # propone el catálogo; nunca pisa catalogo.json
 python tools/ingesta_aula.py validar                   # catálogo + archivos
 python tools/ingesta_aula.py transcribir [--confirmar] # AssemblyAI; sin --confirmar es ensayo con costo
 python tools/ingesta_aula.py trocear [--muestra N]     # gratis: reporte de trozos
@@ -178,14 +181,20 @@ Pinecone aplica las escrituras en segundo plano.
    `subir-loom --solo bot-wpp-01 --confirmar`. Luego decidir la visibilidad final y cuándo pasar
    la liga de Loom al catálogo.
 
-1. **Generador de borrador del catálogo** (propuesto, no construido). Un comando, por ejemplo
-   `catalogo-borrador`, que lea la carpeta como `videos` (salta `._*`, marca los de 0 bytes) y
-   proponga `id`, `curso`, `orden`, `titulo` y `archivo` a partir del nombre
-   (`FIA_WPP_1_Formas de conectar.mp4` → orden 1, título «Formas de conectar»; el curso, de la
-   carpeta). Escribe un archivo aparte (`catalogo.borrador.json`), **nunca encima de
-   `catalogo.json`**, con `url` en `POR-LLENAR` para que pase el validador con aviso. El dueño
-   decide los casos raros que ya se vieron: versiones duplicadas (Veo 3.1 con `_`, FIA_WPP_4 en dos
-   versiones, 11 / 12 / «11y12»), `BORRAR.mp4` y dos archivos de 0 bytes en `Marketing v2.0`.
+1. **Borrador del catálogo: construido el 7 dic; falta que el dueño lo corra.**
+   `python tools/ingesta_aula.py catalogo-borrador` lee la carpeta como `videos` (salta `._*`, no abre
+   los archivos) y escribe `media/library/aula/catalogo.borrador.json` (fuera de git), **nunca encima
+   de `catalogo.json`**. Las reglas están en el docstring de `pipeline/aula_borrador.py`:
+   - Las lecciones del catálogo van primero y sin cambios; un video nuevo de una carpeta que ya tiene
+     lección toma ese curso («Bot WPP» → «Bot de WhatsApp»).
+   - Del nombre salen `orden` y `titulo` (`FIA_WPP_4_Conexion API.mp4` → 4, «Conexion API»); el id es
+     la carpeta más el orden (`bot-wpp-04`), sin repetir ninguno; la liga queda en `POR-LLENAR`.
+   - **Lo dudoso no entra a `lecciones`:** va a `revisar` con sus motivos y su fila propuesta (vacíos,
+     sueltos en la raíz, «BORRAR», sin número, «11y12», mismo curso y número, o mismo título como
+     «Veo 3.1» y «Veo_3.1»). El dueño decide cada uno: copia la `propuesta` a `lecciones` o la quita.
+   - Después: `python tools/ingesta_aula.py --catalogo media/library/aula/catalogo.borrador.json validar`
+     y pasar a `catalogo.json` lo que esté bien. Lo que el dueño corrija a mano en el borrador se
+     pierde si lo vuelve a generar con `--reemplazar`.
 2. **Términos clave por curso.** Hoy `terminos.txt` es global. Pasar a uno por curso (por ejemplo
    `media/library/aula/terminos/<curso>.txt`, con la lista global como base) y pedirle al dueño los
    nombres reales de marcas y herramientas de cada curso (Leadsales, si era eso).

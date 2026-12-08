@@ -1,6 +1,7 @@
 """RAG del Aula — de los videos de las clases a Pinecone (lo corre el dueño en su máquina).
 
     python tools/ingesta_aula.py videos                          # lista los videos de la carpeta
+    python tools/ingesta_aula.py catalogo-borrador               # propone el catálogo desde los nombres
     python tools/ingesta_aula.py validar                         # revisa el catálogo y los archivos
     python tools/ingesta_aula.py transcribir                     # ENSAYO: duración y costo, no manda nada
     python tools/ingesta_aula.py transcribir --confirmar         # AssemblyAI (CUESTA)
@@ -47,6 +48,10 @@ LO QUE SE GUARDA
 - Lo subido a Loom: media/library/aula/loom.json (fuera de git): ari, liga, carpeta,
   visibilidad y título por lección. Se guarda tras cada paso; volver a correr
   `subir-loom` sigue donde se quedó y no vuelve a subir lo que ya está.
+- Borrador del catálogo: media/library/aula/catalogo.borrador.json (fuera de git).
+  NUNCA se escribe encima de catalogo.json: lo revisas, lo validas con
+  `--catalogo media/library/aula/catalogo.borrador.json validar` y pasas a
+  catalogo.json lo que esté bien.
 
 LOOM (pipeline/aula_loom.py): por el servidor MCP de Atlassian, con un token de API.
 En el .env: ATLASSIAN_EMAIL, ATLASSIAN_API_TOKEN (con permisos de Loom; el admin de la
@@ -74,8 +79,8 @@ sys.path.insert(0, str(RAIZ))
 
 from datetime import datetime, timezone  # noqa: E402
 
-from pipeline import (aula_catalogo, aula_loom, aula_resumen, aula_trozos, buscador,  # noqa: E402
-                      transcripcion)
+from pipeline import (aula_borrador, aula_catalogo, aula_loom, aula_resumen,  # noqa: E402
+                      aula_trozos, buscador, transcripcion)
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -86,6 +91,7 @@ PENDIENTES = TRANSCRIPTS / "_pendientes.json"
 TERMINOS = AULA / "terminos.txt"
 RESUMENES = AULA / "resumenes"
 PREGUNTAS = AULA / "preguntas.json"
+BORRADOR = AULA / "catalogo.borrador.json"
 TRABAJO = RAIZ / "work" / "aula"
 INTERVALO_S = 15
 
@@ -161,15 +167,19 @@ def _dolares(x: float) -> str:
 EXTENSIONES_VIDEO = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi"}
 
 
-def cmd_videos(videos: Path, lecciones: list) -> int:
-    """Lista los videos de la carpeta con la ruta que va en `archivo` del catálogo.
-    Solo lee nombres y tamaños: no abre los archivos (con OneDrive «a petición»,
-    abrirlos los descargaría)."""
-    en_catalogo = {l.archivo.replace("\\", "/"): l.id for l in lecciones if l.archivo}
+def listar_videos(videos: Path) -> list[Path]:
+    """Los videos de la carpeta, ordenados. Solo lee nombres y tamaños: no abre los
+    archivos (con OneDrive «a petición», abrirlos los descargaría)."""
     # «._algo.mp4» son metadatos que deja una Mac al copiar (AppleDouble): no son videos.
-    archivos = sorted(p for p in videos.rglob("*")
-                      if p.is_file() and p.suffix.lower() in EXTENSIONES_VIDEO
-                      and not p.name.startswith("._"))
+    return sorted(p for p in videos.rglob("*")
+                  if p.is_file() and p.suffix.lower() in EXTENSIONES_VIDEO
+                  and not p.name.startswith("._"))
+
+
+def cmd_videos(videos: Path, lecciones: list) -> int:
+    """Lista los videos de la carpeta con la ruta que va en `archivo` del catálogo."""
+    en_catalogo = {l.archivo.replace("\\", "/"): l.id for l in lecciones if l.archivo}
+    archivos = listar_videos(videos)
     print(f"Carpeta: {videos} ({len(archivos)} videos)")
     vacios = 0
     for p in archivos:
@@ -181,6 +191,57 @@ def cmd_videos(videos: Path, lecciones: list) -> int:
         print(f"  {tam / 1024**2:>9,.0f} MB  {rel}{aviso}{marca}")
     if vacios:
         print(f"{vacios} archivo(s) pesan 0 bytes: no tienen video y no se pueden transcribir.")
+    return 0
+
+
+# ------------------------------------------------------------------ catálogo (borrador)
+
+def cmd_catalogo_borrador(videos: Path, *, catalogo: Path, destino: Path = BORRADOR,
+                          reemplazar: bool = False) -> int:
+    """Propone el catálogo a partir de los nombres de los videos (pipeline/aula_borrador.py).
+
+    Escribe `destino`, nunca `catalogo`: las lecciones que ya están van tal cual, las nuevas
+    con la liga en POR-LLENAR, y lo dudoso (vacíos, «BORRAR», versiones repetidas, «11y12»…)
+    en «revisar», fuera de las lecciones, para que el dueño decida."""
+    if destino.resolve() == catalogo.resolve():
+        raise SystemExit("El borrador no se escribe encima del catálogo: usa otra --salida.")
+    if destino.exists() and not reemplazar:
+        raise SystemExit(f"Ya existe {destino}. Si ya lo editaste, guárdalo con otro nombre; "
+                         "para generarlo de nuevo, agrega --reemplazar.")
+    filas: list[dict] = []
+    if catalogo.exists():
+        try:
+            aula_catalogo.cargar(catalogo)
+        except aula_catalogo.CatalogoInvalido as e:
+            print(f"{e}\nArregla el catálogo primero: el borrador copia sus lecciones tal cual.")
+            return 2
+        filas = json.loads(catalogo.read_text(encoding="utf-8"))["lecciones"]
+    archivos = [(p.relative_to(videos).as_posix(), p.stat().st_size) for p in listar_videos(videos)]
+    borrador = aula_borrador.proponer(archivos, filas)
+    if borrador["lecciones"]:
+        aula_catalogo.validar(borrador)          # si no pasa es un error nuestro: que truene aquí
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    tmp = destino.with_suffix(".tmp")
+    tmp.write_text(json.dumps(borrador, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(destino)
+
+    r = borrador["resumen"]
+    print(f"Carpeta: {videos} ({r['videos']} videos)")
+    print(f"  {r['ya_en_catalogo']:>4} ya están en el catálogo (van tal cual)")
+    print(f"  {r['nuevas']:>4} lecciones nuevas propuestas")
+    print(f"  {r['por_revisar']:>4} por revisar (no entran a «lecciones» hasta que decidas)")
+    for item in borrador["revisar"]:
+        print(f"    - {item['archivo']}: {'; '.join(item['motivos'])}")
+    if r["del_catalogo_sin_archivo"]:
+        print(f"\nOjo: {len(r['del_catalogo_sin_archivo'])} lección(es) del catálogo no están en esta "
+              f"carpeta ({', '.join(r['del_catalogo_sin_archivo'])}). ¿Es la carpeta correcta?")
+    ruta = destino.resolve()
+    ruta = ruta.relative_to(RAIZ).as_posix() if ruta.is_relative_to(RAIZ) else str(ruta)
+    print(f"\nEscrito: {destino}")
+    print("Siguiente: revisa curso, título y orden; resuelve «revisar» (copia su «propuesta» a "
+          "«lecciones» o quítala); valida con\n"
+          f"  python tools/ingesta_aula.py --catalogo {ruta} validar\n"
+          "y pasa a catalogo.json lo que esté bien. Las ligas quedan en POR-LLENAR.")
     return 0
 
 
@@ -883,6 +944,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="accion", required=True)
     vs = sub.add_parser("videos", help="lista los videos de la carpeta (no pide catálogo)")
     vs.add_argument("--videos")
+    cb = sub.add_parser("catalogo-borrador",
+                        help="propone el catálogo desde los nombres de los videos (no lo pisa)")
+    cb.add_argument("--videos")
+    cb.add_argument("--salida", type=Path, default=BORRADOR)
+    cb.add_argument("--reemplazar", action="store_true", help="vuelve a generar el borrador")
     v = sub.add_parser("validar")
     v.add_argument("--videos")
     t = sub.add_parser("transcribir")
@@ -940,6 +1006,9 @@ def main(argv: list[str] | None = None) -> int:
         except aula_catalogo.CatalogoInvalido:
             lecciones = []
         return cmd_videos(carpeta_videos(args.videos), lecciones)
+    if args.accion == "catalogo-borrador":
+        return cmd_catalogo_borrador(carpeta_videos(args.videos), catalogo=args.catalogo,
+                                     destino=args.salida, reemplazar=args.reemplazar)
     try:
         lecciones = aula_catalogo.cargar(args.catalogo)
     except aula_catalogo.CatalogoInvalido as e:

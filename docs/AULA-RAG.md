@@ -21,6 +21,7 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
 | Pieza | Archivo |
 |---|---|
 | Catálogo y validador | `pipeline/aula_catalogo.py`, `media/library/aula/catalogo.json` (ejemplo: `catalogo.ejemplo.json`) |
+| Borrador del catálogo desde los nombres de los videos | `pipeline/aula_borrador.py` → `media/library/aula/catalogo.borrador.json` (fuera de git) |
 | AssemblyAI para búsqueda | `pipeline/transcripcion.py` |
 | Troceo por tiempo | `pipeline/aula_trozos.py` |
 | Resumen y contexto por lección (gpt-5-mini) | `pipeline/aula_resumen.py`, `media/library/aula/resumenes/<id>.json` (fuera de git) |
@@ -30,7 +31,7 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
 | Herramienta | `tools/ingesta_aula.py` |
 | Términos clave | `media/library/aula/terminos.txt` |
 | Subida a Loom (MCP de Atlassian) | `pipeline/aula_loom.py`, `media/library/aula/loom.json` (fuera de git) |
-| Pruebas (cero red) | `tests/test_aula_rag.py`, `tests/test_aula_loom.py` |
+| Pruebas (cero red) | `tests/test_aula_rag.py`, `tests/test_aula_borrador.py`, `tests/test_aula_loom.py` |
 
 ## Decisiones que cambian el handoff
 
