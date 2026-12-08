@@ -14,7 +14,9 @@ exija el login de Cognito (deuda C1) todo corre como DEFAULT_USER_ID.
 """
 from __future__ import annotations
 
+import functools
 import hashlib
+import importlib
 import json
 import logging
 import os
@@ -27,6 +29,46 @@ from functools import lru_cache
 
 def backend() -> str:
     return os.getenv("STATE_BACKEND", "json")
+
+
+# Migración a DynamoDB (docs/os-v4/MIGRACION-DYNAMO.md, M2). Lo que el OS conserva
+# —invitador, COI, biblioteca y clases— puede vivir en DynamoDB mientras la app de
+# edición sigue en Aurora: `OS_BACKEND=dynamo` mueve SOLO esas funciones (las que
+# llevan `@_os`). Sin la variable, siguen a STATE_BACKEND como siempre. Así el cambio
+# de dev y el de prod (M4, M5) no tocan la app de edición, y apagar Aurora (M6) es
+# un paso aparte.
+
+def os_backend() -> str:
+    """Dónde vive el estado del OS: «dynamo», o lo mismo que STATE_BACKEND."""
+    return os.getenv("OS_BACKEND") or backend()
+
+
+def os_en_nube() -> bool:
+    """¿El estado del OS vive en un servicio (Aurora o DynamoDB) y no en JSON local?
+    Es la pregunta que antes era `backend() == "postgres"` en COI, la biblioteca,
+    las clases y el invitador."""
+    return os_backend() in ("postgres", "dynamo")
+
+
+# nombre de la función → sección de pipeline/dynamo/ que la atiende con OS_BACKEND=dynamo
+_OS_FUNCIONES: dict[str, str] = {}
+
+
+def _os(seccion: str):
+    """Marca una función del OS: con OS_BACKEND=dynamo la atiende la función del MISMO
+    nombre en `pipeline/dynamo/<seccion>.py` (misma firma; lo fija
+    tests/test_dynamo_paridad.py). Se decide en cada llamada, no al importar."""
+    def decorar(fn):
+        _OS_FUNCIONES[fn.__name__] = seccion
+
+        @functools.wraps(fn)
+        def envoltura(*args, **kwargs):
+            if os.getenv("OS_BACKEND") == "dynamo":
+                modulo = importlib.import_module(f"pipeline.dynamo.{seccion}")
+                return getattr(modulo, fn.__name__)(*args, **kwargs)
+            return fn(*args, **kwargs)
+        return envoltura
+    return decorar
 
 
 # M2 — identidad por-request: el middleware de auth fija aquí el sub del token
@@ -2320,6 +2362,7 @@ def _renueva(fila: dict) -> dict:
             "se_renueva": _se_renueva(fila["sig_local"], fila["desfase"])}
 
 
+@_os("coi")
 def coi_estado(usuario: str) -> dict:
     """Lo que la persona lleva HOY (día de México): {usos, fallos, en_curso, renueva_en_s,
     se_renueva}. Una fila de un día anterior cuenta como 0 usos y 0 fallos. Sin fila, 0.
@@ -2339,6 +2382,7 @@ def coi_estado(usuario: str) -> dict:
 _SIN_TOPE = 2**31 - 1
 
 
+@_os("coi")
 def coi_tomar(usuario: str, candado: str, tope: int, caduca_s: int,
               tope_fallos: int | None = None) -> bool:
     """Toma el candado de «una sola respuesta en curso». True si es tuyo.
@@ -2365,6 +2409,7 @@ def coi_tomar(usuario: str, candado: str, tope: int, caduca_s: int,
     return bool(filas)
 
 
+@_os("coi")
 def coi_sumar(usuario: str, candado: str, tope: int) -> dict | None:
     """La respuesta TERMINÓ: suma 1 al uso del día y suelta el candado, en UNA
     sentencia. Si el día de México cambió desde el último uso, el contador
@@ -2392,6 +2437,7 @@ def coi_sumar(usuario: str, candado: str, tope: int) -> dict | None:
     return {"usos": int(f["usos"]), **_renueva(f)}
 
 
+@_os("coi")
 def coi_soltar(usuario: str, candado: str, fallo: bool = False) -> bool:
     """Suelta el candado SIN sumar un uso (la respuesta falló, tardó o la moderación la
     rechazó). Solo si sigue siendo el tuyo. Con `fallo=True` el intento queda anotado en
@@ -2437,6 +2483,7 @@ def _mio(fila: dict) -> dict:
 PAGINA_MIOS = 8      # filas por consulta: ver biblioteca_mios
 
 
+@_os("biblioteca")
 def biblioteca_mios(usuario: str) -> list[dict]:
     """Los prompts guardados de ESTA persona, el más nuevo primero.
 
@@ -2473,11 +2520,13 @@ def biblioteca_mios(usuario: str) -> list[dict]:
             return salida
 
 
+@_os("biblioteca")
 def biblioteca_contar_mios(usuario: str) -> int:
     filas = ejecutar("SELECT count(*) AS n FROM biblioteca_mios WHERE usuario = :u", {"u": usuario})
     return int(filas[0]["n"]) if filas else 0
 
 
+@_os("biblioteca")
 def biblioteca_crear_mio(usuario: str, *, id_: str, clave: str | None, titulo: str,
                          para_que: str, prompt: str, categoria: str, etiquetas: list[str],
                          origen: str, tope: int) -> tuple[dict, bool] | None:
@@ -2511,6 +2560,7 @@ def biblioteca_crear_mio(usuario: str, *, id_: str, clave: str | None, titulo: s
     return None
 
 
+@_os("biblioteca")
 def biblioteca_borrar_mio(usuario: str, id_: str) -> bool:
     """Borra un «mío» de ESTA persona y lo saca de sus fijados, en UNA sentencia.
     False si no existe o es de otra persona (no se distingue)."""
@@ -2531,6 +2581,7 @@ def biblioteca_borrar_mio(usuario: str, id_: str) -> bool:
     return bool(filas)
 
 
+@_os("biblioteca")
 def biblioteca_ids_mios(usuario: str, ids: list[str]) -> set[str]:
     """Cuáles de estos ids son «míos» de ESTA persona (jamás los de otra)."""
     if not ids:
@@ -2542,6 +2593,7 @@ def biblioteca_ids_mios(usuario: str, ids: list[str]) -> set[str]:
     return {f["id"] for f in filas}
 
 
+@_os("biblioteca")
 def biblioteca_fijados(usuario: str) -> list[str]:
     """Los ids fijados, en el orden del top 3 (puede traer huérfanos: quien lee
     los cruza con lo que existe)."""
@@ -2550,6 +2602,7 @@ def biblioteca_fijados(usuario: str) -> list[str]:
     return list(json.loads(filas[0]["ids"])) if filas else []
 
 
+@_os("biblioteca")
 def biblioteca_fijar(usuario: str, ids: list[str], antes: list[str] | None = None) -> bool:
     """REEMPLAZA la lista de fijados (el orden importa).
 
@@ -2585,6 +2638,7 @@ def biblioteca_fijar(usuario: str, ids: list[str], antes: list[str] | None = Non
 _VIVOS_INV = "('enviando', 'enviado')"
 
 
+@_os("invitaciones")
 def invitaciones_interruptor() -> dict | None:
     """La fila vigente (la última), o None si nunca se puso: APAGADO."""
     filas = ejecutar(
@@ -2593,6 +2647,7 @@ def invitaciones_interruptor() -> dict | None:
     return filas[0] if filas else None
 
 
+@_os("invitaciones")
 def invitaciones_ajustar(modo: str, *, tope: int | None = None, cada_dias: int | None = None,
                          nota: str | None = None) -> dict:
     """Agrega una fila: el tope y la frecuencia que no se pasan se heredan de la
@@ -2617,6 +2672,7 @@ _COLS_MIEMBRO = """correo, nombre, plan, categoria, precio,
                    (visto_en AT TIME ZONE 'UTC')::text AS visto_en"""
 
 
+@_os("invitaciones")
 def invitaciones_miembros_vigentes() -> list[dict]:
     """El export vigente: lo visto desde la última carga COMPLETA.
 
@@ -2629,10 +2685,12 @@ def invitaciones_miembros_vigentes() -> list[dict]:
              WHERE visto_en >= (SELECT max(visto_en) FROM invitaciones_cargas)""")
 
 
+@_os("invitaciones")
 def invitaciones_miembros_todos() -> list[dict]:
     return ejecutar(f"SELECT {_COLS_MIEMBRO} FROM invitaciones_miembros")
 
 
+@_os("invitaciones")
 def invitaciones_guardar_miembros(filas: list[dict], visto_en: str, *, lote: int = 25) -> int:
     """Upsert del export entero con UN mismo `visto_en`. El `estado` de las filas
     nuevas es el que trae la carga; el de las que ya existían NO se toca (lo que
@@ -2668,6 +2726,7 @@ def invitaciones_guardar_miembros(filas: list[dict], visto_en: str, *, lote: int
     return n
 
 
+@_os("invitaciones")
 def invitaciones_fijar_estado(correo: str, estado: str) -> bool:
     """aprobar / excluir. False si ese correo no está en ningún export."""
     if estado not in ("ok", "revisar", "excluido"):
@@ -2677,6 +2736,7 @@ def invitaciones_fijar_estado(correo: str, estado: str) -> bool:
     return bool(filas)
 
 
+@_os("invitaciones")
 def invitaciones_envios(resultados: tuple[str, ...] = ("enviando", "enviado")) -> list[dict]:
     """Las filas con esos resultados (por defecto, lo que cuenta como mandado)."""
     marcas = ", ".join(f":r{i}" for i in range(len(resultados)))
@@ -2687,6 +2747,7 @@ def invitaciones_envios(resultados: tuple[str, ...] = ("enviando", "enviado")) -
         {f"r{i}": r for i, r in enumerate(resultados)})
 
 
+@_os("invitaciones")
 def invitaciones_reclamar(correo: str, paso: int, detalle: str | None = None, *, corte: str,
                           tope: int, desde: str) -> tuple[int | None, str | None]:
     """El bot reclama un paso ANTES de llamar a Cognito. → (id de la fila, None), o
@@ -2727,12 +2788,14 @@ def invitaciones_reclamar(correo: str, paso: int, detalle: str | None = None, *,
     return None, "sin_cupo" if int(fila["vivas"]) >= int(tope) else "ya_mandado"
 
 
+@_os("invitaciones")
 def invitaciones_marcar(id_: int, resultado: str, detalle: str | None = None) -> None:
     """'enviando' → 'enviado' o 'fallo:<código>'. Sin detalle conserva el que había."""
     ejecutar("UPDATE invitaciones_envios SET resultado = :r, detalle = COALESCE(:d, detalle) "
              "WHERE id = :i", {"r": resultado, "d": detalle, "i": int(id_)})
 
 
+@_os("invitaciones")
 def invitaciones_anotar(correo: str, paso: int, origen: str, resultado: str,
                         detalle: str | None = None) -> None:
     """Una fila suelta (el ensayo del bot, por ejemplo)."""
@@ -2742,6 +2805,7 @@ def invitaciones_anotar(correo: str, paso: int, origen: str, resultado: str,
               "d": detalle})
 
 
+@_os("invitaciones")
 def invitaciones_anotar_manual(correo: str, reenviar: bool, detalle: str | None = None) -> int:
     """Lo que el dueño mandó con tools/usuarios.py. → el paso anotado.
 
@@ -2760,6 +2824,7 @@ def invitaciones_anotar_manual(correo: str, reenviar: bool, detalle: str | None 
     return int(filas[0]["paso"]) if filas else 0
 
 
+@_os("invitaciones")
 def invitaciones_anotar_historial(correo: str, paso: int, creado: str, detalle: str) -> bool:
     """El backfill de antes del bot. Idempotente: el paso 0 una sola vez por
     correo; los reenvíos, una vez por archivo (`detalle`), así que correr el
@@ -2778,6 +2843,7 @@ def invitaciones_anotar_historial(correo: str, paso: int, creado: str, detalle: 
 
 # La página /acceso (server/acceso.py): la pide la propia persona, sin sesión.
 
+@_os("invitaciones")
 def invitaciones_contar_solicitud(ip_hash: str, corte: str, tope: int) -> int:
     """Cuántas solicitudes llevaba esta IP hoy ANTES de esta, y anota esta si aún
     cabe. Pasado el tope ya no se anota nada, y lo de antes del corte se borra de
@@ -2798,6 +2864,7 @@ def invitaciones_contar_solicitud(ip_hash: str, corte: str, tope: int) -> int:
     return int(filas[0]["n"])
 
 
+@_os("invitaciones")
 def invitaciones_limpiar_solicitudes(corte: str) -> None:
     """Los hashes de IP de antes del corte, aunque nadie vuelva a pedir nada: sin
     esto, la última solicitud de una racha se quedaría guardada semanas."""
@@ -2805,6 +2872,7 @@ def invitaciones_limpiar_solicitudes(corte: str) -> None:
              {"corte": corte})
 
 
+@_os("invitaciones")
 def invitaciones_gastado_desde(corte: str) -> int:
     """Lo que salió desde el corte, de cualquier origen (lo mismo que cuenta la
     tabla en `gastado_hoy`; la página no lee los pools: es una por visitante)."""
@@ -2815,6 +2883,7 @@ def invitaciones_gastado_desde(corte: str) -> int:
     return int(filas[0]["n"])
 
 
+@_os("invitaciones")
 def invitaciones_envios_de(correo: str) -> list[dict]:
     """Las filas vivas de una persona, de cualquier origen."""
     return ejecutar(
@@ -2825,6 +2894,7 @@ def invitaciones_envios_de(correo: str) -> list[dict]:
         {"c": correo_normal(correo)})
 
 
+@_os("invitaciones")
 def invitaciones_estado_miembro(correo: str) -> str | None:
     """Su estado en cualquier export, no solo en el vigente. None si no aparece."""
     filas = ejecutar("SELECT estado FROM invitaciones_miembros WHERE correo = :c",
@@ -2832,6 +2902,7 @@ def invitaciones_estado_miembro(correo: str) -> str | None:
     return filas[0]["estado"] if filas else None
 
 
+@_os("invitaciones")
 def invitaciones_reclamar_pagina(correo: str, paso: int, *, corte: str, tope: int,
                                  desde: str) -> int | None:
     """Anota 'enviando' ANTES de llamar a Cognito. → id de la fila, o None si en lo
@@ -2914,6 +2985,7 @@ def _una_clase(filas: list[dict]) -> dict | None:
     return _clase(filas[0]) if filas else None
 
 
+@_os("clases")
 def clases_listar(archivadas: bool = False) -> list[dict]:
     """Las clases vivas por número, o —con `archivadas`— las archivadas, la más reciente primero.
     Hasta LIMITE_CLASES filas. Sin transcript ni texto de nadie."""
@@ -2926,11 +2998,13 @@ def clases_listar(archivadas: bool = False) -> list[dict]:
     return [_clase(f) for f in filas]
 
 
+@_os("clases")
 def clases_obtener(id_: str) -> dict | None:
     """Una clase (viva o archivada) o None."""
     return _una_clase(ejecutar(f"SELECT {_COLS_CLASE} FROM clases WHERE clases.id = :i", {"i": id_}))
 
 
+@_os("clases")
 def clases_crear(*, id_: str, clave: str, numero: int, titulo: str, resumen: str | None,
                  grabada_en: str | None, origen: str, liga: str | None,
                  creado_por: str) -> tuple[dict, bool]:
@@ -2961,6 +3035,7 @@ def clases_crear(*, id_: str, clave: str, numero: int, titulo: str, resumen: str
 _CAMPOS_EDITABLES = ("numero", "titulo", "resumen", "grabada_en", "liga")
 
 
+@_os("clases")
 def clases_editar(id_: str, cambios: dict) -> dict | None:
     """Cambia SOLO los campos que vienen en `cambios` (un valor None sí cuenta: borra el campo). Los
     valores llegan ya validados. None = no existe, está archivada o —si cambia el número— lo tiene otra
@@ -2991,6 +3066,7 @@ def clases_editar(id_: str, cambios: dict) -> dict | None:
     return _una_clase(filas)
 
 
+@_os("clases")
 def clases_a_subiendo(id_: str, video_key: str, nombre_original: str | None,
                       bytes_declarados: int, token: str) -> dict | None:
     """borrador → subiendo, al darse la URL de subida. Solo una clase VIVA, de origen `archivo` y en
@@ -3006,6 +3082,7 @@ def clases_a_subiendo(id_: str, video_key: str, nombre_original: str | None,
         {"id": id_, "k": video_key, "n": nombre_original, "b": int(bytes_declarados), "t": token}))
 
 
+@_os("clases")
 def clases_cancelar(id_: str, token: str | None = None) -> dict | None:
     """subiendo → borrador. Olvida la clave, los bytes declarados, el nombre y el token; NO toca S3 (un
     PUT sin terminar no deja objeto, y uno terminado no se borra: el rol no puede). Con `token`, solo
@@ -3020,6 +3097,7 @@ def clases_cancelar(id_: str, token: str | None = None) -> dict | None:
             RETURNING {_COLS_CLASE}""", {"id": id_, "t": token}))
 
 
+@_os("clases")
 def clases_confirmar(id_: str, video_key: str, bytes_declarados: int, bytes_reales: int,
                      nombre_original: str | None, token: str | None = None) -> dict | None:
     """subiendo → subido, tras el HEAD. Solo si la clase sigue en `subiendo` con la MISMA clave y los
@@ -3038,6 +3116,7 @@ def clases_confirmar(id_: str, video_key: str, bytes_declarados: int, bytes_real
          "n": nombre_original, "t": token}))
 
 
+@_os("clases")
 def clases_medida(id_: str, video_key: str, duracion_s: float) -> dict | None:
     """Guarda la duración que midió ffprobe. Solo en `subido` y con la clave que se midió."""
     return _una_clase(ejecutar(
@@ -3047,6 +3126,7 @@ def clases_medida(id_: str, video_key: str, duracion_s: float) -> dict | None:
         {"id": id_, "k": video_key, "d": float(duracion_s)}))
 
 
+@_os("clases")
 def clases_medida_fallo(id_: str, video_key: str, texto: str) -> bool:
     """ffprobe no pudo: la clase sigue en `subido` con un aviso corto (`texto` lo pone el API; nunca
     una URL firmada ni el mensaje de un error)."""
@@ -3056,6 +3136,7 @@ def clases_medida_fallo(id_: str, video_key: str, texto: str) -> bool:
             RETURNING id""", {"id": id_, "k": video_key, "e": texto}))
 
 
+@_os("clases")
 def clases_archivar(id_: str) -> bool:
     """Borrado SUAVE: pone `archivada_en` y nada más (no cambia `estado`, no toca S3). Idempotente:
     archivar una archivada conserva su fecha. False si la clase no existe."""
@@ -3064,6 +3145,7 @@ def clases_archivar(id_: str) -> bool:
             WHERE id = :id RETURNING id""", {"id": id_}))
 
 
+@_os("clases")
 def clases_restaurar(id_: str) -> dict | None:
     """Limpia `archivada_en`; la clase vuelve con el estado que tenía. None si no existe, si no
     estaba archivada o si otra clase viva ya tomó su número (quien llama lo distingue)."""

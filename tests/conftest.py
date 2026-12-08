@@ -83,3 +83,68 @@ def _embeddings_por_defecto(monkeypatch):
     usa Titan de respaldo desde el 30-sep), y el .env del dueño puede traerla:
     sin esto un test de Gemini hablaría con un cliente de Bedrock."""
     monkeypatch.delenv("EMBEDDINGS", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _sin_dynamo_real(monkeypatch):
+    """Ningún test habla con el DynamoDB de verdad ni hereda OS_BACKEND del .env del
+    dueño: sin la variable, el OS sigue a STATE_BACKEND como siempre. Los tests que
+    quieren DynamoDB piden `os_dynamo`, que la vuelve a poner dentro de moto."""
+    monkeypatch.delenv("OS_BACKEND", raising=False)
+    monkeypatch.delenv("OS_TABLAS", raising=False)
+
+
+@pytest.fixture
+def os_dynamo(monkeypatch):
+    """El OS sobre un DynamoDB FALSO en memoria (moto) con las 5 tablas reales de
+    `pipeline/dynamo/tablas.py` (las mismas llaves e índices que crea el CDK).
+
+    Deja OS_BACKEND=dynamo, así que `db.coi_tomar(...)` y compañía ya van a DynamoDB.
+    `os_dynamo.reloj("2026-10-17 05:59:59+00")` fija el reloj (`base.ahora`) en un
+    instante; sin llamarlo corre el reloj real. Se omite si moto no está instalado.
+
+    Cada llamada a DynamoDB es atómica, como en el servicio real: moto por sí solo no lo
+    garantiza entre hilos (una escritura condicionada podía leer, ceder el hilo y escribir
+    encima de otra), y sin esto las pruebas de carreras no probaban nada. Con el candado,
+    dos hilos que compiten por la misma fila se ordenan como en AWS y lo que se prueba es
+    que la CONDICIÓN de cada escritura sea la correcta."""
+    moto = pytest.importorskip("moto")
+    import threading
+    from datetime import datetime
+
+    from moto.core.botocore_stubber import BotocoreStubber
+
+    from pipeline.dynamo import base, tablas
+
+    candado = threading.RLock()
+    procesar = BotocoreStubber.process_request
+
+    def atomica(self, request):
+        with candado:
+            return procesar(self, request)
+    monkeypatch.setattr(BotocoreStubber, "process_request", atomica)
+
+    for var, valor in {"AWS_ACCESS_KEY_ID": "prueba", "AWS_SECRET_ACCESS_KEY": "prueba",
+                       "AWS_SESSION_TOKEN": "prueba", "AWS_DEFAULT_REGION": "us-east-1",
+                       "AWS_REGION": "us-east-1", "OS_BACKEND": "dynamo",
+                       "OS_TABLAS": "prueba-os"}.items():
+        monkeypatch.setenv(var, valor)
+    monkeypatch.delenv("AWS_PROFILE", raising=False)
+
+    def reloj(instante: str):
+        fijo = datetime.fromisoformat(instante.replace(" ", "T").replace("+00", "+00:00")
+                                      if instante.endswith("+00") else instante)
+        if fijo.tzinfo is None:
+            fijo = fijo.replace(tzinfo=base.UTC)
+        monkeypatch.setattr(base, "ahora", lambda: fijo)
+        return fijo
+
+    with moto.mock_aws():
+        import boto3
+        base.olvidar_conexion()
+        cliente = boto3.client("dynamodb", region_name="us-east-1")
+        tablas.crear_todas(cliente, "prueba-os")
+        yield SimpleNamespace(base=base, tablas=tablas, cliente=cliente,
+                              prefijo="prueba-os", reloj=reloj,
+                              tabla=base.tabla)
+    base.olvidar_conexion()
