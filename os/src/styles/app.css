@@ -619,3 +619,90 @@ button.bv-pt { cursor: pointer; }
   .pronto-v { display: none; }
   .gana { flex-direction: column; }
 }
+
+/* ═════ 7 · Administrador (panel de solo lectura: screens/Admin.tsx) ═════ */
+/* El marco es el de «Tu espacio» (.shell/.side/.ni/.cuerpo): la barra de la izquierda
+   lleva las secciones. En celular (≤760px) la barra se esconde (regla de .side) y
+   salen la cabecera .adm-top y las pestañas .adm-secciones. */
+.adm-rol { display: flex; padding: 0 12px 14px; }
+.adm-top { display: none; position: sticky; top: 0; z-index: 20; align-items: center; gap: 12px; padding: 12px 16px; background: rgba(238, 237, 232, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border-subtle); }
+.adm-main { padding: 32px 32px 120px; }
+.adm-secciones { display: none; margin-bottom: 16px; overflow-x: auto; }
+/* mes y herramienta a la izquierda, «Actualizar» a la derecha. Un selector nunca baja de
+   220px (cabe «Todas las herramientas» y «septiembre 2026»): si no caben, bajan de renglón */
+.adm-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; }
+.adm-mes { flex: 0 1 260px; width: auto; min-width: 220px; height: 44px; font-size: 15px; }
+.adm-cargando { opacity: .55; transition: opacity .15s; }
+.adm-vacio { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.adm-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.adm-cifra { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border-radius: var(--radius-lg); background: var(--bg-surface); }
+.adm-cifra > .bar { margin: 4px 0 2px; }
+.adm-cifra > b { font-size: 24px; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; }
+/* las cifras de costos se eligen: la elegida es la que sale en la gráfica */
+.adm-elige { border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .12s; }
+.adm-elige:hover { box-shadow: inset 0 0 0 1.5px var(--ink-300); }
+.adm-elige.on { box-shadow: inset 0 0 0 2px var(--ink-950); }
+.adm-elige:focus-visible { box-shadow: inset 0 0 0 2px var(--ink-950), var(--focus-ring); }
+.adm-t { margin-top: 16px; }
+.adm-gr { margin-top: 0; }
+.adm-gr > .adm-t { margin-top: 16px; }
+/* costos: la gráfica en 2/3 y el costo por miembro en 1/3 */
+.adm-graf { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.adm-graf > .adm-t { display: flex; flex-direction: column; min-width: 0; }
+.adm-total { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.adm-total .eb { margin-bottom: 4px; }
+.card-h .adm-total b { font-size: 20px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.adm-sin-dia { margin-top: 10px; }
+.adm-personas { display: flex; flex-direction: column; flex: 1; min-height: 0; max-height: 300px; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.adm-personas li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-subtle); }
+.adm-personas li:first-child { border-top: 0; padding-top: 2px; }
+.adm-personas .quien { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.adm-personas .quien b, .adm-personas .quien span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-personas .quien b { font-size: 14px; }
+.adm-personas .cuanto { flex: none; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* la gráfica día a día (components/GraficaDias.tsx) */
+.gd { position: relative; }
+.gd svg { display: block; max-width: 100%; overflow: visible; touch-action: pan-y; }
+.gd svg:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 8px; }
+.gd text { font-family: var(--font-mono); font-size: 11px; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.gd-guia { stroke: var(--ink-200); stroke-width: 1; shape-rendering: crispEdges; }
+.gd-base { stroke: var(--ink-300); stroke-width: 1; shape-rendering: crispEdges; }
+.gd-b { fill: var(--gold-600); }
+.gd-b.on { fill: var(--gold-800); }
+.gd-hit { fill: transparent; }
+.gd-tip { position: absolute; z-index: 2; pointer-events: none; transform: translate(-50%, calc(-100% - 10px)); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 10px; border-radius: 10px; background: var(--ink-950); color: #fff; font-size: 13px; line-height: 1.3; white-space: nowrap; box-shadow: var(--shadow-3); }
+.gd-tip b { font-variant-numeric: tabular-nums; }
+.gd-tip span { font-size: 12px; color: var(--ink-300); }
+.adm-filtros { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.adm-busca { height: 44px; max-width: 320px; font-size: 15px; }
+.adm-pagina { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.adm-tabla-w { overflow-x: auto; margin: 0 -8px; }
+.adm-tabla { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; }
+.adm-tabla th { padding: 8px; text-align: left; font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--text-secondary); border-bottom: 1px solid var(--border-default); white-space: nowrap; }
+.adm-tabla td { padding: 10px 8px; vertical-align: top; border-bottom: 1px solid var(--border-subtle); }
+.adm-tabla tbody tr:hover { background: var(--ink-50); }
+.adm-tabla .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.adm-tabla .nw { white-space: nowrap; }
+.adm-sub { display: block; }
+.adm-envio { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.adm-lista { display: flex; flex-direction: column; }
+.adm-lista li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--border-subtle); }
+.adm-lista li:first-child { border-top: 0; padding-top: 0; }
+@media (max-width: 1200px) {
+  .adm-graf { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .adm-personas { max-height: 360px; }
+}
+@media (max-width: 900px) {
+  .adm-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adm-gr { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .adm-top { display: flex; }
+  .adm-secciones { display: block; }
+  .adm-main { padding: 20px 16px 120px; }
+}
+@media (max-width: 560px) {
+  .adm-mes { flex: 1 1 100%; }   /* en celular cada selector a todo lo ancho, «Actualizar» abajo */
+  .adm-cifras { grid-template-columns: minmax(0, 1fr); }
+  .adm-top .marca-n { display: none; }
+}

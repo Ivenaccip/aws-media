@@ -191,6 +191,31 @@ def _uno(template, tipo):
     return next(iter(rs.values()))["Properties"]
 
 
+def test_el_rol_de_ci_puede_preguntar_por_un_manifiesto_y_solo_en_su_repo(prod):
+    """El Docker de ubuntu-26.04 pregunta por el manifiesto antes de subirlo
+    (HEAD /v2/aws-media/manifests/<digest>) y ECR pide ecr:BatchGetImage: sin
+    él, el push de CI cayó con 403 (8 dic 2026). Lo único sobre «*» es el token
+    de login; todo lo demás, solo sobre el repo aws-media, y nada de borrar."""
+    import json
+
+    sobre_repo, sobre_todo = set(), set()
+    for p in _de_tipo(prod["aws-media-base"], "AWS::IAM::Policy").values():
+        for st in p["Properties"]["PolicyDocument"]["Statement"]:
+            acciones = st["Action"] if isinstance(st["Action"], list) else [st["Action"]]
+            assert st["Effect"] == "Allow"
+            if st["Resource"] == "*":
+                sobre_todo.update(acciones)
+            else:
+                recurso = json.dumps(st["Resource"])
+                assert recurso.endswith('repository/aws-media"]]}'), recurso
+                sobre_repo.update(acciones)
+    assert sobre_todo == {"ecr:GetAuthorizationToken"}
+    assert {"ecr:BatchGetImage", "ecr:PutImage", "ecr:InitiateLayerUpload",
+            "ecr:UploadLayerPart", "ecr:CompleteLayerUpload",
+            "ecr:BatchCheckLayerAvailability"} <= sobre_repo
+    assert not [a for a in sobre_repo | sobre_todo if "Delete" in a or a.endswith("*")]
+
+
 def test_construir_arma_los_seis_stacks_de_prod(prod):
     assert set(prod) == {"aws-media-base", "aws-media-db", "aws-media-os", "aws-media-media",
                          "aws-media-jobs", "aws-media-api"}

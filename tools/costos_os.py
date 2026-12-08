@@ -31,18 +31,10 @@ def dolares(usd: float) -> str:
 
 
 def correos(subs: set[str]) -> dict[str, str]:
-    """sub de Cognito → correo, por el índice `por_sub` de miembros. El que no aparezca se
-    enseña por su sub."""
-    from pipeline.dynamo import base
-    tabla, encontrados = base.tabla("miembros"), {}
-    for sub in sorted(subs):
-        filas = base.consultar_todo(tabla, IndexName="por_sub",
-                                    KeyConditionExpression="#s = :s",
-                                    ExpressionAttributeNames={"#s": "sub"},
-                                    ExpressionAttributeValues={":s": sub})
-        if filas:
-            encontrados[sub] = filas[0]["pk"]
-    return encontrados
+    """sub de Cognito → correo, por el índice `por_sub` de miembros (lo mismo que enseña el panel,
+    `pipeline/dynamo/panel.correos_de`). El que no aparezca se enseña por su sub."""
+    from pipeline.dynamo import panel
+    return {sub: quien["correo"] for sub, quien in panel.correos_de(subs).items()}
 
 
 def reporte(mes: dict, nombres: dict[str, str], todos: bool) -> str:

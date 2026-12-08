@@ -1,7 +1,8 @@
 # HANDOFF — Pantalla de administrador del OS (Irremplazables OS v4)
 
-**Fecha:** 2026-12-07 · **Estado:** el admin de hoy funciona sobre Aurora y se va con ella; el admin
-nuevo (Fase 3) está diseñado y no tiene código. · **Para:** el dueño (secciones 0 y 4) y la sesión de IA
+**Fecha:** 2026-12-07 · **Estado:** el admin de hoy funciona sobre Aurora y se va con ella. Del admin
+nuevo ya están R1, R2 y R3 en solo lectura (back, pruebas y pantalla `#/admin` del OS, ver 1.8); lo demás
+de la Fase 3 está diseñado y no tiene código. · **Para:** el dueño (secciones 0 y 4) y la sesión de IA
 que lo construya (todo): el admin y el rol coach los construye el dueño con esa sesión. · **Origen:** la migración a DynamoDB (`MIGRACION-DYNAMO.md`) y la Fase 3 de
 `FASES.md`.
 
@@ -41,7 +42,16 @@ junta la sesión del panel lo define el dueño después. Esta sesión **no migra
 Costos (la vieja) ni Flujo.
 
 **Decisiones:** sección 4. Decididas: D-H1 (en el OS), D-H3 (el invitador es un monitor) y D-H5 (al abrir
-el panel). Pendientes del dueño: D-H4 (qué ve el coach), D-H6 (cómo se publica el OS) y D-A1 a D-A3.
+el panel). Pendientes del dueño: D-H4 (qué ve el coach), D-H6 (cómo se publica el OS), D-H7 (si el API
+puede leer la lista de cuentas de Cognito) y D-A1 a D-A3.
+
+**Avance (7 dic 2026):** R1 (costos de IA), R2 (miembros del export) y R3 (el invitador) ya existen en solo
+lectura: tres GET bajo `/api/admin/panel/` y la pantalla `#/admin` del OS (1.8). Se ven con datos reales
+cuando el OS se publique junto al API (D-H6) en un entorno con `OS_BACKEND=dynamo`; mientras, sin API detrás
+la pantalla enseña datos de muestra (sin aviso, por decisión del dueño). Lo que haría el bot hoy sigue siendo
+de consola (D-H7). El mismo día, a pedido del dueño: secciones en barra lateral, cifras de costos que se eligen
+para verlas día a día en una gráfica, y el costo por miembro ordenado por uso reciente (1.8). Después, un
+selector de herramienta junto al mes (Todas, COI…) que filtra toda la vista de costos.
 
 ---
 
@@ -91,23 +101,39 @@ por Zapier en lugar de `cargar` (`MIGRACION-DYNAMO.md` §8, en pausa); el CSV se
 
 ### 1.4 El contador de costos de IA (D-M4): listo, sin pantalla [V]
 
-- **Módulo:** `pipeline/dynamo/costos.py`. `del_mes("2026-12")` devuelve:
+- **Módulo:** `pipeline/dynamo/costos.py`. `del_mes("2026-12")` (o `del_mes("2026-12", "coi")`, solo
+  esa herramienta) devuelve:
 
   ```text
-  {"mes", "total": {usd, llamadas, sin_precio, miembros},
+  {"mes", "herramienta": None | "coi",
+   "presentes": ["coi", …],                                   # herramientas con llamadas en el mes, sin filtrar
+   "total": {usd, llamadas, sin_precio, miembros},
    "herramientas": {"coi": {usd, llamadas, sin_precio, miembros}, …},
-   "por_miembro": [{herramienta, usuario (sub), usd, llamadas, sin_precio}, …]}   # del que más gasta al que menos
+   "por_miembro": [{herramienta, usuario (sub), usd, llamadas, sin_precio, ultima}, …],  # del que más gasta al que menos
+   "dias": [{dia, usd, llamadas, sin_precio, miembros}, …],   # todos los días del mes, en UTC
+   "sin_dia": {usd, llamadas, sin_precio}}                    # lo anotado antes del desglose por día
   ```
+
+- **Por día (desde el 7 dic 2026):** `sumar` suma también en `dNN_usd`, `dNN_llamadas` y
+  `dNN_sin_precio` de la misma fila, en la misma escritura atómica, y deja `ultima`. Total = suma de
+  `dias` + `sin_dia`. Las filas de dev de antes (desde M4) no traen días: van a `sin_dia`.
 
 - **Lo que cuenta:**
   - Hoy cuenta COI. Cada herramienta nueva que llame a un modelo debe llamar `costos.sumar(...)`.
     `server/coi_api.py` (`_anotar_costo`) es el ejemplo.
+  - **`costos.CONOCIDAS`** (hoy `("coi", "biblioteca")`, en ese orden) son las herramientas del selector
+    del panel, aunque el mes no tenga llamadas suyas. Las elige el dueño (8 dic 2026: COI y la Biblioteca
+    de prompts; el resto lo dirá después). **La Biblioteca no llama a ningún modelo** (guardar o copiar
+    un prompt no cuesta IA): sale en ceros, y una prueba vigila que su API no anote. Una herramienta que
+    cueste IA llama a `sumar("<nombre>", …)` y se agrega ahí; si se olvida, igual sale en el selector en
+    los meses en que anote.
   - El mes es el de UTC.
   - `sin_precio` > 0 significa que hubo llamadas sin tarifa en `tools/pricing.json`: el total en
     dólares se queda corto y la pantalla tiene que decirlo.
 - **Consola de solo lectura:** `tools/costos_os.py --entorno dev`. Su función `correos()` traduce el sub
   al correo con el índice `por_sub`; reúsala.
-- **No hay endpoint todavía:** es la rebanada R1 (sección 6).
+- **Endpoint:** `GET /api/admin/panel/costos?mes=AAAA-MM&herramienta=coi` (R1, ver 1.8). La traducción de sub a correo
+  ahora vive en `pipeline/dynamo/panel.py` (`correos_de`) y `tools/costos_os.py` la reúsa.
 
 ### 1.5 Quién es admin [V]
 
@@ -156,6 +182,71 @@ por Zapier en lugar de `cargar` (`MIGRACION-DYNAMO.md` §8, en pausa); el CSV se
   deja cada paso y sus minutos), `PREGUNTAS` (la pregunta del día), `MEDALLAS` (umbrales) y `EVENTO_URL`
   (las ligas de las sesiones).
 - **La ficha** son 4 llaves en `os/src/lib/ficha.ts`.
+
+### 1.8 El panel nuevo: R1 a R3, en solo lectura [V]
+
+Hecho el 7 dic 2026, encima del PR #210 (necesita `pipeline/dynamo/`).
+
+- **Back:** `server/panel_admin_api.py`, un router con prefijo `/api/admin/panel` y la puerta en el router
+  (`no_admin` 403; `no_nube` 503 si `db.os_backend() != "dynamo"`; `no_disponible` 503 si DynamoDB falla;
+  `mes_invalido` 422; `herramienta_invalida` 422 si el nombre no puede ser el de una herramienta: una
+  que existe pero no anota da el mes en ceros, no error). Solo GET, `Cache-Control: no-store`, el log lleva la vista y la clase del error.
+  - `GET /api/admin/panel/costos?mes=AAAA-MM&herramienta=coi`: `costos.del_mes()` (con `dias` y
+    `sin_dia`) con correo y nombre de cada sub, más `por_persona`: cada miembro sumando sus herramientas,
+    del que usó IA más recientemente al más viejo (los que no tienen `ultima`, al final por gasto), y
+    `opciones`: las herramientas del selector (`CONOCIDAS` en su orden y después, en orden alfabético,
+    las que tuvieron llamadas ese mes sin estar ahí). Con
+    `herramienta`, todo (cifras, días, `sin_dia`, por miembro) es solo de ella; sin ella o vacía, todas.
+  - `GET /api/admin/panel/miembros`: cada fila de `miembros` con si está en el export vigente, si tiene
+    cuenta (`sub`), su último envío y cuántos salieron; más un resumen (en el export, sin cuenta, nunca
+    invitados, por revisar, excluidos). **El plan (mensual, anual, FAI) y el precio salen del CSV** de
+    Skool (`Price` y `Recurring Interval`): el disparador de Zapier no los trae (`MIGRACION-DYNAMO.md`
+    §8), así que quien llegue solo por Zapier sale sin plan («—») hasta el siguiente export.
+  - `GET /api/admin/panel/invitador`: interruptor y su historial, avisos (tope 0, frecuencia de más de 7
+    días), reloj (siguiente salida, si toca, última y próxima corrida), cupo de hoy, envíos de hoy por
+    origen y resultado, cargas del CSV, por revisar, altas de los últimos 14 días, los 50 envíos más
+    nuevos y los atorados.
+  - El prefijo es `/api/admin/panel` y no `/api/admin/costos` (como proponía R1) para que la prueba de
+    la puerta enumere todo el panel sin mezclarlo con el admin viejo (`/api/admin/resumen`…).
+- **Lecturas:** `pipeline/dynamo/panel.py`. Solo lee; reúsa `costos.del_mes`, las llaves de
+  `pipeline/dynamo/invitaciones.py` y las funciones de `pipeline/invitaciones.py` (`corte_del_dia`,
+  `toca_correr`, `atorados`…), así que dice lo mismo que el bot.
+- **Pruebas:** `tests/test_panel_admin.py` (39) y el desglose por día y el filtro por herramienta en
+  `tests/test_dynamo_costos.py`: la puerta en todas las rutas, que no escribe nada, que
+  cuadra con `invitaciones_miembros_vigentes` y con `invitaciones_gastado_desde`, y que un fallo de
+  DynamoDB no saca ni el mensaje ni correos. Los datos se arman con los escritores reales.
+- **Front:** `os/src/screens/Admin.tsx` en `#/admin` (fuera de «Tu espacio», no depende de la sesión de
+  la demo, y sin el botón «Escenarios» de la demo, que tapaba la barra). Lógica en `os/src/lib/admin/`
+  (`api.ts`, `formato.ts`, `tipos.ts`, con `admin.test.ts`), la gráfica en
+  `os/src/components/GraficaDias.tsx` y la muestra en `os/src/data/muestraAdmin.ts` (correos
+  `@ejemplo.com`; sus totales, días y miembros salen de una sola lista de llamadas, así que cuadran).
+  - **Cómo se ve (lo pidió el dueño el 7 dic):** las tres secciones en una barra a la izquierda con el
+    marco de «Tu espacio» (en celular, pestañas arriba). Arriba de cada sección, en una fila, el mes y la
+    herramienta (solo costos; «Todas las herramientas», «COI»…) y «Actualizar». En costos, las cuatro cifras se eligen; la elegida sale en una gráfica de
+    columnas día a día que ocupa 2/3 del ancho, con el total del mes en dólares en su esquina superior
+    derecha; el otro 1/3 es el costo por miembro (nombre, correo y costo total del mes), del uso más
+    reciente al más viejo. Sin textos de «solo lectura», ni la etiqueta del mes, ni aviso de muestra.
+    Con una herramienta elegida no va la tabla «Por herramienta» (sería una fila igual a las cifras). Si
+    no caben en un renglón, los selectores bajan (nunca menos de 220 px); en celular, uno por renglón.
+  - **Miembros (lo pidió el dueño el 8 dic):** en la fila de arriba, el periodo por **fecha de ingreso**:
+    Hoy, Última semana (7 días contando hoy), Último mes (30) y Total (por defecto). Un ingreso de
+    «mañana» cuenta como de hoy: la fecha va en UTC y de las 18:00 a medianoche en hora centro el UTC ya
+    es el día siguiente. Las cuatro cifras se cuentan sobre el periodo (`resumir()` en `formato.ts`, con
+    las mismas reglas que el servidor; con Total da su `resumen`, lo fija una prueba). La lista abre en
+    «Todos» (la primera pestaña), va del ingreso más reciente al más viejo y se enseña de 10 en 10
+    («Cargar 10 más»). El periodo y la paginación son en el navegador: el servidor ya manda a todos.
+  - **Comunicación y Grabaciones (8 dic):** dos secciones más en la barra (y en las pestañas del celular),
+    después de Invitador. Por ahora solo enseñan que su contenido falta definir: el dueño dará los
+    detalles. No tienen API ni datos de muestra (nada de filas inventadas); en `Admin.tsx` son
+    `Seccion`, no `Vista`, hasta que lean algo del servidor.
+  - **Qué enseña:** 200 lo real; 403 nada; sin API detrás (Vite solo, o un servidor estático) la muestra,
+    sin aviso; 503 `no_nube` es un error con el texto del servidor, ya no la muestra: sin aviso, un admin
+    la tomaría por lo real; cualquier otro error, el texto del servidor. Al actualizar, lo anterior se
+    queda a media luz hasta que llega lo nuevo.
+- **Visto de punta a punta:** el `os/dist` compilado junto al router real sobre DynamoDB falso, con
+  Playwright, en escritorio y teléfono: las tres secciones con datos, la gráfica 2/3 y la lista 1/3, el
+  mes alineado con «Actualizar», el tooltip con el ratón y con las flechas, sin desbordar en 390 px y
+  sin errores en la consola.
 
 ---
 
@@ -231,6 +322,7 @@ ese entorno (R4).
 | D-H5 | ¿Cuándo se calculan los números? | **Decidido (7 dic 2026): al abrir el panel. Sin tareas programadas** (nada que corra cada hora sin que nadie lo vea). Mientras sea rápido, se suma todo al abrir: con ~400 miembros es leer tablas chicas. Si una vista se pone lenta, se calcula **por diferencia, también al abrir**: se guarda el último resultado con su hora en `sistema` y al abrir se suma solo lo nuevo desde entonces. Eso sirve para lo que solo se agrega (eventos de `actividad`); lo que cambia (el estado de un miembro) se recalcula por miembro. Dos admins abriendo a la vez no deben contar doble: la escritura del resultado va condicionada a la versión anterior. Los costos ya no necesitan cálculo: el contador suma en cada llamada |
 | D-H6 | ¿Cómo se publica el OS y cómo entra la gente? Hoy `os/` no tiene deploy, ni login, ni back | **[DUEÑO]** Lo que existe: el Estudio se compila dentro de la imagen del API (`Dockerfile`: `web/` → `web/dist`) y lo sirve el mismo API (`server/web.py`), con la sesión de Cognito del pool de siempre. Propuesta: el OS igual, en la misma imagen y el mismo dominio, para que el admin use la misma sesión y el mismo grupo `admin` sin CORS ni otro login. Es el prerrequisito de todo lo que se vea en pantalla |
 | D-A1 a D-A3 | Beneficios por nivel, dónde sale el aviso dentro del OS, si el admin edita o solo mide | En `ADMIN-V6.md` §5 |
+| D-H7 | ¿El API puede leer la lista de cuentas de Cognito (`ListUsers` de su pool)? | **[DUEÑO]** Hoy el rol del API solo tiene `AdminGetUser` y `AdminCreateUser`, y `tests/test_entornos.py` lo fija así. Sin `ListUsers` el panel no puede enseñar **lo que haría el bot hoy** (`tools/invitaciones.py hoy`) ni el «ya salieron hoy» exacto del bot, que también mira las cuentas del pool (y en prod, las del pool hermano). Por eso R3 lo dice y manda a la consola. Si se aprueba: agregar `ListUsers` sobre el pool propio (y el hermano en prod) en `infra/stacks/api.py`, cambiar esa prueba, y que `panel.invitador` llame `worker.invitador.tomar_foto`. Es leer los correos y estados de todas las cuentas desde el API: solo lo ve el grupo `admin` |
 | — | Cómo se junta «la sesión del panel» | **[DUEÑO]**: lo va a definir. No construir sin su indicación |
 
 ---
@@ -278,9 +370,9 @@ ese entorno (R4).
 
 | # | Qué | Datos | Listo cuando |
 |---|---|---|---|
-| R1 | **Costos de IA del mes:** total, por herramienta y por miembro (con correo), selector de mes, aviso si `sin_precio` > 0. `GET /api/admin/costos?mes=AAAA-MM` sobre `costos.del_mes()` | Reales (el contador) | En dev se ve la llamada de un COI hecho a mano |
-| R2 | **Miembros del export:** lista con plan, estado, ingreso, si tiene cuenta y su última invitación. Filtros: sin cuenta, por revisar | Reales (`miembros` + `actividad`) | Cuadra con `tools/invitaciones.py estado` |
-| R3 | **Invitador en solo lectura:** modo, tope, cada cuántos días, la última carga, el cupo de hoy, lo que haría el bot y las altas que llegaron (CSV hoy; Zapier cuando se conecte). Sin botón de cargar | Reales (`sistema`; las funciones `invitaciones_*` de `db.py`) | Cuadra con `tools/invitaciones.py hoy` |
+| R1 | **Hecho (7 dic).** Costos de IA del mes: total, por herramienta y por miembro (con correo), selector de mes, aviso si `sin_precio` > 0; cifras que se eligen para la gráfica día a día, costo por miembro por uso reciente y selector de herramienta. `GET /api/admin/panel/costos?mes=AAAA-MM&herramienta=coi` sobre `costos.del_mes()` | Reales (el contador) | Falta verlo en dev: la llamada de un COI hecho a mano (necesita D-H6 y el deploy de M4) |
+| R2 | **Hecho (7 dic).** Miembros: lista con plan, estado, ingreso, si tiene cuenta y su última invitación. Filtros: todos (por defecto), en el export, sin cuenta, nunca invitados, por revisar, fuera del export; búsqueda por nombre o correo; periodo de ingreso (hoy, semana, mes, total); de 10 en 10. `GET /api/admin/panel/miembros` | Reales (`miembros` + `actividad`) | Cuadra con el export vigente y los «revisar» de `tools/invitaciones.py estado` (lo fija la prueba). «Tiene cuenta» ver §8 |
+| R3 | **Hecho (7 dic), sin «lo que haría el bot».** Invitador en solo lectura: modo, tope, cada cuántos días, historial, cargas del CSV, cupo de hoy, envíos de hoy por origen, recientes, atorados, por revisar y altas (CSV hoy; Zapier cuando se conecte). Sin botón de cargar. `GET /api/admin/panel/invitador` | Reales (`sistema` y `actividad`) | El cupo cuadra con `invitaciones_gastado_desde` (lo fija la prueba). «Lo que haría el bot» espera D-H7 |
 | R4 | **Soltar las vistas viejas** (Ingresos, Costos, Flujo) en el entorno cuya Aurora se apaga | — | El dueño confirma el apagado de ese entorno |
 | R5+ | **Fase 3 del v6:** Pulso, Activación, Miembros con estados, Miembro, Mensajes, Contenido, Beneficios y sesiones | De muestra hasta que exista el back de avance (2.2) | Por definir con el dueño |
 | R6 | **Clases en el OS:** la misma pantalla de hoy (crear, editar, subir video, archivar) sobre `/api/admin/clases`, sin cambiar el back | Reales (ya migradas) | Hace lo mismo que la pestaña 4 de hoy; antes de apagar el Estudio |
@@ -324,6 +416,10 @@ ese entorno (R4).
 - **`tests/test_e2_medicion.py` falla en Python 3.12 o más nuevo** (cambió `sum()`); en CI (3.10) pasa. No
   es tuyo.
 - **En los routers, las rutas de segmento fijo van antes de las de `/{id}`.**
+- **«Tiene cuenta» (el `sub` en `miembros`) hoy solo lo escribe la copia desde Aurora (M3,
+  `tools/aurora_a_dynamo.py`).** Una cuenta que se cree después en Cognito no llega a esa fila hasta que
+  alguien la escriba (el login del OS o el back de la Fase 1). Hasta entonces, R2 la enseña «Sin
+  conectar» aunque ya pueda entrar.
 - **API Gateway corta a los 30 s y la Lambda a los 29 s.** Si una vista se acerca a ese corte, pasa al
   cálculo por diferencia al abrir (D-H5). Nada de tareas programadas.
 
@@ -341,6 +437,7 @@ ese entorno (R4).
 | Admin de hoy (back) | `server/admin_api.py`, `server/clases_admin_api.py`, `server/auth.py` |
 | Tablas y llaves | `pipeline/dynamo/tablas.py` y el encabezado de cada `pipeline/dynamo/<sección>.py` |
 | Contador de costos | `pipeline/dynamo/costos.py`, `tools/costos_os.py`, `tests/test_dynamo_costos.py` |
+| Panel nuevo (R1–R3) | `server/panel_admin_api.py`, `pipeline/dynamo/panel.py`, `tests/test_panel_admin.py`, `os/src/screens/Admin.tsx`, `os/src/lib/admin/`, `os/src/data/muestraAdmin.ts` |
 | Invitador | `tools/invitaciones.py`, `pipeline/invitaciones.py`, `worker/invitador.py` |
 | Permisos de las Lambdas sobre las tablas | `infra/stacks/estado_os.py` (`ACCIONES_OS`), `infra/stacks/api.py` (`_estado_os`) |
 | Entornos (prefijos, `os_dynamo`) | `infra/entornos.py` |

@@ -6,10 +6,15 @@ export type Ruta =
   | 'bienvenida' | 'recorrido'
   | 'cuentanos' | 'entendimos' | 'camino'
   | 'premio' | 'armando'
-  | 'inicio' | 'perfil' | 'roadmap' | 'herramientas' | 'beneficios' | 'miembros';
+  | 'inicio' | 'perfil' | 'roadmap' | 'herramientas' | 'beneficios' | 'miembros'
+  | 'admin';
 
 /** Pantallas de acceso: las únicas que se ven sin sesión. */
 export const PUERTA: readonly Ruta[] = ['entrar', 'eres', 'codigo', 'registro'];
+
+/** El panel de administrador no usa la sesión de la demo: quién entra lo decide el
+ *  servidor (grupo `admin` de Cognito), así que no se manda a «Entrar». */
+export const SIN_SESION_DEMO: readonly Ruta[] = ['admin'];
 
 export const RUTAS: readonly { id: Ruta; t: string; grupo: string }[] = [
   { id: 'entrar', t: 'Encuentra tu lugar', grupo: '1 · Entrar' },
@@ -29,6 +34,7 @@ export const RUTAS: readonly { id: Ruta; t: string; grupo: string }[] = [
   { id: 'herramientas', t: 'Herramientas', grupo: '6 · Tu espacio' },
   { id: 'beneficios', t: 'Beneficios', grupo: '6 · Tu espacio' },
   { id: 'miembros', t: 'Miembros (pronto)', grupo: '6 · Tu espacio' },
+  { id: 'admin', t: 'Panel (costos, miembros, invitador)', grupo: '7 · Administrador' },
 ];
 
 const RUTA: Record<string, Ruta> = {
@@ -37,6 +43,7 @@ const RUTA: Record<string, Ruta> = {
   'ficha/cuentanos': 'cuentanos', 'ficha/entendimos': 'entendimos', 'ficha/camino': 'camino',
   premio: 'premio', armando: 'armando',
   inicio: 'inicio', perfil: 'perfil', roadmap: 'roadmap', herramientas: 'herramientas', beneficios: 'beneficios', miembros: 'miembros',
+  admin: 'admin',
 };
 const HASH: Record<Ruta, string> = Object.fromEntries(Object.entries(RUTA).filter(([k]) => k).map(([k, v]) => [v, k])) as Record<Ruta, string>;
 
