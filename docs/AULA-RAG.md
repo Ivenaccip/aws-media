@@ -127,7 +127,9 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
   481 s (7 Mbit/s desde la máquina del dueño; la estimación del ensayo usa esa velocidad), creó la
   carpeta «Bot de WhatsApp», publicó dentro de ella y dejó el video en OWNER con su título: quedan
   confirmados los nombres de entrada de `updateLoomObjectVisibility` y el id de
-  `createLoomObjectFolder`.
+  `createLoomObjectFolder`. No gastó créditos de Rovo (el medidor en admin.atlassian.com/meters no
+  se movió; la página de herramientas soportadas solo cobra las marcadas «Enriched», y las de Loom
+  no lo están).
 
 ## Pendiente
 
@@ -141,6 +143,7 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
 - Loom: la subida completa (~60 GB; a 7 Mbit/s son unas 19 h, se puede cortar y retomar). Antes,
   el catálogo con cursos y títulos buenos (de ahí salen el título y la carpeta en Loom). Decidir la
   visibilidad final (para verlos desde Skool hace falta `public`), si Loom AI respeta el título que
-  se pone, si las llamadas gastan créditos de Rovo y cuándo pasa la liga de Loom al catálogo.
+  se pone y cuándo pasa la liga de Loom al catálogo. Puede correr a la par del RAG (otra
+  terminal): `transcribir` solo manda el audio (~30 MB por hora de clase).
 - Lo demás del handoff sigue igual: «Pregúntale a la clase» (R4), armar la temporada (R6), eval y
   umbrales (R7), producción (R8).

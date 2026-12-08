@@ -772,8 +772,8 @@ def cmd_subir_loom(piezas: list, *, videos: Path, confirmar: bool, visibilidad: 
           f"(~{f'{minutos / 60:.0f} h' if minutos >= 120 else f'{max(minutos, 1):.0f} min'} a "
           f"{VELOCIDAD_PRUEBA_MBIT} Mbit/s, la velocidad de la primera subida; depende de tu "
           f"internet, y se puede cortar y retomar). Por terminar: {len(trabajo) - subir_n}.")
-    print("Costo: subir no se cobra aparte (va en tu plan de Loom). No está confirmado si estas "
-          "llamadas gastan créditos de Rovo: verifica tu crédito en el panel de Atlassian.")
+    print("Costo: subir no se cobra aparte (va en tu plan de Loom). La primera subida no gastó "
+          "créditos de Rovo; verifica tu crédito en el panel de Atlassian (admin.atlassian.com/meters).")
     if not confirmar:
         print("Ensayo: no se subió nada ni se abrió ningún video. Agrega --confirmar para subir.")
         return 0
