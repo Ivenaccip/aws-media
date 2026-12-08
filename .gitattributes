@@ -10,3 +10,4 @@
 *.mp4 binary
 *.svg binary
 *.rnnn binary
+.claude/hooks/*.sh text eol=lf
