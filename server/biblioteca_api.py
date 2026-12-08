@@ -192,7 +192,7 @@ def casa() -> list[dict]:
 # utilidades
 
 def _nube() -> None:
-    if db.backend() != "postgres":
+    if not db.os_en_nube():
         raise falla("no_nube")
 
 
@@ -257,7 +257,7 @@ def listar():
     de_la_casa = casa()
     mios: list[dict] = []
     fijados: list[str] = []
-    if db.backend() == "postgres":
+    if db.os_en_nube():
         try:
             mios = [_mio_publico(f) for f in db.biblioteca_mios(user)]
             guardados = db.biblioteca_fijados(user)

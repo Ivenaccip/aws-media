@@ -16,10 +16,14 @@ Stacks:
   aws-media-jobs : C4 "trabajos" — SQS + worker Lambda (preparar), Fargate
                    4vCPU/8GB y Step Functions (producciones). Claves de API
                    en SSM /aws-media/env (tools/ssm_env.py).
+  aws-media-os   : M1 de la migración a DynamoDB — las 5 tablas del OS
+                   (docs/os-v4/MIGRACION-DYNAMO.md). Sin referencias a otros
+                   stacks: el API recibe el prefijo y los permisos por nombre.
 
 Deploy (desde infra/, con el venv del repo en PATH):
   cdk deploy aws-media-base
   cdk deploy aws-media-db
+  cdk deploy aws-media-os       # las tablas del OS (antes del api que las usa)
   cdk deploy aws-media-api      # requiere la imagen :latest ya en ECR (CI)
 Para desplegar un commit CONCRETO (o volver atrás), nómbralo por su sha:
   IMAGE_TAG=<sha> cdk deploy aws-media-api aws-media-jobs
@@ -38,6 +42,7 @@ import aws_cdk as cdk
 from stacks.base import BaseStack
 from stacks.api import ApiStack
 from stacks.db import DbStack
+from stacks.estado_os import EstadoOsStack
 from stacks.jobs import JobsStack
 from stacks.media import MediaStack
 
@@ -145,7 +150,7 @@ def _avisar_si_no_es_la_mas_nueva(ref: str, digest: str) -> None:
 
 
 def construir(app: cdk.App, image_ref: str) -> None:
-    """Los cinco stacks de PRODUCCIÓN, tal como se despliegan.
+    """Los seis stacks de PRODUCCIÓN, tal como se despliegan.
 
     No se le pasa `entorno` a ninguno a propósito: el default de ApiStack y
     JobsStack es PROD, y escribir aquí `entorno=DEV` no crearía un dev, le
@@ -153,6 +158,7 @@ def construir(app: cdk.App, image_ref: str) -> None:
     propia app (paso 8 del plan del entorno), sin base, alertas ni dominio."""
     BaseStack(app, "aws-media-base", env=ENV)
     db = DbStack(app, "aws-media-db", env=ENV)
+    EstadoOsStack(app, "aws-media-os", env=ENV)
     media = MediaStack(app, "aws-media-media", env=ENV)
     jobs = JobsStack(app, "aws-media-jobs", env=ENV, cluster_db=db.cluster,
                      media_bucket=media.bucket,

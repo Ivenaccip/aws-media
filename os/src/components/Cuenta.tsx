@@ -1,0 +1,113 @@
+// Menú de tu cuenta: se abre desde tu nombre (arriba a la derecha y al pie del
+// lateral). Ahí están «Invita y gana» (copia tu enlace) y «Cerrar sesión»: te
+// regresa a Entrar y tu avance se queda guardado para cuando vuelvas.
+import { ChevronDown, ChevronUp, CircleUser, Compass, Gift, LogOut } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+
+import { ve, type Ruta } from '../lib/router';
+import { enlaceInvita, pila, planTxt, useOS } from '../state/store';
+import { Avatar } from './ui';
+
+/** `activa`: estás en Mi perfil (tu nombre se marca como la sección abierta). */
+export function Cuenta({ lado, activa }: { lado: 'abajo' | 'arriba'; activa?: boolean }) {
+  const { e, set, avisa } = useOS();
+  const [abierto, setAbierto] = useState(false);
+  const raiz = useRef<HTMLDivElement>(null);
+  const boton = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (!abierto) return;
+    const items = () => [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    items()[0]?.focus();
+    const fuera = (ev: PointerEvent) => {
+      if (!raiz.current?.contains(ev.target as Node)) setAbierto(false);
+    };
+    const tecla = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        ev.stopPropagation();
+        setAbierto(false);
+        boton.current?.focus();
+      }
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        const l = items();
+        const i = l.indexOf(document.activeElement as HTMLElement);
+        l[(i + (ev.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length]?.focus();
+      }
+      if (ev.key === 'Tab') setAbierto(false);
+    };
+    document.addEventListener('pointerdown', fuera);
+    document.addEventListener('keydown', tecla);
+    return () => {
+      document.removeEventListener('pointerdown', fuera);
+      document.removeEventListener('keydown', tecla);
+    };
+  }, [abierto]);
+
+  const ir = (r: Ruta) => {
+    setAbierto(false);
+    ve(r);
+  };
+  const salir = () => {
+    setAbierto(false);
+    set({ sesion: false });
+    ve('entrar');
+    avisa('Cerraste tu sesión. Tu avance queda guardado para cuando vuelvas.');
+  };
+  const invita = () => {
+    setAbierto(false);
+    boton.current?.focus();
+    void navigator.clipboard?.writeText('https://' + enlaceInvita(e)).catch(() => undefined);
+    avisa('Copiamos tu enlace de invitación. Por cada persona que se une con él: [recompensa por definir].');
+  };
+  const Flecha = abierto === (lado === 'abajo') ? ChevronUp : ChevronDown;
+
+  return (
+    <div className={`cta cta-${lado}`} ref={raiz}>
+      <button
+        ref={boton} type="button" className={`${lado === 'abajo' ? 'top-yo' : 'yo'}${activa ? ' on' : ''}`}
+        aria-haspopup="menu" aria-expanded={abierto} aria-controls={abierto ? id : undefined}
+        aria-label={`Tu cuenta: ${e.nombre}`} onClick={() => setAbierto((a) => !a)}
+      >
+        {lado === 'abajo' ? (
+          <>
+            <Avatar nombre={e.nombre} tam={36} anillo={e.plan === 'anual'} />
+            <span className="top-hola">Hola, {pila(e)}</span>
+          </>
+        ) : (
+          <>
+            <Avatar nombre={e.nombre} tam={40} anillo={e.plan === 'anual'} />
+            <span className="sp">
+              <b>{e.nombre}</b>
+              <span className="cap">{planTxt(e.plan)}</span>
+            </span>
+          </>
+        )}
+        <Flecha size={16} aria-hidden className="cta-f" />
+      </button>
+      {abierto && (
+        <div className="cta-m" id={id} ref={menu} role="menu" aria-label="Tu cuenta">
+          <div className="cta-h" role="presentation">
+            <b>{e.nombre}</b>
+            <span className="cap">{e.correo}</span>
+          </div>
+          <button type="button" role="menuitem" className="cta-i" onClick={() => ir('perfil')}>
+            <CircleUser size={18} aria-hidden />Mi perfil
+          </button>
+          <button type="button" role="menuitem" className="cta-i" onClick={invita}>
+            <Gift size={18} aria-hidden />Invita y gana: copiar mi enlace
+          </button>
+          <button type="button" role="menuitem" className="cta-i" onClick={() => ir('recorrido')}>
+            <Compass size={18} aria-hidden />Ver el recorrido otra vez
+          </button>
+          <hr className="cta-s" />
+          <button type="button" role="menuitem" className="cta-i" onClick={salir}>
+            <LogOut size={18} aria-hidden />Cerrar sesión
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
