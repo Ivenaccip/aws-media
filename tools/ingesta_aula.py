@@ -13,8 +13,10 @@
     python tools/ingesta_aula.py subir --confirmar               # sube los trozos a Pinecone
     python tools/ingesta_aula.py buscar "¿cómo le doy contexto a Claude?"
     python tools/ingesta_aula.py evaluar                         # las preguntas de prueba, con su lección
-    python tools/ingesta_aula.py subir-loom                      # ENSAYO: qué videos subiría a Loom
-    python tools/ingesta_aula.py subir-loom --solo bot-wpp-01 --confirmar   # sube a Loom (privado)
+    python tools/ingesta_aula.py subir-loom --crear-lista         # tu lista de videos para Loom, para editar
+    python tools/ingesta_aula.py subir-loom --lista               # ENSAYO: qué videos de tu lista subiría
+    python tools/ingesta_aula.py subir-loom --lista --confirmar   # los sube a Loom (privados)
+    python tools/ingesta_aula.py subir-loom --solo bot-wpp-01 --confirmar   # o por lección del catálogo
 
 `--solo id1,id2` limita cualquier paso a esas lecciones.
 
@@ -46,8 +48,11 @@ LO QUE SE GUARDA
   hasta volver a correr `resumir`.
 - Trozos del último `trocear`: work/aula/trozos.jsonl.
 - Lo subido a Loom: media/library/aula/loom.json (fuera de git): ari, liga, carpeta,
-  visibilidad y título por lección. Se guarda tras cada paso; volver a correr
-  `subir-loom` sigue donde se quedó y no vuelve a subir lo que ya está.
+  visibilidad y título por video (la llave es la ruta del video). Se guarda tras cada
+  paso; volver a correr `subir-loom` sigue donde se quedó y no vuelve a subir lo que ya está.
+- Tu lista para Loom: media/library/aula/loom-lista.txt (fuera de git), un video por
+  línea. Un video del catálogo toma su curso y título; uno que no está, los saca del
+  nombre como `catalogo-borrador` («Bot WPP/FIA_WPP_4_Conexion API.mp4» → «4. Conexion API»).
 - Borrador del catálogo: media/library/aula/catalogo.borrador.json (fuera de git).
   NUNCA se escribe encima de catalogo.json: lo revisas, lo validas con
   `--catalogo media/library/aula/catalogo.borrador.json validar` y pasas a
@@ -589,6 +594,7 @@ def _indice() -> str:
 # ------------------------------------------------------------------ Loom
 
 LOOM = AULA / "loom.json"
+LISTA_LOOM = AULA / "loom-lista.txt"
 VELOCIDAD_PRUEBA_MBIT = 30       # la subida de prueba del 2026-12-07 fue a ~32 Mbit/s
 
 
@@ -596,81 +602,114 @@ def _mostrar(ruta: Path) -> str:
     return ruta.relative_to(RAIZ).as_posix() if ruta.is_relative_to(RAIZ) else str(ruta)
 
 
-def _situacion_loom(leccion, registro: dict | None, visibilidad: str) -> str:
+def _corto(pieza) -> str:
+    return pieza.leccion_id or Path(pieza.archivo).name
+
+
+def cmd_crear_lista_loom(videos: Path, destino: Path = LISTA_LOOM) -> int:
+    """Escribe la lista con TODOS los videos de la carpeta para que el dueño borre los que
+    no quiere subir. Nunca encima de una que ya existe (puede traer sus cambios)."""
+    if destino.exists():
+        raise SystemExit(f"Ya existe {_mostrar(destino)}. Edítala, o bórrala si quieres una nueva.")
+    archivos = [(p.relative_to(videos).as_posix(), p.stat().st_size) for p in listar_videos(videos)]
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_text(aula_loom.texto_lista_inicial(archivos), encoding="utf-8")
+    print(f"Lista con {len(archivos)} videos en {_mostrar(destino)}.")
+    print("Ábrela, borra los que NO quieras subir, guárdala y corre `subir-loom --lista`.")
+    return 0
+
+
+def piezas_de_lista(ruta: Path, videos: Path, lecciones: list) -> tuple[list, list[str]]:
+    """(piezas, errores) de la lista del dueño. Un error en cualquier línea frena la subida."""
+    if not ruta.exists():
+        raise SystemExit(f"No existe la lista {_mostrar(ruta)}. Créala con "
+                         "`subir-loom --crear-lista` o escríbela tú, un video por línea.")
+    disponibles = [p.relative_to(videos).as_posix() for p in listar_videos(videos)]
+    rutas, errores = aula_loom.leer_lista(aula_loom.leer_texto(ruta), disponibles, videos)
+    return [aula_loom.pieza_de_archivo(r, lecciones) for r in rutas], errores
+
+
+def _situacion_loom(pieza, registro: dict | None, visibilidad: str) -> str:
     if not registro or not registro.get("ari"):
         return "por subir"
-    if (registro.get("visibilidad") != visibilidad
-            or registro.get("titulo") != aula_loom.titulo_de(leccion)):
+    if registro.get("visibilidad") != visibilidad or registro.get("titulo") != pieza.titulo:
         return "falta terminar"
     return "en Loom"
 
 
-def _subir_una_a_loom(leccion, ruta: Path, *, estado: dict, ruta_estado: Path, loom,
+def _subir_una_a_loom(pieza, ruta: Path, *, estado: dict, ruta_estado: Path, loom,
                       visibilidad: str, leer_ficha, transferir, sin_carpeta: set) -> bool:
     """Sube, publica, fija la visibilidad y pone el título, guardando tras cada paso."""
     def guardar():
         aula_loom.guardar_estado(estado, ruta_estado)
 
-    reg = estado["lecciones"].get(leccion.id) or {}
+    nombre = _corto(pieza)
+    reg = estado["videos"].get(pieza.archivo) or {}
     if not reg.get("ari"):
         ficha = leer_ficha(ruta)
         malos = aula_loom.problemas(ficha)
         if malos:
-            print(f"  {leccion.id}: no se sube: {'; '.join(malos)}")
+            print(f"  {nombre}: no se sube: {'; '.join(malos)}")
             return False
-        print(f"  {leccion.id}: subiendo {ficha.bytes / 1024 ** 2:,.0f} MB como {ficha.tipo}…")
-        receta = loom.receta(f"{leccion.id}{ficha.extension}", ficha.tipo, ficha.bytes)
+        print(f"  {nombre}: subiendo {ficha.bytes / 1024 ** 2:,.0f} MB como {ficha.tipo}…")
+        receta = loom.receta(f"{pieza.nombre}{ficha.extension}", ficha.tipo, ficha.bytes)
         segundos = transferir(ruta, receta, avisar=lambda p: print(f"    {p:.0%}"))
         print(f"    100% en {segundos:.0f} s "
               f"({ficha.bytes * 8 / max(segundos, 0.001) / 1e6:.0f} Mbit/s)")
-        carpeta = estado["carpetas"].get(leccion.curso)
-        if not carpeta and leccion.curso not in sin_carpeta:
+        carpeta = estado["carpetas"].get(pieza.curso) if pieza.curso else None
+        if pieza.curso and not carpeta and pieza.curso not in sin_carpeta:
             try:
                 carpeta = loom.crear_carpeta(
-                    leccion.curso, (receta.get("completionPayload") or {}).get("workspaceArn"))
-                estado["carpetas"][leccion.curso] = carpeta
+                    pieza.curso, (receta.get("completionPayload") or {}).get("workspaceArn"))
+                estado["carpetas"][pieza.curso] = carpeta
                 guardar()
-                print(f"    carpeta «{leccion.curso}» creada (privada)")
+                print(f"    carpeta «{pieza.curso}» creada (privada)")
             except aula_loom.SinAcceso:
                 raise
             except aula_loom.ErrorLoom as e:
-                sin_carpeta.add(leccion.curso)
-                print(f"    No se pudo crear la carpeta «{leccion.curso}» ({e}). "
+                sin_carpeta.add(pieza.curso)
+                print(f"    No se pudo crear la carpeta «{pieza.curso}» ({e}). "
                       "Los videos de ese curso quedan sueltos en tu biblioteca.")
         publicado = loom.publicar(receta, carpeta)
         reg = {"ari": publicado["ari"], "url": publicado["url"], "carpeta": carpeta,
-               "bytes": ficha.bytes, "tipo": ficha.tipo,
+               "leccion": pieza.leccion_id, "bytes": ficha.bytes, "tipo": ficha.tipo,
                "subido": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-        estado["lecciones"][leccion.id] = reg
+        estado["videos"][pieza.archivo] = reg
         guardar()
         print(f"    publicado: {publicado['url']}")
     if reg.get("visibilidad") != visibilidad:
         loom.visibilidad(reg["ari"], visibilidad)
         reg["visibilidad"] = visibilidad
         guardar()
-    titulo = aula_loom.titulo_de(leccion)
-    if reg.get("titulo") != titulo:
-        loom.titular(reg["ari"], titulo)
-        reg["titulo"] = titulo
+    if reg.get("titulo") != pieza.titulo:
+        loom.titular(reg["ari"], pieza.titulo)
+        reg["titulo"] = pieza.titulo
         guardar()
-    print(f"  {leccion.id}: listo, {visibilidad} — {reg['url']}")
+    print(f"  {nombre}: listo, {visibilidad} — {reg['url']}")
     return True
 
 
-def cmd_subir_loom(lecciones: list, *, videos: Path, confirmar: bool, visibilidad: str = "OWNER",
-                   loom=None, ruta_estado: Path = LOOM, leer_ficha=None, transferir=None) -> int:
+def cmd_subir_loom(piezas: list, *, videos: Path, confirmar: bool, visibilidad: str = "OWNER",
+                   errores_lista: list[str] | None = None, loom=None, ruta_estado: Path = LOOM,
+                   leer_ficha=None, transferir=None) -> int:
     """Ensayo sin --confirmar: solo nombres y tamaños, sin abrir los videos (con OneDrive
     «a petición», abrirlos los descargaría). Con --confirmar sube lo que falte."""
     estado = aula_loom.cargar_estado(ruta_estado)
-    con_video = [l for l in lecciones if l.archivo]
+    if errores_lista:
+        print(f"La lista tiene {len(errores_lista)} línea(s) que no se pudieron usar:")
+        for e in errores_lista:
+            print(f"  {e}")
+        print("Corrígelas (el comando `videos` muestra los nombres exactos) y vuelve a correr."
+              + (" No se subió nada." if confirmar else ""))
+        if confirmar:
+            return 2
     sitio = os.getenv("LOOM_SITIO", "").strip() or "(falta LOOM_SITIO en el .env)"
-    print(f"{len(con_video)} lecciones con video → Loom en {sitio}. "
-          f"Visibilidad final: {visibilidad}"
+    print(f"{len(piezas)} video(s) → Loom en {sitio}. Visibilidad final: {visibilidad}"
           + (" (solo tú)" if visibilidad == "OWNER" else ""))
     trabajo, bytes_por_subir = [], 0
-    for l in con_video:
-        ruta = videos / l.archivo
-        situacion = _situacion_loom(l, estado["lecciones"].get(l.id), visibilidad)
+    for pz in piezas:
+        ruta = videos / pz.archivo
+        situacion = _situacion_loom(pz, estado["videos"].get(pz.archivo), visibilidad)
         tam = ruta.stat().st_size if ruta.exists() else None
         if situacion == "por subir":
             if tam is None:
@@ -682,10 +721,10 @@ def cmd_subir_loom(lecciones: list, *, videos: Path, confirmar: bool, visibilida
             else:
                 bytes_por_subir += tam
         if situacion in ("por subir", "falta terminar"):
-            trabajo.append(l)
+            trabajo.append(pz)
         megas = f"{tam / 1024 ** 2:>8,.0f} MB" if tam is not None else " " * 11
-        print(f"  {l.id:<14} {megas}  {situacion:<16} {aula_loom.titulo_de(l)}")
-    subir_n = sum(1 for l in trabajo if not (estado["lecciones"].get(l.id) or {}).get("ari"))
+        print(f"  {megas}  {situacion:<16} {pz.archivo}  →  «{pz.titulo}»")
+    subir_n = sum(1 for pz in trabajo if not (estado["videos"].get(pz.archivo) or {}).get("ari"))
     minutos = bytes_por_subir * 8 / (VELOCIDAD_PRUEBA_MBIT * 1e6) / 60
     print(f"Por subir: {subir_n} video(s), {bytes_por_subir / 1000 ** 3:.2f} GB "
           f"(~{max(minutos, 1):.0f} min a {VELOCIDAD_PRUEBA_MBIT} Mbit/s, la velocidad de la "
@@ -703,20 +742,21 @@ def cmd_subir_loom(lecciones: list, *, videos: Path, confirmar: bool, visibilida
     leer_ficha = leer_ficha or aula_loom.leer_ficha
     transferir = transferir or aula_loom.transferir
     hechas, fallas, sin_carpeta = 0, [], set()
-    for l in trabajo:
+    for pz in trabajo:
         try:
-            ok = _subir_una_a_loom(l, videos / l.archivo, estado=estado, ruta_estado=ruta_estado,
-                                   loom=loom, visibilidad=visibilidad, leer_ficha=leer_ficha,
-                                   transferir=transferir, sin_carpeta=sin_carpeta)
+            ok = _subir_una_a_loom(pz, videos / pz.archivo, estado=estado,
+                                   ruta_estado=ruta_estado, loom=loom, visibilidad=visibilidad,
+                                   leer_ficha=leer_ficha, transferir=transferir,
+                                   sin_carpeta=sin_carpeta)
         except aula_loom.SinAcceso:
             raise
         except aula_loom.ErrorLoom as e:
-            print(f"  {l.id}: se detuvo: {e}")
+            print(f"  {_corto(pz)}: se detuvo: {e}")
             ok = False
         if ok:
             hechas += 1
         else:
-            fallas.append(l.id)
+            fallas.append(_corto(pz))
     print(f"Listo: {hechas} en Loom" + (f"; sin terminar: {', '.join(fallas)} (volver a correr "
                                         "sigue donde se quedó)" if fallas else "")
           + f". Las ligas quedan en {_mostrar(ruta_estado)}.")
@@ -981,7 +1021,13 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--rerank", type=int, default=8, help="0 = sin rerank")
     lm = sub.add_parser("subir-loom", help="sube los videos a Loom por el MCP de Atlassian")
     lm.add_argument("--videos")
-    lm.add_argument("--solo")
+    cual = lm.add_mutually_exclusive_group()
+    cual.add_argument("--solo", help="lecciones del catálogo (ids separados por coma)")
+    cual.add_argument("--lista", nargs="?", const=LISTA_LOOM, type=Path, metavar="ARCHIVO",
+                      help="sube los videos de tu lista, uno por línea "
+                           f"(sin ARCHIVO: {LISTA_LOOM.relative_to(RAIZ).as_posix()})")
+    cual.add_argument("--crear-lista", nargs="?", const=LISTA_LOOM, type=Path, metavar="ARCHIVO",
+                      help="escribe la lista con todos los videos para que borres los que no van")
     lm.add_argument("--visibilidad", choices=["owner", "workspace", "public"], default="owner",
                     help="owner = solo tú (omisión); workspace = tu equipo de Loom; "
                          "public = cualquiera con la liga")
@@ -1037,10 +1083,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.accion == "subir-loom":
         if args.confirmar and not shutil.which("ffprobe"):
             raise SystemExit("Falta ffprobe en el PATH.")
+        videos = carpeta_videos(args.videos)
+        if args.crear_lista:
+            return cmd_crear_lista_loom(videos, args.crear_lista)
+        if args.lista:
+            piezas, errores = piezas_de_lista(args.lista, videos, lecciones)
+        else:
+            piezas = [aula_loom.pieza_de_leccion(l) for l in seleccionar(lecciones, args.solo)
+                      if l.archivo]
+            errores = []
         try:
-            return cmd_subir_loom(seleccionar(lecciones, args.solo),
-                                  videos=carpeta_videos(args.videos), confirmar=args.confirmar,
-                                  visibilidad=args.visibilidad.upper())
+            return cmd_subir_loom(piezas, videos=videos, confirmar=args.confirmar,
+                                  visibilidad=args.visibilidad.upper(), errores_lista=errores)
         except aula_loom.ErrorLoom as e:
             print(f"Se detuvo: {e}")
             if LOOM.exists():

@@ -177,9 +177,10 @@ Pinecone aplica las escrituras en segundo plano.
 
 0. **Subir las clases a Loom** (construido el 7-dic: `subir-loom`, decisión 7 de
    `docs/AULA-RAG.md`). Falta la primera corrida real: el dueño activa el token de API del MCP de
-   Atlassian, llena `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` y `LOOM_SITIO` en su `.env`, y corre
-   `subir-loom --solo bot-wpp-01 --confirmar`. Luego decidir la visibilidad final y cuándo pasar
-   la liga de Loom al catálogo.
+   Atlassian, llena `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` y `LOOM_SITIO` en su `.env`, arma su
+   lista con `subir-loom --crear-lista` (borra los videos que no van) y corre
+   `subir-loom --lista --confirmar`. Luego decidir la visibilidad final y cuándo pasar la liga de
+   Loom al catálogo.
 
 1. **Borrador del catálogo: construido el 7 dic; falta que el dueño lo corra.**
    `python tools/ingesta_aula.py catalogo-borrador` lee la carpeta como `videos` (salta `._*`, no abre

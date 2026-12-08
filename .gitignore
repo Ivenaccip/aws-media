@@ -56,6 +56,8 @@ media/library/aula/resumenes/
 # lo subido a Loom: ligas y ARI por lección. Respáldalo: sin él, `subir-loom` volvería a subir todo
 media/library/aula/loom.json
 media/library/aula/loom.tmp
+# tu lista de videos para `subir-loom --lista` (la editas en tu máquina)
+media/library/aula/loom-lista.txt
 media/library/aula/catalogo.borrador.json
 .youtube/
 

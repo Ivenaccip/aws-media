@@ -30,7 +30,7 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
 | Motor Pinecone (único que importa `pinecone`) | `pipeline/buscador_pinecone.py` |
 | Herramienta | `tools/ingesta_aula.py` |
 | Términos clave | `media/library/aula/terminos.txt` |
-| Subida a Loom (MCP de Atlassian) | `pipeline/aula_loom.py`, `media/library/aula/loom.json` (fuera de git) |
+| Subida a Loom (MCP de Atlassian) | `pipeline/aula_loom.py`; `media/library/aula/loom-lista.txt` y `loom.json` (fuera de git) |
 | Pruebas (cero red) | `tests/test_aula_rag.py`, `tests/test_aula_borrador.py`, `tests/test_aula_loom.py` |
 
 ## Decisiones que cambian el handoff
@@ -74,7 +74,10 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
    firma los quiere como `%3A`; los videos son QuickTime con extensión `.mp4` y se declaran como
    `video/quicktime`; la visibilidad con la que nace un video no se puede leer, así que se fija
    (privado por omisión) justo después de publicar. El ensayo no abre los videos: con OneDrive «a
-   petición» los descargaría.
+   petición» los descargaría. Qué se sube lo decide el dueño en una lista
+   (`media/library/aula/loom-lista.txt`, un video por línea; `--crear-lista` la escribe con todos
+   para que borre los que no van). Un video que no está en el catálogo saca curso y título del
+   nombre, como `catalogo-borrador`; una línea que no se encuentra frena la subida entera.
 
 ## Verificado
 

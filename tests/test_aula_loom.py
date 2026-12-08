@@ -272,13 +272,15 @@ def ficha_falsa(ruta):
     return aula_loom.ficha_de_ffprobe(ffprobe(size=str(ruta.stat().st_size)), ruta)
 
 
-def correr(tmp_path, lecs, loom, *, confirmar=True, visibilidad="OWNER", ids=None, leer=ficha_falsa):
+def correr(tmp_path, lecs, loom, *, confirmar=True, visibilidad="OWNER", ids=None, leer=ficha_falsa,
+           errores=None):
     ids = ids or [l.id for l in lecs]
     videos = tmp_path / "videos"
     if not videos.exists():
         carpeta_videos(tmp_path, *ids)
     return ingesta_aula.cmd_subir_loom(
-        lecs, videos=videos, confirmar=confirmar, visibilidad=visibilidad, loom=loom,
+        [aula_loom.pieza_de_leccion(l) for l in lecs], videos=videos, confirmar=confirmar,
+        visibilidad=visibilidad, errores_lista=errores, loom=loom,
         ruta_estado=tmp_path / "loom.json", leer_ficha=leer,
         transferir=lambda ruta, rec, avisar: 1.0)
 
@@ -305,9 +307,10 @@ def test_sube_publica_en_su_carpeta_fija_visibilidad_y_titulo(tmp_path):
     assert loom.llamadas[3][2] == "ari:cloud:loom:s:folder/activation/a/curso"
     assert loom.llamadas[4][2] == "OWNER"
     estado = json.loads((tmp_path / "loom.json").read_text(encoding="utf-8"))
-    reg = estado["lecciones"]["bot-wpp-01"]
+    reg = estado["videos"]["Bot WPP/bot-wpp-01.mp4"]
     assert reg["url"] == "https://www.loom.com/share/bot-wpp-01.mov"
     assert reg["visibilidad"] == "OWNER" and reg["titulo"] == "Bot de WhatsApp · 1. Clase 1"
+    assert reg["leccion"] == "bot-wpp-01"
     assert estado["carpetas"] == {"Bot de WhatsApp": "ari:cloud:loom:s:folder/activation/a/curso"}
 
     otra = LoomFalso()
@@ -324,8 +327,8 @@ def test_si_se_corta_sigue_donde_se_quedo_sin_volver_a_subir(tmp_path):
     loom = LoomFalso(fallar={"visibilidad": 1})
     assert correr(tmp_path, lecciones("bot-wpp-01"), loom) == 1
     estado = json.loads((tmp_path / "loom.json").read_text(encoding="utf-8"))
-    assert estado["lecciones"]["bot-wpp-01"]["ari"] and \
-        "visibilidad" not in estado["lecciones"]["bot-wpp-01"]
+    reg = estado["videos"]["Bot WPP/bot-wpp-01.mp4"]
+    assert reg["ari"] and "visibilidad" not in reg
     otra = LoomFalso()
     assert correr(tmp_path, lecciones("bot-wpp-01"), otra) == 0
     assert [c[0] for c in otra.llamadas] == ["iniciar", "visibilidad", "titular"]
@@ -363,3 +366,94 @@ def test_sin_configuracion_avisa_que_falta(monkeypatch):
         monkeypatch.delenv(n, raising=False)
     with pytest.raises(aula_loom.FaltaConfig, match="ATLASSIAN_EMAIL, ATLASSIAN_API_TOKEN, LOOM_SITIO"):
         aula_loom.desde_entorno()
+
+
+# ------------------------------------------------------------------ la lista del dueño
+
+DISPONIBLES = ["Bot WPP/FIA_WPP_1_Formas de conectar.mp4", "Bot WPP/FIA_WPP_4_Conexion API.mp4",
+               "Marketing/Clase 3 - Ads.mp4", "Otro/Clase 3 - Ads.mp4"]
+
+
+def test_la_lista_acepta_ruta_nombre_o_ruta_completa():
+    texto = "\n".join([
+        "# comentario", "",
+        "Bot WPP/FIA_WPP_1_Formas de conectar.mp4",
+        r'"C:\Users\yo\OneDrive\Mate - FAI\Bot WPP\FIA_WPP_4_Conexion API.mp4"',
+        "fia_wpp_1_formas de conectar.mp4",            # repetida, en minúsculas: una sola vez
+    ])
+    rutas, errores = aula_loom.leer_lista(texto, DISPONIBLES, r"C:\Users\yo\OneDrive\Mate - FAI")
+    assert errores == []
+    assert rutas == DISPONIBLES[:2]
+
+
+def test_la_lista_explica_cada_linea_que_no_sirve():
+    texto = "Clase 3 - Ads.mp4\nno-existe.mp4\nBot WPP/otra.mp4\nD:\\otra\\x.mp4"
+    rutas, errores = aula_loom.leer_lista(texto, DISPONIBLES, r"C:\videos")
+    assert rutas == []
+    assert "línea 1: hay 2 videos" in errores[0] and "escribe también la carpeta" in errores[0]
+    assert errores[1].startswith("línea 2: no existe") and errores[2].startswith("línea 3: no existe")
+    assert "no está dentro de la carpeta" in errores[3]
+
+
+def test_acentos_de_mac_y_bloc_de_notas_en_ansi(tmp_path):
+    import unicodedata
+    nfd = unicodedata.normalize("NFD", "Curso/Clase 1 - Página.mp4")
+    rutas, errores = aula_loom.leer_lista("Curso/Clase 1 - Página.mp4", [nfd])
+    assert rutas == [nfd] and errores == []
+    ansi = tmp_path / "lista.txt"
+    ansi.write_bytes("Curso/Clase 1 - Página.mp4\n".encode("cp1252"))
+    assert aula_loom.leer_texto(ansi).strip() == "Curso/Clase 1 - Página.mp4"
+
+
+def test_un_video_fuera_del_catalogo_toma_curso_y_titulo_del_nombre():
+    catalogo = lecciones("bot-wpp-01")
+    nueva = aula_loom.pieza_de_archivo("Bot WPP/FIA_WPP_4_Conexion API.mp4", catalogo)
+    assert nueva.curso == "Bot de WhatsApp"            # el de su carpeta en el catálogo
+    assert nueva.titulo == "Bot de WhatsApp · 4. Conexion API"
+    assert nueva.leccion_id is None and nueva.nombre == "fia-wpp-4-conexion-api"
+    ajena = aula_loom.pieza_de_archivo("Marketing/Clase 3 - Ads.mp4", catalogo)
+    assert (ajena.curso, ajena.titulo) == ("Marketing", "Marketing · 3. Ads")
+    suelta = aula_loom.pieza_de_archivo("intro.mp4", catalogo)
+    assert (suelta.curso, suelta.titulo) == (None, "intro")
+    del_catalogo = aula_loom.pieza_de_archivo("bot wpp/BOT-WPP-01.MP4", catalogo)
+    assert del_catalogo.leccion_id == "bot-wpp-01"
+
+
+def test_crear_lista_trae_todos_y_no_pisa_la_tuya(tmp_path):
+    videos = carpeta_videos(tmp_path, "bot-wpp-01", "bot-wpp-02")
+    (videos / "Bot WPP" / "vacio.mp4").write_bytes(b"")
+    lista = tmp_path / "lista.txt"
+    assert ingesta_aula.cmd_crear_lista_loom(videos, lista) == 0
+    texto = lista.read_text(encoding="utf-8")
+    rutas, errores = aula_loom.leer_lista(texto, ["Bot WPP/bot-wpp-01.mp4", "Bot WPP/bot-wpp-02.mp4",
+                                                  "Bot WPP/vacio.mp4"])
+    assert rutas == ["Bot WPP/bot-wpp-01.mp4", "Bot WPP/bot-wpp-02.mp4"] and errores == []
+    assert "# (0 bytes" in texto
+    with pytest.raises(SystemExit, match="Ya existe"):
+        ingesta_aula.cmd_crear_lista_loom(videos, lista)
+
+
+def test_con_errores_en_la_lista_no_se_sube_nada(tmp_path, capsys):
+    loom = LoomFalso()
+    assert correr(tmp_path, lecciones("bot-wpp-01"), loom, errores=["línea 2: no existe «x»"]) == 2
+    assert loom.llamadas == []
+    assert "No se subió nada" in capsys.readouterr().out
+
+
+def test_subir_desde_la_lista(tmp_path):
+    videos = carpeta_videos(tmp_path, "bot-wpp-01")
+    (videos / "Marketing").mkdir()
+    (videos / "Marketing" / "Clase 3 - Ads.mp4").write_bytes(b"v" * 500)
+    lista = tmp_path / "lista.txt"
+    lista.write_text("Clase 3 - Ads.mp4\n", encoding="utf-8")
+    piezas, errores = ingesta_aula.piezas_de_lista(lista, videos, lecciones("bot-wpp-01"))
+    assert errores == [] and [p.archivo for p in piezas] == ["Marketing/Clase 3 - Ads.mp4"]
+    loom = LoomFalso()
+    assert ingesta_aula.cmd_subir_loom(
+        piezas, videos=videos, confirmar=True, loom=loom, ruta_estado=tmp_path / "loom.json",
+        leer_ficha=ficha_falsa, transferir=lambda ruta, rec, avisar: 1.0) == 0
+    assert loom.llamadas[1][:2] == ("receta", "clase-3-ads.mov")
+    assert loom.llamadas[2][:2] == ("carpeta", "Marketing")
+    assert loom.llamadas[-1] == ("titular", "ari:clase-3-ads.mov", "Marketing · 3. Ads")
+    estado = json.loads((tmp_path / "loom.json").read_text(encoding="utf-8"))
+    assert estado["videos"]["Marketing/Clase 3 - Ads.mp4"]["leccion"] is None

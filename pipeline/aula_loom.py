@@ -38,6 +38,7 @@ import os
 import re
 import subprocess
 import time
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -451,7 +452,7 @@ VERSION_ESTADO = 1
 
 
 def estado_vacio() -> dict:
-    return {"version": VERSION_ESTADO, "carpetas": {}, "lecciones": {}}
+    return {"version": VERSION_ESTADO, "carpetas": {}, "videos": {}}
 
 
 def cargar_estado(ruta: Path) -> dict:
@@ -461,7 +462,7 @@ def cargar_estado(ruta: Path) -> dict:
     if datos.get("version") != VERSION_ESTADO:
         raise ErrorLoom(f"{ruta.name} es de otra versión ({datos.get('version')}).")
     datos.setdefault("carpetas", {})
-    datos.setdefault("lecciones", {})
+    datos.setdefault("videos", {})
     return datos
 
 
@@ -475,3 +476,107 @@ def guardar_estado(estado: dict, ruta: Path) -> None:
 
 def titulo_de(leccion) -> str:
     return f"{leccion.curso} · {leccion.orden}. {leccion.titulo}"
+
+
+# ------------------------------------------------------------------ qué se sube
+
+@dataclass(frozen=True)
+class Pieza:
+    """Un video por subir. `archivo` (ruta dentro de la carpeta de videos, con «/») es la
+    llave en loom.json: vale igual si el video viene del catálogo o de la lista."""
+    archivo: str
+    titulo: str                   # el que se le pone en Loom
+    curso: str | None             # su carpeta en Loom; None = queda suelto
+    nombre: str                   # el fileName que se declara, sin extensión (ASCII)
+    leccion_id: str | None = None
+
+
+def _llave(ruta: str) -> str:
+    """Para comparar nombres: «/», NFC (una Mac guarda los acentos separados) y sin mayúsculas."""
+    return unicodedata.normalize("NFC", ruta.replace("\\", "/")).casefold()
+
+
+def pieza_de_leccion(leccion) -> Pieza:
+    return Pieza(archivo=leccion.archivo.replace("\\", "/"), titulo=titulo_de(leccion),
+                 curso=leccion.curso, nombre=leccion.id, leccion_id=leccion.id)
+
+
+def pieza_de_archivo(archivo: str, lecciones: list) -> Pieza:
+    """Si el video está en el catálogo, sale de su lección. Si no, curso y título salen del
+    nombre como en `catalogo-borrador` («Bot WPP/FIA_WPP_4_Conexion API.mp4» → curso de esa
+    carpeta en el catálogo, o «Bot WPP»; título «4. Conexion API»)."""
+    from pipeline import aula_borrador
+    for l in lecciones:
+        if l.archivo and _llave(l.archivo) == _llave(archivo):
+            return pieza_de_leccion(l)
+    v = aula_borrador.leer_video(archivo, 1)
+    curso = v.carpeta
+    if curso:
+        curso = next((l.curso for l in lecciones if l.archivo and
+                      _llave(l.archivo).split("/")[0] == _llave(v.carpeta)), curso)
+    titulo = f"{v.orden}. {v.titulo}" if v.orden and v.titulo else (v.titulo or Path(archivo).stem)
+    return Pieza(archivo=archivo, titulo=f"{curso} · {titulo}" if curso else titulo, curso=curso,
+                 nombre=aula_borrador.slug(Path(archivo).stem) or "video")
+
+
+ENCABEZADO_LISTA = """\
+# Videos que `python tools/ingesta_aula.py subir-loom --lista` sube a Loom.
+# Uno por línea, con la ruta dentro de la carpeta de videos (como los muestra el
+# comando `videos`). También sirve solo el nombre del archivo, si no hay otro igual.
+# Borra (o pon # al inicio de) los que NO quieras subir. Las líneas con # no cuentan.
+"""
+
+
+def texto_lista_inicial(archivos: list[tuple[str, int]]) -> str:
+    """La lista para editar, con todos los videos. Los de 0 bytes van comentados."""
+    lineas = [ENCABEZADO_LISTA]
+    for rel, tam in archivos:
+        lineas.append(f"# (0 bytes, no tiene video) {rel}" if tam == 0 else rel)
+    return "\n".join(lineas) + "\n"
+
+
+def leer_texto(ruta: Path) -> str:
+    """El Bloc de notas de Windows guarda en UTF-8 (a veces con BOM) o en ANSI."""
+    datos = ruta.read_bytes()
+    try:
+        return datos.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return datos.decode("cp1252")
+
+
+def leer_lista(texto: str, disponibles: list[str], carpeta: Path | None = None
+               ) -> tuple[list[str], list[str]]:
+    """(rutas encontradas, en el orden de la lista y sin repetir; errores, uno por línea).
+    Cada línea es la ruta dentro de la carpeta de videos, la ruta completa o solo el nombre."""
+    por_ruta = {_llave(d): d for d in disponibles}
+    por_nombre: dict[str, list[str]] = {}
+    for d in disponibles:
+        por_nombre.setdefault(_llave(d).rsplit("/", 1)[-1], []).append(d)
+    base = _llave(str(carpeta)).rstrip("/") + "/" if carpeta else None
+    rutas, errores = [], []
+    for n, cruda in enumerate(texto.splitlines(), 1):
+        linea = cruda.strip().strip('"').strip("'").strip()
+        if not linea or linea.startswith("#"):
+            continue
+        llave = _llave(linea)
+        if base and llave.startswith(base):
+            llave = llave[len(base):]
+        elif re.match(r"^[a-z]:/|^/", llave):
+            errores.append(f"línea {n}: «{linea}» no está dentro de la carpeta de videos")
+            continue
+        if "/" in llave:
+            encontrada = por_ruta.get(llave)
+            if not encontrada:
+                errores.append(f"línea {n}: no existe «{linea}» en la carpeta de videos")
+                continue
+        else:
+            candidatos = por_nombre.get(llave, [])
+            if len(candidatos) != 1:
+                errores.append(f"línea {n}: no existe «{linea}» en la carpeta de videos" if not candidatos
+                               else f"línea {n}: hay {len(candidatos)} videos llamados «{linea}» "
+                                    f"({', '.join(candidatos)}): escribe también la carpeta")
+                continue
+            encontrada = candidatos[0]
+        if encontrada not in rutas:
+            rutas.append(encontrada)
+    return rutas, errores
