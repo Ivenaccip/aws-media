@@ -11,6 +11,7 @@ Aurora necesitan los ARNs (sección «Base de datos»).
 |---|---|
 | **Producto (API + web)** | https://irremplazables.xyz — el endpoint viejo sigue vivo: https://2ecset5i94.execute-api.us-east-1.amazonaws.com |
 | **Dashboard admin** | https://irremplazables.xyz/admin.html (la nueva, en prueba: `/estudio/admin/`) |
+| **Dev (API + web)** | https://illyp2jbff.execute-api.us-east-1.amazonaws.com — sin dominio propio; es el output `ApiUrl` de `aws-media-api-dev`. Su login usa el pool de dev (`us-east-1_XChDzHHjw`), no el de prod. Para probar: `/estudio/central/distrito/coi/`, `/estudio/central/distrito/biblioteca/` y `/estudio/admin/` (Clases) |
 | **Login (Hosted UI Cognito)** | https://media-ivenaccip.auth.us-east-1.amazoncognito.com — la misma pantalla cubre el cambio de contraseña del primer login; el branding se retoca en el editor visual de la consola Cognito (vive FUERA de CloudFormation) |
 | **CDN de media** | https://d8bfm82hs0s6a.cloudfront.net |
 | **Langfuse (trazas y prompts)** | https://us.cloud.langfuse.com |
