@@ -123,6 +123,11 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
   `read:loom:agent-interface` y `write:loom:agent-interface`: el token tiene que ser uno *con
   scopes*. Desde entonces un error de permisos detiene toda la corrida (antes seguía con el
   siguiente video, y con OneDrive «a petición» lo habría descargado para fallar igual).
+- 8-dic-2026, con un token con scopes: `subir-loom --solo bot-wpp-01 --confirmar` subió los 412 MB en
+  481 s (7 Mbit/s desde la máquina del dueño; la estimación del ensayo usa esa velocidad), creó la
+  carpeta «Bot de WhatsApp», publicó dentro de ella y dejó el video en OWNER con su título: quedan
+  confirmados los nombres de entrada de `updateLoomObjectVisibility` y el id de
+  `createLoomObjectFolder`.
 
 ## Pendiente
 
@@ -133,9 +138,9 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
   faltan las ligas reales y confirmar el curso («Bot de WhatsApp») y el título de la lección 3.
 - Si los términos clave meten palabras que no se dijeron (ver «otro n8n»), pasar de una lista
   global a una por curso.
-- Loom: primera corrida real de `subir-loom` con token de API. Confirma los nombres de entrada de
-  `updateLoomObjectVisibility` y cómo devuelve el id `createLoomObjectFolder` (si falla, el video
-  sube igual, fuera de carpeta). Decidir la visibilidad final (para verlos desde Skool hace falta
-  `public`), si Loom AI respeta el título que se pone y cuándo pasa la liga de Loom al catálogo.
+- Loom: la subida completa (~60 GB; a 7 Mbit/s son unas 19 h, se puede cortar y retomar). Antes,
+  el catálogo con cursos y títulos buenos (de ahí salen el título y la carpeta en Loom). Decidir la
+  visibilidad final (para verlos desde Skool hace falta `public`), si Loom AI respeta el título que
+  se pone, si las llamadas gastan créditos de Rovo y cuándo pasa la liga de Loom al catálogo.
 - Lo demás del handoff sigue igual: «Pregúntale a la clase» (R4), armar la temporada (R6), eval y
   umbrales (R7), producción (R8).

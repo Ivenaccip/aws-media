@@ -616,7 +616,7 @@ def _indice() -> str:
 
 LOOM = AULA / "loom.json"
 LISTA_LOOM = AULA / "loom-lista.txt"
-VELOCIDAD_PRUEBA_MBIT = 30       # la subida de prueba del 2026-12-07 fue a ~32 Mbit/s
+VELOCIDAD_PRUEBA_MBIT = 7        # la primera subida real (8-dic, 412 MB desde OneDrive) fue a 7 Mbit/s
 
 
 def _mostrar(ruta: Path) -> str:
@@ -769,8 +769,9 @@ def cmd_subir_loom(piezas: list, *, videos: Path, confirmar: bool, visibilidad: 
     subir_n = sum(1 for pz in trabajo if not (estado["videos"].get(pz.archivo) or {}).get("ari"))
     minutos = bytes_por_subir * 8 / (VELOCIDAD_PRUEBA_MBIT * 1e6) / 60
     print(f"Por subir: {subir_n} video(s), {bytes_por_subir / 1000 ** 3:.2f} GB "
-          f"(~{max(minutos, 1):.0f} min a {VELOCIDAD_PRUEBA_MBIT} Mbit/s, la velocidad de la "
-          f"prueba; depende de tu internet). Por terminar: {len(trabajo) - subir_n}.")
+          f"(~{f'{minutos / 60:.0f} h' if minutos >= 120 else f'{max(minutos, 1):.0f} min'} a "
+          f"{VELOCIDAD_PRUEBA_MBIT} Mbit/s, la velocidad de la primera subida; depende de tu "
+          f"internet, y se puede cortar y retomar). Por terminar: {len(trabajo) - subir_n}.")
     print("Costo: subir no se cobra aparte (va en tu plan de Loom). No está confirmado si estas "
           "llamadas gastan créditos de Rovo: verifica tu crédito en el panel de Atlassian.")
     if not confirmar:
