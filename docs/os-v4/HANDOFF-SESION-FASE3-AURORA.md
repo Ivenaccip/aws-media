@@ -281,7 +281,13 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
    (`infra/stacks/aurora.py`, leídos de los outputs de `aws-media-db-dev` en `app_dev.py`) y ya
    no importan nada de la base. Prod no cambia (su template sale idéntico). Falta que entre a
    `dev` y el deploy de dev del dueño. Pruebas: `test_os77_*` en `tests/test_entornos.py`.
-   Después: **OS·75 y OS·76.** OS·73 se cierra cuando entre OS·45.
+   **OS·75 y OS·76**: código hecho. Interruptor `app_vieja` por entorno (False en `DEV`):
+   `server/app_vieja.py` (410 antes de auth), `pipeline/publico.py` (`/automatiza` no se sirve),
+   `worker/lambda_worker.py` y `worker/publico.py` (descartan). Pruebas: `tests/test_app_vieja.py`
+   y `test_os75_76_*` en `tests/test_entornos.py`. Lo que el OS usa sigue: `/api/admin/panel`,
+   `/api/admin/clases`, COI, biblioteca, pregunta, acceso y el asistente. Créditos, Imagen y
+   Copiadora son de OS·45. La copia diaria Langfuse → `costes` solo existe en prod.
+   OS·73 se cierra cuando entre OS·45.
 7. **Fase 3:** OS·69 (R6), la UI de Grabaciones, y luego OS·60–66 según lo que defina el dueño.
 8. **OS·80** (esperar) y **OS·81** (M6). M6 no se puede deshacer: confirma dos veces con el dueño.
 

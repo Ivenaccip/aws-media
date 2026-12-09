@@ -317,6 +317,9 @@ class ApiStack(Stack):
         # el código). Solo fuera de prod: el template de prod no cambia.
         if not e.es_prod:
             fn.add_environment("UI_ETAPA_MINIMA", "todos")
+        # OS·75/76: la app vieja apagada en este entorno (server/app_vieja.py).
+        if not e.app_vieja:
+            fn.add_environment("APP_VIEJA", "apagada")
 
         invitador = self._invitador(repo, image_ref, cluster, pool, e)
 

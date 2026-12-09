@@ -687,6 +687,34 @@ def test_os77_sin_la_base_de_dev_el_synth_se_para(monkeypatch):
     assert (a.cluster_arn, a.secret_arn) == (ARN_CLUSTER_DEV, ARN_SECRETO_DEV)
 
 
+def _variables(template):
+    """{id lógico: variables} de cada Lambda y de cada contenedor de Fargate."""
+    out = {}
+    for k, r in template["Resources"].items():
+        if r["Type"] == "AWS::Lambda::Function":
+            out[k] = r["Properties"].get("Environment", {}).get("Variables", {})
+        elif r["Type"] == "AWS::ECS::TaskDefinition":
+            for c in r["Properties"]["ContainerDefinitions"]:
+                out[k] = {v["Name"]: v["Value"] for v in c.get("Environment", [])}
+    return out
+
+
+def test_os75_76_la_app_vieja_solo_se_apaga_en_dev(dev, prod):
+    """OS·75/76: APP_VIEJA=apagada en el API, el worker, Fargate y el worker
+    público de dev. El invitador es del OS y no la lleva. Prod no la lleva en
+    ningún lado (regla del 9 dic: solo se despliega en dev)."""
+    assert DEV.app_vieja is False and PROD.app_vieja is True
+    for nombre in ("aws-media-api", "aws-media-jobs"):
+        for k, v in _variables(prod[nombre]).items():
+            assert "APP_VIEJA" not in v, (nombre, k)
+    api = _variables(dev["aws-media-api-dev"])
+    jobs = _variables(dev["aws-media-jobs-dev"])
+    apagadas = {k for d in (api, jobs) for k, v in d.items() if v.get("APP_VIEJA") == "apagada"}
+    for prefijo in ("Api", "Worker", "ProducirTd", "WorkerPublico"):
+        assert any(k.startswith(prefijo) for k in apagadas), prefijo
+    assert not any(k.startswith("Invitador") for k in apagadas)
+
+
 def _relojes(template):
     return {k: r["Properties"].get("ScheduleExpression")
             for k, r in template["Resources"].items()

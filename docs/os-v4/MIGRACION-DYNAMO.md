@@ -238,7 +238,7 @@ del dueño (7 dic 2026):
 | **Panel de admin actual** (`server/admin_api.py`: saldos, usuarios, costos) | `monedero`, `monedero_movimientos` y `usuarios` van a S3. El panel nuevo lo define el dueño después |
 | **Registro de costos** (tabla `costes`) | Ver «Los costos de IA sin Aurora», abajo |
 | **Imagen** (cobra créditos) | Se apaga con los créditos (D-M3). Antes, lo creado queda respaldado en S3 con su miembro e identificador: ver «Lo que se creó con Imagen», abajo |
-| **Edición, MIX y `/automatiza`** | Se van apagando en dev |
+| **Edición, MIX y `/automatiza`** | Se van apagando en dev. **Hecho en código (OS·75/76):** `app_vieja=False` en `DEV` (`infra/entornos.py`) pone `APP_VIEJA=apagada` en el API, el worker, Fargate y el worker público. Las rutas de la app vieja (editor, proyectos, ediciones, shorts, media, pagos, MIX, trabajos y el admin viejo `/api/admin/{resumen,usuarios,costes}`) dan 410 con `{"codigo","texto"}` antes de auth y de Aurora (`server/app_vieja.py`); `/automatiza` deja de servirse (`pipeline/publico.py`); los workers descartan sus trabajos. Créditos, Imagen y Copiadora quedan para OS·45. Prod sigue igual |
 | **Infraestructura**: `aws-media-api-dev` y `aws-media-jobs-dev` reciben el clúster del stack de la base | Soltarlos en el CDK y desplegar antes de borrar `aws-media-db-dev`: CloudFormation no borra un stack que otro usa. **Hecho en código (OS·77):** en dev reciben los dos ARN como texto (`infra/stacks/aurora.py`), leídos al sintetizar de los outputs de la base; la base conserva sus dos exports para que el `deploy --all` no se trabe. Prod sigue igual |
 
 Dev es el ensayo de M6: se apaga primero ahí.

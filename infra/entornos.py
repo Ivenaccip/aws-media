@@ -142,6 +142,12 @@ class Entorno:
     # en DynamoDB. Va en False hasta que la copia de Aurora (tools/aurora_a_dynamo.py)
     # esté hecha y comparada: encenderlo antes deja a todos con el estado vacío.
     os_dynamo: bool = False
+    # OS·75/76: la app vieja (edición, MIX, pagos, el admin viejo y /automatiza),
+    # que sigue en Aurora. Con False el CDK pone APP_VIEJA=apagada en la Lambda del
+    # API y en los workers: sus rutas dan 410 sin tocar Aurora y los workers
+    # descartan sus trabajos (server/app_vieja.py). No borra código ni recursos.
+    # Prod la conserva encendida (regla del 9 dic: solo se despliega en dev).
+    app_vieja: bool = True
 
     @property
     def es_prod(self) -> bool:
@@ -209,4 +215,5 @@ DEV = Entorno(
     # deploy de aws-media-api-dev, DESPUÉS de `tools/aurora_a_dynamo.py --entorno dev
     # --ejecutar` y con una imagen que ya traiga pipeline/dynamo/.
     os_dynamo=True,
+    app_vieja=False,
 )

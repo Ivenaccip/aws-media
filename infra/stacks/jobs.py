@@ -68,6 +68,10 @@ class JobsStack(Stack):
             "PYTHONIOENCODING": "utf-8",
             "LANGFUSE_PROMPTS": "1",   # M10: prompts desde Langfuse + fallback
         }
+        # OS·75/76: con la app vieja apagada el worker y Fargate descartan sus
+        # trabajos (worker/lambda_worker.py). Solo donde `app_vieja` es False.
+        if not entorno.app_vieja:
+            env_comun["APP_VIEJA"] = "apagada"
 
         def dar_permisos(role: iam.IRole) -> None:
             dar_acceso(cluster_db, role)
@@ -277,6 +281,8 @@ class JobsStack(Stack):
                 "SSM_ENV_PREFIX": entorno.ssm_publico,
                 "HOME": "/tmp",
                 "PYTHONIOENCODING": "utf-8",
+                # OS·76: /automatiza apagada con la app vieja (worker/publico.py)
+                **({} if entorno.app_vieja else {"APP_VIEJA": "apagada"}),
             },
             log_retention=logs.RetentionDays.ONE_WEEK,
         )
