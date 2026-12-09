@@ -32,7 +32,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from pipeline import aula_catalogo, aula_loom, aula_resumen, aula_trozos, grabaciones, transcripcion
+from pipeline import (aula_catalogo, aula_loom, aula_resumen, aula_stickyhive, aula_trozos,
+                      grabaciones, transcripcion)
 
 log = logging.getLogger("aula_grabaciones")
 
@@ -44,6 +45,8 @@ PASOS_LARGOS = ("subir_loom",)       # solo arrancan en una invocación recién 
 VISIBILIDAD_LOOM = "PUBLIC"          # C-D5: las clases se ven desde Skool
 VISIBILIDAD_RETIRADA = "OWNER"       # C-D4: al retirar o sustituir, privado…
 CARPETA_RETIRADAS = "Retiradas"      # …y a esta carpeta (se puede deshacer; Loom no deja borrar)
+ESPERA_POST_S = 30                   # cada cuánto se pregunta a StickyHive si ya salió el post
+MAX_CONSULTAS_POST = 40              # ~20 min: después se avisa en vez de esperar para siempre
 
 # textos fijos para la persona (el detalle técnico va al log)
 TEXTOS = {
@@ -54,13 +57,18 @@ TEXTOS = {
     "transcripcion_vacia": "La transcripción salió vacía: el video no tiene voz que se entienda.",
     "resumir_error": "El resumen no salió bien. Reintenta.",
     "resumir_sin_precio": "El modelo del resumen no tiene precio en la tarifa; no se corre sin él.",
-    "sin_proveedor": "Este paso todavía no está conectado en este entorno.",
     "cambio_error": "No se pudo poner la clase nueva en lugar de la vieja. Reintenta.",
     "loom_sin_config": "Faltan las claves de Loom (Atlassian) en este entorno.",
     "loom_sin_acceso": "Loom no dejó entrar con la clave guardada: revisa el token de Atlassian y "
                        "su acceso a Loom.",
     "loom_archivo": "Loom no acepta este video (formato, tamaño o duración). Revisa el archivo.",
     "loom_error": "Loom no respondió como se esperaba. Reintenta.",
+    "post_sin_config": "Faltan la clave de StickyHive o el espacio de Skool donde van los anuncios.",
+    "post_sin_acceso": "StickyHive no dejó entrar con la clave guardada: revísala.",
+    "post_error": "StickyHive no pudo publicar el post. Revisa en StickyHive si salió.",
+    "post_tarda": "StickyHive no confirmó el post en 20 minutos. Revisa en StickyHive si salió.",
+    "post_borrar": "StickyHive no pudo borrar el post: bórralo a mano en Skool.",
+    "post_a_mano": "Este post no lo publicó el OS: bórralo a mano en Skool.",
     "inesperado": "Algo falló en este paso. Reintenta; si se repite, avisa a quien mantiene el OS.",
 }
 
@@ -93,7 +101,7 @@ class Servicios:
     motor: Callable[[], object] | None = None           # → buscador_pinecone.BuscadorPinecone
     loom: Callable[[], object] | None = None            # → aula_loom.Loom
     bajar_video: Callable[[str, Path], None] | None = None  # (llave S3, ruta local) para Loom
-    post: Callable[[], object] | None = None            # G3c
+    post: Callable[[], object] | None = None            # → aula_stickyhive.Posts
     sumar_costo: Callable[[str, str | None, float | None], object] = lambda *a: None
     pricing: dict | None = None
     terminos: list[str] = field(default_factory=list)
@@ -468,8 +476,77 @@ def p_retirar_loom(c: _Ctx) -> None:
         c.srv.tabla.grabacion_loom(objetivo, reg)
 
 
-def _sin_proveedor(c: _Ctx) -> None:
-    raise FallaPaso("sin_proveedor")
+def _posts(c: _Ctx):
+    if c.srv.post is None:
+        raise FallaPaso("post_sin_config")
+    return c.srv.post()
+
+
+def _con_post(paso: Callable[[_Ctx], None], falla: str) -> Callable[[_Ctx], None]:
+    """Las fallas de StickyHive como textos fijos (solo su tipo va al log)."""
+    def envuelto(c: _Ctx) -> None:
+        try:
+            paso(c)
+        except aula_stickyhive.SinAcceso:
+            raise FallaPaso("post_sin_acceso") from None
+        except aula_stickyhive.FaltaConfig:
+            raise FallaPaso("post_sin_config") from None
+        except aula_stickyhive.ErrorPost:
+            raise FallaPaso(falla) from None
+    envuelto.__name__ = paso.__name__
+    return envuelto
+
+
+def p_publicar_post(c: _Ctx) -> None:
+    """El texto que aprobó el admin va a Skool: se crea en StickyHive, se pide publicarlo y se vuelve a
+    preguntar hasta que salga. El uid queda en `trabajo["post"]`: un reintento no crea otro post."""
+    post = c.fila.get("post") or {}
+    t = c.trabajo.setdefault("post", {})
+    posts = _posts(c)
+    if not t.get("uid"):
+        t["uid"] = posts.crear(post["texto"])
+    if not t.get("pedido"):
+        posts.publicar(t["uid"])
+        t.update(pedido=True, consultas=0)
+        raise Esperar(ESPERA_POST_S)
+    estado, liga = posts.estado(t["uid"])
+    if estado == aula_stickyhive.PUBLICADO:
+        c.cambios["post"] = {**post, "estado": grabaciones.PUBLICADO, "liga": liga,
+                             "uid": t["uid"], "publicado_en": c.srv.ahora()}
+        return
+    if estado in aula_stickyhive.FALLIDO:
+        t["pedido"] = False                       # reintentar lo vuelve a pedir, con el mismo uid
+        log.warning("clase %s: StickyHive dice %s", c.id, estado)
+        raise FallaPaso("post_error")
+    t["consultas"] = int(t.get("consultas") or 0) + 1
+    if t["consultas"] > MAX_CONSULTAS_POST:
+        t["consultas"] = 0                        # reintentar vuelve a esperar (sin pedir otra vez)
+        raise FallaPaso("post_tarda")
+    raise Esperar(ESPERA_POST_S)
+
+
+def p_borrar_post(c: _Ctx) -> None:
+    """El post de la lección que se va (la misma al retirar; la vieja al sustituir) se borra de
+    StickyHive. Si no hay post, no hay nada que hacer; si lo publicó alguien más, se avisa."""
+    if c.op["tipo"] == grabaciones.SUSTITUIR:
+        objetivo = c.trabajo.get("vieja") or c.fila.get("sustituye")
+        leido = c.srv.tabla.grabacion_leer(objetivo) if objetivo else None
+        fila = leido[0] if leido else None
+    else:
+        objetivo, fila = c.id, c.fila
+    post = dict((fila or {}).get("post") or {})
+    if post.get("borrado_en"):
+        return
+    if not post.get("uid"):
+        if post.get("liga"):
+            raise FallaPaso("post_a_mano")
+        return
+    _posts(c).borrar(post["uid"])
+    post["borrado_en"] = c.srv.ahora()
+    if objetivo == c.id:
+        c.cambios["post"] = post
+    else:
+        c.srv.tabla.grabacion_post(objetivo, post)
 
 
 PASOS: dict[str, Callable[[_Ctx], None]] = {
@@ -483,9 +560,8 @@ PASOS: dict[str, Callable[[_Ctx], None]] = {
     "redactar_post": p_redactar_post,
     "subir_loom": _con_loom(p_subir_loom),
     "retirar_loom": _con_loom(p_retirar_loom),
-    # G3c (StickyHive) los reemplaza
-    "publicar_post": _sin_proveedor,
-    "borrar_post": _sin_proveedor,
+    "publicar_post": _con_post(p_publicar_post, "post_error"),
+    "borrar_post": _con_post(p_borrar_post, "post_borrar"),
 }
 
 # Una falla en estos ya no toca la clase (ya está en línea o ya se retiró): solo la operación.
@@ -647,6 +723,7 @@ def servicios_reales() -> Servicios:
         transcriptor=lambda: transcripcion.AssemblyAI(os.getenv("ASSEMBLYAI_API_KEY", "")),
         resumidor=lambda: aula_resumen.OpenAI(os.getenv("OPENAI_API_KEY", "")),
         motor=motor, loom=aula_loom.desde_entorno, bajar_video=bajar_video,
+        post=aula_stickyhive.desde_entorno,
         sumar_costo=costos.sumar, terminos=terminos, ahora=ahora_iso)
 
 

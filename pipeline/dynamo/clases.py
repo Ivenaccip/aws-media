@@ -836,6 +836,11 @@ def grabacion_loom(id_: str, loom: dict) -> dict | None:
     return _cambiar(id_, cambios={"loom": loom}, viva=None)
 
 
+def grabacion_post(id_: str, post: dict) -> dict | None:
+    """Sustituir, paso `borrar_post`: anota en la clase VIEJA (archivada) que su post se borró."""
+    return _cambiar(id_, cambios={"post": post}, viva=None)
+
+
 def grabacion_ocultar(id_: str) -> dict | None:
     """Sustituir, paso `cambio` (1 de 2): la clase VIEJA deja de servirse (`publicada` falso). Es
     idempotente: ya oculta, la devuelve igual."""

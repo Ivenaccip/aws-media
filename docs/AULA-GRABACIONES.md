@@ -44,7 +44,7 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
 | E1 · familias | «Curso nuevo»: `POST /familias` agrega un curso a una familia (y crea la familia) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E1 |
 | G3a · E2 | El worker: cola SQS + Lambda (solo dev), los pasos sin proveedor nuevo (transcribir, trocear, resumir, RAG, publicar, cambio, ocultar, borrar RAG, redactar el post). Enciende `GRABACIONES_COLA_URL` | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
 | G3b · E2 | `subir_loom` y `retirar_loom` (Loom por el MCP de Atlassian) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
-| G3c · E2 | `publicar_post` y `borrar_post` (StickyHive por su MCP) | Por hacer |
+| G3c · E2 | `publicar_post` y `borrar_post` (StickyHive por su MCP) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
 
 **Detalles de G1 que la UI tiene que saber:**
 - **`numero` es el lugar dentro del curso.** Al crear una lección se manda `curso` (de `familias`) y
@@ -103,8 +103,26 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
   (o el paso) queda en `error`.
 - La transcripción y el resumen quedan en S3, en `clases/<id>/grabacion/`, por clase: cada versión
   conserva los suyos.
-- Mientras falte G3c, `publicar_post` y `borrar_post` terminan en `error` con el texto «Este paso
-  todavía no está conectado en este entorno.»
+
+**El post en Skool (G3c, E2), por el MCP de StickyHive:**
+- Al aprobar con texto, `publicar_post` crea el post en StickyHive (título = la primera línea del
+  texto; cuerpo = lo demás) en el espacio de Skool de `STICKYHIVE_ESPACIO`, pide publicarlo ya y
+  pregunta cada 30 s hasta que sale. Entonces `post` queda `{estado: "publicado", liga, uid,
+  publicado_en}`. `liga` puede venir en `null` si StickyHive no la da: el post sí salió.
+- Si StickyHive dice que falló, o no lo confirma en ~20 min, el post queda en `error` (la clase sigue
+  en línea). Un reintento usa el mismo post: nunca se crean dos.
+- `borrar_post` (al retirar, sobre la misma clase; al sustituir, sobre la vieja) lo borra en
+  StickyHive y anota `post.borrado_en`. Sin post no hace nada; un post con liga pero sin `uid` (no lo
+  publicó el OS) deja el paso en error con el texto «bórralo a mano en Skool».
+- **Ojo: en dev el post sale en la comunidad de Skool DE VERDAD** (no hay un Skool de pruebas). Para
+  probar, pon en `STICKYHIVE_ESPACIO` un espacio que solo veas tú, u omite el post.
+- Claves: `STICKYHIVE_API_KEY` y `STICKYHIVE_ESPACIO` (el uid del espacio; no es secreto) en el
+  parámetro de SSM del entorno.
+- **Por confirmar en la primera corrida real:** con qué llave devuelve StickyHive el uid y la liga
+  del post, y si `delete_scheduled_post` quita de Skool un post ya publicado (su descripción habla de
+  posts programados). Si no lo quita, el paso tendrá que avisar para borrarlo a mano.
+- Hoy no hay ruta para volver a aprobar un post en `error` ni para reintentar un retiro que falló
+  (el reintento de arriba es el de la operación): queda propuesto para después.
 
 **Loom en el worker (G3b, E2):**
 - `subir_loom` baja el video de S3 a la Lambda y lo sube a Loom por el MCP de Atlassian (el mismo

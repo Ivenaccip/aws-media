@@ -113,6 +113,41 @@ class Loom:
         return [l for l in self.llamadas if l[0] == nombre]
 
 
+class Posts:
+    """El cliente de aula_stickyhive.Posts, sin red. `estados`: lo que va diciendo StickyHive."""
+
+    def __init__(self, estados=("publishing", "published"), falla=None):
+        self.estados = list(estados)
+        self.falla = dict(falla or {})
+        self.llamadas: list[tuple] = []
+        self.n = 0
+
+    def _anotar(self, *llamada):
+        self.llamadas.append(llamada)
+        e = self.falla.pop(llamada[0], None)
+        if e:
+            raise e
+
+    def crear(self, texto):
+        self._anotar("crear", texto)
+        self.n += 1
+        return f"post-{self.n}"
+
+    def publicar(self, uid):
+        self._anotar("publicar", uid)
+
+    def estado(self, uid):
+        self._anotar("estado", uid)
+        e = self.estados.pop(0) if self.estados else "published"
+        return e, (f"https://www.skool.com/irremplazables/{uid}" if e == "published" else None)
+
+    def borrar(self, uid):
+        self._anotar("borrar", uid)
+
+    def hechas(self, nombre):
+        return [l for l in self.llamadas if l[0] == nombre]
+
+
 class Reloj:
     def __init__(self):
         self.t = 0.0
@@ -269,6 +304,9 @@ def test_post_aprobado_sin_conector_queda_en_error_y_la_clase_sigue_en_linea(d, 
     assert clase["post"]["estado"] == "error"
     assert clase["operacion"]["estado"] == "error"
     assert pasos(d, id_)["publicar_post"] == "error"
+    assert clase["post"] == {**clase["post"], "estado": "error"}
+    assert pasos(d, id_)["publicar_post"] == "error" and \
+        clase["operacion"]["pasos"][-1]["error"] == ag.TEXTOS["post_sin_config"]
 
 
 def test_omitir_el_post_cierra_la_operacion(d, srv, monkeypatch):
@@ -395,8 +433,9 @@ def test_sustituir_cambia_la_leccion_en_su_lugar_sin_perder_el_prefijo(d, srv, m
     nueva_id = nueva(d, id_="cl-nueva001", sustituye=vieja, leccion_id="cl-vieja001",
                      titulo="Cómo darle contexto (2026)", tipo=grabaciones.SUSTITUIR)
     r = hasta_parar(srv, nueva_id)
-    assert r.estado == "error", "borrar_post de la vieja: StickyHive todavía no conectado"
+    assert r.estado == "esperando", "el post de la nueva espera al admin"
     assert pasos(d, nueva_id)["cambio"] == "hecho"
+    assert pasos(d, nueva_id)["borrar_post"] == "hecho", "la vieja no tenía post publicado"
     assert pasos(d, nueva_id)["retirar_loom"] == "hecho", "la vieja no estaba en Loom: nada que hacer"
     n, v = d.clases_obtener(nueva_id), d.clases_obtener(vieja)
     assert n["publicada"] is True and n["estado"] == "lista" and n["sustituye"] is None
@@ -585,6 +624,121 @@ def test_sustituir_deja_privado_el_video_de_la_vieja(d, con_loom):
     assert v["loom"]["visibilidad"] == "OWNER" and v["loom"]["retirada"] is True
     assert n["loom"]["visibilidad"] == "PUBLIC" and n["liga"] == n["loom"]["url"]
     assert v["loom"]["url"] != n["loom"]["url"]
+
+
+# ===========================================================================
+# el post en Skool, por StickyHive (G3c)
+
+@pytest.fixture
+def con_post(srv, monkeypatch):
+    sin_loom(monkeypatch)
+    srv.ps = Posts()
+    srv.post = lambda: srv.ps
+    return srv
+
+
+def _aprobar(d, srv, id_, texto="Nueva clase en Prompting: Contexto\n\nCómo darle contexto."):
+    hasta_parar(srv, id_)
+    assert d.clases_post(id_, {**d.clases_obtener(id_)["post"], "estado": "publicando",
+                               "texto": texto}, "por_aprobar") is not None
+
+
+def test_el_post_aprobado_se_publica_y_queda_su_liga(d, con_post):
+    srv = con_post
+    id_ = nueva(d)
+    _aprobar(d, srv, id_)
+    r = ag.avanzar(id_, srv)
+    assert (r.estado, r.esperar_s) == ("esperar", ag.ESPERA_POST_S), "StickyHive publica aparte"
+    assert hasta_parar(srv, id_).estado == "hecha"
+    assert srv.ps.hechas("crear") == [("crear", "Nueva clase en Prompting: Contexto\n\n"
+                                                "Cómo darle contexto.")]
+    assert srv.ps.hechas("publicar") == [("publicar", "post-1")]
+    post = d.clases_obtener(id_)["post"]
+    assert post == {**post, "estado": "publicado", "uid": "post-1",
+                    "liga": "https://www.skool.com/irremplazables/post-1"}
+    assert d.clases_obtener(id_)["operacion"]["estado"] == "hecha"
+
+
+def test_si_stickyhive_falla_el_reintento_no_crea_otro_post(d, con_post):
+    srv = con_post
+    srv.ps.estados = ["failed"]
+    id_ = nueva(d)
+    _aprobar(d, srv, id_)
+    assert hasta_parar(srv, id_).estado == "error"
+    clase = d.clases_obtener(id_)
+    assert clase["post"]["estado"] == "error" and clase["estado"] == "lista", "la clase sigue"
+    assert clase["operacion"]["pasos"][-1]["error"] == ag.TEXTOS["post_error"]
+    op = grabaciones.reintentar(clase["operacion"], ahora="2026-12-09T23:00:00Z")
+    assert d.grabacion_guardar(id_, antes=clase["operacion"]["actualizada"], operacion=op,
+                               cambios={"post": {**clase["post"], "estado": "publicando"}})
+    assert hasta_parar(srv, id_).estado == "hecha"
+    assert srv.ps.hechas("crear") == [("crear", srv.ps.hechas("crear")[0][1])], "un solo post"
+    assert srv.ps.hechas("publicar") == [("publicar", "post-1")] * 2
+
+
+def test_si_stickyhive_no_confirma_se_avisa_en_vez_de_esperar_siempre(d, con_post):
+    srv = con_post
+    srv.ps.estados = ["pending"] * (ag.MAX_CONSULTAS_POST + 5)
+    id_ = nueva(d)
+    _aprobar(d, srv, id_)
+    assert hasta_parar(srv, id_, veces=ag.MAX_CONSULTAS_POST + 5).estado == "error"
+    assert d.clases_obtener(id_)["operacion"]["pasos"][-1]["error"] == ag.TEXTOS["post_tarda"]
+    assert len(srv.ps.hechas("publicar")) == 1, "no se pide publicar dos veces"
+
+
+def test_sin_acceso_a_stickyhive_da_un_texto_fijo(d, con_post, caplog):
+    from pipeline import aula_stickyhive
+    srv = con_post
+    srv.ps.falla = {"crear": aula_stickyhive.SinAcceso("Bearer SECRETO")}
+    id_ = nueva(d)
+    _aprobar(d, srv, id_)
+    with caplog.at_level(logging.INFO):
+        assert hasta_parar(srv, id_).estado == "error"
+    assert d.clases_obtener(id_)["operacion"]["pasos"][-1]["error"] == ag.TEXTOS["post_sin_acceso"]
+    assert "SECRETO" not in caplog.text
+
+
+def test_retirar_borra_el_post_publicado(d, con_post):
+    srv = con_post
+    id_ = nueva(d)
+    _aprobar(d, srv, id_)
+    hasta_parar(srv, id_)
+    op = grabaciones.operacion_nueva(grabaciones.RETIRAR, creada_por="sub-admin",
+                                     ahora="2026-12-09T22:00:00Z", hechos=("ocultar",),
+                                     omitidos=("retirar_loom",))
+    assert d.clases_retirar(id_, op) is not None
+    assert hasta_parar(srv, id_).estado == "hecha"
+    assert srv.ps.hechas("borrar") == [("borrar", "post-1")]
+    assert d.grabacion_leer(id_)[0]["post"]["borrado_en"]
+
+
+def test_un_post_que_no_publico_el_os_se_avisa_para_borrarlo_a_mano(d, con_post):
+    srv = con_post
+    id_ = nueva(d)
+    hasta_parar(srv, id_)
+    d.clases_post(id_, {"estado": "omitido", "liga": "https://www.skool.com/x/y"}, "por_aprobar")
+    hasta_parar(srv, id_)
+    op = grabaciones.operacion_nueva(grabaciones.RETIRAR, creada_por="sub-admin",
+                                     ahora="2026-12-09T22:00:00Z", hechos=("ocultar",),
+                                     omitidos=("retirar_loom",))
+    assert d.clases_retirar(id_, op) is not None
+    assert hasta_parar(srv, id_).estado == "error"
+    assert pasos(d, id_)["borrar_post"] == "error"
+    assert srv.ps.hechas("borrar") == []
+
+
+def test_sustituir_borra_el_post_de_la_vieja(d, con_post):
+    srv = con_post
+    vieja = nueva(d, id_="cl-vieja004")
+    _aprobar(d, srv, vieja)
+    hasta_parar(srv, vieja)
+    srv.tx = Transcriptor()
+    nueva_id = nueva(d, id_="cl-nueva004", sustituye=vieja, leccion_id="cl-vieja004",
+                     tipo=grabaciones.SUSTITUIR)
+    assert hasta_parar(srv, nueva_id).estado == "esperando"
+    assert srv.ps.hechas("borrar") == [("borrar", "post-1")]
+    assert d.grabacion_leer(vieja)[0]["post"]["borrado_en"]
+    assert d.clases_obtener(nueva_id)["post"]["estado"] == "por_aprobar"
 
 
 # ===========================================================================
