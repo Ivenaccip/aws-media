@@ -3,6 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { muestraClases } from '../../data/muestraAdmin';
 import { ErrorApi, type Clase, type LimitesClases } from './clases';
 import {
+  tiempoDePaso,
+  avisosDeRetiro,
+  textoAlRestaurar,
+  textoPostConError,
   agregarCurso,
   agrupar,
   revisarCursoNuevo,
@@ -25,6 +29,7 @@ import {
   limitesGrabacion,
   lineaDeMovimiento,
   lugarSiguiente,
+  etiquetaPartida,
   montoPartida,
   procesarLeccion,
   quienHizo,
@@ -146,6 +151,10 @@ describe('el costo', () => {
     expect(dolares(0.004)).toBe('$0.004 dólares');
     expect(dolares(0)).toBe('$0.00 dólares');
     expect(montoPartida({ concepto: 'pinecone', usd: null })).toBe('sin precio confirmado');
+    expect(montoPartida({ concepto: 'subir_loom', usd: 0 })).toBe('sin costo');
+    // un concepto nuevo de G3 se nombra como su paso, nunca con la clave
+    expect(etiquetaPartida('subir_loom')).toBe('Subir a Loom');
+    expect(etiquetaPartida('algo_nuevo')).toBe('algo_nuevo');
     expect(enLista(['pinecone', 'stickyhive'])).toBe('Pinecone y StickyHive');
     expect(enLista(['pinecone', 'stickyhive', 'resumir'])).toBe('Pinecone, StickyHive y el resumen');
   });
@@ -242,6 +251,8 @@ describe('el historial', () => {
     expect(quienHizo({ accion: 'x', en: null, por_nombre: 'Ana', por_correo: 'ana@ejemplo.com' })).toBe('Ana (ana@ejemplo.com)');
     expect(quienHizo({ accion: 'x', en: null, por: 'u1' })).toBe('un admin');
     expect(quienHizo({ accion: 'importar', en: null })).toBe('');
+    // lo anota el worker al terminar, con el admin que mandó la operación
+    expect(quienHizo({ accion: 'procesada', en: null, por: 'u1', por_correo: 'ana@ejemplo.com' })).toBe('ana@ejemplo.com');
     expect(lineaDeMovimiento({ accion: 'importar', en: null })).toBe('Se importó del catálogo');
   });
 });
@@ -282,5 +293,39 @@ describe('el nombre de un curso nuevo', () => {
   it('si ya está en esta familia se elige ese; si está en otra, no se puede', () => {
     expect(revisarCursoNuevo('claude 101', 'Claude', familias)).toEqual({ existe: 'Claude 101' });
     expect(revisarCursoNuevo('BLOTATO', 'Claude', familias)).toEqual({ error: '«Blotato» ya es un curso de la familia «Marketing».' });
+  });
+});
+
+describe('lo que trae el worker (G3)', () => {
+  const paso = (p: string, estado: string, error: string | null = null) => ({ paso: p, estado, error, intentos: 1 });
+
+  it('el post en error dice por qué y que no se puede reintentar desde aquí', () => {
+    const c = leccion({ estado: 'lista', post: { estado: 'error', texto: 'x', liga: null }, operacion: { tipo: 'nueva', estado: 'error', pasos: [paso('publicar_post', 'error', 'StickyHive no confirmó la publicación.')] } });
+    expect(textoPostConError(c)).toBe('El post no se pudo publicar: StickyHive no confirmó la publicación. Todavía no se puede reintentar desde aquí; si hace falta, publícalo a mano en Skool.');
+    expect(textoPostConError(leccion({ post: { estado: 'error', texto: 'x', liga: null } }))).toMatch(/^El post no se pudo publicar\. Todavía/);
+  });
+
+  it('una retirada dice si el retiro sigue, si falló y si el video quedó sin mover', () => {
+    const op = (estado: string, pasos: ReturnType<typeof paso>[]) => ({ tipo: 'retirar', estado, pasos });
+    expect(avisosDeRetiro(leccion({ operacion: op('en_curso', [paso('borrar_rag', 'en_curso')]) }))).toEqual([{ texto: 'Se está quitando de «Pregúntale a la clase», de Skool y de Loom.', error: false }]);
+    expect(avisosDeRetiro(leccion({ operacion: op('error', [paso('borrar_post', 'error', 'Bórralo a mano en Skool.')]) }))[0]).toEqual({
+      texto: 'El retiro falló en «Borrar el post»: Bórralo a mano en Skool. Todavía no se puede reintentar desde aquí; termínalo a mano.',
+      error: true,
+    });
+    expect(avisosDeRetiro(leccion({ operacion: op('hecha', []), loom: { url: null, retirada: true, mover_pendiente: true } })).map((a) => a.error)).toEqual([false]);
+    expect(avisosDeRetiro(leccion({ operacion: op('hecha', []) }))).toEqual([]);
+  });
+
+  it('restaurar avisa que el video de Loom sigue privado', () => {
+    expect(textoAlRestaurar(leccion({ loom: { url: null, retirada: true } }))).toMatch(/Su video de Loom sigue privado/);
+    expect(textoAlRestaurar(leccion({}))).toBe('Si la restauras vuelve sin publicar: hay que procesarla otra vez.');
+  });
+
+  it('el historial del worker: retirada con su costo y el paso que falló', () => {
+    expect(lineaDeMovimiento({ accion: 'retirada', en: null, costo_usd: 0 })).toBe('Terminó de retirarse (costó $0.00 dólares)');
+    expect(lineaDeMovimiento({ accion: 'fallo', en: null, paso: 'subir_loom', costo_usd: 0.12 })).toBe('Falló en «Subir a Loom» (costó $0.12 dólares)');
+    expect(tiempoDePaso({ estado: 'hecho', inicio: '2026-12-09T06:00:00Z', fin: '2026-12-09T06:03:10Z' })).toBe('3 min');
+    expect(tiempoDePaso({ estado: 'en_curso', inicio: '2026-12-09T06:00:00Z' }, Date.parse('2026-12-09T06:00:40Z'))).toBe('lleva 40 s');
+    expect(tiempoDePaso({ estado: 'pendiente' })).toBe('');
   });
 });

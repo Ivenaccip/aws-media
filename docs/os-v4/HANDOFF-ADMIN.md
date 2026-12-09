@@ -89,6 +89,13 @@ lecciones familia → curso → lección.
   ese curso. La carpeta de Loom se crea al procesar la primera lección. El historial distingue el costo
   estimado (`procesar`) del real (`procesada`).
 - La liga de Skool automática (paso `skool` con StickyHive) queda para G4, en la entrega E4.
+- **E2 (worker de G3, PR #224):** el ensayo nombra cada costo como su paso («Subir a Loom») y un monto 0 dice
+  «sin costo»; un reintento no promete el flujo entero. El historial suma `procesada` / `retirada` (costo
+  real) y `fallo` (con su paso), con el admin que mandó la operación (`por`). Al pasar el cursor por un
+  paso sale cuánto tardó («3 min») o cuánto lleva, de `inicio`/`fin`. El post en `error` dice el texto fijo de `publicar_post` y que
+  todavía no se reintenta desde aquí; publicado sin `liga`, dice cuándo salió. Una retirada dice si el retiro
+  sigue, en qué paso falló (sin reintento: a mano), si Loom no la movió a «Retiradas» (`mover_pendiente`) y,
+  al restaurar, que su video de Loom sigue privado.
 
 ---
 

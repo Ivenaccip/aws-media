@@ -40,11 +40,13 @@ export interface Clase {
   familia?: string | null;
   /** El lugar dentro del curso (es el mismo `numero`). */
   orden?: number | null;
-  loom?: { url: string | null; visibilidad?: string | null } | null;
+  /** Al retirarla (G3b): `retirada`, y `mover_pendiente` si Loom no dejó moverla a «Retiradas» (ya quedó privada). */
+  loom?: { url: string | null; visibilidad?: string | null; retirada?: boolean | null; mover_pendiente?: boolean | null } | null;
   version?: number | null;
   /** El id de la clase que esta sustituye. */
   sustituye?: string | null;
-  post?: { estado: string; texto: string | null; liga: string | null } | null;
+  /** `liga` puede venir en null aunque el post sí salió (G3c). `borrado_en`: se borró de Skool al retirar o sustituir. */
+  post?: { estado: string; texto: string | null; liga: string | null; publicado_en?: string | null; borrado_en?: string | null } | null;
   operacion?: OperacionClase | null;
 }
 
@@ -52,7 +54,8 @@ export interface Clase {
 export interface OperacionClase {
   tipo: string;
   estado: string;
-  pasos: { paso: string; estado: string; error: string | null; intentos: number }[];
+  /** `inicio` al empezar el paso; `fin` al quedar hecho, en error u omitido (G3). */
+  pasos: { paso: string; estado: string; error: string | null; intentos: number; inicio?: string | null; fin?: string | null }[];
   costo?: { estimado_usd: number; visto_usd?: number; sin_precio?: string[] } | null;
   creada_por?: string | null;
   creada?: string | null;

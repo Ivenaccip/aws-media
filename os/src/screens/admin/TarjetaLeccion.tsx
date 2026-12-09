@@ -44,15 +44,10 @@ import {
   type LimitesClases,
 } from '../../lib/admin/clases';
 import {
-  CAMPO_DEL_ERROR_EDICION,
   aprobarPost,
   cambiosEdicion,
+  CAMPO_DEL_ERROR_EDICION,
   camposEdicion,
-  faltaLigaSkool,
-  ligaSkool,
-  validarEdicion,
-  type CamposEdicion,
-  type ErroresEdicion,
   costoDelError,
   dolares,
   enLinea,
@@ -62,7 +57,9 @@ import {
   etiquetaEstadoPaso,
   etiquetaPartida,
   etiquetaPaso,
+  faltaLigaSkool,
   fechaHora,
+  ligaSkool,
   limitesGrabacion,
   lineaDeMovimiento,
   montoPartida,
@@ -71,9 +68,14 @@ import {
   procesarLeccion,
   quienHizo,
   retirarLeccion,
-  sustitutaDelError,
   sustituirLeccion,
+  tiempoDePaso,
+  sustitutaDelError,
+  textoPostConError,
+  validarEdicion,
   verLeccion,
+  type CamposEdicion,
+  type ErroresEdicion,
   type Costo,
   type Movimiento,
 } from '../../lib/admin/grabaciones';
@@ -87,6 +89,8 @@ const BTN = 'btn secondary sm';
 const mensaje = (e: unknown, respaldo: string) => (e instanceof Error && e.message ? e.message : respaldo);
 
 const Linea = ({ children }: { children: ReactNode }) => <p className="cls-linea">{children}</p>;
+/** Cierra con punto sin duplicarlo («… 7:00 a.m.» ya lo trae). */
+const conPunto = (t: string) => (t.endsWith('.') ? t : `${t}.`);
 
 export interface PropsTarjetaLeccion {
   clase: Clase;
@@ -354,7 +358,8 @@ function Pasos({ clase }: { clase: Clase }) {
     <ol className="grb-pasos" aria-label={`Pasos del flujo de la lección ${clase.numero}`}>
       {op.pasos.map((x) => {
         const Icono = ICONOS[x.paso] ?? Circle;
-        const nombre = `${etiquetaPaso(x.paso)} · ${etiquetaEstadoPaso(x.estado)}`;
+        const tiempo = tiempoDePaso(x);
+        const nombre = `${etiquetaPaso(x.paso)} · ${etiquetaEstadoPaso(x.estado)}${tiempo ? ` · ${tiempo}` : ''}`;
         return (
           <li key={x.paso} className={`grb-paso ${x.estado}`}>
             <span className="grb-paso-i" data-nombre={nombre} aria-hidden>
@@ -449,9 +454,11 @@ function Procesar({ clase, alHecho, alCerrar, alRecargar }: { clase: Clase; alHe
             ))}
           </ul>
           {p.costo.sin_precio.length > 0 && <p className="sm sec">El total no incluye lo que no tiene precio confirmado: {enLista(p.costo.sin_precio)}.</p>}
-          <p className="sm sec">
-            Al confirmar se transcribe, se resume, se sube a «Pregúntale a la clase» y a Loom, y se publica la lección. El post espera tu aprobación.
-          </p>
+          {!p.reintento && (
+            <p className="sm sec">
+              Al confirmar se transcribe, se resume, se sube a «Pregúntale a la clase» y a Loom, y se publica la lección. El post espera tu aprobación.
+            </p>
+          )}
         </>
       )}
       {falla && <Err>{falla}</Err>}
@@ -553,7 +560,7 @@ function PostDeLeccion({
   if (post.estado === 'publicando') return <Linea>El post se está publicando.</Linea>;
   // las importadas del catálogo ya existían: su «omitido» no es una decisión de nadie y no se dice nada
   if (post.estado === 'omitido') return clase.origen === 'liga' ? null : <Linea>Sin post: se decidió no publicarlo.</Linea>;
-  if (post.estado === 'error') return <Err>El post no se pudo publicar.</Err>;
+  if (post.estado === 'error') return <Err>{textoPostConError(clase)}</Err>;
   if (post.estado === 'publicado')
     return liga ? (
       <a className="cls-enlace" href={liga} target="_blank" rel="noopener noreferrer">
@@ -561,7 +568,8 @@ function PostDeLeccion({
         <ExternalLink size={14} aria-hidden />
       </a>
     ) : (
-      <Linea>Post publicado.</Linea>
+      // StickyHive no siempre da la liga: el post sí salió
+      <Linea>{conPunto(`Post publicado en Skool${post.publicado_en ? ` el ${fechaHora(post.publicado_en)}` : ''}`)}</Linea>
     );
   return null;
 }

@@ -43,6 +43,8 @@ export interface Movimiento {
   por_nombre?: string | null;
   costo_usd?: number | null;
   nueva?: string | null;
+  /** En `fallo`: el paso que falló. */
+  paso?: string | null;
 }
 
 export interface Detalle {
@@ -230,8 +232,56 @@ const ESTADOS_PASO: Record<string, string> = {
 
 export const etiquetaEstadoPaso = (estado: string) => ESTADOS_PASO[estado] ?? estado;
 
+const duracion = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s`;
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+};
+
+/** Cuánto tardó un paso («3 min») o cuánto lleva el que está en curso («lleva 3 min»); '' sin fechas (G3 las escribe). */
+export function tiempoDePaso(p: { estado: string; inicio?: string | null; fin?: string | null }, ahora: number = Date.now()): string {
+  const ini = p.inicio ? Date.parse(p.inicio) : NaN;
+  if (Number.isNaN(ini)) return '';
+  const fin = p.fin ? Date.parse(p.fin) : NaN;
+  if (!Number.isNaN(fin)) return duracion(fin - ini);
+  return p.estado === 'en_curso' ? `lleva ${duracion(ahora - ini)}` : '';
+}
+
 /** El paso que falló de la última operación, o null. */
 export const pasoFallido = (c: Clase) => c.operacion?.pasos.find((p) => p.estado === 'error') ?? null;
+
+/** Por qué no salió el post: el texto fijo del paso que falló, o uno general. Volver a aprobarlo todavía no tiene ruta. */
+export function textoPostConError(c: Clase): string {
+  const paso = c.operacion?.pasos.find((p) => p.paso === 'publicar_post' && p.estado === 'error');
+  const por = paso?.error?.trim();
+  return `El post no se pudo publicar${por ? `: ${por.replace(/\.$/, '')}` : ''}. Todavía no se puede reintentar desde aquí; si hace falta, publícalo a mano en Skool.`;
+}
+
+/** Lo que una lección retirada tiene que decir de su retiro (G3): en curso, qué falló, o qué quedó por hacer a mano en Loom. */
+export function avisosDeRetiro(c: Clase): { texto: string; error: boolean }[] {
+  const avisos: { texto: string; error: boolean }[] = [];
+  const op = c.operacion;
+  if (op?.tipo === 'retirar') {
+    const falla = op.pasos.find((p) => p.estado === 'error');
+    if (op.estado === 'error' || falla) {
+      const por = falla?.error?.trim();
+      avisos.push({
+        texto: `El retiro falló${falla ? ` en «${etiquetaPaso(falla.paso)}»` : ''}${por ? `: ${por.replace(/\.$/, '')}` : ''}. Todavía no se puede reintentar desde aquí; termínalo a mano.`,
+        error: true,
+      });
+    } else if (op.estado !== 'hecha') {
+      avisos.push({ texto: 'Se está quitando de «Pregúntale a la clase», de Skool y de Loom.', error: false });
+    }
+  }
+  if (c.loom?.mover_pendiente)
+    avisos.push({ texto: 'Su video quedó privado en Loom, pero no se pudo mover a la carpeta «Retiradas»: muévelo a mano.', error: false });
+  return avisos;
+}
+
+/** Restaurar una retirada no vuelve público su video de Loom (G3b). */
+export const textoAlRestaurar = (c: Clase) =>
+  `Si la restauras vuelve sin publicar: hay que procesarla otra vez.${c.loom?.retirada ? ' Su video de Loom sigue privado: hazlo público a mano.' : ''}`;
 
 // ---------------------------------------------------------------------------
 // El costo, en dólares
@@ -266,10 +316,11 @@ const PARTIDAS: Record<string, string> = {
   stickyhive: 'Publicar el post (StickyHive)',
 };
 
-export const etiquetaPartida = (concepto: string) => PARTIDAS[concepto] ?? concepto;
+/** Un concepto que no está en la lista se nombra como su paso («subir_loom» → «Subir a Loom»), nunca con la clave. */
+export const etiquetaPartida = (concepto: string) => PARTIDAS[concepto] ?? PASOS[concepto] ?? concepto;
 
-/** Lo que dice la línea de una partida: su monto, o «sin precio confirmado». */
-export const montoPartida = (p: Partida) => (p.usd === null ? 'sin precio confirmado' : dolares(p.usd));
+/** Lo que dice la línea de una partida: su monto, «sin costo» o «sin precio confirmado». */
+export const montoPartida = (p: Partida) => (p.usd === null ? 'sin precio confirmado' : p.usd === 0 ? 'sin costo' : dolares(p.usd));
 
 // ---------------------------------------------------------------------------
 // La lista, agrupada familia → curso → lección
@@ -445,20 +496,24 @@ const ACCIONES: Record<string, string> = {
   sustituir: 'Empezó a sustituirla',
   retirar: 'La retiró',
   procesada: 'Terminó de procesarse',
+  retirada: 'Terminó de retirarse',
+  fallo: 'Falló',
 };
 
-/** Al mandar a procesar el historial guarda lo estimado; al terminar (`procesada`), lo que costó de verdad. */
+/** Al mandar a procesar el historial guarda lo estimado; al terminar (`procesada`, `retirada`, `fallo`), lo que costó de verdad. */
 const ESTIMADO = new Set(['procesar', 'reintentar']);
+const TERMINADAS = new Set(['procesada', 'retirada', 'fallo']);
 
 export function lineaDeMovimiento(m: Movimiento): string {
-  const que = ACCIONES[m.accion] ?? m.accion;
+  const que = m.accion === 'fallo' && m.paso ? `Falló en «${etiquetaPaso(m.paso)}»` : (ACCIONES[m.accion] ?? m.accion);
   if (typeof m.costo_usd !== 'number') return que;
   if (ESTIMADO.has(m.accion)) return `${que} (estimado: ${dolares(m.costo_usd)})`;
-  if (m.accion === 'procesada') return `${que} (costó ${dolares(m.costo_usd)})`;
+  if (TERMINADAS.has(m.accion)) return `${que} (costó ${dolares(m.costo_usd)})`;
   return `${que} (${dolares(m.costo_usd)})`;
 }
 
-/** «Ana Ruiz (ana@…)» · el correo solo · el nombre solo · «un admin» · '' si nadie (lo hizo una herramienta, como el import). */
+/** «Ana Ruiz (ana@…)» · el correo solo · el nombre solo · «un admin» · '' si nadie (lo hizo una herramienta, como el import).
+ *  Lo que anota el worker al cerrar (`procesada`, `retirada`, `fallo`) lleva en `por` al admin que mandó la operación. */
 export function quienHizo(m: Movimiento): string {
   const n = m.por_nombre?.trim();
   const c = m.por_correo?.trim();

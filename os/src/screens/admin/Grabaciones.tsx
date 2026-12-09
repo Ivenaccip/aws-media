@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Ayuda, Boton, Err } from '../../components/ui';
 import { muestraClases } from '../../data/muestraAdmin';
 import { cargarClases, esSinApi, restaurarClase, type Clase, type Familia, type LimitesClases, type ListaClases } from '../../lib/admin/clases';
-import { agrupar, esLeccion, estaRetirada, type GrupoCurso } from '../../lib/admin/grabaciones';
+import { agrupar, avisosDeRetiro, esLeccion, estaRetirada, textoAlRestaurar, type GrupoCurso } from '../../lib/admin/grabaciones';
 import { Clases } from './Clases';
 import { FormularioLeccion } from './FormularioLeccion';
 import { Chip, idTituloDe } from './TarjetaClase';
@@ -389,7 +389,16 @@ export function Grabaciones() {
                             </h4>
                             <Chip texto={estaRetirada(c) ? 'Retirada' : 'Archivada'} tono="neutro" />
                           </div>
-                          {estaRetirada(c) && <p className="cls-linea">Si la restauras vuelve sin publicar: hay que procesarla otra vez.</p>}
+                          {avisosDeRetiro(c).map((a) =>
+                            a.error ? (
+                              <Err key={a.texto}>{a.texto}</Err>
+                            ) : (
+                              <p key={a.texto} className="cls-linea">
+                                {a.texto}
+                              </p>
+                            ),
+                          )}
+                          {estaRetirada(c) && <p className="cls-linea">{textoAlRestaurar(c)}</p>}
                           {fallos[c.id] && <Err>{fallos[c.id]}</Err>}
                           <div className="cls-acc">
                             <button
