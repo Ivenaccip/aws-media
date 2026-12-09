@@ -57,7 +57,7 @@ export function interpretar<T>(estado: number, cuerpo: unknown, muestra: T): Res
 }
 
 /** Lo que dice la pantalla cuando ni siquiera hubo respuesta (sin red, o el OS corre solo con Vite). */
-export const SIN_API = 'No hay API detrás de esta página (el OS todavía no se publica junto al servidor).';
+export const SIN_API = 'No hay API detrás de esta página: sin red, o el OS corre solo con Vite.';
 
 export async function pedir<V extends Vista>(vista: V, muestra: Datos[V], filtro: FiltroCostos = {}): Promise<Resultado<Datos[V]>> {
   let r: Response;
