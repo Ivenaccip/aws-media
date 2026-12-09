@@ -205,7 +205,7 @@ Prefijo de ARI: `ari:cloud:trello::<tipo>/workspace/64a26ae9eb05f4066869503f/<id
 | OS·77 Soltar el API y los jobs de la base en el CDK | ✅ Hecho en dev (E1); falta prod | 6b184538452e1cf9c40ccc74 | oygwF3vN |
 | OS·78 «Tiene cuenta» sin Aurora | **Tuya, código.** Va antes de OS·40 | 6b1845397e8ad2116d9ef22c | nxkisJML |
 | OS·79 Exportar las 26 tablas a S3 | ✅ Hecho en dev (respaldo `2026-12-09T155234Z`). `--verificar` (OS·79b) salió VERIFICADO el 9 dic | 6b184539b40c645ddcd5fc54 | WzgIkERz |
-| OS·80 Esperar 1–2 semanas | Dev: en E3b, tras OS·73. Prod: después de M5 | 6b18453a99e2cf2a8bb48fd6 | a6kkHWNf |
+| OS·80 Esperar 1–2 semanas | Solo prod, después de M5. En dev no aplica (dueño, 9 dic: es el único usuario y no usa la plataforma) | 6b18453a99e2cf2a8bb48fd6 | a6kkHWNf |
 | OS·81 M6 · Apagar Aurora (irreversible) | Dev: en E3b, solo con `--verificar` en VERIFICADO. Prod: al final | 6b18453b134d19aad9926175 | i0v1WMAE |
 
 **Fase 3 · Administrador:**
@@ -293,7 +293,8 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
      ✅ El dueño lo corrió en dev el 9 dic: salió VERIFICADO (26 tablas, 126 filas).
    - **E3 · OS·73:** con OS·45 (Fase 1). Hecho en código sobre la rama de OS·45: el alta sin créditos
      no pide Aurora y el envío manual se anota en DynamoDB (`tests/test_os73_altas_sin_aurora.py`).
-   - **E3b · OS·80/81 en dev:** espera y borrar `aws-media-db-dev`. Es un PR solo de CDK.
+   - **E3b · OS·81 en dev:** borrar `aws-media-db-dev`, sin la espera de OS·80 (en dev el dueño es el único
+     usuario; OS·80 va con prod). Es un PR solo de CDK.
      Requiere que `--verificar` salga en VERIFICADO. Confirma dos veces con el dueño.
 7. **Fase 3:** OS·69 (R6), la UI de Grabaciones, y luego OS·60–66 según lo que defina el dueño.
 8. **OS·80** (esperar) y **OS·81** (M6). M6 no se puede deshacer: confirma dos veces con el dueño.
