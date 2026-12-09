@@ -27,13 +27,33 @@ Un botón **Grabaciones** en el panel del admin con dos cosas:
   - hoy esos pasos son comandos que el dueño corre en su máquina, todavía no operaciones.
 - **Lo que no es de nadie hasta que el dueño decida:** ver «Decisiones abiertas».
 
-## Contrato v1 (propuesta del 9-dic-2026, espera el visto bueno del dueño)
+## Contrato v1 (aprobado por el dueño el 9-dic-2026)
 
 Escrito por la sesión «Fase 1 y RAG» (`claude/zen-hamilton-2o4fus`) para la sesión de la UI del panel
 (`claude/youthful-wright-esyzwj`). **Reemplaza** la forma de «La operación» de más abajo, que fue la
 propuesta original del 8-dic: lo acordado después entre las sesiones es que **todo vive en la clase de
-`/api/admin/clases`** (`server/clases_admin_api.py`), sin `/api/admin/grabaciones`. Mientras el dueño no
-apruebe las decisiones C1 a C6, nada de esto tiene código: la UI maqueta con muestra y no conecta.
+`/api/admin/clases`** (`server/clases_admin_api.py`), sin `/api/admin/grabaciones`. El dueño aprobó las
+seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic).
+
+**Avance:**
+
+| Rebanada | Qué | Estado |
+|---|---|---|
+| G1 | Campos de la clase, familias, las rutas de C3 y sus pruebas (`tests/test_grabaciones.py`) | Hecho en `claude/zen-hamilton-2o4fus`. Sin worker: confirmar `/procesar` y aprobar con texto responden 503 `procesar_apagado` |
+| G2 | Pasar las 109 lecciones de `catalogo.json` (+ ligas de `loom.json`) a la tabla, y que «Pregúntale a la clase» lea de ahí | Por hacer |
+| G3 | El worker (pasos, cola, claves en SSM, Loom, StickyHive). Enciende `GRABACIONES_COLA_URL` | Por hacer |
+
+**Detalles de G1 que la UI tiene que saber:**
+- **`numero` es el lugar dentro del curso.** Al crear una lección se manda `curso` (de `familias`) y
+  `numero` (su lugar); sale además como `orden`. Dos cursos pueden tener cada uno su lección 3; una
+  clase de S1 (sin curso) sigue con su número global. Dentro de un curso, lugar repetido = 409
+  `numero_repetido`.
+- **Las clases de S1 no cambian:** sus campos de Grabaciones salen en `null`.
+- `post.estado` tiene además `publicando` (aprobado, esperando a StickyHive).
+- `GET ""` trae `familias` y `limites.max_bytes_grabacion` (4 GB).
+- El historial de `GET /{id}`: `[{accion, por, por_correo, por_nombre, en, …}]`, lo más nuevo primero.
+  `accion`: `procesar`, `reintentar`, `aprobar_post`, `omitir_post`, `sustituir`, `retirar`.
+- Restaurar una lección retirada la regresa **sin publicar** (sus registros del RAG ya se borraron).
 
 ### C0. La idea en una línea
 
@@ -85,7 +105,7 @@ Se suman a los de hoy (`id`, `titulo`, `resumen`, `grabada_en`, `origen`, `nombr
   `historial` (filas `OP#<fecha>` de la misma clase). Ni URLs firmadas, ni ARNs, ni textos de error de
   un proveedor: `error` es un texto fijo para la persona.
 - Estados de un paso: `pendiente | en_curso | hecho | error | omitido`.
-- `post.estado`: `sin_redactar | por_aprobar | publicado | omitido | error`.
+- `post.estado`: `sin_redactar | por_aprobar | publicando | publicado | omitido | error`.
 - Montos: **siempre de `tools/pricing.json`**. `sin_precio` lista lo que no tiene tarifa (hoy Pinecone y
   StickyHive); la pantalla dice «sin precio confirmado», nunca un cero.
 
@@ -121,9 +141,11 @@ lista + archivada_en  = retirada
   selector de curso de «Subir».
 - `DELETE /{id}` (archivar) y `/restaurar` se quedan como hoy para clases sin publicar. En una clase
   publicada, `DELETE` responde `409 usa_retirar`.
-- Errores nuevos del catálogo: `costo_cambio` (409), `titulo_no_coincide` (422), `usa_retirar` (409),
-  `post_no_pendiente` (409), `sin_clave_proveedor` (503: falta una clave en SSM; el texto no dice cuál
-  valor, solo qué servicio).
+- Errores nuevos del catálogo (`server/clases_admin_api.py`, `ERRORES`): `curso_invalido` (422),
+  `no_es_leccion` (409), `sin_duracion` (409: mide el video primero), `video_grande` (409: más de 4 GB),
+  `costo_cambio` (409, trae `costo`), `procesar_apagado` (503: no hay worker en el entorno),
+  `post_no_pendiente` (409), `texto_invalido` (422), `usa_retirar` (409), `titulo_no_coincide` (422),
+  `no_publicada` (409), `ya_se_sustituye` (409, trae `sustituta`). Sin DynamoDB: 503 `no_nube`.
 
 ### C4. La subida no cambia
 
@@ -141,7 +163,7 @@ queda para después si un video real lo necesita.
 
 Cada llamada con costo anota `costos.sumar("grabaciones", <sub del admin>, usd)`.
 
-### C6. Decisiones del dueño que este contrato necesita
+### C6. Decisiones del dueño (aprobadas el 9-dic-2026, todas como se recomiendan)
 
 | # | Pregunta | Recomendación |
 |---|---|---|

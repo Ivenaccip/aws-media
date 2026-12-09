@@ -34,6 +34,8 @@ y salen como las daba db.py: «2026-10-19T20:00:00Z». `grabada_en` es el «AAAA
 """
 from __future__ import annotations
 
+import json
+import secrets
 import time
 from decimal import Decimal
 
@@ -51,6 +53,10 @@ _COLUMNAS = ("id", "numero", "titulo", "resumen", "grabada_en", "origen", "video
              "nombre_original", "liga", "bytes", "duracion_s", "estado", "error", "publicada",
              "indice_version", "indice_modelo", "trozos_n", "indexada_en", "creado", "actualizado",
              "archivada_en", "subida_token")
+# Grabaciones (contrato v1, docs/AULA-GRABACIONES.md): la clase con `curso` es una lección del Aula y
+# su `numero` es su lugar DENTRO del curso (el «orden» del catálogo). Estas columnas solo salen en
+# esas clases: las de S1 siguen saliendo con las mismas columnas que en Aurora.
+_COLUMNAS_GRABACION = ("curso", "leccion_id", "loom", "version", "sustituye", "post", "operacion")
 
 _INTENTOS = 6     # transacciones que chocan con otra en curso (TransactionConflict): se reintentan
 
@@ -78,6 +84,10 @@ def _clase(item: dict) -> dict:
     salida["trozos_n"] = None if salida["trozos_n"] is None else int(salida["trozos_n"])
     for campo in ("indexada_en", "creado", "actualizado", "archivada_en"):
         salida[campo] = db._creado_iso(salida[campo]) if salida.get(campo) else None
+    if f.get("curso") or f.get("sustituye"):
+        salida.update({c: f.get(c) for c in _COLUMNAS_GRABACION})
+        if salida["version"] is not None:
+            salida["version"] = int(salida["version"])
     return salida
 
 
@@ -92,8 +102,18 @@ def _candado(pk: str) -> dict | None:
     return r.get("Item")
 
 
-def _llave_numero(numero) -> str:
+def _llave_numero(numero, curso: str | None = None) -> str:
+    """El candado del lugar: `NUMERO#n` entre las clases sin curso (S1) y `ORDEN#<curso>#n` dentro de
+    un curso (una lección del Aula): dos cursos pueden tener cada uno su lección 3."""
+    if curso:
+        return f"ORDEN#{curso}#{int(numero)}"
     return f"NUMERO#{int(numero)}"
+
+
+def _con_candado(fila: dict) -> bool:
+    """Una clase que SUSTITUYE a otra no tiene lugar propio hasta el paso `cambio`: el lugar es de la
+    vieja, que sigue en línea. Ni lo toma al nacer ni lo suelta al archivarse."""
+    return not fila.get("sustituye")
 
 
 def _llave_clave(clave: str) -> str:
@@ -101,9 +121,14 @@ def _llave_clave(clave: str) -> str:
 
 
 def _valor(v):
-    """Lo que DynamoDB acepta: los float van como Decimal (boto3 rechaza float)."""
+    """Lo que DynamoDB acepta: los float van como Decimal (boto3 rechaza float), también dentro de
+    los mapas y listas de Grabaciones (la operación, el costo)."""
     if isinstance(v, float):
         return Decimal(str(v))
+    if isinstance(v, dict):
+        return {k: _valor(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_valor(x) for x in v]
     if hasattr(v, "isoformat") and not isinstance(v, str):
         return v.isoformat()
     return v
@@ -243,27 +268,28 @@ def _op_update_clase(id_: str, *, cambios: dict, viva: bool | None, iguales: dic
     return {"Update": op}
 
 
-def _op_tomar_numero(numero, id_: str) -> dict:
+def _op_tomar_numero(numero, id_: str, curso: str | None = None) -> dict:
     """Pone el candado del número para `id_`. Pasa si nadie lo tiene, o si ya era de esta clase (un
     candado que quedó de una copia o de un error no bloquea a su propia clase)."""
     return {"Put": {"TableName": base.nombre_tabla("clases"),
-                    "Item": _serializar({"pk": _llave_numero(numero), "sk": SK_CANDADO, "id": id_}),
+                    "Item": _serializar({"pk": _llave_numero(numero, curso), "sk": SK_CANDADO,
+                                         "id": id_}),
                     "ConditionExpression": "attribute_not_exists(pk) OR #id = :id",
                     "ExpressionAttributeNames": {"#id": "id"},
                     "ExpressionAttributeValues": _serializar({":id": id_})}}
 
 
-def _op_soltar_numero(numero, id_: str) -> dict:
+def _op_soltar_numero(numero, id_: str, curso: str | None = None) -> dict:
     """Quita el candado del número, solo si es de esta clase (o si ya no estaba)."""
     return {"Delete": {"TableName": base.nombre_tabla("clases"),
-                       "Key": _serializar({"pk": _llave_numero(numero), "sk": SK_CANDADO}),
+                       "Key": _serializar({"pk": _llave_numero(numero, curso), "sk": SK_CANDADO}),
                        "ConditionExpression": "attribute_not_exists(pk) OR #id = :id",
                        "ExpressionAttributeNames": {"#id": "id"},
                        "ExpressionAttributeValues": _serializar({":id": id_})}}
 
 
-def _numero_de_otra(numero, id_: str) -> bool:
-    c = _candado(_llave_numero(numero))
+def _numero_de_otra(numero, id_: str, curso: str | None = None) -> bool:
+    c = _candado(_llave_numero(numero, curso))
     return c is not None and c.get("id") != id_
 
 
@@ -298,11 +324,33 @@ def clases_obtener(id_: str) -> dict | None:
 def clases_crear(*, id_: str, clave: str, numero: int, titulo: str, resumen: str | None,
                  grabada_en: str | None, origen: str, liga: str | None,
                  creado_por: str) -> tuple[dict, bool]:
+    """La de S1 (misma firma que en db.py). Ver `_crear`."""
+    return _crear(id_=id_, clave=clave, numero=numero, titulo=titulo, resumen=resumen,
+                  grabada_en=grabada_en, origen=origen, liga=liga, creado_por=creado_por)
+
+
+def leccion_crear(*, id_: str, clave: str, numero: int, titulo: str, resumen: str | None,
+                  grabada_en: str | None, origen: str, liga: str | None, creado_por: str,
+                  curso: str, leccion_id: str | None = None, sustituye: str | None = None,
+                  extra: dict | None = None) -> tuple[dict, bool]:
+    """Grabaciones: una lección del Aula (`curso` obligatorio). Solo DynamoDB. Ver `_crear`."""
+    return _crear(id_=id_, clave=clave, numero=numero, titulo=titulo, resumen=resumen,
+                  grabada_en=grabada_en, origen=origen, liga=liga, creado_por=creado_por,
+                  curso=curso, leccion_id=leccion_id, sustituye=sustituye, extra=extra)
+
+
+def _crear(*, id_: str, clave: str, numero: int, titulo: str, resumen: str | None,
+           grabada_en: str | None, origen: str, liga: str | None,
+           creado_por: str, curso: str | None = None, leccion_id: str | None = None,
+           sustituye: str | None = None, extra: dict | None = None) -> tuple[dict, bool]:
     """Crea una clase en `borrador`. Devuelve (clase, creada). Una transacción: la clase (si el id no
     existe), el candado de la clave y el del número.
     - `clave` repetida (doble clic): devuelve la clase que ya existía con `creada=False`;
     - número de otra clase VIVA: ClaseNumeroRepetido;
-    - el id al azar chocó: ClaseIdRepetido."""
+    - el id al azar chocó: ClaseIdRepetido.
+    Con `curso` es una lección del Aula: el número es su lugar en el curso (candado `ORDEN#`), y
+    `leccion_id` (el prefijo en Pinecone) es el id de la clase si no viene otro. Con `sustituye` no
+    toma lugar (ver `_con_candado`). `extra` son columnas de Grabaciones ya armadas (version, post…)."""
     numero = int(numero)
     _validar_columnas(numero=numero, origen=origen)
     ahora = _ahora()
@@ -310,6 +358,12 @@ def clases_crear(*, id_: str, clave: str, numero: int, titulo: str, resumen: str
             "resumen": resumen, "grabada_en": grabada_en, "origen": origen, "liga": liga,
             "estado": "borrador", "publicada": False, "indice_version": 0, "creado_por": creado_por,
             "creado": ahora, "actualizado": ahora}
+    if curso:
+        item.update({"curso": curso, "leccion_id": leccion_id or id_, "version": 1,
+                     "post": {"estado": "sin_redactar"}})
+    if sustituye:
+        item["sustituye"] = sustituye
+    item.update(extra or {})
     item = {k: v for k, v in item.items() if v is not None}
     nueva = {"Put": {"TableName": base.nombre_tabla("clases"), "Item": _serializar(item),
                      "ConditionExpression": "attribute_not_exists(pk)"}}
@@ -319,10 +373,11 @@ def clases_crear(*, id_: str, clave: str, numero: int, titulo: str, resumen: str
             "TableName": base.nombre_tabla("clases"),
             "Item": _serializar({"pk": _llave_clave(clave), "sk": SK_CANDADO, "id": id_}),
             "ConditionExpression": "attribute_not_exists(pk)"}})
-    operaciones.append({"Put": {
-        "TableName": base.nombre_tabla("clases"),
-        "Item": _serializar({"pk": _llave_numero(numero), "sk": SK_CANDADO, "id": id_}),
-        "ConditionExpression": "attribute_not_exists(pk)"}})
+    if _con_candado(item):
+        operaciones.append({"Put": {
+            "TableName": base.nombre_tabla("clases"),
+            "Item": _serializar({"pk": _llave_numero(numero, curso), "sk": SK_CANDADO, "id": id_}),
+            "ConditionExpression": "attribute_not_exists(pk)"}})
 
     for intento in range(_INTENTOS):
         try:
@@ -340,7 +395,7 @@ def clases_crear(*, id_: str, clave: str, numero: int, titulo: str, resumen: str
                 existente = _leer(previa["id"])
                 if existente is not None:
                     return _clase(existente), False
-        if _candado(_llave_numero(numero)) is not None:
+        if _con_candado(item) and _candado(_llave_numero(numero, curso)) is not None:
             raise db.ClaseNumeroRepetido()
         if not conflicto:
             raise db.ClaseIdRepetido()
@@ -369,19 +424,20 @@ def clases_editar(id_: str, cambios: dict) -> dict | None:
             return None
         viejo = int(actual["numero"])
         nuevo = cambios.get("numero", viejo)
-        if nuevo == viejo:
+        curso = actual.get("curso")
+        if nuevo == viejo or not _con_candado(actual):
             # sin mover el número: un update con la condición de que siga viva y con el mismo número
             fila = _cambiar(id_, cambios=cambios, iguales={"numero": viejo})
             if fila is not None:
                 return fila
             continue          # la archivaron o le cambiaron el número en el medio: se vuelve a leer
-        if _numero_de_otra(nuevo, id_):
+        if _numero_de_otra(nuevo, id_, curso):
             return None
         operaciones = [
             _op_update_clase(id_, cambios=dict(cambios, actualizado=_ahora()), viva=True,
                              iguales={"numero": viejo}),
-            _op_soltar_numero(viejo, id_),
-            _op_tomar_numero(nuevo, id_),
+            _op_soltar_numero(viejo, id_, curso),
+            _op_tomar_numero(nuevo, id_, curso),
         ]
         try:
             _transaccion(operaciones)
@@ -461,12 +517,12 @@ def clases_archivar(id_: str) -> bool:
             continue          # la restauraron en el medio: se vuelve a leer
         numero = int(actual["numero"])
         ahora = _ahora()
+        operaciones = [_op_update_clase(id_, cambios={"archivada_en": ahora, "actualizado": ahora},
+                                        viva=True, iguales={"numero": numero})]
+        if _con_candado(actual):
+            operaciones.append(_op_soltar_numero(numero, id_, actual.get("curso")))
         try:
-            _transaccion([
-                _op_update_clase(id_, cambios={"archivada_en": ahora, "actualizado": ahora}, viva=True,
-                                 iguales={"numero": numero}),
-                _op_soltar_numero(numero, id_),
-            ])
+            _transaccion(operaciones)
             return True
         except ClientError as err:
             if (getattr(err, "response", None) or {}).get("Error", {}).get("Code") \
@@ -486,14 +542,15 @@ def clases_restaurar(id_: str) -> dict | None:
         if actual is None or not actual.get("archivada_en"):
             return None
         numero = int(actual["numero"])
-        if _numero_de_otra(numero, id_):
+        curso = actual.get("curso")
+        if _con_candado(actual) and _numero_de_otra(numero, id_, curso):
             return None
+        operaciones = [_op_update_clase(id_, cambios={"archivada_en": None, "actualizado": _ahora()},
+                                        viva=False, iguales={"numero": numero})]
+        if _con_candado(actual):
+            operaciones.append(_op_tomar_numero(numero, id_, curso))
         try:
-            _transaccion([
-                _op_update_clase(id_, cambios={"archivada_en": None, "actualizado": _ahora()},
-                                 viva=False, iguales={"numero": numero}),
-                _op_tomar_numero(numero, id_),
-            ])
+            _transaccion(operaciones)
             return clases_obtener(id_)
         except ClientError as err:
             if (getattr(err, "response", None) or {}).get("Error", {}).get("Code") \
@@ -567,3 +624,125 @@ def filas_de_copia(*, clases: list[dict] = (), config: list[dict] = ()) -> dict[
             item["actualizado"] = base.texto_de(f["actualizado"])
         filas.append(item)
     return {"clases": filas}
+
+
+# ---------------------------------------------------------------------------
+# Grabaciones (contrato v1, docs/AULA-GRABACIONES.md). Solo DynamoDB: Aurora se va y no tiene gemelo.
+
+PK_FAMILIAS = PK_CONFIG + "familias"
+SK_HISTORIAL = "OP#"
+LIMITE_HISTORIAL = 50
+
+
+def familias_leer() -> list[dict]:
+    """La lista de `familias` del catálogo del Aula (la misma forma que en catalogo.json), o []."""
+    r = _tabla().get_item(Key={"pk": PK_FAMILIAS, "sk": SK_CONFIG}, ConsistentRead=True)
+    item = r.get("Item")
+    if not item:
+        return []
+    try:
+        return json.loads(item["valor"])
+    except (KeyError, TypeError, ValueError):
+        return []
+
+
+def familias_guardar(familias: list[dict]) -> None:
+    """Escribe la lista entera (la valida `grabaciones.validar_familias` antes)."""
+    _tabla().put_item(Item={"pk": PK_FAMILIAS, "sk": SK_CONFIG, "clave": "familias",
+                            "valor": json.dumps(familias, ensure_ascii=False),
+                            "actualizado": _ahora()})
+
+
+def _estado_en(*estados: str):
+    """`estado IN (…)` como condición extra de `_cambiar`."""
+    def cond(e):
+        return (f"{e.n('estado')} IN ({', '.join(e.v(x) for x in estados)})",)
+    return cond
+
+
+def clases_a_procesando(id_: str, operacion: dict, desde: tuple[str, ...] = ("subido", "error")
+                        ) -> dict | None:
+    """subido | error → procesando, con la operación nueva (o la de antes, para reintentar). Solo una
+    clase VIVA de archivo, con su video y su duración medida: de dos clics gana uno."""
+    def cond(e):
+        return (*_estado_en(*desde)(e), f"attribute_exists({e.n('video_key')})",
+                f"attribute_exists({e.n('duracion_s')})")
+    return _cambiar(id_, cambios={"estado": "procesando", "operacion": operacion, "error": None},
+                    iguales={"origen": "archivo"}, extra_cond=cond)
+
+
+def clases_post(id_: str, post: dict, desde: str) -> dict | None:
+    """Cambia el post entero solo si su estado de ahora es `desde` (aprobar u omitir una vez)."""
+    def cond(e):
+        return (f"{e.n('post')}.{e.n('estado')} = {e.v(desde)}",)
+    return _cambiar(id_, cambios={"post": post}, extra_cond=cond)
+
+
+def clases_retirar(id_: str, operacion: dict) -> dict | None:
+    """Retira una clase PUBLICADA: deja de servirse al momento (`publicada` falso y archivada) y queda
+    la operación de retiro para el worker (RAG, post y Loom). Suelta su lugar en el curso. None si no
+    existe, no está viva o no está publicada (quien llama lo distingue)."""
+    for intento in range(_INTENTOS):
+        actual = _leer(id_)
+        if actual is None or actual.get("archivada_en") or not actual.get("publicada"):
+            return None
+        numero = int(actual["numero"])
+        ahora = _ahora()
+        cambios = {"archivada_en": ahora, "actualizado": ahora, "publicada": False,
+                   "operacion": operacion}
+        operaciones = [_op_update_clase(id_, cambios=cambios, viva=True,
+                                        iguales={"numero": numero, "publicada": True})]
+        if _con_candado(actual):
+            operaciones.append(_op_soltar_numero(numero, id_, actual.get("curso")))
+        try:
+            _transaccion(operaciones)
+            return clases_obtener(id_)
+        except ClientError as err:
+            if (getattr(err, "response", None) or {}).get("Error", {}).get("Code") \
+                    != "TransactionCanceledException":
+                raise
+            if not _conflicto(err):
+                continue          # la condición falló: se vuelve a leer para decidir
+            _esperar(intento)
+    raise RuntimeError("clases: retirar chocó demasiadas veces")
+
+
+def por_clave(clave: str) -> dict | None:
+    """La clase que se creó con esta clave de idempotencia (viva o archivada), o None."""
+    c = _candado(_llave_clave(clave))
+    if c is None:
+        return None
+    item = _leer(c["id"])
+    return _clase(item) if item else None
+
+
+def sustituta_de(id_: str) -> dict | None:
+    """La clase VIVA que está sustituyendo a `id_` (una a la vez), o None."""
+    from boto3.dynamodb.conditions import Attr
+    filas = base.recorrer_todo(_tabla(), FilterExpression=Attr("sk").eq(SK_CLASE)
+                               & Attr("sustituye").eq(id_) & Attr("archivada_en").not_exists(),
+                               ConsistentRead=True)
+    return _clase(filas[0]) if filas else None
+
+
+def historial_anotar(id_: str, entrada: dict) -> None:
+    """Una línea del historial de la clase: quién (id del admin), qué y cuándo. Nada de correos ni de
+    texto de nadie: el correo se pone al mostrarla."""
+    ahora = _ahora()
+    _tabla().put_item(Item=_serializar({"pk": id_, "sk": f"{SK_HISTORIAL}{ahora}#{secrets.token_hex(3)}",
+                                        "en": ahora, **entrada}))
+
+
+def historial(id_: str) -> list[dict]:
+    """El historial de la clase, lo más nuevo primero (hasta LIMITE_HISTORIAL)."""
+    from boto3.dynamodb.conditions import Key
+    r = _tabla().query(KeyConditionExpression=Key("pk").eq(id_) & Key("sk").begins_with(SK_HISTORIAL),
+                       ScanIndexForward=False, Limit=LIMITE_HISTORIAL, ConsistentRead=True)
+    salida = []
+    for item in r.get("Items", []):
+        f = base.limpio(item)
+        f.pop("pk", None)
+        f.pop("sk", None)
+        f["en"] = db._creado_iso(f["en"]) if f.get("en") else None
+        salida.append(f)
+    return salida

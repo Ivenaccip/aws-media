@@ -910,8 +910,11 @@ def test_crear_y_listar_sin_precios_y_con_los_limites(mundo):
     assert not set(PRIVADOS) & set(c)
     lista = mundo.cliente.get(PREFIJO).json()
     assert [x["id"] for x in lista["clases"]] == [c["id"]]
-    assert lista["limites"] == clases.limites()
-    assert set(lista) == {"clases", "limites"}, "los precios llegan con S4, no ahora"
+    from pipeline import grabaciones
+    assert lista["limites"] == dict(clases.limites(), max_bytes_grabacion=grabaciones.MAX_BYTES)
+    # `familias` es de Grabaciones (la lista del Aula; vacía sin DynamoDB). Sin precios en la lista:
+    # el costo sale del ensayo de /procesar, clase por clase
+    assert set(lista) == {"clases", "familias", "limites"}
 
 
 def test_la_lista_va_por_numero_y_separa_vivas_de_archivadas(mundo):
