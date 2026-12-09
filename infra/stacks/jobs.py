@@ -25,7 +25,6 @@ from aws_cdk import (
     aws_lambda as lambda_,
     aws_lambda_event_sources as event_sources,
     aws_logs as logs,
-    aws_rds as rds,
     aws_s3 as s3,
     aws_sqs as sqs,
     aws_stepfunctions as sfn,
@@ -34,11 +33,12 @@ from aws_cdk import (
 from constructs import Construct
 
 from entornos import PROD, Entorno
+from stacks.aurora import Aurora, arns, dar_acceso
 
 
 class JobsStack(Stack):
     def __init__(self, scope: Construct, id_: str, *,
-                 cluster_db: rds.DatabaseCluster, media_bucket: s3.Bucket,
+                 cluster_db: Aurora, media_bucket: s3.Bucket,
                  cdn_domain: str, image_ref: str = "latest",
                  entorno: Entorno = PROD, **kwargs) -> None:
         super().__init__(scope, id_, **kwargs)
@@ -48,11 +48,14 @@ class JobsStack(Stack):
         ssm_env = entorno.ssm_env
         ssm_usuarios = entorno.ssm_usuarios
 
+        # OS·77: `cluster_db` es el clúster (prod) o sus dos ARN como texto (dev,
+        # stacks/aurora.py), para que este stack no importe nada de la base.
+        db_cluster_arn, db_secret_arn = arns(cluster_db)
         repo = ecr.Repository.from_repository_name(self, "Repo", "aws-media")
         env_comun = {
             "STATE_BACKEND": "postgres",
-            "DB_CLUSTER_ARN": cluster_db.cluster_arn,
-            "DB_SECRET_ARN": cluster_db.secret.secret_arn,
+            "DB_CLUSTER_ARN": db_cluster_arn,
+            "DB_SECRET_ARN": db_secret_arn,
             "DB_NAME": "media",
             "MEDIA_BUCKET": media_bucket.bucket_name,
             "CDN_BASE": f"https://{cdn_domain}",
@@ -65,9 +68,13 @@ class JobsStack(Stack):
             "PYTHONIOENCODING": "utf-8",
             "LANGFUSE_PROMPTS": "1",   # M10: prompts desde Langfuse + fallback
         }
+        # OS·75/76: con la app vieja apagada el worker y Fargate descartan sus
+        # trabajos (worker/lambda_worker.py). Solo donde `app_vieja` es False.
+        if not entorno.app_vieja:
+            env_comun["APP_VIEJA"] = "apagada"
 
         def dar_permisos(role: iam.IRole) -> None:
-            cluster_db.grant_data_api_access(role)
+            dar_acceso(cluster_db, role)
             media_bucket.grant_put(role)    # sin delete: las versiones no se borran
             media_bucket.grant_read(role)
             role.add_to_principal_policy(iam.PolicyStatement(
@@ -265,8 +272,8 @@ class JobsStack(Stack):
             timeout=Duration.minutes(5),
             environment={
                 "STATE_BACKEND": "postgres",
-                "DB_CLUSTER_ARN": cluster_db.cluster_arn,
-                "DB_SECRET_ARN": cluster_db.secret.secret_arn,
+                "DB_CLUSTER_ARN": arns(cluster_db)[0],
+                "DB_SECRET_ARN": arns(cluster_db)[1],
                 "DB_NAME": "media",
                 "MEDIA_BUCKET": media_bucket.bucket_name,
                 "CDN_BASE": f"https://{cdn_domain}",
@@ -274,6 +281,8 @@ class JobsStack(Stack):
                 "SSM_ENV_PREFIX": entorno.ssm_publico,
                 "HOME": "/tmp",
                 "PYTHONIOENCODING": "utf-8",
+                # OS·76: /automatiza apagada con la app vieja (worker/publico.py)
+                **({} if entorno.app_vieja else {"APP_VIEJA": "apagada"}),
             },
             log_retention=logs.RetentionDays.ONE_WEEK,
         )
@@ -283,7 +292,7 @@ class JobsStack(Stack):
         # tope diario ya decidido, sabiendo cuánto cuesta cada hueco.
         worker.add_event_source(event_sources.SqsEventSource(
             cola, batch_size=1, max_concurrency=2))
-        cluster_db.grant_data_api_access(worker)
+        dar_acceso(cluster_db, worker)
         media_bucket.grant_put(worker, "automatiza/*")
         media_bucket.grant_read(worker, "automatiza/*")
         # El camino exacto (GetParametersByPath se autoriza contra él) y lo que

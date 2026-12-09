@@ -114,3 +114,15 @@ class DbStack(Stack):
 
         cdk.CfnOutput(self, "ClusterArn", value=self.cluster.cluster_arn)
         cdk.CfnOutput(self, "SecretArn", value=self.cluster.secret.secret_arn)
+
+        # OS·77: los dos exports que importaban el API y los jobs, escritos a
+        # mano. Dev ya no los importa (le llegan los ARN como texto, ver
+        # stacks/aurora.py), y sin esto el CDK los quitaría solo: en el mismo
+        # `deploy --all` la base se actualiza ANTES que el API y CloudFormation
+        # se niega a borrar un export que el API viejo todavía importa. Con
+        # ellos fijos, la base no cambia, el API y los jobs sueltan el import y
+        # después la base se puede borrar (un export sin nadie que lo importe no
+        # frena nada). En prod son los mismos nombres que el CDK ya generaba:
+        # su template no cambia.
+        self.export_value(self.cluster.cluster_identifier)
+        self.export_value(self.cluster.secret.secret_arn)

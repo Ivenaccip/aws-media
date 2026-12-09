@@ -193,7 +193,7 @@ def api(os_dynamo, monkeypatch):
     monkeypatch.setenv("PINECONE_API_KEY", "prueba")
     monkeypatch.setenv("AULA_UMBRALES", "0.3,0.7")
     monkeypatch.setattr(db, "usuario_actual", lambda: "u1")
-    os_pregunta_api._catalogo.cache_clear()
+    os_pregunta_api._olvidar_catalogo()
     monkeypatch.setattr(os_pregunta_api, "_catalogo", lambda: (LECCIONES, FAMILIAS))
     motor = MotorFalso()
     monkeypatch.setattr(os_pregunta_api, "_motor", lambda: motor)

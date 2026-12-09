@@ -91,11 +91,33 @@ async def _en_hilo(fn, *args):
 
 
 # ---------------------------------------------------------------------------
-# lo que se carga una vez por Lambda: el catálogo (viaja en la imagen) y el motor
+# el catálogo (tabla `clases`, con un rato de caché) y el motor (uno por Lambda)
 
-@functools.lru_cache(maxsize=1)
+_CATALOGO_S = 60.0                 # retirar u ocultar una lección se nota en el próximo minuto
+_catalogo_cache: dict[str, tuple[float, tuple[list, list]]] = {}
+
+
 def _catalogo() -> tuple[list, list]:
-    return aula_catalogo.cargar_con_familias()
+    """(lecciones, familias). Desde G2 (docs/AULA-GRABACIONES.md, C-D1) salen de la tabla `clases`;
+    si la tabla aún no trae lecciones (o el OS no vive en DynamoDB), del catalogo.json de la imagen."""
+    ahora = time.monotonic()
+    guardado = _catalogo_cache.get("aula")
+    if guardado and ahora - guardado[0] < _CATALOGO_S:
+        return guardado[1]
+    valor = None
+    if db.os_backend() == "dynamo":
+        from pipeline.dynamo import clases as clases_dynamo
+        filas = clases_dynamo.lecciones_del_aula()
+        if filas:
+            valor = aula_catalogo.desde_tabla(filas, clases_dynamo.familias_leer())
+    if valor is None:
+        valor = aula_catalogo.cargar_con_familias()
+    _catalogo_cache["aula"] = (ahora, valor)
+    return valor
+
+
+def _olvidar_catalogo() -> None:
+    _catalogo_cache.clear()
 
 
 _motor_cache: dict[str, buscador.Motor] = {}
@@ -190,7 +212,7 @@ async def preguntar(request: Request):
         log.error("pregunta: falta PINECONE_API_KEY")
         raise falla("no_disponible")
     try:
-        lecciones, familias = _catalogo()
+        lecciones, familias = await _en_hilo(_catalogo)
     except Exception as err:  # noqa: BLE001
         log.error("pregunta: el catálogo no carga (%s)", type(err).__name__)
         raise falla("no_disponible") from None

@@ -34,7 +34,7 @@ from pipeline.config import settings
 from pipeline.storage import media_root, videos_root
 from pipeline import creditos, db, jobs, media_sync
 from pipeline import publico as freno
-from server import auth, aviso, imagen_cola, migracion, publico_api, web
+from server import app_vieja, auth, aviso, imagen_cola, migracion, publico_api, web
 from server.admin_api import router as admin_router
 from server.agenda_api import router as agenda_router
 from server.metricas_api import router as metricas_router
@@ -94,6 +94,8 @@ LENTA_MS = 10_000
 
 app = FastAPI(title="edicion_y_generacion")
 app.middleware("http")(auth.middleware)   # M2: exige el JWT en /api/* y /editor/*
+# OS·75/76: con APP_VIEJA=apagada, 410 en la app vieja antes de auth y de Aurora
+app.middleware("http")(app_vieja.middleware)
 
 
 @app.exception_handler(jobs.SinCapacidad)
