@@ -77,6 +77,10 @@ lecciones familia → curso → lección.
   `os/src/screens/admin/{Grabaciones,TarjetaLeccion,FormularioLeccion}.tsx`.
 - Sin datos reales hasta G2 (el catálogo pasa a la tabla) y sin procesar de verdad hasta G3 (el worker; antes
   el back contesta 503 `procesar_apagado`).
+- Lista para las 109 importadas de G2 (PR #221): son de origen «liga», ya están en línea y no se procesan.
+  La liga de relleno «POR-LLENAR» no se vuelve enlace; se marca «Falta la liga de Skool» y se pega con
+  **Editar** (título, lugar y liga). Cada curso dice cuántas faltan. El historial muestra «Se importó del
+  catálogo».
 - Se le pidió a «Fase 1 y RAG»: crear un curso o una familia nuevos desde el panel (hoy `curso_invalido`) y un
   paso `skool` que ponga la liga de Loom en la lección de Skool con StickyHive.
 

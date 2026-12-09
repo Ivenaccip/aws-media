@@ -4,6 +4,11 @@ import { muestraClases } from '../../data/muestraAdmin';
 import { ErrorApi, type Clase, type LimitesClases } from './clases';
 import {
   agrupar,
+  cambiosEdicion,
+  camposEdicion,
+  faltaLigaSkool,
+  ligaSkool,
+  validarEdicion,
   costoDelError,
   cuerpoLeccion,
   dolares,
@@ -97,7 +102,7 @@ describe('agrupar', () => {
 
   it('no esconde una lección de un curso fuera de la lista, y deja fuera las clases sueltas', () => {
     const g = agrupar([leccion({ curso: 'Curso viejo' }), leccion({ id: 'r6', curso: null })], familias);
-    expect(g.at(-1)).toEqual({ familia: null, cursos: [{ curso: 'Curso viejo', lecciones: [expect.objectContaining({ curso: 'Curso viejo' })], atender: 1 }] });
+    expect(g.at(-1)).toEqual({ familia: null, cursos: [{ curso: 'Curso viejo', lecciones: [expect.objectContaining({ curso: 'Curso viejo' })], atender: 1, sinSkool: 0 }] });
     expect(g.flatMap((x) => x.cursos).flatMap((c) => c.lecciones).some((c) => c.id === 'r6')).toBe(false);
   });
 });
@@ -173,12 +178,42 @@ describe('las llamadas', () => {
   });
 });
 
+describe('las importadas del catálogo (G2)', () => {
+  const importada = (liga: string | null) => leccion({ origen: 'liga', estado: 'lista', publicada: true, liga, post: { estado: 'omitido', texto: null, liga: null } });
+
+  it('la liga de relleno no es un enlace: falta llenarla', () => {
+    expect(ligaSkool(importada('https://www.skool.com/POR-LLENAR-blotato-01'))).toBeNull();
+    expect(faltaLigaSkool(importada('https://www.skool.com/POR-LLENAR-blotato-01'))).toBe(true);
+    expect(faltaLigaSkool(importada(null))).toBe(true);
+    expect(ligaSkool(importada('https://www.skool.com/aula/classroom/abc'))).toBe('https://www.skool.com/aula/classroom/abc');
+    expect(faltaLigaSkool(leccion({}))).toBe(false); // una subida aquí no tiene liga todavía, y no se cuenta
+    expect(estadoLeccion(importada(null)).texto).toBe('En línea');
+    expect(agrupar([importada(null), importada('https://www.skool.com/x')], [{ nombre: 'Claude', cursos: ['Claude 101'] }])[0]!.cursos[0]!.sinSkool).toBe(1);
+  });
+
+  it('editar deja vacío el campo de una liga de relleno y solo manda lo que cambió', () => {
+    const c = importada('https://www.skool.com/POR-LLENAR-x');
+    const campos = camposEdicion(c);
+    expect(campos).toEqual({ titulo: 'Uno', lugar: '1', liga: '' });
+    expect(cambiosEdicion(c, campos)).toEqual({});
+    expect(cambiosEdicion(c, { ...campos, liga: ' https://www.skool.com/y ', lugar: '4' })).toEqual({ numero: 4, liga: 'https://www.skool.com/y' });
+    expect(cambiosEdicion(leccion({}), { titulo: 'Uno', lugar: '1', liga: 'https://x.com' })).toEqual({});
+    expect(validarEdicion({ titulo: '', lugar: '0', liga: 'http://x' }, L)).toEqual({
+      titulo: 'Escribe el título de la lección.',
+      lugar: 'El lugar va de 1 a 999.',
+      liga: 'La liga de Skool empieza con https://',
+    });
+  });
+});
+
 describe('el historial', () => {
   it('dice quién y qué, con el monto en dólares', () => {
     expect(lineaDeMovimiento({ accion: 'procesar', en: null, costo_usd: 0.31 })).toBe('Mandó a procesar ($0.31 dólares)');
     expect(lineaDeMovimiento({ accion: 'nueva_accion', en: null })).toBe('nueva_accion');
     expect(quienHizo({ accion: 'x', en: null, por_nombre: 'Ana', por_correo: 'ana@ejemplo.com' })).toBe('Ana (ana@ejemplo.com)');
-    expect(quienHizo({ accion: 'x', en: null })).toBe('un admin');
+    expect(quienHizo({ accion: 'x', en: null, por: 'u1' })).toBe('un admin');
+    expect(quienHizo({ accion: 'importar', en: null })).toBe('');
+    expect(lineaDeMovimiento({ accion: 'importar', en: null })).toBe('Se importó del catálogo');
   });
 });
 

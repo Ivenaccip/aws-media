@@ -311,6 +311,11 @@ export function Grabaciones() {
           {c.atender > 0 && (
             <Chip texto={`${c.atender} por atender`} tono="atender" />
           )}
+          {c.sinSkool > 0 && (
+            <span className="sec sm">
+              {c.sinSkool === c.lecciones.length ? 'Sin ligas de Skool' : `${c.sinSkool} sin liga de Skool`}
+            </span>
+          )}
         </summary>
         {/* siempre montado (details lo oculta): cerrar el curso no corta una subida en curso */}
         <div className="grb-curso-cuerpo">

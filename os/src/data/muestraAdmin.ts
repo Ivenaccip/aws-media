@@ -295,6 +295,14 @@ function lecciones(): Clase[] {
     leccion('cl-0000b031', 'Blotato', 1, 'Conecta tus redes', enLineaCon({ estado: 'omitido', texto: null, liga: null }, { leccion_id: 'blotato-01', loom: loom('blotato-01') })),
     leccion('cl-0000b032', 'Blotato', 1, 'Conecta tus redes (2026)', { sustituye: 'cl-0000b031', version: 2, leccion_id: 'blotato-01' }),
     leccion('cl-0000b041', 'Vende 24/7 en WhatsApp', 17, 'Respuestas automáticas', {}),
+    // como llegan del import del catálogo (G2): de origen «liga», ya en línea, con la liga de Skool de relleno o ya puesta
+    ...[1, 2].map((n) =>
+      leccion(`cl-0000c00${n}`, 'Vende 24/7 en WhatsApp', n, n === 1 ? 'Introducción' : 'Tu catálogo en WhatsApp', {
+        origen: 'liga', estado: 'lista', publicada: true, leccion_id: `vende-wpp-0${n}`, post: { estado: 'omitido', texto: null, liga: null },
+        liga: n === 1 ? 'https://ejemplo.com/skool/POR-LLENAR-vende-wpp-01' : 'https://ejemplo.com/skool/vende-wpp-02',
+        loom: n === 2 ? loom('vende-wpp-02') : null,
+      }),
+    ),
   ];
 }
 

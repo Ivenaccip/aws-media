@@ -793,3 +793,4 @@ details[open] > .grb-curso-cab::before { transform: rotate(45deg); }
 .grb-sueltas { border-top: 1px solid var(--ink-200, #ddd); padding-top: 8px; }
 .grb-sueltas[open] > .grb-curso-cab { margin-bottom: 8px; }
 .grb-sueltas > .grb-curso-cab { padding-left: 0; }
+.grb-ligas { display: flex; flex-wrap: wrap; gap: 6px 18px; }
