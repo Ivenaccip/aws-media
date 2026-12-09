@@ -1331,3 +1331,62 @@ def test_el_cambio_a_dynamo_esta_encendido_en_dev_y_apagado_en_prod(prod, dev):
         assert variables["OS_TABLAS"] == "aws-media-os-dev"
     for _, fn in (_la_api(prod["aws-media-api"]), _invitador(prod["aws-media-api"])):
         assert "OS_BACKEND" not in fn["Properties"]["Environment"]["Variables"]
+
+
+# --- G3 · Grabaciones: cola y worker propios, solo en dev ---------------------
+
+def _worker_grabaciones(template):
+    return [(k, r) for k, r in _de_tipo(template, "AWS::Lambda::Function").items()
+            if r["Properties"].get("ImageConfig", {}).get("Command") == ["worker.grabaciones.handler"]]
+
+
+def test_grabaciones_solo_en_dev():
+    assert PROD.grabaciones is False, "prod se enciende con su PR, no de paso (regla del 9 dic)"
+    assert DEV.grabaciones is True and DEV.os_dynamo and DEV.tablas_os
+
+
+def test_prod_no_crea_nada_de_grabaciones(prod):
+    import json
+    for nombre, template in prod.items():
+        assert not _worker_grabaciones(template), f"{nombre} tiene worker de grabaciones"
+        assert "GRABACIONES_COLA_URL" not in json.dumps(template), nombre
+
+
+def test_dev_tiene_cola_y_worker_de_grabaciones(dev):
+    jobs = dev["aws-media-jobs-dev"]
+    (id_worker, worker), = _worker_grabaciones(jobs)
+    props = worker["Properties"]
+    assert props["Timeout"] == 900 and props["EphemeralStorage"]["Size"] == 10240
+    env = props["Environment"]["Variables"]
+    assert env["OS_BACKEND"] == "dynamo" and env["OS_TABLAS"] == DEV.tablas_os
+    assert env["SSM_ENV_PREFIX"] == DEV.ssm_env
+    assert "APP_VIEJA" not in env, "es del OS: no toca la app vieja"
+    for ajena in ("DB_CLUSTER_ARN", "SSM_USUARIOS_PREFIX", "JOBS_QUEUE_URL", "CREDITOS_BACKEND"):
+        assert ajena not in env, ajena
+    colas = _de_tipo(jobs, "AWS::SQS::Queue")
+    cola = next(k for k in colas if k.startswith("Grabaciones") and "Dlq" not in k)
+    assert colas[cola]["Properties"]["VisibilityTimeout"] > 900, "no reentrega antes del corte"
+    assert env["GRABACIONES_COLA_URL"] == {"Ref": cola}
+    fuentes = [r["Properties"] for r in _de_tipo(jobs, "AWS::Lambda::EventSourceMapping").values()
+               if r["Properties"]["FunctionName"] == {"Ref": id_worker}]
+    assert len(fuentes) == 1 and fuentes[0]["EventSourceArn"] == {"Fn::GetAtt": [cola, "Arn"]}
+    assert fuentes[0]["ScalingConfig"]["MaximumConcurrency"] == 2
+
+
+def test_worker_de_grabaciones_con_los_permisos_justos(dev):
+    import json
+    jobs = dev["aws-media-jobs-dev"]
+    (_, worker), = _worker_grabaciones(jobs)
+    rol = worker["Properties"]["Role"]["Fn::GetAtt"][0]
+    texto = json.dumps([r for r in _de_tipo(jobs, "AWS::IAM::Policy").values()
+                        if {"Ref": rol} in r["Properties"]["Roles"]])
+    assert "clases/*" in texto and "s3:DeleteObject" not in texto
+    assert DEV.ssm_usuarios not in texto and "rds-data" not in texto
+    assert DEV.ssm_env in texto
+    assert "aws-media-os-dev" in texto and ":table/aws-media-os-clases" not in texto
+
+
+def test_solo_el_api_de_dev_recibe_la_cola_de_grabaciones(dev):
+    api = _variables(dev["aws-media-api-dev"])
+    con_cola = [k for k, v in api.items() if "GRABACIONES_COLA_URL" in v]
+    assert con_cola and all(k.startswith("Api") for k in con_cola)

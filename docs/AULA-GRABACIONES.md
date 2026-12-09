@@ -42,7 +42,9 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
 | G1 | Campos de la clase, familias, las rutas de C3 y sus pruebas (`tests/test_grabaciones.py`) | Hecho en `claude/zen-hamilton-2o4fus`. Sin worker: confirmar `/procesar` y aprobar con texto responden 503 `procesar_apagado` |
 | G2 | Pasar las 109 lecciones de `catalogo.json` (+ ligas de `loom.json`) a la tabla, y que «Pregúntale a la clase» lea de ahí | Hecho (#221). El dueño lo corrió en dev el 9 dic: 109 lecciones y 4 familias |
 | E1 · familias | «Curso nuevo»: `POST /familias` agrega un curso a una familia (y crea la familia) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E1 |
-| G3 | El worker (pasos, cola, claves en SSM, Loom, StickyHive). Enciende `GRABACIONES_COLA_URL` | Por hacer |
+| G3a · E2 | El worker: cola SQS + Lambda (solo dev), los pasos sin proveedor nuevo (transcribir, trocear, resumir, RAG, publicar, cambio, ocultar, borrar RAG, redactar el post). Enciende `GRABACIONES_COLA_URL` | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
+| G3b · E2 | `subir_loom` y `retirar_loom` (Loom por el MCP de Atlassian) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
+| G3c · E2 | `publicar_post` y `borrar_post` (StickyHive por su MCP) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
 
 **Detalles de G1 que la UI tiene que saber:**
 - **`numero` es el lugar dentro del curso.** Al crear una lección se manda `curso` (de `familias`) y
@@ -85,6 +87,64 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
   mismo código del nombre de archivo, con otro texto).
 - No toca Loom: la carpeta del curso nace con el `subir_loom` de su primera lección. Dos admins a la
   vez no se pisan (escritura condicional; se vuelve a leer).
+
+**El worker (G3a, E2) — lo que la UI tiene que saber:**
+- **Solo existe en dev** (`grabaciones=True` en `infra/entornos.py`). La API de dev recibe
+  `GRABACIONES_COLA_URL`; con ella, confirmar `/procesar` y aprobar con texto ya no responden 503.
+- `procesar`, `aprobar` (con texto u omitir) y `retirar` mandan un mensaje a la cola. Si la cola falla,
+  el paso que tocaba queda en `error` con un texto fijo, la operación en `error` y (al procesar) la
+  clase en `estado: "error"`, así que **Reintentar** funciona igual que con cualquier otra falla.
+- Cada paso trae además `inicio` (al empezar) y `fin` (al quedar hecho, en error u omitido). La línea
+  `procesada` / `retirada` del historial lleva `por` = el admin que la mandó (y `costo_usd` real).
+- El worker avanza paso por paso y guarda tras cada uno (escritura condicional sobre
+  `operacion.actualizada`: si un admin cambió la clase en medio, el worker se detiene sin pisar nada).
+  Mientras AssemblyAI transcribe, el worker se vuelve a encolar con retraso (60 s) en vez de esperar.
+- `operacion.costo.real_usd` se va sumando con lo que de verdad cobró cada proveedor (AssemblyAI,
+  OpenAI). Un reintento no vuelve a cobrar un paso que ya quedó `hecho`.
+- **El post no tumba la clase:** una falla después de `publicar` deja la clase en línea; solo el post
+  (o el paso) queda en `error`.
+- La transcripción y el resumen quedan en S3, en `clases/<id>/grabacion/`, por clase: cada versión
+  conserva los suyos.
+
+**El post en Skool (G3c, E2), por el MCP de StickyHive:**
+- Al aprobar con texto, `publicar_post` crea el post en StickyHive (título = la primera línea del
+  texto; cuerpo = lo demás) en el espacio de Skool de `STICKYHIVE_ESPACIO`, pide publicarlo ya y
+  pregunta cada 30 s hasta que sale. Entonces `post` queda `{estado: "publicado", liga, uid,
+  publicado_en}`. `liga` puede venir en `null` si StickyHive no la da: el post sí salió.
+- Si StickyHive dice que falló, o no lo confirma en ~20 min, el post queda en `error` (la clase sigue
+  en línea). Un reintento usa el mismo post: nunca se crean dos.
+- `borrar_post` (al retirar, sobre la misma clase; al sustituir, sobre la vieja) lo borra en
+  StickyHive y anota `post.borrado_en`. Sin post no hace nada; un post con liga pero sin `uid` (no lo
+  publicó el OS) deja el paso en error con el texto «bórralo a mano en Skool».
+- **Ojo: en dev el post sale en la comunidad de Skool DE VERDAD** (no hay un Skool de pruebas). Para
+  probar, pon en `STICKYHIVE_ESPACIO` un espacio que solo veas tú, u omite el post.
+- Claves: `STICKYHIVE_API_KEY` y `STICKYHIVE_ESPACIO` (el uid del espacio; no es secreto) en el
+  parámetro de SSM del entorno.
+- **Por confirmar en la primera corrida real:** con qué llave devuelve StickyHive el uid y la liga
+  del post, y si `delete_scheduled_post` quita de Skool un post ya publicado (su descripción habla de
+  posts programados). Si no lo quita, el paso tendrá que avisar para borrarlo a mano.
+- Hoy no hay ruta para volver a aprobar un post en `error` ni para reintentar un retiro que falló
+  (el reintento de arriba es el de la operación): queda propuesto para después.
+
+**Loom en el worker (G3b, E2):**
+- `subir_loom` baja el video de S3 a la Lambda y lo sube a Loom por el MCP de Atlassian (el mismo
+  camino que `tools/ingesta_aula.py subir-loom`), en la carpeta del curso (la crea la primera lección
+  del curso), **`PUBLIC`** (C-D5) y con el título «Curso · orden. Título». Deja en la clase
+  `loom: {ari, url, carpeta, visibilidad}` y la liga de la clase pasa a ser la de Loom.
+- Si Loom falla después de publicar, Reintentar no vuelve a subir: sigue desde lo que faltó.
+- `retirar_loom` (al retirar, sobre la misma clase; al sustituir, sobre la vieja) deja el video
+  **privado** (`OWNER`) y lo mueve a la carpeta «Retiradas» (C-D4), que se crea la primera vez.
+  En `loom` quedan además `retirada: true`, `retiradas` (la carpeta) y `mover_pendiente`: si Loom no
+  dejó moverlo, el video ya quedó privado pero sigue en la carpeta de su curso (`mover_pendiente:
+  true`). Si una clase nunca estuvo en Loom, el paso no hace nada.
+- Restaurar una lección retirada **no** la vuelve pública en Loom: eso se hace a mano.
+- Textos fijos de error: faltan las claves de Loom, Loom no dejó entrar con la clave, Loom no acepta el
+  video (formato, tamaño o duración) y Loom no respondió como se esperaba.
+- Claves: `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` y `LOOM_SITIO` en el parámetro de SSM del entorno
+  (los mismos nombres que el `.env` de la herramienta de consola).
+- **Por confirmar en la primera corrida real:** los nombres de entrada de `moveLoomObjectToFolder`
+  (se mandan `identifier` y `folderId`, como en las otras herramientas). Si no son, el video queda
+  privado con `mover_pendiente: true` y el log lo dice.
 
 ### C0. La idea en una línea
 
