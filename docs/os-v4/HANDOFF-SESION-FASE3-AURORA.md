@@ -198,7 +198,7 @@ Prefijo de ARI: `ari:cloud:trello::<tipo>/workspace/64a26ae9eb05f4066869503f/<id
 | OS·70 Destrabar la CI de dev (ECR) | ✅ Hecho | 6b18453304b6b06566d02207 | YxN3uoUo |
 | OS·71 M4 · DynamoDB en dev | ✅ Hecho | 6b18453465d06ae94760de2c | lOkIbhqv |
 | OS·72 M5 · prod a DynamoDB (de noche) | **En pausa:** no se toca `main` ni prod (regla del 9 dic) | 6b184535af4516e57a37784f | 2IvThMXY |
-| OS·73 Altas y cortesía sin Aurora | Espera OS·45 (Fase 1) | 6b18453547d531a0ef1b3691 | P7Tm2Qy4 |
+| OS·73 Altas y cortesía sin Aurora | Hecho en código (E3), va detrás de OS·45 | 6b18453547d531a0ef1b3691 | P7Tm2Qy4 |
 | OS·74 Imagen: índice en S3 | **Tuya, código.** Va antes de OS·45 | 6b1845363badc8ee7b0e32a9 | kfPm3sNN |
 | OS·75 Retirar el admin viejo y la copia Langfuse → costes | ✅ Hecho en dev (E1); prod con OS·72/81 | 6b184537cad057c8b8590557 | uIgTY4BW |
 | OS·76 App de edición, MIX y /automatiza se apagan | ✅ Hecho en dev (E1); prod con OS·81 | 6b184537e0da3c19f7518b3f | pLDcQxCI |
@@ -291,7 +291,8 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
    - **E2 · OS·79b:** `--verificar` en `tools/aurora_exportar.py`. Revisa el respaldo contra su
      manifiesto y contra Aurora de hoy. Solo lee.
      ✅ El dueño lo corrió en dev el 9 dic: salió VERIFICADO (26 tablas, 126 filas).
-   - **E3 · OS·73:** con OS·45 (Fase 1).
+   - **E3 · OS·73:** con OS·45 (Fase 1). Hecho en código sobre la rama de OS·45: el alta sin créditos
+     no pide Aurora y el envío manual se anota en DynamoDB (`tests/test_os73_altas_sin_aurora.py`).
    - **E3b · OS·80/81 en dev:** espera y borrar `aws-media-db-dev`. Es un PR solo de CDK.
      Requiere que `--verificar` salga en VERIFICADO. Confirma dos veces con el dueño.
 7. **Fase 3:** OS·69 (R6), la UI de Grabaciones, y luego OS·60–66 según lo que defina el dueño.
