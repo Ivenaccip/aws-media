@@ -144,6 +144,10 @@ en solo lectura y ya en `dev`.
     y D·8. La **Fase 2 (OS·50–55)** también la toma ella al cerrar la Fase 1; falta que el dueño lo
     confirme. Si tú terminas antes, tomas las tarjetas que no dependan de Skool.
   - **Lo tuyo:** Fase 3 (OS·60–69 y la UI de Grabaciones) y toda la lista «Apagar Aurora» (OS·70–81).
+  - **Cambio del 9 dic:** el dueño pasa la UI/UX del admin (Grabaciones con Loom y StickyHive, Clases en
+    el OS, Comunicación y el resto de la Fase 3 en pantalla) a **una sesión nueva**, con
+    `docs/os-v4/HANDOFF-ADMIN-UX.md`. Esta sesión se queda con «Apagar Aurora» y no toca `Admin.tsx`
+    ni `os/src/lib/admin/` (salvo la línea de `SIN_API` que ya va en la rama).
 - **Contratos:**
   - a) En `os/`, tú no tocas pantallas del miembro y ella no toca `Admin*` ni `lib/admin`.
     En `App.tsx`, `router.ts` y `app.css`, cambios chicos y solo agregando.
@@ -244,16 +248,15 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
 1. ~~Prueba de humo de M4 con `dev-6c3b0f0…`~~: pasó. La confirmó el dueño a la sesión de Fase 1 el 9 dic.
 2. ~~PR de `dev` a `main`~~: **no se hace.** El dueño fijó el 9 dic que no se toca `main` y solo se
    despliega en dev. El hook del pixel baja a `dev` con el PR de `claude/intelligent-mendel-9z467h`.
-3. ~~**OS·78**~~: hecho en código, en `claude/intelligent-mendel-9z467h`, falta que entre a `dev`.
+3. ~~**OS·78**~~: en `dev` (#217) y desplegado en dev el 9 dic con `dev-a6ac5a8…`. Falta la prueba de humo.
    - `pipeline/dynamo/cuentas.py`: `guardar_sub(correo, sub) -> bool` y `sub_de(correo)`.
    - `server/auth.py`: `anotar_cuenta(claims)`, solo con `OS_BACKEND=dynamo` y correo verificado,
      una vez por persona y contenedor. Si falla, el login sigue.
    - Pruebas: `tests/test_dynamo_cuentas.py`. La suite completa pasó (10,061).
    - En Trello: cerrar la tarjeta cuando se vea en dev (entra alguien nuevo → «Con cuenta» en R2).
    - También: «pregunta» (OS·43.2) en `costos.CONOCIDAS` y en el selector de Costos del front.
-4. **OS·74**: código hecho en `tools/indice_imagen.py` (pruebas en `tests/test_indice_imagen.py`).
-   Falta que entre a `dev` y que el dueño lo corra en dev: primero en ensayo y luego con
-   `--ejecutar`. Después, cerrar el primer paso de la tarjeta y avisar a «Fase 1 y RAG».
+4. ~~**OS·74**~~: en `dev` (#217). Corrido en dev el 9 dic: 26 archivos, 43.5 MB, en
+   `indices/imagen/2026-12-09T040648Z`. Primer paso de la tarjeta cerrado y «Fase 1 y RAG» avisada.
    Lo que indexa:
    - `imagenes/<sub>/<id>.jpg`
    - `usuarios/<sub>/clips/<id>.mp4` (con su `.json`)
@@ -271,7 +274,20 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
    5. `os_dynamo=True` en `PROD` y deploy de api y jobs con `IMAGE_TAG=<sha de main>`;
    6. encender el invitador;
    7. probar.
-6. **OS·79, OS·77, OS·75 y OS·76.** OS·73 se cierra cuando entre OS·45.
+6. **OS·79**: código hecho en `tools/aurora_exportar.py` (pruebas en `tests/test_aurora_exportar.py`,
+   con un Postgres de verdad si hay `COI_PG_SOCK`). Falta que entre a `dev` y que el dueño lo
+   corra en dev: ensayo y luego `--ejecutar`. Ver «La exportación de M6» en MIGRACION-DYNAMO.md.
+   **OS·77**: código hecho. En dev, el API y los jobs reciben los dos ARN de Aurora como texto
+   (`infra/stacks/aurora.py`, leídos de los outputs de `aws-media-db-dev` en `app_dev.py`) y ya
+   no importan nada de la base. Prod no cambia (su template sale idéntico). Falta que entre a
+   `dev` y el deploy de dev del dueño. Pruebas: `test_os77_*` en `tests/test_entornos.py`.
+   **OS·75 y OS·76**: código hecho. Interruptor `app_vieja` por entorno (False en `DEV`):
+   `server/app_vieja.py` (410 antes de auth), `pipeline/publico.py` (`/automatiza` no se sirve),
+   `worker/lambda_worker.py` y `worker/publico.py` (descartan). Pruebas: `tests/test_app_vieja.py`
+   y `test_os75_76_*` en `tests/test_entornos.py`. Lo que el OS usa sigue: `/api/admin/panel`,
+   `/api/admin/clases`, COI, biblioteca, pregunta, acceso y el asistente. Créditos, Imagen y
+   Copiadora son de OS·45. La copia diaria Langfuse → `costes` solo existe en prod.
+   OS·73 se cierra cuando entre OS·45.
 7. **Fase 3:** OS·69 (R6), la UI de Grabaciones, y luego OS·60–66 según lo que defina el dueño.
 8. **OS·80** (esperar) y **OS·81** (M6). M6 no se puede deshacer: confirma dos veces con el dueño.
 

@@ -198,6 +198,27 @@ Desde la raíz del repo, en la máquina del dueño. Cada paso se puede repetir.
 `invitaciones_solicitudes` (dura un día) y la columna `usuarios.slots` (el cupo de
 proyectos de la app de edición). Las tres van en la exportación de M6.
 
+**La exportación de M6 (OS·79).** `tools/aurora_exportar.py` exporta **todas** las tablas
+de la base (las 26 de `pipeline/db.py`, y avisa si hay más o menos):
+
+```bash
+venv/Scripts/python tools/aurora_exportar.py --entorno dev
+```
+
+```bash
+venv/Scripts/python tools/aurora_exportar.py --entorno dev --ejecutar
+```
+
+- Solo hace SELECT. Cada fila sale como `to_jsonb(fila)::text`, el JSON que arma Postgres,
+  en el orden de la llave primaria. Una fila de más de 1 MB (el corte del Data API) se lee
+  en trozos.
+- Primero lee todo y cuenta cada tabla antes y después. Si algo cambió mientras leía, no
+  escribe nada: en S3 nada se borra y una carpeta a medias se quedaría.
+- Escribe `respaldos/aurora/<fecha>/<tabla>.jsonl`, un archivo por tabla (también las vacías),
+  y al final `manifiesto.json` con filas, bytes, sha256, llave y columnas. Sin manifiesto, la
+  carpeta no está completa. Nada se pisa (`IfNoneMatch`) y `respaldos/` está cerrado al CDN.
+- En pantalla solo salen conteos. Con prod solo ensaya (regla del 9 dic: solo dev).
+
 **Diferencias a propósito con Aurora** (las pruebas de paridad las conocen):
 
 - El correo del miembro queda en minúsculas.
@@ -217,8 +238,8 @@ del dueño (7 dic 2026):
 | **Panel de admin actual** (`server/admin_api.py`: saldos, usuarios, costos) | `monedero`, `monedero_movimientos` y `usuarios` van a S3. El panel nuevo lo define el dueño después |
 | **Registro de costos** (tabla `costes`) | Ver «Los costos de IA sin Aurora», abajo |
 | **Imagen** (cobra créditos) | Se apaga con los créditos (D-M3). Antes, lo creado queda respaldado en S3 con su miembro e identificador: ver «Lo que se creó con Imagen», abajo |
-| **Edición, MIX y `/automatiza`** | Se van apagando en dev |
-| **Infraestructura**: `aws-media-api-dev` y `aws-media-jobs-dev` reciben el clúster del stack de la base | Soltarlos en el CDK y desplegar antes de borrar `aws-media-db-dev`: CloudFormation no borra un stack que otro usa |
+| **Edición, MIX y `/automatiza`** | Se van apagando en dev. **Hecho en código (OS·75/76):** `app_vieja=False` en `DEV` (`infra/entornos.py`) pone `APP_VIEJA=apagada` en el API, el worker, Fargate y el worker público. Las rutas de la app vieja (editor, proyectos, ediciones, shorts, media, pagos, MIX, trabajos y el admin viejo `/api/admin/{resumen,usuarios,costes}`) dan 410 con `{"codigo","texto"}` antes de auth y de Aurora (`server/app_vieja.py`); `/automatiza` deja de servirse (`pipeline/publico.py`); los workers descartan sus trabajos. Créditos, Imagen y Copiadora quedan para OS·45. Prod sigue igual |
+| **Infraestructura**: `aws-media-api-dev` y `aws-media-jobs-dev` reciben el clúster del stack de la base | Soltarlos en el CDK y desplegar antes de borrar `aws-media-db-dev`: CloudFormation no borra un stack que otro usa. **Hecho en código (OS·77):** en dev reciben los dos ARN como texto (`infra/stacks/aurora.py`), leídos al sintetizar de los outputs de la base; la base conserva sus dos exports para que el `deploy --all` no se trabe. Prod sigue igual |
 
 Dev es el ensayo de M6: se apaga primero ahí.
 
