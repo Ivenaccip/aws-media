@@ -449,9 +449,11 @@ function Procesar({ clase, alHecho, alCerrar, alRecargar }: { clase: Clase; alHe
             ))}
           </ul>
           {p.costo.sin_precio.length > 0 && <p className="sm sec">El total no incluye lo que no tiene precio confirmado: {enLista(p.costo.sin_precio)}.</p>}
-          <p className="sm sec">
-            Al confirmar se transcribe, se resume, se sube a «Pregúntale a la clase» y a Loom, y se publica la lección. El post espera tu aprobación.
-          </p>
+          {!p.reintento && (
+            <p className="sm sec">
+              Al confirmar se transcribe, se resume, se sube a «Pregúntale a la clase» y a Loom, y se publica la lección. El post espera tu aprobación.
+            </p>
+          )}
         </>
       )}
       {falla && <Err>{falla}</Err>}

@@ -266,10 +266,11 @@ const PARTIDAS: Record<string, string> = {
   stickyhive: 'Publicar el post (StickyHive)',
 };
 
-export const etiquetaPartida = (concepto: string) => PARTIDAS[concepto] ?? concepto;
+/** Un concepto que no está en la lista se nombra como su paso («subir_loom» → «Subir a Loom»), nunca con la clave. */
+export const etiquetaPartida = (concepto: string) => PARTIDAS[concepto] ?? PASOS[concepto] ?? concepto;
 
-/** Lo que dice la línea de una partida: su monto, o «sin precio confirmado». */
-export const montoPartida = (p: Partida) => (p.usd === null ? 'sin precio confirmado' : dolares(p.usd));
+/** Lo que dice la línea de una partida: su monto, «sin costo» o «sin precio confirmado». */
+export const montoPartida = (p: Partida) => (p.usd === null ? 'sin precio confirmado' : p.usd === 0 ? 'sin costo' : dolares(p.usd));
 
 // ---------------------------------------------------------------------------
 // La lista, agrupada familia → curso → lección
@@ -458,12 +459,15 @@ export function lineaDeMovimiento(m: Movimiento): string {
   return `${que} (${dolares(m.costo_usd)})`;
 }
 
-/** «Ana Ruiz (ana@…)» · el correo solo · el nombre solo · «un admin» · '' si nadie (lo hizo una herramienta, como el import). */
+/** Lo que anota el flujo solo (el worker), no una persona. */
+const AUTOMATICAS = new Set(['procesada']);
+
+/** «Ana Ruiz (ana@…)» · el correo solo · el nombre solo · «un admin» · '' si nadie (lo hizo una herramienta, como el import, o el flujo). */
 export function quienHizo(m: Movimiento): string {
   const n = m.por_nombre?.trim();
   const c = m.por_correo?.trim();
   if (n && c) return `${n} (${c})`;
-  return n || c || (m.por ? 'un admin' : '');
+  return n || c || (m.por && !AUTOMATICAS.has(m.accion) ? 'un admin' : '');
 }
 
 const FECHA_HORA = new Intl.DateTimeFormat('es-MX', {

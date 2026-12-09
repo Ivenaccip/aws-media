@@ -25,6 +25,7 @@ import {
   limitesGrabacion,
   lineaDeMovimiento,
   lugarSiguiente,
+  etiquetaPartida,
   montoPartida,
   procesarLeccion,
   quienHizo,
@@ -146,6 +147,10 @@ describe('el costo', () => {
     expect(dolares(0.004)).toBe('$0.004 dólares');
     expect(dolares(0)).toBe('$0.00 dólares');
     expect(montoPartida({ concepto: 'pinecone', usd: null })).toBe('sin precio confirmado');
+    expect(montoPartida({ concepto: 'subir_loom', usd: 0 })).toBe('sin costo');
+    // un concepto nuevo de G3 se nombra como su paso, nunca con la clave
+    expect(etiquetaPartida('subir_loom')).toBe('Subir a Loom');
+    expect(etiquetaPartida('algo_nuevo')).toBe('algo_nuevo');
     expect(enLista(['pinecone', 'stickyhive'])).toBe('Pinecone y StickyHive');
     expect(enLista(['pinecone', 'stickyhive', 'resumir'])).toBe('Pinecone, StickyHive y el resumen');
   });
@@ -242,6 +247,8 @@ describe('el historial', () => {
     expect(quienHizo({ accion: 'x', en: null, por_nombre: 'Ana', por_correo: 'ana@ejemplo.com' })).toBe('Ana (ana@ejemplo.com)');
     expect(quienHizo({ accion: 'x', en: null, por: 'u1' })).toBe('un admin');
     expect(quienHizo({ accion: 'importar', en: null })).toBe('');
+    // lo anota el worker al terminar: no fue «un admin»
+    expect(quienHizo({ accion: 'procesada', en: null, por: 'worker' })).toBe('');
     expect(lineaDeMovimiento({ accion: 'importar', en: null })).toBe('Se importó del catálogo');
   });
 });
