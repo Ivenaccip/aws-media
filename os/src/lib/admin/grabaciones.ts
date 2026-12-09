@@ -118,13 +118,20 @@ export const postPorAprobar = (c: Clase) => c.post?.estado === 'por_aprobar';
 const DE_RELLENO = /POR-LLENAR/i;
 
 /**
- * La liga de la lección en Skool, solo si es real y https. En las lecciones importadas del catálogo (origen «liga»), `liga` ES la
- * de Skool; en las subidas aquí todavía no hay (llegará con el paso de Skool).
+ * En las importadas del catálogo (origen «liga»), `liga` es la de Skool… salvo cuando la lección ya tenía Loom: ahí G2 guarda en
+ * `liga` la misma URL de Loom. No es de Skool, ni de relleno: cuenta como que falta.
  */
-export const ligaSkool = (c: Clase) => (c.liga && !DE_RELLENO.test(c.liga) ? ligaSegura(c.liga) : null);
+const ligaDeSkool = (c: Clase): string | null =>
+  c.liga && !DE_RELLENO.test(c.liga) && c.liga !== c.loom?.url ? c.liga : null;
 
-/** Una lección importada cuya liga de Skool falta (vacía o de relleno). */
-export const faltaLigaSkool = (c: Clase) => c.origen === 'liga' && (!c.liga || DE_RELLENO.test(c.liga));
+/** La liga de la lección en Skool, solo si es real y https. En las subidas aquí todavía no hay (llegará con el paso de Skool). */
+export const ligaSkool = (c: Clase) => {
+  const l = ligaDeSkool(c);
+  return l ? ligaSegura(l) : null;
+};
+
+/** Una lección importada cuya liga de Skool falta (vacía, de relleno o la misma de Loom). */
+export const faltaLigaSkool = (c: Clase) => c.origen === 'liga' && !ligaDeSkool(c);
 
 export type TonoLeccion = 'neutro' | 'subiendo' | 'listo' | 'falla' | 'atender';
 
@@ -422,7 +429,7 @@ export const camposEdicion = (c: Clase): CamposEdicion => ({
   titulo: c.titulo,
   lugar: String(c.numero),
   // la de relleno no se enseña: el campo queda vacío para pegar la buena
-  liga: c.liga && !DE_RELLENO.test(c.liga) ? c.liga : '',
+  liga: ligaDeSkool(c) ?? '',
 });
 
 export type ErroresEdicion = Partial<Record<keyof CamposEdicion, string>>;

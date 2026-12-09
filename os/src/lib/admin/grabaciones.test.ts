@@ -191,6 +191,15 @@ describe('las importadas del catálogo (G2)', () => {
     expect(agrupar([importada(null), importada('https://www.skool.com/x')], [{ nombre: 'Claude', cursos: ['Claude 101'] }])[0]!.cursos[0]!.sinSkool).toBe(1);
   });
 
+  it('si ya tenía Loom, G2 deja en la liga la URL de Loom: no es de Skool, falta', () => {
+    const loom = 'https://www.loom.com/share/abc';
+    const c = { ...importada(loom), loom: { url: loom, visibilidad: 'workspace' } };
+    expect(ligaSkool(c)).toBeNull();
+    expect(faltaLigaSkool(c)).toBe(true);
+    expect(camposEdicion(c).liga).toBe('');
+    expect(cambiosEdicion(c, { ...camposEdicion(c), liga: 'https://www.skool.com/z' })).toEqual({ liga: 'https://www.skool.com/z' });
+  });
+
   it('editar deja vacío el campo de una liga de relleno y solo manda lo que cambió', () => {
     const c = importada('https://www.skool.com/POR-LLENAR-x');
     const campos = camposEdicion(c);
