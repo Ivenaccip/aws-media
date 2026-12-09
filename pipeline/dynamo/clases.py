@@ -746,3 +746,22 @@ def historial(id_: str) -> list[dict]:
         f["en"] = db._creado_iso(f["en"]) if f.get("en") else None
         salida.append(f)
     return salida
+
+
+# ---------------------------------------------------------------------------
+# G2: el catálogo del Aula vive en esta tabla (C-D1). Lo lee «Pregúntale a la clase» y lo llena una
+# vez `tools/aula_a_tabla.py` desde catalogo.json + loom.json.
+
+def lecciones_del_aula() -> list[dict]:
+    """Las filas de TODAS las lecciones del Aula (con `curso`), vivas y archivadas, tal como están en
+    la tabla (sin Decimal). No salen hacia el API: aquí van también `archivo`, `modulo`… del import."""
+    from boto3.dynamodb.conditions import Attr
+    filas = base.recorrer_todo(_tabla(), FilterExpression=Attr("sk").eq(SK_CLASE)
+                               & Attr("curso").exists(), ConsistentRead=True)
+    return [base.limpio(f) for f in filas]
+
+
+def leccion_ligar(id_: str, *, liga: str, loom: dict | None) -> dict | None:
+    """Cambia la liga (y el registro de Loom) de una lección VIVA importada del catálogo. None si no
+    existe o ya no está viva."""
+    return _cambiar(id_, cambios={"liga": liga, "loom": loom})

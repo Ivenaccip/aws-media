@@ -1,8 +1,10 @@
 """Catálogo de lecciones del Aula: el contrato de entrada del RAG de clases.
 
 Vive en `media/library/aula/catalogo.json` (una fila por lección) y lo llena el
-dueño como pueda: a mano, con una exportación o con su herramienta. El RAG solo
-lee este archivo (docs/os-v4/HANDOFF-RAG.md §3.1).
+dueño como pueda: a mano, con una exportación o con su herramienta. La ingesta
+(tools/ingesta_aula.py) lee este archivo (docs/os-v4/HANDOFF-RAG.md §3.1). Desde G2
+(docs/AULA-GRABACIONES.md) «Pregúntale a la clase» lee la tabla `clases` (ver
+`desde_tabla`), que se llena desde aquí con tools/aula_a_tabla.py.
 
 Lo que NO va a Pinecone: la liga, el título para mostrar, el curso y `visible`.
 Pinecone guarda solo el texto, la lección y los minutos; lo demás lo pone
@@ -296,3 +298,47 @@ def minuto(segundos: float) -> str:
     h, resto = divmod(s, 3600)
     m, s = divmod(resto, 60)
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+# ------------------------------------------------------------------ desde la tabla `clases` (G2)
+# Desde Grabaciones (docs/AULA-GRABACIONES.md, C-D1) el catálogo vive en la tabla `clases` de
+# DynamoDB: una lección es una clase con `curso`; su `numero` es el «orden» y `leccion_id` el id de
+# aquí (el prefijo en Pinecone). catalogo.json queda como la copia en la imagen para dev local y
+# para un entorno cuya tabla aún no trae lecciones.
+
+def leccion_de_fila(f: dict) -> Leccion:
+    """Una fila de la tabla (`pipeline.dynamo.clases.lecciones_del_aula`) → Leccion. Visible = en
+    línea (`publicada`)."""
+    dur = f.get("duracion_s")
+    return Leccion(id=f.get("leccion_id") or f["id"], curso=f["curso"], orden=int(f["numero"]),
+                   titulo=f["titulo"], url=f.get("liga") or (f.get("loom") or {}).get("url") or "",
+                   modulo=f.get("modulo"), archivo=f.get("archivo"),
+                   duracion_min=round(float(dur) / 60, 1) if dur else None,
+                   nivel=f.get("nivel"), herramienta=f.get("herramienta"),
+                   visible=bool(f.get("publicada")))
+
+
+def desde_tabla(filas: list[dict], familias: list[dict]) -> tuple[list[Leccion], list[Familia]]:
+    """Las lecciones VIVAS de la tabla y las familias guardadas (`familias_leer`).
+
+    Una lección que se está sustituyendo tiene dos filas vivas con el mismo `leccion_id`: la vieja
+    (en línea) y la nueva (sin publicar, con `sustituye`). Sale la que está en línea; la nueva no
+    existe para el alumno hasta el paso `cambio`."""
+    por_leccion: dict[str, dict] = {}
+    for f in sorted(filas, key=lambda f: f["id"]):
+        if f.get("archivada_en") or not f.get("curso"):
+            continue
+        clave = f.get("leccion_id") or f["id"]
+        previa = por_leccion.get(clave)
+        if previa is None or (f.get("publicada") and not previa.get("publicada")) \
+                or (previa.get("sustituye") and not f.get("sustituye")):
+            por_leccion[clave] = f
+    lecciones = [leccion_de_fila(f) for f in por_leccion.values()]
+    lecciones.sort(key=lambda l: (alfabetico(l.curso), l.orden, l.id))
+    salida = []
+    for f in familias or []:
+        if not isinstance(f, dict) or not _texto(f.get("nombre")) or not isinstance(f.get("cursos"), list):
+            continue
+        salida.append(Familia(f["nombre"].strip(), tuple(c.strip() for c in f["cursos"] if _texto(c)),
+                              bool(f.get("primero", False))))
+    return lecciones, salida
