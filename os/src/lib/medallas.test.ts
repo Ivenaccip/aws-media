@@ -7,9 +7,9 @@ import { avance, faltaTxt, masCerca, medallas, nivelDe } from './medallas';
 const coi = MEDALLAS.find((m) => m.k === 'coi')!; // niveles 1, 5, 15, 40
 
 describe('medallas por nivel', () => {
-  it('la lista de muestra es válida: 6, sin claves repetidas, umbrales que suben', () => {
-    expect(MEDALLAS).toHaveLength(6);
-    expect(new Set(MEDALLAS.map((m) => m.k)).size).toBe(6);
+  it('la lista de muestra es válida: 5, sin claves repetidas, umbrales que suben', () => {
+    expect(MEDALLAS).toHaveLength(5);
+    expect(new Set(MEDALLAS.map((m) => m.k)).size).toBe(5);
     for (const m of MEDALLAS) {
       expect(m.niveles[0]).toBeGreaterThan(0);
       for (let i = 1; i < 4; i++) expect(m.niveles[i]!).toBeGreaterThan(m.niveles[i - 1]!);
