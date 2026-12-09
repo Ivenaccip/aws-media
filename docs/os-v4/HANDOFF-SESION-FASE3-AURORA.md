@@ -251,7 +251,10 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
    - Pruebas: `tests/test_dynamo_cuentas.py`. La suite completa pasó (10,061).
    - En Trello: cerrar la tarjeta cuando se vea en dev (entra alguien nuevo → «Con cuenta» en R2).
    - También: «pregunta» (OS·43.2) en `costos.CONOCIDAS` y en el selector de Costos del front.
-4. **OS·74** (código): el índice en S3 con miembro, correo, archivo y fecha, sobre:
+4. **OS·74**: código hecho en `tools/indice_imagen.py` (pruebas en `tests/test_indice_imagen.py`).
+   Falta que entre a `dev` y que el dueño lo corra en dev: primero en ensayo y luego con
+   `--ejecutar`. Después, cerrar el primer paso de la tarjeta y avisar a «Fase 1 y RAG».
+   Lo que indexa:
    - `imagenes/<sub>/<id>.jpg`
    - `usuarios/<sub>/clips/<id>.mp4` (con su `.json`)
    - `usuarios/<sub>/imagenes-pedidos/<id>.json`
