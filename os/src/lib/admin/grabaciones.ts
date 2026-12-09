@@ -232,6 +232,22 @@ const ESTADOS_PASO: Record<string, string> = {
 
 export const etiquetaEstadoPaso = (estado: string) => ESTADOS_PASO[estado] ?? estado;
 
+const duracion = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s`;
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+};
+
+/** Cuánto tardó un paso («3 min») o cuánto lleva el que está en curso («lleva 3 min»); '' sin fechas (G3 las escribe). */
+export function tiempoDePaso(p: { estado: string; inicio?: string | null; fin?: string | null }, ahora: number = Date.now()): string {
+  const ini = p.inicio ? Date.parse(p.inicio) : NaN;
+  if (Number.isNaN(ini)) return '';
+  const fin = p.fin ? Date.parse(p.fin) : NaN;
+  if (!Number.isNaN(fin)) return duracion(fin - ini);
+  return p.estado === 'en_curso' ? `lleva ${duracion(ahora - ini)}` : '';
+}
+
 /** El paso que falló de la última operación, o null. */
 export const pasoFallido = (c: Clase) => c.operacion?.pasos.find((p) => p.estado === 'error') ?? null;
 
@@ -496,15 +512,13 @@ export function lineaDeMovimiento(m: Movimiento): string {
   return `${que} (${dolares(m.costo_usd)})`;
 }
 
-/** Lo que anota el flujo solo (el worker), no una persona. */
-const AUTOMATICAS = TERMINADAS;
-
-/** «Ana Ruiz (ana@…)» · el correo solo · el nombre solo · «un admin» · '' si nadie (lo hizo una herramienta, como el import, o el flujo). */
+/** «Ana Ruiz (ana@…)» · el correo solo · el nombre solo · «un admin» · '' si nadie (lo hizo una herramienta, como el import).
+ *  Lo que anota el worker al cerrar (`procesada`, `retirada`, `fallo`) lleva en `por` al admin que mandó la operación. */
 export function quienHizo(m: Movimiento): string {
   const n = m.por_nombre?.trim();
   const c = m.por_correo?.trim();
   if (n && c) return `${n} (${c})`;
-  return n || c || (m.por && !AUTOMATICAS.has(m.accion) ? 'un admin' : '');
+  return n || c || (m.por ? 'un admin' : '');
 }
 
 const FECHA_HORA = new Intl.DateTimeFormat('es-MX', {

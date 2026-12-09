@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { muestraClases } from '../../data/muestraAdmin';
 import { ErrorApi, type Clase, type LimitesClases } from './clases';
 import {
+  tiempoDePaso,
   avisosDeRetiro,
   textoAlRestaurar,
   textoPostConError,
@@ -250,8 +251,8 @@ describe('el historial', () => {
     expect(quienHizo({ accion: 'x', en: null, por_nombre: 'Ana', por_correo: 'ana@ejemplo.com' })).toBe('Ana (ana@ejemplo.com)');
     expect(quienHizo({ accion: 'x', en: null, por: 'u1' })).toBe('un admin');
     expect(quienHizo({ accion: 'importar', en: null })).toBe('');
-    // lo anota el worker al terminar: no fue «un admin»
-    expect(quienHizo({ accion: 'procesada', en: null, por: 'worker' })).toBe('');
+    // lo anota el worker al terminar, con el admin que mandó la operación
+    expect(quienHizo({ accion: 'procesada', en: null, por: 'u1', por_correo: 'ana@ejemplo.com' })).toBe('ana@ejemplo.com');
     expect(lineaDeMovimiento({ accion: 'importar', en: null })).toBe('Se importó del catálogo');
   });
 });
@@ -323,6 +324,8 @@ describe('lo que trae el worker (G3)', () => {
   it('el historial del worker: retirada con su costo y el paso que falló', () => {
     expect(lineaDeMovimiento({ accion: 'retirada', en: null, costo_usd: 0 })).toBe('Terminó de retirarse (costó $0.00 dólares)');
     expect(lineaDeMovimiento({ accion: 'fallo', en: null, paso: 'subir_loom', costo_usd: 0.12 })).toBe('Falló en «Subir a Loom» (costó $0.12 dólares)');
-    expect(quienHizo({ accion: 'fallo', en: null, por: 'worker' })).toBe('');
+    expect(tiempoDePaso({ estado: 'hecho', inicio: '2026-12-09T06:00:00Z', fin: '2026-12-09T06:03:10Z' })).toBe('3 min');
+    expect(tiempoDePaso({ estado: 'en_curso', inicio: '2026-12-09T06:00:00Z' }, Date.parse('2026-12-09T06:00:40Z'))).toBe('lleva 40 s');
+    expect(tiempoDePaso({ estado: 'pendiente' })).toBe('');
   });
 });

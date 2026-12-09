@@ -54,7 +54,8 @@ export interface Clase {
 export interface OperacionClase {
   tipo: string;
   estado: string;
-  pasos: { paso: string; estado: string; error: string | null; intentos: number }[];
+  /** `inicio` al empezar el paso; `fin` al quedar hecho, en error u omitido (G3). */
+  pasos: { paso: string; estado: string; error: string | null; intentos: number; inicio?: string | null; fin?: string | null }[];
   costo?: { estimado_usd: number; visto_usd?: number; sin_precio?: string[] } | null;
   creada_por?: string | null;
   creada?: string | null;

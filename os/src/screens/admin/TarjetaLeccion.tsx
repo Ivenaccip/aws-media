@@ -69,6 +69,7 @@ import {
   quienHizo,
   retirarLeccion,
   sustituirLeccion,
+  tiempoDePaso,
   sustitutaDelError,
   textoPostConError,
   validarEdicion,
@@ -357,7 +358,8 @@ function Pasos({ clase }: { clase: Clase }) {
     <ol className="grb-pasos" aria-label={`Pasos del flujo de la lección ${clase.numero}`}>
       {op.pasos.map((x) => {
         const Icono = ICONOS[x.paso] ?? Circle;
-        const nombre = `${etiquetaPaso(x.paso)} · ${etiquetaEstadoPaso(x.estado)}`;
+        const tiempo = tiempoDePaso(x);
+        const nombre = `${etiquetaPaso(x.paso)} · ${etiquetaEstadoPaso(x.estado)}${tiempo ? ` · ${tiempo}` : ''}`;
         return (
           <li key={x.paso} className={`grb-paso ${x.estado}`}>
             <span className="grb-paso-i" data-nombre={nombre} aria-hidden>
