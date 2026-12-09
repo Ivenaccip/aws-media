@@ -715,6 +715,25 @@ def test_os75_76_la_app_vieja_solo_se_apaga_en_dev(dev, prod):
     assert not any(k.startswith("Invitador") for k in apagadas)
 
 
+
+def test_os45_los_creditos_solo_se_apagan_en_dev(dev, prod):
+    """OS·45: CREDITOS=apagados y el monedero en "off" en el API, el worker y Fargate de dev, y
+    CREDITOS=apagados en el invitador (el alta ya no abona cortesía). Nadie en dev queda con el
+    monedero en Postgres. Prod no cambia en ningún lado (regla del 9 dic)."""
+    assert DEV.creditos is False and PROD.creditos is True
+    for nombre in ("aws-media-api", "aws-media-jobs"):
+        for k, v in _variables(prod[nombre]).items():
+            assert "CREDITOS" not in v, (nombre, k)
+            assert v.get("CREDITOS_BACKEND") in (None, "postgres"), (nombre, k)
+    api = _variables(dev["aws-media-api-dev"])
+    jobs = _variables(dev["aws-media-jobs-dev"])
+    todas = {**api, **jobs}
+    apagadas = {k for k, v in todas.items() if v.get("CREDITOS") == "apagados"}
+    for prefijo in ("Api", "Worker", "ProducirTd", "Invitador"):
+        assert any(k.startswith(prefijo) for k in apagadas), prefijo
+    for k, v in todas.items():
+        assert v.get("CREDITOS_BACKEND") in (None, "off"), (k, v.get("CREDITOS_BACKEND"))
+
 def _relojes(template):
     return {k: r["Properties"].get("ScheduleExpression")
             for k, r in template["Resources"].items()

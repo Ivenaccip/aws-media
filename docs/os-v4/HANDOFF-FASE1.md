@@ -101,7 +101,7 @@ Los comentarios «Lleva: …» en Trello esperan a que el dueño apruebe el plan
 | 1 | OS·43.2 Pinecone desde la API de dev | plan en §6 | visto bueno | `6b184878a8e78703edfcd166` |
 | 2 | OS·44 Guardar ficha y avance del roadmap (API) | ficha y progreso en DynamoDB | — | `6b11074a6dff6220c7f3b3bb` |
 | 3 | OS·40 Login real con código al correo | llama a la función del `sub` de Cognito que escribe Fase 3 (OS·78) | OS·78 | `6b110748e58248a3b08d11d4` |
-| 4 | OS·45 Quitar el sistema de créditos del back | contrato b) | OS·74 en dev | `6b11074b9c38080b7b357933` |
+| ✅ | OS·45 Quitar el sistema de créditos del back (hecho en código, E3; detalle en MIGRACION-DYNAMO.md) | contrato b) | OS·74 en dev | `6b11074b9c38080b7b357933` |
 | 5 | OS·69.1 Grabaciones: subir, sustituir o quitar una clase | tú: worker + estados; Fase 3: UI. Contrato e) | — | `6b18489431ffcd1d5552769f` |
 | 6 | OS·43.3 Catálogo: quitar los 3 cursos del tutorial | corre en la máquina del dueño | — | `6b184879fd0e1d739686896d` |
 | 6 | OS·43.4 Llenar las ligas POR-LLENAR con StickyHive | máquina del dueño | clave StickyHive | `6b1848796f63e0434cde69ac` |

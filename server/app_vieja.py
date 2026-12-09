@@ -17,8 +17,15 @@ pone `APP_VIEJA=apagada` en la Lambda del API y en los workers, y entonces:
 
 Lo que el OS usa no se toca: COI, biblioteca, la pestaña de clases del admin, el
 panel nuevo (server/panel_admin_api.py), la pregunta del OS, /api/acceso y el
-asistente (/api/automatiza/*, que no lee Aurora). Los créditos, Imagen y la Copiadora son
-de OS·45 (sesión «Fase 1 y RAG») y por eso no están en la lista.
+asistente (/api/automatiza/*, que no lee Aurora).
+
+OS·45 — los créditos tienen su propio interruptor, `creditos` en infra/entornos.py:
+donde va en False el CDK pone `CREDITOS=apagados` (y el monedero en
+`CREDITOS_BACKEND=off`), y lo que cobra de él da 410 igual que la app vieja:
+el saldo (/api/creditos), Imagen (y su moderador y sus estilos), la Copiadora,
+competencia y clip. Lo que esas herramientas dejaron en S3 ya está en el índice de
+OS·74 (`tools/indice_imagen.py`). Los workers descartan sus trabajos
+(worker/lambda_worker.py) y el alta deja de abonar cortesía (tools/usuarios.py).
 """
 from __future__ import annotations
 
@@ -56,8 +63,30 @@ MEDIA = "/api/media"
 MEDIA_SIGUE = "/api/media/config"
 
 
+# OS·45 · lo que cobra del monedero. Mismos prefijos por segmento.
+VARIABLE_CREDITOS = "CREDITOS"
+CODIGO_CREDITOS = "creditos_apagados"
+TEXTO_CREDITOS = ("Esta parte de la app se apagó en este entorno: los créditos y las "
+                  "herramientas que cobraban de ellos se retiraron.")
+RUTAS_CREDITOS: tuple[str, ...] = (
+    "/api/creditos",          # el saldo y el buzón del monedero
+    "/api/imagenes",          # Imagen: crear, editar, listar, archivo y pedidos
+    "/api/estilos",           # los estilos de Imagen
+    "/api/moderar",           # el guardrail del brief, antes de cobrar
+    "/api/estilo",            # la Copiadora de estilos
+    "/api/competencia",
+    "/api/clip",
+    "/crear-imagenes.html",
+    "/editor-imagenes.html",
+)
+
+
 def apagada() -> bool:
     return os.getenv(VARIABLE, "").strip().lower() == "apagada"
+
+
+def creditos_apagados() -> bool:
+    return os.getenv(VARIABLE_CREDITOS, "").strip().lower() == "apagados"
 
 
 def _bajo(ruta: str, prefijo: str) -> bool:
@@ -71,12 +100,25 @@ def ruta_apagada(ruta: str) -> bool:
     return any(_bajo(ruta, p) for p in RUTAS_APAGADAS)
 
 
+def ruta_de_creditos(ruta: str) -> bool:
+    """¿Esta ruta cobra del monedero (OS·45)? No mira el interruptor."""
+    return any(_bajo(ruta, p) for p in RUTAS_CREDITOS)
+
+
 def respuesta() -> JSONResponse:
     return JSONResponse(status_code=410, content={"codigo": CODIGO, "texto": TEXTO})
 
 
+def respuesta_creditos() -> JSONResponse:
+    return JSONResponse(status_code=410, content={"codigo": CODIGO_CREDITOS,
+                                                  "texto": TEXTO_CREDITOS})
+
+
 async def middleware(request, call_next):
     """Corta antes de auth y antes del código de la ruta: no despierta a Aurora."""
-    if apagada() and ruta_apagada(request.url.path):
+    ruta = request.url.path
+    if apagada() and ruta_apagada(ruta):
         return respuesta()
+    if creditos_apagados() and ruta_de_creditos(ruta):
+        return respuesta_creditos()
     return await call_next(request)

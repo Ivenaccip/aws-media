@@ -77,14 +77,21 @@ def _sync_costes(dias: int) -> None:
 
 # OS·76: los trabajos de la app vieja (edición, shorts, publicar, MIX) y los
 # eventos que solo existen por ella. Con APP_VIEJA=apagada se descartan sin tocar
-# Aurora (server/app_vieja.py). Imagen, estilo, competencia y clip son de OS·45.
+# Aurora (server/app_vieja.py).
 TIPOS_APP_VIEJA = frozenset({"preparar", "shorts_analizar", "shorts_importar",
                              "publicar", "mix_dia", "mix_ejemplo", "smoke"})
 EVENTOS_APP_VIEJA = frozenset({"sync_costes", "mix_reloj"})
+# OS·45: los trabajos que cobran del monedero. Con CREDITOS=apagados se descartan igual,
+# sin cobrar, sin devolver y sin tocar Aurora.
+TIPOS_CREDITOS = frozenset({"imagen", "estilo_analizar", "competencia", "clip"})
 
 
 def _app_vieja_apagada() -> bool:
     return os.getenv("APP_VIEJA", "").strip().lower() == "apagada"
+
+
+def _creditos_apagados() -> bool:
+    return os.getenv("CREDITOS", "").strip().lower() == "apagados"
 
 
 def handler(event, context):  # noqa: ANN001 — firma de Lambda
@@ -121,6 +128,9 @@ def handler(event, context):  # noqa: ANN001 — firma de Lambda
         if _app_vieja_apagada() and j.get("tipo") in TIPOS_APP_VIEJA:
             # sin relanzar: reintentarlo no lo vuelve válido y la DLQ alarmaría
             log.warning("trabajo ignorado: la app vieja está apagada (%s)", j.get("tipo"))
+            continue
+        if _creditos_apagados() and j.get("tipo") in TIPOS_CREDITOS:
+            log.warning("trabajo ignorado: los créditos están apagados (%s)", j.get("tipo"))
             continue
         restaurar_env_base()
         if j["tipo"] == "preparar":
