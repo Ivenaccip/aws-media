@@ -16,7 +16,10 @@ El dueño trabaja en **Windows cmd**, con el repo en `D:\aws-project`: dale **un
   El `set` gana sobre el `.env`. **Nada de POST contra prod.**
 - `cdk deploy` y el merge de PRs los corre el dueño. No abras un PR sin que te lo pida explícitamente.
   Si lo pide, el destino es **`dev`**, nunca `main`.
-- Ramas: `claude/*` → PR → `dev` → PR → `main`. Push solo a tu rama de trabajo.
+- **Regla del dueño (9 dic 2026): no se toca `main`; solo se despliega en dev.** Nada de PR de `dev`
+  a `main`, ni deploy de prod, ni M5. Lo que dependa de prod queda en pausa hasta que el dueño diga
+  otra cosa. Si una tarea necesitaría `main` o prod, pregúntale primero.
+- Ramas: `claude/*` → PR → `dev`. Push solo a tu rama de trabajo.
 - Precios solo de `tools/pricing.json`. Se escribe «$0.21 dólares», nunca «centavos».
 - Nada del navegador es una clave de S3, un precio ni una duración. Nada se borra en S3.
 - Ni URLs firmadas, ni ARNs, ni texto de nadie en los logs. Un correo se muestra en pantalla, nunca en el log.
@@ -58,7 +61,7 @@ El dueño trabaja en **Windows cmd**, con el repo en `D:\aws-project`: dale **un
   (`aws-media-os-dev-sistema`: coi, 1 llamada, $0.0020 dólares).
 - **Dev ya corre la imagen del RAG**, `dev-6c3b0f01bac21bc0d1f11530cc8f00f26ca93426` (merge del #214).
   El 9 dic, la sesión de Fase 1 avisó que el dueño confirmó la prueba de humo completa: entrar, COI,
-  Biblioteca, Clases, invitador y costos. **Lo que sigue es el PR de `dev` a `main`** (paso 2 de §6).
+  Biblioteca, Clases, invitador y costos. El PR de `dev` a `main` **no se hace** (regla de §1).
 - Liga de dev: https://illyp2jbff.execute-api.us-east-1.amazonaws.com (pool de dev `us-east-1_XChDzHHjw`).
   El dueño ya tiene cuenta **admin** en el pool de dev.
   Prod: https://irremplazables.xyz (pool `us-east-1_WyPvxnj1V`). **No se prueba en prod.**
@@ -161,6 +164,7 @@ en solo lectura y ya en `dev`.
     - no se abre `/api/admin/grabaciones`.
   - f) Antes de cambiar campos de la tabla de miembros, ella te los anuncia.
   - g) Su OS·48 (publicar el OS) va **después** de tu M5 (OS·72) y del aviso de privacidad.
+    Con la regla del 9 dic (solo dev), M5 está en pausa: se le avisó a «Fase 1 y RAG».
   - h) Cada quien en su rama. Las tablas o cambios de CDK nuevos se anuncian antes del PR.
 - **Pendiente:** cuando el dueño apruebe el plan, cada una pone el comentario «Lleva: sesión …» en sus
   tarjetas de Trello. Todavía no se ha hecho.
@@ -189,7 +193,7 @@ Prefijo de ARI: `ari:cloud:trello::<tipo>/workspace/64a26ae9eb05f4066869503f/<id
 |---|---|---|---|
 | OS·70 Destrabar la CI de dev (ECR) | ✅ Hecho | 6b18453304b6b06566d02207 | YxN3uoUo |
 | OS·71 M4 · DynamoDB en dev | ✅ Hecho | 6b18453465d06ae94760de2c | lOkIbhqv |
-| OS·72 M5 · prod a DynamoDB (de noche) | Siguiente: la prueba de humo pasó; falta el PR de dev a main | 6b184535af4516e57a37784f | 2IvThMXY |
+| OS·72 M5 · prod a DynamoDB (de noche) | **En pausa:** no se toca `main` ni prod (regla del 9 dic) | 6b184535af4516e57a37784f | 2IvThMXY |
 | OS·73 Altas y cortesía sin Aurora | Espera OS·45 (Fase 1) | 6b18453547d531a0ef1b3691 | P7Tm2Qy4 |
 | OS·74 Imagen: índice en S3 | **Tuya, código.** Va antes de OS·45 | 6b1845363badc8ee7b0e32a9 | kfPm3sNN |
 | OS·75 Retirar el admin viejo y la copia Langfuse → costes | Código | 6b184537cad057c8b8590557 | uIgTY4BW |
@@ -238,12 +242,8 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
 ## 6. Plan, paso a paso (desde aquí)
 
 1. ~~Prueba de humo de M4 con `dev-6c3b0f0…`~~: pasó. La confirmó el dueño a la sesión de Fase 1 el 9 dic.
-2. **PR de `dev` a `main`.** Lo abre y lo mergea el dueño; dale la liga
-   `https://github.com/Ivenaccip/aws-media/compare/main...dev?expand=1`.
-   - Al mergear, la CI de `main` publica `latest` y `<sha>` sin índice.
-   - Revisa en el log «manifiesto en ECR: …manifest.v2+json» y que no diga «manifest list».
-   - Hasta entonces, **nada de deploy de prod** (ver §2).
-   - Luego, un PR de `main` a `dev` para bajar el hook del pixel.
+2. ~~PR de `dev` a `main`~~: **no se hace.** El dueño fijó el 9 dic que no se toca `main` y solo se
+   despliega en dev. El hook del pixel baja a `dev` con el PR de `claude/intelligent-mendel-9z467h`.
 3. ~~**OS·78**~~: hecho en código, en `claude/intelligent-mendel-9z467h`, falta que entre a `dev`.
    - `pipeline/dynamo/cuentas.py`: `guardar_sub(correo, sub) -> bool` y `sub_de(correo)`.
    - `server/auth.py`: `anotar_cuenta(claims)`, solo con `OS_BACKEND=dynamo` y correo verificado,
@@ -259,7 +259,7 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
 
    El bucket de media tiene RETAIN y versionado. **No se borra nada.** Avisa a «Fase 1 y RAG» cuando
    esté en dev.
-5. **OS·72 (M5)**, de noche, la corre el dueño y tú lo acompañas. Sigue la lista de pasos de la tarjeta:
+5. **OS·72 (M5): EN PAUSA** por la regla de §1. Si el dueño lo reactiva, va de noche, la corre el dueño y tú lo acompañas. Sigue la lista de pasos de la tarjeta:
    1. tablas de prod (`cdk deploy aws-media-os`) y deploy de `aws-media-api` con `OS_TABLAS`,
       todavía con `os_dynamo=False`;
    2. invitador en apagado;
