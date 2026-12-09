@@ -144,6 +144,10 @@ en solo lectura y ya en `dev`.
     y D·8. La **Fase 2 (OS·50–55)** también la toma ella al cerrar la Fase 1; falta que el dueño lo
     confirme. Si tú terminas antes, tomas las tarjetas que no dependan de Skool.
   - **Lo tuyo:** Fase 3 (OS·60–69 y la UI de Grabaciones) y toda la lista «Apagar Aurora» (OS·70–81).
+  - **Cambio del 9 dic:** el dueño pasa la UI/UX del admin (Grabaciones con Loom y StickyHive, Clases en
+    el OS, Comunicación y el resto de la Fase 3 en pantalla) a **una sesión nueva**, con
+    `docs/os-v4/HANDOFF-ADMIN-UX.md`. Esta sesión se queda con «Apagar Aurora» y no toca `Admin.tsx`
+    ni `os/src/lib/admin/` (salvo la línea de `SIN_API` que ya va en la rama).
 - **Contratos:**
   - a) En `os/`, tú no tocas pantallas del miembro y ella no toca `Admin*` ni `lib/admin`.
     En `App.tsx`, `router.ts` y `app.css`, cambios chicos y solo agregando.
