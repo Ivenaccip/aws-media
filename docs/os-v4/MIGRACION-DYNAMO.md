@@ -93,6 +93,14 @@ prod, protección contra borrado.
 y una persona existe antes de tener cuenta en Cognito. El sub se agrega a la fila
 cuando entra por primera vez.
 
+**Cómo llega el sub (OS·78).** Con `OS_BACKEND=dynamo`, el middleware de login
+(`server/auth.py`) llama a `pipeline/dynamo/cuentas.guardar_sub(correo, sub)` la primera
+vez que ve a una persona en cada contenedor, solo si el id_token trae el correo
+verificado. Escribe solo `sub` (y `correo` si la fila es nueva: una cortesía o el dueño,
+que no vienen en el export); si otra fila tenía ese sub, se lo quita. Si DynamoDB falla,
+el login sigue y el log no lleva ni el correo ni el sub. La copia desde Aurora (M3/M5)
+sigue llenando el sub de quien ya tenía cuenta; el login cubre las cuentas nuevas.
+
 ---
 
 ## 3. Los candados: lo que Postgres garantizaba y cómo se hace en DynamoDB
@@ -230,8 +238,12 @@ stack no borra los archivos, y un borrado por error se puede deshacer. Lo que un
 con la persona (su correo) está en Cognito, en `miembros` (DynamoDB) y en la tabla `usuarios`,
 que va a S3 en la exportación de M6.
 
-**Antes de apagar, falta:** un inventario en S3 (miembro, correo, tipo, archivo, fecha y
-tamaño) para que cualquiera encuentre lo de una persona sin cruzar tablas.
+**El inventario (OS·74):** `tools/indice_imagen.py --entorno dev` cuenta (ensayo) y con
+`--ejecutar` escribe `indices/imagen/<fecha>.json` y `.csv` en el bucket de media: sub,
+correo, tipo (`imagen`, `clip`, `clip_datos`, `pedido`, `estilo`), clave, fecha y bytes. Los
+perfiles de la Copiadora (`usuarios/<sub>/estilos/`) también entran. El correo sale de
+Cognito y, si la cuenta ya no está, de la fila del miembro. `indices/` está cerrado al CDN
+y nada se pisa (`IfNoneMatch`). Con prod solo lee (regla del 9 dic: solo dev).
 
 ### Los costos de IA sin Aurora (D-M4)
 

@@ -57,8 +57,9 @@ HERRAMIENTA = re.compile(r"[a-z][a-z0-9_]{0,31}")
 # prompts) NO llama a ningún modelo: guardar o copiar un prompt no cuesta IA, así que sale en
 # ceros; está porque el dueño la quiere como filtro (7 dic 2026). Una herramienta nueva que cueste
 # IA llama a `sumar("<nombre>", …)` y se agrega aquí; si se olvida, igual aparece en el selector
-# del mes en que anote (`presentes`), solo no en los meses vacíos.
-CONOCIDAS = ("coi", "biblioteca")
+# del mes en que anote (`presentes`), solo no en los meses vacíos. «pregunta» es la búsqueda en
+# las clases del Aula (OS·43.2, `server/os_pregunta_api.py`): anota con `usd=None` por ahora.
+CONOCIDAS = ("coi", "biblioteca", "pregunta")
 SIN_USUARIO = "-"
 _DIA = re.compile(r"d(0[1-9]|[12][0-9]|3[01])_(usd|llamadas|sin_precio)")
 _CUENTAS = ("usd", "llamadas", "sin_precio")

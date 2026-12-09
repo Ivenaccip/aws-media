@@ -109,7 +109,7 @@ function azar(semilla: string): () => number {
 const r6 = (x: number) => Math.round(x * 1e6) / 1e6;
 
 /** Las del selector, como el servidor (`costos.CONOCIDAS`). Solo COI gasta: la Biblioteca no llama a un modelo. */
-const OPCIONES = ['coi', 'biblioteca'];
+const OPCIONES = ['coi', 'biblioteca', 'pregunta'];
 
 function costos(mes: string, ahora: Date = new Date(), herramienta = ''): Costos {
   const [anio, num] = mes.split('-').map(Number) as [number, number];
