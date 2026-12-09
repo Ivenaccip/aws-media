@@ -20,7 +20,6 @@
     {
       "nombre": "Marketing",
       "cursos": [
-        "Marketing v2.0",
         "Marketing y Creación de Contenido con IA",
         "Blotato"
       ]
@@ -760,22 +759,6 @@
       "titulo": "Cuánto cuesta la IA",
       "url": "https://www.skool.com/POR-LLENAR-flash-06",
       "archivo": "Flash Basico Listo/FIA_FLASH_5_Cuanto cuesta la IA.mp4"
-    },
-    {
-      "id": "marketing-v2-01",
-      "curso": "Marketing v2.0",
-      "orden": 1,
-      "titulo": "No te saltes",
-      "url": "https://www.skool.com/POR-LLENAR-marketing-v2-01",
-      "archivo": "Marketing v2.0/No te saltes.mp4"
-    },
-    {
-      "id": "marketing-v2-02",
-      "curso": "Marketing v2.0",
-      "orden": 2,
-      "titulo": "Comando Actualizar",
-      "url": "https://www.skool.com/POR-LLENAR-marketing-v2-02",
-      "archivo": "Marketing v2.0/FIA_Comando Actualizar.mp4"
     },
     {
       "id": "onboarding-01",

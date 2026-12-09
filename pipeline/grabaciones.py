@@ -229,3 +229,52 @@ def validar_familias(valor) -> list[dict]:
             fila["primero"] = True
         salida.append(fila)
     return salida
+
+
+# «Curso nuevo» (E1): agregar un curso a una familia desde el panel.
+
+NOMBRE_MAX = 80
+
+
+class NombreInvalido(ValueError):
+    """Un nombre de familia o de curso vacío, con controles o de más de NOMBRE_MAX caracteres."""
+
+
+class CursoEnOtraFamilia(ValueError):
+    def __init__(self, familia: str):
+        super().__init__(familia)
+        self.familia = familia
+
+
+def limpiar_nombre(valor) -> str:
+    """El nombre como se guarda: NFC, sin espacios de más (dentro ni en las orillas)."""
+    if not isinstance(valor, str):
+        raise NombreInvalido(valor)
+    nombre = " ".join(unicodedata.normalize("NFC", valor).split())
+    if not nombre or len(nombre) > NOMBRE_MAX or _CONTROL.search(nombre):
+        raise NombreInvalido(valor)
+    return nombre
+
+
+def agregar_curso(familias: list[dict], familia, curso) -> list[dict] | None:
+    """La lista con `curso` dentro de `familia`, o None si ya estaba ahí (nada que escribir).
+
+    Los nombres se comparan sin importar mayúsculas ni espacios, y se guardan como se escribieron
+    la primera vez. Una familia que no existe se crea al final, sin «primero». Un curso que ya está
+    en OTRA familia es `CursoEnOtraFamilia` (no se mueve: moverlo cambiaría la ruta del alumno)."""
+    familia, curso = limpiar_nombre(familia), limpiar_nombre(curso)
+    clave_f, clave_c = _comparable(familia), _comparable(curso)
+    nuevas = [dict(f, cursos=list(f.get("cursos") or [])) for f in familias]
+    destino = None
+    for f in nuevas:
+        if any(_comparable(c) == clave_c for c in f["cursos"]):
+            if _comparable(f["nombre"]) != clave_f:
+                raise CursoEnOtraFamilia(f["nombre"])
+            return None
+        if _comparable(f["nombre"]) == clave_f:
+            destino = f
+    if destino is None:
+        destino = {"nombre": familia, "cursos": []}
+        nuevas.append(destino)
+    destino["cursos"].append(curso)
+    return validar_familias(nuevas)

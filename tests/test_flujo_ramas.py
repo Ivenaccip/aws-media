@@ -158,3 +158,31 @@ def test_las_reglas_del_repo_corren_fuera_del_contenedor():
         "sin --noconftest el runner tendría que instalar todas las deps del "
         "proyecto: tests/conftest.py importa pipeline.config")
     assert GUARDA not in paso, "las reglas del repo también valen en dev y en los PRs"
+
+
+# ---------------------------------------------------------------------------
+# una entrega = una imagen
+
+def _concurrency() -> str:
+    i = WF.index("\nconcurrency:")
+    j = WF.index("\njobs:", i)
+    return WF[i:j]
+
+
+def test_los_push_a_dev_de_un_lote_dejan_una_sola_imagen():
+    """El dueño fusiona juntos los PRs de una entrega. Sin este grupo cada fusión
+    publica su propia imagen de ~1.7 GB en el repo de ECR que comparte con
+    prod, y la imagen de prod caduca cuando hay 30 más nuevas."""
+    bloque = _concurrency()
+    assert "cancel-in-progress: true" in bloque
+    grupo = bloque.split("group:", 1)[1].splitlines()[0]
+    assert "github.event_name == 'push'" in grupo
+    assert "github.ref_name == 'dev'" in grupo
+
+
+def test_main_y_los_prs_nunca_se_cancelan():
+    """Todo lo que no sea un push a dev cae en un grupo propio por corrida: un
+    push a main (la imagen de prod) jamás se cancela por otro."""
+    grupo = _concurrency().split("group:", 1)[1].splitlines()[0]
+    assert grupo.rstrip().endswith("|| github.run_id }}"), grupo
+    assert "main" not in grupo

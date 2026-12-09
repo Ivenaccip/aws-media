@@ -40,7 +40,8 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
 | Rebanada | Qué | Estado |
 |---|---|---|
 | G1 | Campos de la clase, familias, las rutas de C3 y sus pruebas (`tests/test_grabaciones.py`) | Hecho en `claude/zen-hamilton-2o4fus`. Sin worker: confirmar `/procesar` y aprobar con texto responden 503 `procesar_apagado` |
-| G2 | Pasar las 109 lecciones de `catalogo.json` (+ ligas de `loom.json`) a la tabla, y que «Pregúntale a la clase» lea de ahí | Hecho en `claude/festive-fermat-xdpfl3` (`tools/aula_a_tabla.py`, `tests/test_aula_a_tabla.py`). Falta que el dueño lo corra en dev |
+| G2 | Pasar las 109 lecciones de `catalogo.json` (+ ligas de `loom.json`) a la tabla, y que «Pregúntale a la clase» lea de ahí | Hecho (#221). El dueño lo corrió en dev el 9 dic: 109 lecciones y 4 familias |
+| E1 · familias | «Curso nuevo»: `POST /familias` agrega un curso a una familia (y crea la familia) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E1 |
 | G3 | El worker (pasos, cola, claves en SSM, Loom, StickyHive). Enciende `GRABACIONES_COLA_URL` | Por hacer |
 
 **Detalles de G1 que la UI tiene que saber:**
@@ -71,6 +72,19 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
 - La herramienta: `python tools/aula_a_tabla.py` (ensayo) y `--confirmar`. Solo escribe en la tabla de
   dev (fijo en el código). Volver a correrla no duplica; actualiza la liga si `loom.json` trae una nueva
   y nunca pisa las familias que ya estén en la tabla.
+
+**«Curso nuevo» (E1): `POST /api/admin/clases/familias`** con `{familia, curso}` → 200 `{familias}`
+(la lista entera, ya guardada).
+- Si la familia no existe se crea **al final**, sin `primero`. Si el curso ya está en esa familia no se
+  cambia nada (mismo 200).
+- Los nombres se comparan sin importar mayúsculas ni espacios de más, y se guardan como se
+  escribieron la primera vez (sin espacios en las orillas ni dobles).
+- 409 `curso_en_otra_familia` con `detail.familia` (dónde está): no se mueve, porque cambiaría la ruta
+  de los alumnos.
+- 422 `nombre_invalido` si alguno de los dos está vacío, pasa de 80 caracteres o trae controles (el
+  mismo código del nombre de archivo, con otro texto).
+- No toca Loom: la carpeta del curso nace con el `subir_loom` de su primera lección. Dos admins a la
+  vez no se pisan (escritura condicional; se vuelve a leer).
 
 ### C0. La idea en una línea
 

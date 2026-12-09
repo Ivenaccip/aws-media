@@ -28,6 +28,18 @@ permissions:
   id-token: write   # OIDC hacia AWS (rol aws-media-github-ecr, sin access keys)
   contents: read
 
+# Una entrega = una imagen (docs/OPERACION.md, «Entregas a dev»). El dueño
+# fusiona los PRs de una entrega juntos; cada fusión es un push a dev, y cada
+# push a dev publica una imagen de ~1.7 GB en el repo de ECR que comparte con
+# producción (la política conserva 30; la imagen de prod caduca cuando hay 30
+# más nuevas). Con este grupo, un push a dev cancela la corrida de dev que
+# siga en curso: el último push ya trae todo lo anterior, así que sale UNA
+# imagen por lote. Solo los push a dev comparten grupo: main, los PRs y los
+# workflow_dispatch van cada uno en el suyo (github.run_id) y nunca se cancelan.
+concurrency:
+  group: ${{ github.event_name == 'push' && github.ref_name == 'dev' && 'docker-push-dev' || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   imagen:
     runs-on: ubuntu-latest
