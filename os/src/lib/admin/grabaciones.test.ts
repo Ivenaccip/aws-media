@@ -273,6 +273,8 @@ describe('el nombre de un curso nuevo', () => {
   it('una familia nueva que ya existe se usa esa', () => {
     expect(revisarFamiliaNueva('  claude ', familias)).toEqual({ existe: 'Claude' });
     expect(revisarFamiliaNueva('Diseño', familias)).toEqual({ nombre: 'Diseño' });
+    // como el servidor: la «ñ» escrita en dos partes (n + tilde) es la misma letra
+    expect(revisarFamiliaNueva('Disen\u0303o', familias)).toEqual({ nombre: 'Diseño' });
     expect(revisarFamiliaNueva('', familias)).toEqual({ error: 'Escribe el nombre de la familia nueva.' });
     expect(revisarCursoNuevo('Claude 101', ' CLAUDE', familias)).toEqual({ existe: 'Claude 101' });
   });

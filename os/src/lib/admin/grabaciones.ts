@@ -385,7 +385,7 @@ export const CAMPO_DEL_ERROR_LECCION: Record<string, keyof CamposLeccion> = {
 /** El nombre de un curso o de una familia va de 1 a 80 caracteres (el servidor manda `nombre_invalido` si no). */
 export const CURSO_MAX = 80;
 
-const limpio = (s: string) => s.trim().replace(/\s+/g, ' ');
+const limpio = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ');
 const mismo = (a: string, b: string) => limpio(a).toLocaleLowerCase('es') === limpio(b).toLocaleLowerCase('es');
 
 export type RevisionCurso = { error: string } | { existe: string } | { nombre: string };
