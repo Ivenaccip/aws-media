@@ -265,6 +265,9 @@ OS·79/77/75/76 → OS·73 → OS·72 (M5) → Fase 3 (OS·60–69, UI de Grabac
 
 ## 12. Reglas de trabajo
 
+- **No se toca `main`; solo se despliega en dev** (regla del dueño, 9 dic). Nada de PRs hacia o
+  desde `main` ni deploys de prod. M5 (PR dev→main) y OS·48 quedan detenidos hasta que el dueño
+  diga otra cosa.
 - Tu rama: `claude/zen-hamilton-2o4fus`. PRs a dev; el dueño fusiona. Otras ramas, solo con permiso
   explícito. Antes de abrir un PR, trae dev a la rama.
 - Sin IDs de modelo en commits ni PRs. Trailers de commit y pie de PR: los que indique el sistema de
