@@ -79,7 +79,8 @@ El dueño trabaja en **Windows cmd**, con el repo en `D:\aws-project`: dale **un
 - El entorno tiene la variable `PIXEL_URL` y el secreto de red «PIXEL_TOKEN (hook de pixel)» para
   `pixeloficcen.netlify.app`. El proxy pone el `Authorization: Bearer` real.
 - El hook también necesita la variable **`PIXEL_TOKEN=proxy-injected`**, que es solo un relleno.
-  Se le propuso al dueño agregarla al entorno el 9 dic. Si tu sesión no aparece en la oficina, revisa eso.
+  Se agregó al entorno el 9 dic, con la aprobación del dueño. Si tu sesión no aparece en la oficina, revisa
+  que la variable siga ahí y que el checkout tenga `.claude/settings.json` (hoy solo está en `main`).
   Nunca pongas el token real en una variable ni en el chat.
 
 ---
@@ -271,7 +272,6 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
   de la lista de herramientas (OS·33).
 - **OS·36:** precios de Pinecone, StickyHive y Zapier para `tools/pricing.json`. Los mete esta sesión,
   porque los lee la pantalla de Costos.
-- **`PIXEL_TOKEN=proxy-injected` en el entorno «Panel de admin»**, si no lo aprobó ya (ver §2).
 - **Recomendado, sin respuesta todavía:** rama por defecto del repo = `dev`.
 
 ---
