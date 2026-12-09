@@ -226,5 +226,13 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
   (no se vuelve a transcribir ni a resumir: la huella es de lo dicho).
 - Grabaciones en el panel del admin (subir, sustituir, eliminar): diseño en
   `docs/AULA-GRABACIONES.md`. Falta construir la lógica de este lado.
-- Lo demás del handoff sigue igual: «Pregúntale a la clase» (R4), armar la temporada (R6), eval y
-  umbrales (R7), producción (R8).
+- **«Pregúntale a la clase» en la API (OS·43.2, 9-dic):** `POST /api/os/pregunta` y
+  `GET /api/os/pregunta/estado` en `server/os_pregunta_api.py`; la respuesta la arma
+  `pipeline/aula_pregunta.py` y el tope diario (20 por persona, día de México) vive en
+  `pipeline/dynamo/pregunta.py`. Orden: validar → tope → moderar sin trazas → buscar (k 20, rerank
+  8) → armar → sumar solo si `cobertura` no es `ninguna`. Cada búsqueda va al contador de costos
+  como «pregunta» con `usd=None`. Apagada (503 `no_disponible`) sin `PINECONE_API_KEY` o sin
+  `AULA_UMBRALES` («parcial,alta»; el de `parcial` es también el corte de la ruta); las dos viajan
+  a SSM con `tools/ssm_env.py`. Sin IA en v1. Falta la pantalla de `os/` y calibrar los umbrales
+  (R7).
+- Lo demás del handoff sigue igual: armar la temporada (R6), eval y umbrales (R7), producción (R8).

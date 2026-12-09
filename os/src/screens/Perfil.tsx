@@ -1,5 +1,5 @@
-// Mi perfil (dic 2026): algo sencillo. Tu foto, quién eres y tu vitrina de 6
-// medallas (3 × 2; 2 × 3 en el teléfono). Cada medalla tiene su forma y sube de
+// Mi perfil (dic 2026): algo sencillo. Tu foto, quién eres y tu vitrina de 5
+// medallas (3 + 2; 2 + 2 + 1 en el teléfono, la fila corta va centrada). Cada medalla tiene su forma y sube de
 // nivel con el uso: bronce → plata → oro → diamante; apagada se ve gris con lo
 // que hay que hacer para encenderla. Lo del día a día vive en Inicio.
 // Las medallas son de MUESTRA (data/contenido.ts › MEDALLAS): las define el dueño.

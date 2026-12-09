@@ -67,6 +67,10 @@ CLAVES = [
     "AUTOMATIZA_SAL_BAJA",
     # M17 — importar videos por liga (actores de Apify, pricing.json §apify)
     "APIFY_TOKEN",
+    # OS·43.2 — «Pregúntale a la clase»: la clave decide el proyecto de Pinecone (una por
+    # entorno) y AULA_UMBRALES («parcial,alta») la enciende; sin cualquiera de las dos el
+    # endpoint responde 503 no_disponible.
+    "PINECONE_API_KEY", "AULA_UMBRALES",
 ]
 # Los prefijos de PRODUCCIÓN siguen expuestos como constantes porque
 # tests/test_creditos_c5.py y tests/test_jobs_c4.py los importan, pero ya no son
