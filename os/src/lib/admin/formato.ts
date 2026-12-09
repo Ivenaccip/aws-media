@@ -58,7 +58,11 @@ export function nombreMes(mes: string): string {
 }
 
 /** Cómo se llama una herramienta del contador en pantalla: «coi» → «COI», «copia_estilos» → «Copia estilos». */
-const NOMBRES_HERRAMIENTA: Readonly<Record<string, string>> = { coi: 'COI', biblioteca: 'Biblioteca de prompts' };
+const NOMBRES_HERRAMIENTA: Readonly<Record<string, string>> = {
+  coi: 'COI',
+  biblioteca: 'Biblioteca de prompts',
+  pregunta: 'Pregunta al Aula',
+};
 export function nombreHerramienta(h: string): string {
   const fijo = NOMBRES_HERRAMIENTA[h];
   if (fijo) return fijo;
