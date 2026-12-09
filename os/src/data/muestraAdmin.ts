@@ -336,5 +336,17 @@ export function muestraClases(archivadas: boolean): ListaClases {
     }),
     ...retiradas(),
   ];
-  return { clases: archivadas ? viejas : vivas, limites: LIMITES_CLASES, familias: FAMILIAS };
+  return {
+    clases: archivadas ? viejas : vivas,
+    limites: LIMITES_CLASES,
+    familias: FAMILIAS,
+    // G4: el único curso que elige su carpeta del Aula al subir
+    secciones_aula: {
+      'Vende 24/7 en WhatsApp': [
+        { id: 'sec-chicas', titulo: 'Empresas chicas' },
+        { id: 'sec-grandes', titulo: 'Empresas grandes' },
+        { id: 'sec-personal', titulo: 'Uso personal' },
+      ],
+    },
+  };
 }

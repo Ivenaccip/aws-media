@@ -8,6 +8,8 @@
 // · Retirar pide el título exacto (confirmación fuerte). Archivar (borrado suave) es solo para lo que no se publicó.
 // · Todo lo del servidor se pinta como texto; las ligas solo se vuelven enlace si son https.
 import {
+  BookUp,
+  BookX,
   Circle,
   Eraser,
   ExternalLink,
@@ -62,6 +64,7 @@ import {
   fechaHora,
   ligaSkool,
   limitesGrabacion,
+  lineaDelAula,
   lineaDeMovimiento,
   montoPartida,
   omitirPost,
@@ -148,6 +151,7 @@ export function TarjetaLeccion(p: PropsTarjetaLeccion) {
   const archivable = !clase.publicada && clase.estado !== 'procesando' && !subiendo;
   const enlaceLoom = ligaSegura(clase.loom?.url ?? null);
   const enlaceSkool = ligaSkool(clase);
+  const aula = lineaDelAula(clase);
   const editable = !subiendo && clase.estado !== 'procesando';
   const falla = pasoFallido(clase);
   const linea = lineaDelVideo(clase);
@@ -189,6 +193,7 @@ export function TarjetaLeccion(p: PropsTarjetaLeccion) {
         </div>
       )}
       {faltaLigaSkool(clase) && <Linea>Falta la liga de Skool: pégala con «Editar».</Linea>}
+      {aula && <Linea>{aula}</Linea>}
       <p role="status" className={linea ? 'cls-video-linea' : 'cls-sr'}>
         {linea}
       </p>
@@ -342,11 +347,13 @@ const ICONOS: Record<string, LucideIcon> = {
   resumir: ScrollText,
   subir_rag: MessageCircleQuestion,
   subir_loom: Video,
+  subir_aula: BookUp,
   publicar: Globe,
   redactar_post: PenLine,
   publicar_post: Send,
   cambio: Replace,
   retirar_loom: VideoOff,
+  retirar_aula: BookX,
   borrar_post: Trash2,
   borrar_rag: Eraser,
   ocultar: EyeOff,
@@ -460,7 +467,7 @@ function Procesar({ clase, alHecho, alCerrar, alRecargar }: { clase: Clase; alHe
           {p.costo.sin_precio.length > 0 && <p className="sm sec">El total no incluye lo que no tiene precio confirmado: {enLista(p.costo.sin_precio)}.</p>}
           {!p.reintento && (
             <p className="sm sec">
-              Al confirmar se transcribe, se resume, se sube a «Pregúntale a la clase» y a Loom, y se publica la lección. El post espera tu aprobación.
+              Al confirmar se transcribe, se resume, se sube a «Pregúntale a la clase», a Loom y al Aula de Skool, y se publica la lección. El post espera tu aprobación.
             </p>
           )}
         </>

@@ -48,6 +48,27 @@ export interface Clase {
   /** `liga` puede venir en null aunque el post sí salió (G3c). `borrado_en`: se borró de Skool al retirar o sustituir. */
   post?: { estado: string; texto: string | null; liga: string | null; publicado_en?: string | null; borrado_en?: string | null } | null;
   operacion?: OperacionClase | null;
+  /** G4: la carpeta del Aula de Skool elegida al subir (`null`: la fija del curso, o la raíz). */
+  seccion?: string | null;
+  /** G4: la página de la lección en el Aula de Skool, si el OS la creó. `url` es su liga dentro del Aula. */
+  aula?: AulaClase | null;
+}
+
+export interface AulaClase {
+  pagina?: string | null;
+  curso_id?: string | null;
+  seccion?: string | null;
+  url?: string | null;
+  /** `borrador` | `publicada` | `despublicada` */
+  estado?: string | null;
+  publicada_en?: string | null;
+  despublicada_en?: string | null;
+}
+
+/** Una carpeta del Aula de Skool que se puede elegir al subir (G4). */
+export interface SeccionAula {
+  id: string;
+  titulo: string;
 }
 
 /** La última operación de una lección: la escribe el API y la avanza el worker. */
@@ -91,6 +112,8 @@ export interface ListaClases {
   limites: LimitesClases;
   /** Grabaciones: la lista de familias del catálogo. Sin catálogo en la tabla llega vacía. */
   familias?: Familia[];
+  /** G4: solo los cursos donde la carpeta del Aula se elige al subir (hoy, Vende 24/7), con sus opciones. */
+  secciones_aula?: Record<string, SeccionAula[]>;
 }
 
 export interface Subida {
@@ -200,6 +223,8 @@ export interface NuevaClase {
   liga?: string;
   /** Grabaciones: con curso, la clase es una lección del Aula y `numero` es su lugar en el curso. */
   curso?: string;
+  /** G4: la carpeta del Aula (uno de `secciones_aula[curso]`, o `null` = la raíz). Solo en los cursos que la eligen. */
+  seccion?: string | null;
 }
 
 /** Lo que se cambia de una clase. `null` borra el resumen o la fecha; la liga solo se cambia (no se borra) y solo en una clase que es una liga. */
