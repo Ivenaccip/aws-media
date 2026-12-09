@@ -1,7 +1,7 @@
 // Panel de administrador (Fase 3, docs/os-v4/HANDOFF-ADMIN.md): costos de IA (R1), miembros del export (R2), el
-// invitador (R3) y Grabaciones, que hoy son las clases (R6). Costos, miembros e invitador SOLO LEEN (D-H3). Los números se
-// calculan al abrir (D-H5); «Actualizar» los vuelve a pedir. Grabaciones sí escribe (crear, subir el video, archivar) sobre
-// /api/admin/clases, sin nada que cueste. Quién entra lo decide el servidor (grupo `admin` de Cognito): esta pantalla no
+// invitador (R3) y Grabaciones: las lecciones del Aula (OS·69.1) y las clases sueltas (R6). Costos, miembros e invitador SOLO LEEN
+// (D-H3). Los números se calculan al abrir (D-H5); «Actualizar» los vuelve a pedir. Grabaciones sí escribe sobre /api/admin/clases:
+// subir es gratis, y lo que cuesta (procesar) o es público (el post) espera a que el admin vea el monto o el texto y confirme. Quién entra lo decide el servidor (grupo `admin` de Cognito): esta pantalla no
 // esconde nada por su cuenta.
 //
 // Las secciones van en una barra a la izquierda (en celular, pestañas arriba). Sin
@@ -15,7 +15,7 @@ import { GraficaDias } from '../components/GraficaDias';
 import { Ayuda, Barra, Boton, Err, Insignia, Logo, Pestanas, Tarjeta } from '../components/ui';
 import { muestra } from '../data/muestraAdmin';
 import { pedir, type FiltroCostos, type Resultado } from '../lib/admin/api';
-import { Clases } from './admin/Clases';
+import { Grabaciones } from './admin/Grabaciones';
 import {
   dia, dolares, enPeriodo, estadoMiembro, fechaHora, FILTROS, filtrar, mesesRecientes, METRICAS, modo, nombreHerramienta, nombreMes,
   ORIGEN, PERIODOS, porIngreso, resultado, resumir, cifraMetrica, type Filtro, type Metrica, type Periodo,
@@ -525,7 +525,7 @@ export function Admin() {
           <div className="wrap-c">
             <div className="cab">
               <h1 className="h1">Panel</h1>
-              <p className="sub">El gasto en IA, los miembros del export de Skool, el invitador y las clases. Se calcula cada vez que lo abres.</p>
+              <p className="sub">El gasto en IA, los miembros del export de Skool, el invitador y las grabaciones del Aula. Se calcula cada vez que lo abres.</p>
             </div>
             <div className="adm-secciones">
               <Pestanas items={PESTANAS} valor={vista} cambia={elegir} etiqueta="Secciones del panel" />
@@ -536,7 +536,7 @@ export function Admin() {
             {vista === 'comunicacion' && <PorDefinir titulo="Comunicación" />}
             {grabacionesAbierta && (
               <div hidden={vista !== 'grabaciones'}>
-                <Clases />
+                <Grabaciones />
               </div>
             )}
           </div>

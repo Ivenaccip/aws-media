@@ -41,7 +41,7 @@ export interface PropsFormularioClase {
   refNumero?: Ref<HTMLInputElement | null>;
 }
 
-function Campo({ id, etiqueta, ayuda, error, children }: { id: string; etiqueta: string; ayuda?: ReactNode; error?: string | undefined; children: ReactNode }) {
+export function Campo({ id, etiqueta, ayuda, error, children }: { id: string; etiqueta: string; ayuda?: ReactNode; error?: string | undefined; children: ReactNode }) {
   return (
     <div className="cls-campo">
       <label className="lbl" htmlFor={id}>
@@ -55,7 +55,7 @@ function Campo({ id, etiqueta, ayuda, error, children }: { id: string; etiqueta:
 }
 
 /** Los atributos de accesibilidad de un campo: inválido y a qué textos apunta. */
-const describe = (id: string, error: string | undefined, ayuda: boolean) => ({
+export const describe = (id: string, error: string | undefined, ayuda: boolean) => ({
   'aria-invalid': error ? true : undefined,
   'aria-describedby': [error ? `${id}-err` : '', ayuda ? `${id}-ayuda` : ''].filter(Boolean).join(' ') || undefined,
 });

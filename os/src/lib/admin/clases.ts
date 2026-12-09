@@ -33,6 +33,30 @@ export interface Clase {
   creado: string;
   actualizado: string;
   archivada_en?: string | null;
+  // Grabaciones (contrato v1, docs/AULA-GRABACIONES.md): `null` en las clases de S1, que no tienen curso. Los tipos de lo de
+  // adentro están en lib/admin/grabaciones.ts; aquí solo se dice que llegan.
+  leccion_id?: string | null;
+  curso?: string | null;
+  familia?: string | null;
+  /** El lugar dentro del curso (es el mismo `numero`). */
+  orden?: number | null;
+  loom?: { url: string | null; visibilidad?: string | null } | null;
+  version?: number | null;
+  /** El id de la clase que esta sustituye. */
+  sustituye?: string | null;
+  post?: { estado: string; texto: string | null; liga: string | null } | null;
+  operacion?: OperacionClase | null;
+}
+
+/** La última operación de una lección: la escribe el API y la avanza el worker. */
+export interface OperacionClase {
+  tipo: string;
+  estado: string;
+  pasos: { paso: string; estado: string; error: string | null; intentos: number }[];
+  costo?: { estimado_usd: number; visto_usd?: number; sin_precio?: string[] } | null;
+  creada_por?: string | null;
+  creada?: string | null;
+  actualizada?: string | null;
 }
 
 export interface LimitesClases {
@@ -48,11 +72,22 @@ export interface LimitesClases {
   numero_min?: number;
   numero_max?: number;
   liga_max?: number;
+  /** Grabaciones: el tope de una grabación que va a Loom (4 GB). */
+  max_bytes_grabacion?: number;
+}
+
+/** Una familia del Aula y sus cursos, en orden (la misma forma que `familias` en catalogo.json). */
+export interface Familia {
+  nombre: string;
+  primero?: boolean;
+  cursos: string[];
 }
 
 export interface ListaClases {
   clases: Clase[];
   limites: LimitesClases;
+  /** Grabaciones: la lista de familias del catálogo. Sin catálogo en la tabla llega vacía. */
+  familias?: Familia[];
 }
 
 export interface Subida {
@@ -160,6 +195,8 @@ export interface NuevaClase {
   resumen?: string;
   grabada_en?: string;
   liga?: string;
+  /** Grabaciones: con curso, la clase es una lección del Aula y `numero` es su lugar en el curso. */
+  curso?: string;
 }
 
 /** Lo que se cambia de una clase. `null` borra el resumen o la fecha; la liga solo se cambia (no se borra) y solo en una clase que es una liga. */

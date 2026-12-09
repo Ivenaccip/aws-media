@@ -61,6 +61,25 @@ panel es hoy la pantalla de Clases del Estudio, mudada al OS sobre `/api/admin/c
 de sección para no perder una subida. Grabaciones (OS·69.1) llega encima de esta lista cuando «Fase 1 y RAG»
 fije el contrato (`docs/AULA-GRABACIONES.md`, «Contrato v1»).
 
+**OS·69.1 Grabaciones, UI hecha sobre el contrato v1 (9 dic 2026, misma rama):** la sección agrupa las
+lecciones familia → curso → lección.
+- **Subir grabación:** familia, curso, título, lugar (al final, si no lo cambias) y el video. Se crea la
+  lección y el video se sube solo.
+- **Procesar…:** primero el ensayo con el costo de `pricing.json` por partida («sin precio confirmado» para
+  Pinecone y StickyHive) y luego la confirmación con el monto. Igual para «Reintentar…».
+- Cada lección muestra los pasos del flujo, el resumen y la liga de Loom (de solo lectura) y el post por
+  aprobar, que se puede editar u omitir.
+- **Sustituir video**, **Retirar…** (con el título exacto) y el historial.
+- «Ver retiradas» lista las lecciones retiradas y archivadas, con Restaurar.
+- Las clases sueltas de R6 quedan abajo, en «Clases sueltas».
+- La lista se vuelve a pedir cada 20 s mientras algo se procesa.
+- Lógica en `os/src/lib/admin/grabaciones.ts` (con pruebas); pantalla en
+  `os/src/screens/admin/{Grabaciones,TarjetaLeccion,FormularioLeccion}.tsx`.
+- Sin datos reales hasta G2 (el catálogo pasa a la tabla) y sin procesar de verdad hasta G3 (el worker; antes
+  el back contesta 503 `procesar_apagado`).
+- Se le pidió a «Fase 1 y RAG»: crear un curso o una familia nuevos desde el panel (hoy `curso_invalido`) y un
+  paso `skool` que ponga la liga de Loom en la lección de Skool con StickyHive.
+
 ---
 
 ## 1. Lo que YA existe (no reconstruir)

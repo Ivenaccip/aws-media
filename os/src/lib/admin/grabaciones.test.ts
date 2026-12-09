@@ -1,0 +1,195 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { muestraClases } from '../../data/muestraAdmin';
+import { ErrorApi, type Clase, type LimitesClases } from './clases';
+import {
+  agrupar,
+  costoDelError,
+  cuerpoLeccion,
+  dolares,
+  enLinea,
+  enLista,
+  ensayarProceso,
+  estadoLeccion,
+  estaRetirada,
+  etiquetaPaso,
+  limitesGrabacion,
+  lineaDeMovimiento,
+  lugarSiguiente,
+  montoPartida,
+  procesarLeccion,
+  quienHizo,
+  retirarLeccion,
+  sustitutaDelError,
+  validarLeccion,
+} from './grabaciones';
+
+const L: LimitesClases = {
+  max_bytes: 5 * 1024 ** 3,
+  max_bytes_grabacion: 4 * 1000 ** 3,
+  extensiones: ['.mp4'],
+  content_types: ['video/mp4'],
+  presign_s: 900,
+  duracion_min_s: 60,
+  duracion_max_s: 7200,
+  titulo_max: 120,
+  resumen_max: 140,
+  numero_min: 1,
+  numero_max: 999,
+};
+
+function leccion(extra: Partial<Clase>): Clase {
+  return {
+    id: 'cl-1', numero: 1, titulo: 'Uno', resumen: null, grabada_en: null, origen: 'archivo', nombre_original: null, liga: null,
+    bytes: null, duracion_s: null, estado: 'borrador', paso: null, error: null, publicada: false, creado: '2026-12-09 10:00:00',
+    actualizado: '2026-12-09 10:00:00', archivada_en: null, curso: 'Claude 101', ...extra,
+  };
+}
+
+describe('estadoLeccion', () => {
+  it('dice qué espera de la persona en cada estado', () => {
+    expect(estadoLeccion(leccion({}))).toEqual({ texto: 'Falta el video', tono: 'atender', atender: true });
+    expect(estadoLeccion(leccion({ estado: 'subido', duracion_s: 600 })).texto).toBe('Lista para procesar');
+    expect(estadoLeccion(leccion({ estado: 'subido' })).texto).toBe('Falta medir el video');
+    expect(estadoLeccion(leccion({ estado: 'procesando', paso: 'subir_loom' })).texto).toBe('Procesando · Subir a Loom');
+    expect(estadoLeccion(leccion({ estado: 'error' })).tono).toBe('falla');
+  });
+
+  it('una lección en línea con el post por aprobar se marca para atender', () => {
+    const c = leccion({ estado: 'lista', publicada: true, post: { estado: 'por_aprobar', texto: 'x', liga: null } });
+    expect(enLinea(c)).toBe(true);
+    expect(estadoLeccion(c)).toEqual({ texto: 'En línea · revisa el post', tono: 'atender', atender: true });
+    expect(estadoLeccion({ ...c, post: { estado: 'publicado', texto: 'x', liga: null } }).texto).toBe('En línea');
+    expect(estadoLeccion({ ...c, post: { estado: 'omitido', texto: null, liga: null } }).tono).toBe('listo');
+  });
+
+  it('distingue retirada de archivada', () => {
+    const retirada = leccion({ archivada_en: '2026-12-02', operacion: { tipo: 'retirar', estado: 'hecha', pasos: [] } });
+    expect(estaRetirada(retirada)).toBe(true);
+    expect(estadoLeccion(retirada).texto).toBe('Retirada');
+    expect(estadoLeccion(leccion({ archivada_en: '2026-12-02' })).texto).toBe('Archivada');
+  });
+
+  it('un estado desconocido se pinta tal cual', () => {
+    expect(estadoLeccion(leccion({ estado: 'otro' })).texto).toBe('otro');
+    expect(etiquetaPaso('paso_nuevo')).toBe('paso_nuevo');
+  });
+});
+
+describe('agrupar', () => {
+  const familias = [
+    { nombre: 'Claude', cursos: ['Claude 101', 'Claude Cowork'] },
+    { nombre: 'Marketing', cursos: ['Blotato'] },
+  ];
+
+  it('sigue el orden de familias, ordena por lugar y deja los cursos vacíos', () => {
+    const g = agrupar(
+      [leccion({ id: 'b', numero: 2 }), leccion({ id: 'a', numero: 1, estado: 'subido', duracion_s: 60 }), leccion({ id: 'c', curso: 'Blotato', estado: 'lista', publicada: true })],
+      familias,
+    );
+    expect(g.map((x) => x.familia)).toEqual(['Claude', 'Marketing']);
+    expect(g[0]!.cursos.map((c) => c.curso)).toEqual(['Claude 101', 'Claude Cowork']);
+    expect(g[0]!.cursos[0]!.lecciones.map((c) => c.id)).toEqual(['a', 'b']);
+    expect(g[0]!.cursos[0]!.atender).toBe(2);
+    expect(g[0]!.cursos[1]!.lecciones).toEqual([]);
+    expect(g[1]!.cursos[0]!.atender).toBe(0);
+  });
+
+  it('no esconde una lección de un curso fuera de la lista, y deja fuera las clases sueltas', () => {
+    const g = agrupar([leccion({ curso: 'Curso viejo' }), leccion({ id: 'r6', curso: null })], familias);
+    expect(g.at(-1)).toEqual({ familia: null, cursos: [{ curso: 'Curso viejo', lecciones: [expect.objectContaining({ curso: 'Curso viejo' })], atender: 1 }] });
+    expect(g.flatMap((x) => x.cursos).flatMap((c) => c.lecciones).some((c) => c.id === 'r6')).toBe(false);
+  });
+});
+
+describe('el alta', () => {
+  it('el lugar que sigue es por curso', () => {
+    const clases = [leccion({ numero: 3 }), leccion({ numero: 7, curso: 'Otro' })];
+    expect(lugarSiguiente(clases, 'Claude 101', L)).toBe('4');
+    expect(lugarSiguiente(clases, 'Nuevo', L)).toBe('1');
+    expect(lugarSiguiente([leccion({ numero: 999 })], 'Claude 101', L)).toBe('');
+  });
+
+  it('valida lo mínimo y arma el cuerpo con curso', () => {
+    expect(validarLeccion({ familia: '', curso: '', titulo: ' ', lugar: 'x' }, L, false)).toEqual({
+      curso: 'Elige el curso de la lección.',
+      titulo: 'Escribe el título de la lección.',
+      lugar: 'Escribe el lugar en el curso: un número entero, como 5.',
+      archivo: 'Elige el video de la lección.',
+    });
+    expect(validarLeccion({ familia: 'Claude', curso: 'Claude 101', titulo: 'Hola', lugar: '1000' }, L, true)).toEqual({ lugar: 'El lugar va de 1 a 999.' });
+    expect(cuerpoLeccion({ familia: 'Claude', curso: 'Claude 101', titulo: ' Hola ', lugar: ' 4 ' }, 'k')).toEqual({
+      clave: 'k', numero: 4, titulo: 'Hola', origen: 'archivo', curso: 'Claude 101',
+    });
+  });
+
+  it('el tope de una grabación es el de Loom (4 GB) cuando el servidor lo dice', () => {
+    expect(limitesGrabacion(L).max_bytes).toBe(4e9);
+    const { max_bytes_grabacion: _, ...sin } = L;
+    expect(limitesGrabacion(sin).max_bytes).toBe(L.max_bytes);
+  });
+});
+
+describe('el costo', () => {
+  it('se escribe en dólares, nunca en centavos', () => {
+    expect(dolares(0.31)).toBe('$0.31 dólares');
+    expect(dolares(1.249)).toBe('$1.25 dólares');
+    expect(dolares(0.004)).toBe('$0.004 dólares');
+    expect(dolares(0)).toBe('$0.00 dólares');
+    expect(montoPartida({ concepto: 'pinecone', usd: null })).toBe('sin precio confirmado');
+    expect(enLista(['pinecone', 'stickyhive'])).toBe('Pinecone y StickyHive');
+    expect(enLista(['pinecone', 'stickyhive', 'resumir'])).toBe('Pinecone, StickyHive y el resumen');
+  });
+
+  it('lee el costo nuevo de un 409 costo_cambio y la sustituta de ya_se_sustituye', () => {
+    const costo = { estimado_usd: 0.4, partidas: [], sin_precio: [] };
+    expect(costoDelError(new ErrorApi(409, 'cambió', { codigo: 'costo_cambio', texto: 'cambió', costo }))).toEqual(costo);
+    expect(costoDelError(new ErrorApi(409, 'x', { codigo: 'otro' }))).toBeNull();
+    expect(sustitutaDelError(new ErrorApi(409, 'x', { codigo: 'ya_se_sustituye', sustituta: 'cl-9' }))).toBe('cl-9');
+  });
+});
+
+describe('las llamadas', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function servidor(respuesta: unknown, estado = 200) {
+    const f = vi.fn(async (_ruta: string, _init?: RequestInit) => new Response(JSON.stringify(respuesta), { status: estado, headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', f);
+    return f;
+  }
+
+  it('el ensayo no confirma; procesar manda el costo que se vio', async () => {
+    const f = servidor({ clase: leccion({}), costo: { estimado_usd: 0.31, partidas: [], sin_precio: [] } });
+    await ensayarProceso('cl-1');
+    expect(f.mock.calls[0]![0]).toBe('/api/admin/clases/cl-1/procesar');
+    expect(JSON.parse(String(f.mock.calls[0]![1]!.body))).toEqual({ confirmar: false });
+    await procesarLeccion('cl-1', 0.31);
+    expect(JSON.parse(String(f.mock.calls[1]![1]!.body))).toEqual({ confirmar: true, costo_visto_usd: 0.31 });
+  });
+
+  it('retirar manda el título escrito y un error trae el texto del servidor', async () => {
+    servidor({ detail: { codigo: 'titulo_no_coincide', texto: 'El título que escribiste no es el de la clase.' } }, 422);
+    await expect(retirarLeccion('cl-1', 'otro')).rejects.toThrow('El título que escribiste no es el de la clase.');
+  });
+});
+
+describe('el historial', () => {
+  it('dice quién y qué, con el monto en dólares', () => {
+    expect(lineaDeMovimiento({ accion: 'procesar', en: null, costo_usd: 0.31 })).toBe('Mandó a procesar ($0.31 dólares)');
+    expect(lineaDeMovimiento({ accion: 'nueva_accion', en: null })).toBe('nueva_accion');
+    expect(quienHizo({ accion: 'x', en: null, por_nombre: 'Ana', por_correo: 'ana@ejemplo.com' })).toBe('Ana (ana@ejemplo.com)');
+    expect(quienHizo({ accion: 'x', en: null })).toBe('un admin');
+  });
+});
+
+describe('la muestra', () => {
+  it('trae familias, lecciones en cada estado y una retirada', () => {
+    const vivas = muestraClases(false);
+    expect(vivas.familias?.length).toBeGreaterThan(0);
+    const g = agrupar(vivas.clases, vivas.familias ?? []);
+    expect(g.every((x) => x.familia !== null)).toBe(true);
+    const textos = vivas.clases.filter((c) => c.curso).map((c) => estadoLeccion(c).texto);
+    expect(textos).toEqual(expect.arrayContaining(['En línea', 'En línea · revisa el post', 'Lista para procesar', 'Falló', 'Falta el video']));
+    expect(muestraClases(true).clases.some(estaRetirada)).toBe(true);
+  });
+});

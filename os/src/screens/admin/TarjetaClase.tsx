@@ -23,7 +23,7 @@ import {
 import { useSalvarFoco } from './useSalvarFoco';
 import { useSubidaClase, type Progreso } from './useSubidaClase';
 
-function Chip({ texto, tono }: { texto: string; tono: TonoEstado }) {
+export function Chip({ texto, tono }: { texto: string; tono: TonoEstado | 'atender' }) {
   return <span className={`bdg sm cls-chip ${tono}`}>{texto}</span>;
 }
 
@@ -70,7 +70,7 @@ function Datos({ clase }: { clase: Clase }) {
   );
 }
 
-const textoDeProgreso = (p: Progreso) =>
+export const textoDeProgreso = (p: Progreso) =>
   p.fase === 'permiso'
     ? 'Pidiendo permiso de subida…'
     : p.fase === 'subiendo'
@@ -80,7 +80,7 @@ const textoDeProgreso = (p: Progreso) =>
         : 'Midiendo cuánto dura el video…';
 
 // lo que el lector de pantalla oye al cambiar de fase (el porcentaje no se anuncia: cambiaría a cada rato)
-const ANUNCIO: Record<Progreso['fase'], string> = {
+export const ANUNCIO: Record<Progreso['fase'], string> = {
   permiso: 'Pidiendo permiso de subida.',
   subiendo: 'Subiendo el video.',
   confirmando: 'Confirmando que el video llegó.',

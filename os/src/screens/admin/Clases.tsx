@@ -1,4 +1,5 @@
-// Grabaciones · Clases en el OS (R6, OS·69): aquí el dueño da de alta las clases y sube el video de cada una, sobre
+// Grabaciones · Clases en el OS (R6, OS·69): las clases SUELTAS (sin curso del Aula; las lecciones están en Grabaciones.tsx). Aquí el
+// dueño da de alta las clases y sube el video de cada una, sobre
 // `/api/admin/clases` (el mismo back de la pestaña «4 · Clases» del Estudio, sin cambiarlo). Esta rebanada NO gasta nada: crear,
 // listar y editar; subir el video a S3 con una URL firmada, confirmar que llegó y medir cuánto dura; cancelar; la vista previa;
 // archivar (borrado suave) y restaurar. Es la base de Grabaciones (OS·69.1): RAG, Loom y el post llegan encima de esta lista.
@@ -39,7 +40,10 @@ const mensajeDe = (e: unknown, respaldo: string) => (e instanceof Error && e.mes
 /** El mismo mapa sin la llave `id`. */
 const sinLlave = (m: Record<string, string>, id: string) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id));
 
-const vivas = (l: ListaClases): Carga => ({ tipo: 'listo', clases: ordenar(l.clases.filter((x) => !estaArchivada(x))), limites: l.limites });
+// Las lecciones del Aula (con curso) son de Grabaciones.tsx: aquí solo las clases sueltas de R6.
+const suelta = (c: Clase) => !c.curso;
+
+const vivas = (l: ListaClases): Carga => ({ tipo: 'listo', clases: ordenar(l.clases.filter((x) => suelta(x) && !estaArchivada(x))), limites: l.limites });
 
 /** La lista: del API; sin API detrás, la muestra. Un error del servidor (401, 403, 503…) se dice tal cual. */
 async function traer(archivadas: boolean, senal: AbortSignal): Promise<ListaClases> {
@@ -111,7 +115,7 @@ export function Clases() {
     if (!verArchivadas) return;
     const c = new AbortController();
     traer(true, c.signal).then(
-      (l) => setArchivadas({ tipo: 'listo', clases: l.clases }),
+      (l) => setArchivadas({ tipo: 'listo', clases: l.clases.filter(suelta) }),
       (e: unknown) => {
         if (!abortado(e)) setArchivadas({ tipo: 'error', mensaje: mensajeDe(e, 'No pudimos cargar las archivadas.') });
       },
