@@ -60,7 +60,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictFloat, StrictInt, StrictStr
 
-from pipeline import aula_skool, clases, db, grabaciones, media_sync
+from pipeline import aula_skool, clases, db, grabaciones, media_sync, mp4_duracion
 from server import auth, edicion_api
 
 log = logging.getLogger("clases_admin")
@@ -571,15 +571,45 @@ def confirmar(clase_id: str, body: ConfirmarIn | None = None):
     return _clase(nueva)
 
 
-def _medir(key: str) -> dict | None:
-    """ffprobe sobre una URL firmada de S3 (8 s, un reintento): el `_medir` de la edición, que ya
-    redacta la firma antes de loguear. Devuelve `{"duracion_s", …}` o None.
+def _medir(key: str, bytes_: int | None = None) -> dict | None:
+    """La duración del video de `key`. Devuelve `{"duracion_s", …}` o None.
+
+    Primero lee SOLO el índice del MP4/MOV (la caja `moov`) con unas pocas lecturas por rango a S3
+    (`pipeline/mp4_duracion.py`): no depende del tamaño del video ni de dónde quedó el índice (las
+    grabaciones de OBS o Zoom lo dejan al final, y ffprobe no terminaba a tiempo con uno de 678.8 MB,
+    9-dic-2026). Si eso no da (otro formato, un MP4 fragmentado, un índice roto), ffprobe como antes.
+
+    ffprobe va sobre una URL firmada de S3 (8 s, un reintento): el `_medir` de la edición, que ya
+    redacta la firma antes de loguear.
 
     `seguro=True`: este archivo lo subió una persona, y ffprobe elige el lector por el CONTENIDO (un
     «.mp4» que es un MPD de DASH le haría pedir URLs a la red interna desde la Lambda). Se le dice qué
     lector usar (`-f mov,mp4`, lo que frena a DASH) y qué protocolos puede abrir (`-protocol_whitelist
     https,tls,tcp,crypto`, la segunda capa); el editor, que mide otras cosas, sigue como estaba."""
+    if bytes_:
+        med = _medir_indice(key, bytes_)
+        if med:
+            return med
     return edicion_api._medir(key, seguro=True)
+
+
+def _medir_indice(key: str, bytes_: int) -> dict | None:
+    lecturas = [0]
+
+    def leer(inicio: int, n: int) -> bytes:
+        lecturas[0] += 1
+        return media_sync.leer_rango(key, inicio, n)
+    try:
+        med = mp4_duracion.medir(leer, int(bytes_))
+    except Exception as err:  # noqa: BLE001 — sin el índice, ffprobe; el mensaje puede traer la llave
+        log.warning("medir %s: no se leyó el índice (%s); sigue ffprobe", key, type(err).__name__)
+        return None
+    if med is None:
+        log.info("medir %s: el índice no dio la duración (%d lecturas); sigue ffprobe", key,
+                 lecturas[0])
+        return None
+    log.info("medir %s: %.1f s por el índice (%d lecturas)", key, med["duracion_s"], lecturas[0])
+    return med
 
 
 @router.post("/{clase_id}/medir")
@@ -591,7 +621,7 @@ def medir(clase_id: str):
         raise falla("origen_liga")
     if fila["estado"] != clases.SUBIDO or not fila["video_key"]:
         raise _estado_no_permite(fila)
-    med = _medir(fila["video_key"])
+    med = _medir(fila["video_key"], fila.get("bytes"))
     if not med or not med.get("duracion_s"):
         _bd(db.clases_medida_fallo, id_, fila["video_key"], _ERROR_MEDIR)
         log.warning("clase %s: no se pudo medir", id_)
