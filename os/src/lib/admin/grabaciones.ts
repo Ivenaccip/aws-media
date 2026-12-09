@@ -223,6 +223,30 @@ const ESTADOS_PASO: Record<string, string> = {
 
 export const etiquetaEstadoPaso = (estado: string) => ESTADOS_PASO[estado] ?? estado;
 
+/** El nombre corto de un paso, para la fila horizontal de la tarjeta (el largo va en el título y para el lector de pantalla). */
+const CORTOS: Record<string, string> = {
+  transcribir: 'Transcribir',
+  trocear: 'Trozos',
+  resumir: 'Resumen',
+  subir_rag: 'Pregúntale',
+  subir_loom: 'Loom',
+  publicar: 'Publicar clase',
+  redactar_post: 'Post',
+  publicar_post: 'Publicar post',
+  cambio: 'Cambio',
+  retirar_loom: 'Retirar de Loom',
+  borrar_post: 'Borrar post',
+  borrar_rag: 'Quitar de Pregúntale',
+  ocultar: 'Ocultar',
+};
+
+export const etiquetaCortaPaso = (paso: string) => CORTOS[paso] ?? paso;
+
+const EMOJIS: Record<string, string> = { hecho: '✅', en_curso: '⏳', error: '❌', pendiente: '⚪', omitido: '➖' };
+
+/** El emoji del estado de un paso (decorativo: el estado también se dice en texto). */
+export const emojiPaso = (estado: string) => EMOJIS[estado] ?? '•';
+
 /** El paso que falló de la última operación, o null. */
 export const pasoFallido = (c: Clase) => c.operacion?.pasos.find((p) => p.estado === 'error') ?? null;
 

@@ -41,6 +41,8 @@ import {
   enLista,
   ensayarProceso,
   estadoLeccion,
+  emojiPaso,
+  etiquetaCortaPaso,
   etiquetaEstadoPaso,
   etiquetaPartida,
   etiquetaPaso,
@@ -309,14 +311,19 @@ export function TarjetaLeccion(p: PropsTarjetaLeccion) {
 
 // ---------------------------------------------------------------------------
 
+/** Los pasos del flujo en una fila: emoji del estado + nombre corto. El nombre largo y el estado van en el título (al pasar el
+ *  ratón) y, en texto, para el lector de pantalla. */
 function Pasos({ clase }: { clase: Clase }) {
   const op = clase.operacion!;
   return (
     <ol className="grb-pasos" aria-label={`Pasos del flujo de la lección ${clase.numero}`}>
       {op.pasos.map((x) => (
-        <li key={x.paso} className={`grb-paso ${x.estado}`}>
-          <span className="grb-paso-n">{etiquetaPaso(x.paso)}</span>
-          <span className="grb-paso-e">{etiquetaEstadoPaso(x.estado)}</span>
+        <li key={x.paso} className={`grb-paso ${x.estado}`} title={`${etiquetaPaso(x.paso)}: ${etiquetaEstadoPaso(x.estado)}`}>
+          <span aria-hidden>{emojiPaso(x.estado)}</span>
+          <span aria-hidden>{etiquetaCortaPaso(x.paso)}</span>
+          <span className="cls-sr">
+            {etiquetaPaso(x.paso)}: {etiquetaEstadoPaso(x.estado)}
+          </span>
         </li>
       ))}
     </ol>
