@@ -779,12 +779,19 @@ details[open] > .grb-curso-cab::before { transform: rotate(45deg); }
 .grb-panel { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--ink-50, #f6f6f4); }
 .grb-partidas { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
 .grb-partidas li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--ink-200, #ddd); padding: 4px 0; }
-.grb-pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
-.grb-paso { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: var(--ink-50); white-space: nowrap; }
-.grb-paso.hecho { color: var(--status-success-fg); background: var(--status-success-bg); }
-.grb-paso.en_curso { background: var(--status-warning-bg); color: var(--status-warning-fg); font-weight: 700; }
-.grb-paso.error { background: var(--red-100); color: var(--red-700); font-weight: 700; }
-.grb-paso.pendiente, .grb-paso.omitido { color: var(--ink-500); }
+.grb-pasos { list-style: none; margin: 2px 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; row-gap: 8px; }
+.grb-paso { display: flex; align-items: center; }
+.grb-paso + .grb-paso::before { content: ''; width: 14px; height: 2px; margin: 0 3px; border-radius: 2px; background: var(--ink-200, #ddd); }
+.grb-paso.hecho + .grb-paso::before { background: var(--status-success-fg); opacity: .45; }
+.grb-paso-i { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fff; color: var(--ink-500); box-shadow: inset 0 0 0 1.5px var(--ink-200, #ddd); }
+.grb-paso.hecho .grb-paso-i { background: var(--status-success-bg); color: var(--status-success-fg); box-shadow: none; }
+.grb-paso.en_curso .grb-paso-i { background: var(--status-warning-bg); color: var(--status-warning-fg); box-shadow: inset 0 0 0 2px var(--status-warning-fg); animation: grb-latido 1.6s ease-in-out infinite; }
+.grb-paso.error .grb-paso-i { background: var(--red-100); color: var(--red-700); box-shadow: inset 0 0 0 2px var(--red-700); }
+.grb-paso.omitido .grb-paso-i { opacity: .45; box-shadow: inset 0 0 0 1.5px var(--ink-300); background: transparent; }
+.grb-paso-i::after { content: attr(data-nombre); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 5px 9px; border-radius: 8px; background: var(--ink-950); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 5; }
+.grb-paso-i:hover::after { opacity: 1; }
+@keyframes grb-latido { 50% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .grb-paso.en_curso .grb-paso-i { animation: none; } }
 .grb-post-ta { min-height: 140px; }
 .grb-hist { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
 .grb-video { flex-basis: 100%; }

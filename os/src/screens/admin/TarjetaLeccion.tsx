@@ -7,7 +7,25 @@
 // · Nada que cueste corre sin que la persona vea el monto y confirme; nada público (el post) sale sin que lea el texto.
 // · Retirar pide el título exacto (confirmación fuerte). Archivar (borrado suave) es solo para lo que no se publicó.
 // · Todo lo del servidor se pinta como texto; las ligas solo se vuelven enlace si son https.
-import { ExternalLink, Upload } from 'lucide-react';
+import {
+  Circle,
+  Eraser,
+  ExternalLink,
+  EyeOff,
+  Globe,
+  MessageCircleQuestion,
+  Mic,
+  PenLine,
+  Replace,
+  ScrollText,
+  Scissors,
+  Send,
+  Trash2,
+  Upload,
+  Video,
+  VideoOff,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { Ayuda, Barra, Err } from '../../components/ui';
@@ -41,8 +59,6 @@ import {
   enLista,
   ensayarProceso,
   estadoLeccion,
-  emojiPaso,
-  etiquetaCortaPaso,
   etiquetaEstadoPaso,
   etiquetaPartida,
   etiquetaPaso,
@@ -311,21 +327,43 @@ export function TarjetaLeccion(p: PropsTarjetaLeccion) {
 
 // ---------------------------------------------------------------------------
 
-/** Los pasos del flujo en una fila: emoji del estado + nombre corto. El nombre largo y el estado van en el título (al pasar el
- *  ratón) y, en texto, para el lector de pantalla. */
+/** El ícono de cada paso. Uno que esta pantalla no conoce sale con un punto. */
+const ICONOS: Record<string, LucideIcon> = {
+  transcribir: Mic,
+  trocear: Scissors,
+  resumir: ScrollText,
+  subir_rag: MessageCircleQuestion,
+  subir_loom: Video,
+  publicar: Globe,
+  redactar_post: PenLine,
+  publicar_post: Send,
+  cambio: Replace,
+  retirar_loom: VideoOff,
+  borrar_post: Trash2,
+  borrar_rag: Eraser,
+  ocultar: EyeOff,
+};
+
+/**
+ * Los pasos del flujo en una fila de íconos unidos por una línea; el color dice el estado (verde hecho, ámbar en curso, rojo
+ * falló, gris pendiente). Al pasar el cursor sale «Transcribir · Hecho»; el lector de pantalla lee lo mismo como texto.
+ */
 function Pasos({ clase }: { clase: Clase }) {
   const op = clase.operacion!;
   return (
     <ol className="grb-pasos" aria-label={`Pasos del flujo de la lección ${clase.numero}`}>
-      {op.pasos.map((x) => (
-        <li key={x.paso} className={`grb-paso ${x.estado}`} title={`${etiquetaPaso(x.paso)}: ${etiquetaEstadoPaso(x.estado)}`}>
-          <span aria-hidden>{emojiPaso(x.estado)}</span>
-          <span aria-hidden>{etiquetaCortaPaso(x.paso)}</span>
-          <span className="cls-sr">
-            {etiquetaPaso(x.paso)}: {etiquetaEstadoPaso(x.estado)}
-          </span>
-        </li>
-      ))}
+      {op.pasos.map((x) => {
+        const Icono = ICONOS[x.paso] ?? Circle;
+        const nombre = `${etiquetaPaso(x.paso)} · ${etiquetaEstadoPaso(x.estado)}`;
+        return (
+          <li key={x.paso} className={`grb-paso ${x.estado}`}>
+            <span className="grb-paso-i" data-nombre={nombre} aria-hidden>
+              <Icono size={16} strokeWidth={2} />
+            </span>
+            <span className="cls-sr">{nombre}</span>
+          </li>
+        );
+      })}
     </ol>
   );
 }
