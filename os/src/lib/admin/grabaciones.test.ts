@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { muestraClases } from '../../data/muestraAdmin';
 import { ErrorApi, type Clase, type LimitesClases } from './clases';
 import {
+  agregarCurso,
   agrupar,
+  revisarCursoNuevo,
+  SIN_RUTA_CURSO,
   cambiosEdicion,
   camposEdicion,
   faltaLigaSkool,
@@ -172,6 +175,21 @@ describe('las llamadas', () => {
     expect(JSON.parse(String(f.mock.calls[1]![1]!.body))).toEqual({ confirmar: true, costo_visto_usd: 0.31 });
   });
 
+  it('un curso nuevo manda familia y curso, y devuelve la lista nueva', async () => {
+    const familias = [{ nombre: 'Claude', cursos: ['Claude 101', 'Claude Code'] }];
+    const f = servidor({ familias });
+    expect(await agregarCurso('Claude', 'Claude Code')).toEqual(familias);
+    expect(f.mock.calls[0]![0]).toBe('/api/admin/clases/familias');
+    expect(JSON.parse(String(f.mock.calls[0]![1]!.body))).toEqual({ familia: 'Claude', curso: 'Claude Code' });
+  });
+
+  it('si el servidor todavía no tiene la ruta de cursos, lo dice en palabras', async () => {
+    servidor({ detail: 'Not Found' }, 404);
+    await expect(agregarCurso('Claude', 'X')).rejects.toThrow(SIN_RUTA_CURSO);
+    servidor({ detail: { codigo: 'curso_en_otra_familia', texto: 'Ese curso ya es de «Marketing».' } }, 409);
+    await expect(agregarCurso('Claude', 'Blotato')).rejects.toThrow('Ese curso ya es de «Marketing».');
+  });
+
   it('retirar manda el título escrito y un error trae el texto del servidor', async () => {
     servidor({ detail: { codigo: 'titulo_no_coincide', texto: 'El título que escribiste no es el de la clase.' } }, 422);
     await expect(retirarLeccion('cl-1', 'otro')).rejects.toThrow('El título que escribiste no es el de la clase.');
@@ -235,5 +253,23 @@ describe('la muestra', () => {
     const textos = vivas.clases.filter((c) => c.curso).map((c) => estadoLeccion(c).texto);
     expect(textos).toEqual(expect.arrayContaining(['En línea', 'En línea · revisa el post', 'Lista para procesar', 'Falló', 'Falta el video']));
     expect(muestraClases(true).clases.some(estaRetirada)).toBe(true);
+  });
+});
+
+describe('el nombre de un curso nuevo', () => {
+  const familias = [
+    { nombre: 'Claude', cursos: ['Claude 101'] },
+    { nombre: 'Marketing', cursos: ['Blotato'] },
+  ];
+
+  it('vacío o muy largo no va; espacios de más se limpian', () => {
+    expect(revisarCursoNuevo('   ', 'Claude', familias)).toEqual({ error: 'Escribe el nombre del curso nuevo.' });
+    expect('error' in revisarCursoNuevo('x'.repeat(81), 'Claude', familias)).toBe(true);
+    expect(revisarCursoNuevo('  Claude   Code ', 'Claude', familias)).toEqual({ nombre: 'Claude Code' });
+  });
+
+  it('si ya está en esta familia se elige ese; si está en otra, no se puede', () => {
+    expect(revisarCursoNuevo('claude 101', 'Claude', familias)).toEqual({ existe: 'Claude 101' });
+    expect(revisarCursoNuevo('BLOTATO', 'Claude', familias)).toEqual({ error: '«Blotato» ya es un curso de la familia «Marketing».' });
   });
 });

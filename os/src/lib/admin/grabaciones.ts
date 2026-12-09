@@ -7,7 +7,7 @@
 // · El costo lo calcula el servidor con tools/pricing.json. Aquí solo se escribe («$0.31 dólares», nunca «centavos»); lo que no tiene
 //   tarifa se dice «sin precio confirmado», nunca un cero.
 // · El resumen y la liga de Loom los escribe el flujo: aquí se leen, no se piden.
-import { ErrorApi, codigoDe, ligaSegura, pedirApi, type CambiosClase, type Clase, type Familia, type LimitesClases, type NuevaClase } from './clases';
+import { ErrorApi, codigoDe, largo, ligaSegura, pedirApi, type CambiosClase, type Clase, type Familia, type LimitesClases, type NuevaClase } from './clases';
 
 export type { Familia };
 
@@ -376,6 +376,50 @@ export const CAMPO_DEL_ERROR_LECCION: Record<string, keyof CamposLeccion> = {
   titulo_invalido: 'titulo',
   curso_invalido: 'curso',
 };
+
+// ---------------------------------------------------------------------------
+// Un curso nuevo (POST /api/admin/clases/familias, de «Fase 1 y RAG»)
+
+/** El nombre de un curso va de 1 a 80 caracteres (el servidor manda `nombre_invalido` si no). */
+export const CURSO_MAX = 80;
+
+const limpio = (s: string) => s.trim().replace(/\s+/g, ' ');
+const mismo = (a: string, b: string) => limpio(a).toLocaleLowerCase('es') === limpio(b).toLocaleLowerCase('es');
+
+export type RevisionCurso = { error: string } | { existe: string } | { nombre: string };
+
+/**
+ * Antes de pedirlo: si ya existe en ESTA familia, se elige ese (nada que crear); si está en otra, no se puede (un curso es de una
+ * sola familia). El servidor vuelve a revisar y manda.
+ */
+export function revisarCursoNuevo(nombre: string, familia: string, familias: Familia[]): RevisionCurso {
+  const n = limpio(nombre);
+  if (!n) return { error: 'Escribe el nombre del curso nuevo.' };
+  if (largo(n) > CURSO_MAX) return { error: `El nombre va hasta ${CURSO_MAX} caracteres.` };
+  for (const f of familias) {
+    const ya = f.cursos.find((c) => mismo(c, n));
+    if (!ya) continue;
+    if (f.nombre === familia) return { existe: ya };
+    return { error: `«${ya}» ya es un curso de la familia «${f.nombre}».` };
+  }
+  return { nombre: n };
+}
+
+export const SIN_RUTA_CURSO = 'Crear cursos desde aquí todavía no está disponible. Elige uno de la lista.';
+
+/** Agrega el curso a la familia y devuelve la lista nueva. Si el servidor todavía no tiene la ruta, lo dice en palabras. */
+export async function agregarCurso(familia: string, curso: string): Promise<Familia[]> {
+  try {
+    const r = await pedirApi<{ familias: Familia[] }>('/api/admin/clases/familias', { cuerpo: { familia, curso } });
+    return r.familias;
+  } catch (e) {
+    if (e instanceof ErrorApi && (e.estado === 404 || e.estado === 405) && !codigoDe(e)) throw new Error(SIN_RUTA_CURSO);
+    throw e;
+  }
+}
+
+/** Los errores de la ruta de cursos van al campo del nombre. */
+export const ERRORES_DE_CURSO = new Set(['nombre_invalido', 'curso_en_otra_familia']);
 
 // ---------------------------------------------------------------------------
 // El historial

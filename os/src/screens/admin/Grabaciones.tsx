@@ -341,6 +341,7 @@ export function Grabaciones() {
               clases={listo.clases}
               cursoInicial={formulario.curso}
               alCrear={alCrear}
+              alCambiarFamilias={(familias) => setCarga((c) => (c.tipo === 'listo' ? { ...c, familias } : c))}
               alCancelar={() => {
                 foco.current = ID_SUBIR;
                 setFormulario(null);

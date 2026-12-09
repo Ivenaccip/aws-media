@@ -81,8 +81,12 @@ lecciones familia → curso → lección.
   La liga de relleno «POR-LLENAR» no se vuelve enlace; se marca «Falta la liga de Skool» y se pega con
   **Editar** (título, lugar y liga). Cada curso dice cuántas faltan. El historial muestra «Se importó del
   catálogo».
-- Se le pidió a «Fase 1 y RAG»: crear un curso o una familia nuevos desde el panel (hoy `curso_invalido`) y un
-  paso `skool` que ponga la liga de Loom en la lección de Skool con StickyHive.
+  Si la lección ya tenía Loom, G2 guarda en `liga` la URL de Loom: el panel tampoco la toma como de Skool.
+- **Curso nuevo** (entrega E1): en «Subir grabación», «+ Curso nuevo…» agrega el curso a la familia elegida
+  con `POST /api/admin/clases/familias {familia, curso}` (ruta de «Fase 1 y RAG») y luego da de alta la
+  lección en el lugar 1. Si ya existe en esa familia se usa ese; si está en otra, no se puede. Si el servidor
+  todavía no tiene la ruta (404/405), lo dice en palabras. Familia nueva: falta confirmar con Fase 1.
+- La liga de Skool automática (paso `skool` con StickyHive) queda para G4, en la entrega E4.
 
 ---
 
