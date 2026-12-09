@@ -71,6 +71,48 @@ class Motor:
             self.registros.pop(i, None)
 
 
+class Loom:
+    """El cliente de aula_loom.Loom, sin red. `falla` = {operación: excepción} (una sola vez)."""
+    WS = "ari:cloud:loom:sitio-1:workspace/act-1"
+
+    def __init__(self, falla=None):
+        self.llamadas: list[tuple] = []
+        self.falla = dict(falla or {})
+        self.n = 0
+
+    def _anotar(self, *llamada):
+        self.llamadas.append(llamada)
+        e = self.falla.pop(llamada[0], None)
+        if e:
+            raise e
+
+    def receta(self, nombre, tipo, tam):
+        self._anotar("receta", nombre, tipo, tam)
+        return {"completionPayload": {"workspaceArn": self.WS, "keyPath": "k", "fileName": nombre}}
+
+    def publicar(self, receta, carpeta=None):
+        self._anotar("publicar", carpeta)
+        self.n += 1
+        return {"ari": f"ari:cloud:loom:sitio-1:video/v{self.n}",
+                "url": f"https://www.loom.com/share/v{self.n}"}
+
+    def visibilidad(self, ari, valor):
+        self._anotar("visibilidad", ari, valor)
+
+    def titular(self, ari, titulo):
+        self._anotar("titular", ari, titulo)
+
+    def crear_carpeta(self, nombre, workspace):
+        self._anotar("crear_carpeta", nombre, workspace)
+        return f"ari:cloud:loom:sitio-1:folder/activation/act-1/{nombre.lower().replace(' ', '-')}"
+
+    def mover(self, ari, carpeta):
+        self._anotar("mover", ari, carpeta)
+
+    def hechas(self, nombre):
+        return [l for l in self.llamadas if l[0] == nombre]
+
+
 class Reloj:
     def __init__(self):
         self.t = 0.0
@@ -102,7 +144,29 @@ def srv(d):
     s.s3, s.costos = s3, costos
     s.tx, s.res, s.pc = Transcriptor(), Resumidor(), Motor()
     s.transcriptor, s.resumidor, s.motor = (lambda: s.tx), (lambda: s.res), (lambda: s.pc)
+    s.bajadas = []
     return s
+
+
+@pytest.fixture
+def con_loom(srv, monkeypatch):
+    """Loom «conectado»: el video se baja a un archivo temporal de verdad; ffprobe y el PUT a S3 se
+    fingen (sin red ni ffmpeg)."""
+    from pipeline import aula_loom
+    srv.lm = Loom()
+    srv.loom = lambda: srv.lm
+    srv.rutas = []
+
+    def bajar(k, ruta):
+        srv.bajadas.append(k)
+        srv.rutas.append(ruta)
+        ruta.write_bytes(b"video")
+    srv.bajar_video = bajar
+    srv.ficha = aula_loom.Ficha(bytes=5 * 1024 ** 2, duracion_s=600, ancho=1920, alto=1080, fps=30,
+                                tipo="video/mp4", extension=".mp4")
+    monkeypatch.setattr(aula_loom, "leer_ficha", lambda ruta: srv.ficha)
+    monkeypatch.setattr(aula_loom, "transferir", lambda ruta, receta, **k: 1.0)
+    return srv
 
 
 def nueva(d, *, curso="Prompting", numero=1, titulo="Cómo darle contexto", sustituye=None,
@@ -229,7 +293,7 @@ def test_sin_loom_conectado_la_clase_queda_en_error_en_ese_paso(d, srv):
     clase = d.clases_obtener(id_)
     assert clase["estado"] == "error" and clase["publicada"] is False
     assert pasos(d, id_)["subir_loom"] == "error"
-    assert clase["error"] == ag.TEXTOS["sin_proveedor"]
+    assert clase["error"] == ag.TEXTOS["loom_sin_config"]
     assert d.historial(id_)[0] == {**d.historial(id_)[0], "accion": "fallo", "paso": "subir_loom"}
 
 
@@ -331,8 +395,9 @@ def test_sustituir_cambia_la_leccion_en_su_lugar_sin_perder_el_prefijo(d, srv, m
     nueva_id = nueva(d, id_="cl-nueva001", sustituye=vieja, leccion_id="cl-vieja001",
                      titulo="Cómo darle contexto (2026)", tipo=grabaciones.SUSTITUIR)
     r = hasta_parar(srv, nueva_id)
-    assert r.estado == "error", "retirar_loom de la vieja: Loom todavía no conectado"
+    assert r.estado == "error", "borrar_post de la vieja: StickyHive todavía no conectado"
     assert pasos(d, nueva_id)["cambio"] == "hecho"
+    assert pasos(d, nueva_id)["retirar_loom"] == "hecho", "la vieja no estaba en Loom: nada que hacer"
     n, v = d.clases_obtener(nueva_id), d.clases_obtener(vieja)
     assert n["publicada"] is True and n["estado"] == "lista" and n["sustituye"] is None
     assert v["archivada_en"] and v["publicada"] is False
@@ -373,6 +438,153 @@ def test_retirar_borra_los_registros_de_la_leccion(d, srv, monkeypatch):
     assert hasta_parar(srv, id_).estado == "hecha"
     assert srv.pc.listar_ids(f"{id_}#") == [] and otra in srv.pc.registros
     assert d.historial(id_)[0]["accion"] == "retirada"
+
+
+# ===========================================================================
+# Loom (G3b)
+
+def test_subir_loom_publica_en_la_carpeta_del_curso_y_la_liga_es_la_de_loom(d, con_loom):
+    srv = con_loom
+    id_ = nueva(d, titulo="Cómo darle contexto")
+    assert hasta_parar(srv, id_).estado == "esperando"
+    lm = srv.lm
+    assert srv.bajadas == [f"clases/{id_}/video.mp4"]
+    assert lm.hechas("receta") == [("receta", f"{id_}.mp4", "video/mp4", 5 * 1024 ** 2)]
+    carpeta = "ari:cloud:loom:sitio-1:folder/activation/act-1/prompting"
+    assert lm.hechas("crear_carpeta") == [("crear_carpeta", "Prompting", Loom.WS)]
+    assert lm.hechas("publicar") == [("publicar", carpeta)]
+    ari = "ari:cloud:loom:sitio-1:video/v1"
+    assert lm.hechas("visibilidad") == [("visibilidad", ari, "PUBLIC")], "C-D5"
+    assert lm.hechas("titular") == [("titular", ari, "Prompting · 1. Cómo darle contexto")]
+    clase = d.clases_obtener(id_)
+    assert clase["loom"] == {"ari": ari, "url": "https://www.loom.com/share/v1", "carpeta": carpeta,
+                             "visibilidad": "PUBLIC"}
+    assert clase["liga"] == "https://www.loom.com/share/v1" and clase["publicada"] is True
+    assert "https://www.loom.com/share/v1" in clase["post"]["texto"]
+    assert all(not r.exists() for r in srv.rutas), "el video bajado no se queda en /tmp"
+
+
+def test_la_segunda_leccion_del_curso_usa_la_misma_carpeta(d, con_loom):
+    srv = con_loom
+    hasta_parar(srv, nueva(d, numero=1))
+    srv.tx = Transcriptor()
+    hasta_parar(srv, nueva(d, numero=2))
+    assert len(srv.lm.hechas("crear_carpeta")) == 1
+    assert srv.lm.hechas("publicar")[0] == srv.lm.hechas("publicar")[1]
+
+
+def test_si_loom_falla_tras_publicar_el_reintento_no_vuelve_a_subir(d, con_loom):
+    from pipeline import aula_loom
+    srv = con_loom
+    srv.lm.falla = {"visibilidad": aula_loom.ErrorLoom("https://algo?X-Amz-Signature=SECRETO")}
+    id_ = nueva(d)
+    assert hasta_parar(srv, id_).estado == "error"
+    clase = d.clases_obtener(id_)
+    assert clase["error"] == ag.TEXTOS["loom_error"] and "SECRETO" not in json.dumps(clase)
+    op = grabaciones.reintentar(clase["operacion"], ahora="2026-12-09T21:00:00Z")
+    assert d.clases_a_procesando(id_, op) is not None
+    assert hasta_parar(srv, id_).estado == "esperando"
+    assert len(srv.lm.hechas("receta")) == 1 and len(srv.lm.hechas("publicar")) == 1
+    assert len(srv.bajadas) == 1, "no se vuelve a bajar ni a subir"
+    assert d.clases_obtener(id_)["loom"]["visibilidad"] == "PUBLIC"
+
+
+def test_un_video_que_loom_no_acepta_no_se_sube(d, con_loom):
+    import dataclasses
+    srv = con_loom
+    srv.ficha = dataclasses.replace(srv.ficha, tipo=None)
+    id_ = nueva(d)
+    assert hasta_parar(srv, id_).estado == "error"
+    assert d.clases_obtener(id_)["error"] == ag.TEXTOS["loom_archivo"]
+    assert srv.lm.hechas("receta") == []
+
+
+@pytest.mark.parametrize("clave,excepcion", [("loom_sin_config", "FaltaConfig"),
+                                             ("loom_sin_acceso", "SinAcceso")])
+def test_sin_claves_o_sin_acceso_a_loom_da_un_texto_fijo(d, con_loom, clave, excepcion, caplog):
+    from pipeline import aula_loom
+    srv = con_loom
+    srv.lm.falla = {"receta": getattr(aula_loom, excepcion)("token=SECRETO")}
+    id_ = nueva(d)
+    with caplog.at_level(logging.INFO):
+        assert hasta_parar(srv, id_).estado == "error"
+    assert d.clases_obtener(id_)["error"] == ag.TEXTOS[clave]
+    assert "SECRETO" not in caplog.text
+
+
+def _retirar(d, id_):
+    op = grabaciones.operacion_nueva(grabaciones.RETIRAR, creada_por="sub-admin",
+                                     ahora="2026-12-09T22:00:00Z", hechos=("ocultar",),
+                                     omitidos=("borrar_post",))
+    assert d.clases_retirar(id_, op) is not None
+
+
+def test_retirar_deja_el_video_privado_en_retiradas(d, con_loom):
+    srv = con_loom
+    a, b = nueva(d, numero=1), nueva(d, numero=2)
+    for id_ in (a, b):
+        srv.tx = Transcriptor()
+        hasta_parar(srv, id_)
+        d.clases_post(id_, {"estado": "omitido"}, "por_aprobar")
+        hasta_parar(srv, id_)
+    _retirar(d, a)
+    assert hasta_parar(srv, a).estado == "hecha"
+    retiradas = "ari:cloud:loom:sitio-1:folder/activation/act-1/retiradas"
+    ari = "ari:cloud:loom:sitio-1:video/v1"
+    assert ("visibilidad", ari, "OWNER") in srv.lm.llamadas
+    assert srv.lm.hechas("crear_carpeta")[-1] == ("crear_carpeta", "Retiradas", Loom.WS)
+    assert srv.lm.hechas("mover") == [("mover", ari, retiradas)]
+    loom = d.grabacion_leer(a)[0]["loom"]
+    assert loom == {**loom, "visibilidad": "OWNER", "carpeta": retiradas, "retirada": True,
+                    "mover_pendiente": False}
+    _retirar(d, b)
+    assert hasta_parar(srv, b).estado == "hecha"
+    assert len([c for c in srv.lm.hechas("crear_carpeta") if c[1] == "Retiradas"]) == 1, \
+        "la segunda retirada usa la misma carpeta"
+
+
+def test_si_mover_falla_el_video_queda_privado_y_se_anota(d, con_loom):
+    from pipeline import aula_loom
+    srv = con_loom
+    id_ = nueva(d)
+    hasta_parar(srv, id_)
+    d.clases_post(id_, {"estado": "omitido"}, "por_aprobar")
+    hasta_parar(srv, id_)
+    srv.lm.falla = {"mover": aula_loom.ErrorLoom("entrada desconocida")}
+    _retirar(d, id_)
+    assert hasta_parar(srv, id_).estado == "hecha"
+    loom = d.grabacion_leer(id_)[0]["loom"]
+    assert loom["visibilidad"] == "OWNER" and loom["mover_pendiente"] is True
+    assert "retiradas" not in loom["carpeta"]
+
+
+def test_si_no_se_puede_hacer_privado_el_retiro_queda_en_error(d, con_loom):
+    from pipeline import aula_loom
+    srv = con_loom
+    id_ = nueva(d)
+    hasta_parar(srv, id_)
+    d.clases_post(id_, {"estado": "omitido"}, "por_aprobar")
+    hasta_parar(srv, id_)
+    srv.lm.falla = {"visibilidad": aula_loom.ErrorLoom("no")}
+    _retirar(d, id_)
+    assert hasta_parar(srv, id_).estado == "error"
+    assert pasos(d, id_)["retirar_loom"] == "error"
+    assert d.grabacion_leer(id_)[0]["loom"]["visibilidad"] == "PUBLIC"
+
+
+def test_sustituir_deja_privado_el_video_de_la_vieja(d, con_loom):
+    srv = con_loom
+    vieja = nueva(d, id_="cl-vieja003")
+    hasta_parar(srv, vieja)
+    srv.tx = Transcriptor()
+    nueva_id = nueva(d, id_="cl-nueva003", sustituye=vieja, leccion_id="cl-vieja003",
+                     tipo=grabaciones.SUSTITUIR)
+    hasta_parar(srv, nueva_id)
+    assert pasos(d, nueva_id)["retirar_loom"] == "hecho"
+    v, n = d.grabacion_leer(vieja)[0], d.clases_obtener(nueva_id)
+    assert v["loom"]["visibilidad"] == "OWNER" and v["loom"]["retirada"] is True
+    assert n["loom"]["visibilidad"] == "PUBLIC" and n["liga"] == n["loom"]["url"]
+    assert v["loom"]["url"] != n["loom"]["url"]
 
 
 # ===========================================================================

@@ -25,11 +25,14 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import tempfile
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable
 
-from pipeline import aula_catalogo, aula_resumen, aula_trozos, grabaciones, transcripcion
+from pipeline import aula_catalogo, aula_loom, aula_resumen, aula_trozos, grabaciones, transcripcion
 
 log = logging.getLogger("aula_grabaciones")
 
@@ -38,6 +41,9 @@ ESPERA_TRANSCRIPCION_S = 60          # cada cuánto se pregunta a AssemblyAI
 LIGA_TRANSCRIPCION_S = 12 * 3600     # vida de la liga firmada que lee AssemblyAI
 LIMITE_S = 10 * 60                   # tras esto el worker suelta y vuelve a encolar (Lambda corta a 15)
 PASOS_LARGOS = ("subir_loom",)       # solo arrancan en una invocación recién empezada
+VISIBILIDAD_LOOM = "PUBLIC"          # C-D5: las clases se ven desde Skool
+VISIBILIDAD_RETIRADA = "OWNER"       # C-D4: al retirar o sustituir, privado…
+CARPETA_RETIRADAS = "Retiradas"      # …y a esta carpeta (se puede deshacer; Loom no deja borrar)
 
 # textos fijos para la persona (el detalle técnico va al log)
 TEXTOS = {
@@ -50,6 +56,11 @@ TEXTOS = {
     "resumir_sin_precio": "El modelo del resumen no tiene precio en la tarifa; no se corre sin él.",
     "sin_proveedor": "Este paso todavía no está conectado en este entorno.",
     "cambio_error": "No se pudo poner la clase nueva en lugar de la vieja. Reintenta.",
+    "loom_sin_config": "Faltan las claves de Loom (Atlassian) en este entorno.",
+    "loom_sin_acceso": "Loom no dejó entrar con la clave guardada: revisa el token de Atlassian y "
+                       "su acceso a Loom.",
+    "loom_archivo": "Loom no acepta este video (formato, tamaño o duración). Revisa el archivo.",
+    "loom_error": "Loom no respondió como se esperaba. Reintenta.",
     "inesperado": "Algo falló en este paso. Reintenta; si se repite, avisa a quien mantiene el OS.",
 }
 
@@ -80,7 +91,8 @@ class Servicios:
     transcriptor: Callable[[], object] | None = None    # → transcripcion.AssemblyAI
     resumidor: Callable[[], object] | None = None       # → aula_resumen.OpenAI
     motor: Callable[[], object] | None = None           # → buscador_pinecone.BuscadorPinecone
-    loom: Callable[[], object] | None = None            # G3b
+    loom: Callable[[], object] | None = None            # → aula_loom.Loom
+    bajar_video: Callable[[str, Path], None] | None = None  # (llave S3, ruta local) para Loom
     post: Callable[[], object] | None = None            # G3c
     sumar_costo: Callable[[str, str | None, float | None], object] = lambda *a: None
     pricing: dict | None = None
@@ -309,6 +321,153 @@ def p_redactar_post(c: _Ctx) -> None:
                          "texto": texto, "liga": None}
 
 
+def _loom(c: _Ctx):
+    if c.srv.loom is None:
+        raise FallaPaso("loom_sin_config")
+    try:
+        return c.srv.loom()
+    except aula_loom.FaltaConfig:
+        raise FallaPaso("loom_sin_config") from None
+
+
+def _con_loom(paso: Callable[[_Ctx], None]) -> Callable[[_Ctx], None]:
+    """Las fallas de Loom como textos fijos (su mensaje puede traer ligas: solo su tipo va al log)."""
+    def envuelto(c: _Ctx) -> None:
+        try:
+            paso(c)
+        except aula_loom.SinAcceso:
+            raise FallaPaso("loom_sin_acceso") from None
+        except aula_loom.FaltaConfig:
+            raise FallaPaso("loom_sin_config") from None
+        except aula_loom.ErrorLoom:
+            raise FallaPaso("loom_error") from None
+    envuelto.__name__ = paso.__name__
+    return envuelto
+
+
+def _carpetas(c: _Ctx) -> list[dict]:
+    """Los registros de Loom de todas las lecciones (vivas y archivadas)."""
+    return [f["loom"] for f in c.srv.tabla.lecciones_del_aula() if isinstance(f.get("loom"), dict)]
+
+
+def _carpeta_del_curso(c: _Ctx, curso: str | None) -> str | None:
+    """La carpeta del curso: la de cualquier lección suya que siga en ella (la crea la primera)."""
+    if not curso:
+        return None
+    for f in c.srv.tabla.lecciones_del_aula():
+        reg = f.get("loom") if isinstance(f.get("loom"), dict) else {}
+        if f.get("curso") == curso and reg.get("carpeta") and not reg.get("retirada"):
+            return reg["carpeta"]
+    return None
+
+
+def _workspace(ari_carpeta: str | None) -> str | None:
+    """El ARN del workspace a partir del ARI de una carpeta que ya existe (el que pide
+    `aula_loom.ari_carpeta` cuando el servidor da solo el id suelto)."""
+    m = re.match(r"^ari:cloud:loom:([^:]+):folder/activation/([^/]+)/", ari_carpeta or "")
+    return f"ari:cloud:loom:{m.group(1)}:workspace/{m.group(2)}" if m else None
+
+
+def p_subir_loom(c: _Ctx) -> None:
+    """Del S3 del OS al de Loom, en la carpeta del curso, PUBLIC y con su título. Cada parte queda en
+    `trabajo["loom"]`: un reintento no vuelve a subir un video que Loom ya publicó."""
+    t = c.trabajo.setdefault("loom", {})
+    loom = _loom(c)
+    l = leccion(c.fila)
+    if not t.get("ari"):
+        if c.srv.bajar_video is None:
+            raise FallaPaso("loom_sin_config")
+        with tempfile.TemporaryDirectory(prefix="grabacion-") as carpeta_tmp:
+            ext = Path(c.fila.get("nombre_original") or c.fila["video_key"]).suffix.lower() or ".mp4"
+            ruta = Path(carpeta_tmp) / f"video{ext}"
+            c.srv.bajar_video(c.fila["video_key"], ruta)
+            ficha = aula_loom.leer_ficha(ruta)
+            malos = aula_loom.problemas(ficha)
+            if malos:
+                log.warning("clase %s: Loom no lo acepta: %s", c.id, "; ".join(malos))
+                raise FallaPaso("loom_archivo")
+            receta = loom.receta(f"{l.id}{ficha.extension}", ficha.tipo, ficha.bytes)
+            segundos = aula_loom.transferir(ruta, receta)
+            log.info("clase %s: %d MB a Loom en %.0f s", c.id, ficha.bytes // 1024 ** 2, segundos)
+        carpeta = _carpeta_del_curso(c, l.curso)
+        if not carpeta:
+            try:
+                carpeta = loom.crear_carpeta(
+                    l.curso, (receta.get("completionPayload") or {}).get("workspaceArn"))
+            except aula_loom.SinAcceso:
+                raise
+            except aula_loom.ErrorLoom as e:          # el video queda suelto en la biblioteca
+                log.warning("clase %s: sin carpeta en Loom (%s)", c.id, type(e).__name__)
+                carpeta = None
+        publicado = loom.publicar(receta, carpeta)
+        t.update(ari=publicado["ari"], url=publicado["url"], carpeta=carpeta)
+    if t.get("visibilidad") != VISIBILIDAD_LOOM:
+        loom.visibilidad(t["ari"], VISIBILIDAD_LOOM)
+        t["visibilidad"] = VISIBILIDAD_LOOM
+    titulo = aula_loom.titulo_de(l)
+    if t.get("titulo") != titulo:
+        loom.titular(t["ari"], titulo)
+        t["titulo"] = titulo
+    c.cambios["loom"] = {k: t.get(k) for k in ("ari", "url", "carpeta", "visibilidad")}
+
+
+def _carpeta_retiradas(c: _Ctx, loom, conocida: str | None) -> str | None:
+    """La carpeta «Retiradas»: la que ya anotó otra lección retirada, o una nueva (con el workspace
+    que sale de la carpeta de algún curso). None si no se puede: el video queda privado donde está."""
+    regs = _carpetas(c)
+    for reg in regs:
+        if reg.get("retiradas"):
+            return reg["retiradas"]
+    workspace = next((w for w in (_workspace(conocida), *(_workspace(r.get("carpeta"))
+                                                           for r in regs)) if w), None)
+    if not workspace:
+        return None
+    try:
+        return loom.crear_carpeta(CARPETA_RETIRADAS, workspace)
+    except aula_loom.SinAcceso:
+        raise
+    except aula_loom.ErrorLoom as e:
+        log.warning("clase %s: no se creó la carpeta de retiradas (%s)", c.id, type(e).__name__)
+        return None
+
+
+def p_retirar_loom(c: _Ctx) -> None:
+    """C-D4: el video de la lección que se va (la misma al retirar; la vieja al sustituir) queda
+    PRIVADO y pasa a «Retiradas». Lo obligatorio es lo privado; mover es orden (si falla, se anota
+    y el video se queda en su carpeta, ya privado)."""
+    if c.op["tipo"] == grabaciones.SUSTITUIR:
+        objetivo = c.trabajo.get("vieja") or c.fila.get("sustituye")
+        leido = c.srv.tabla.grabacion_leer(objetivo) if objetivo else None
+        fila = leido[0] if leido else None
+    else:
+        objetivo, fila = c.id, c.fila
+    reg = dict((fila or {}).get("loom") or {})
+    if not reg.get("ari"):
+        return                                    # nunca estuvo en Loom (o era solo una liga)
+    if reg.get("retirada") and reg.get("visibilidad") == VISIBILIDAD_RETIRADA and \
+            not reg.get("mover_pendiente"):
+        return
+    loom = _loom(c)
+    loom.visibilidad(reg["ari"], VISIBILIDAD_RETIRADA)
+    reg.update(visibilidad=VISIBILIDAD_RETIRADA, retirada=True)
+    retiradas = _carpeta_retiradas(c, loom, reg.get("carpeta"))
+    reg["mover_pendiente"] = True
+    if retiradas:
+        reg["retiradas"] = retiradas
+        try:
+            loom.mover(reg["ari"], retiradas)
+            reg.update(carpeta=retiradas, mover_pendiente=False)
+        except aula_loom.SinAcceso:
+            raise
+        except aula_loom.ErrorLoom as e:
+            log.warning("clase %s: el video quedó privado pero no se movió (%s)", objetivo,
+                        type(e).__name__)
+    if objetivo == c.id:
+        c.cambios["loom"] = reg
+    else:
+        c.srv.tabla.grabacion_loom(objetivo, reg)
+
+
 def _sin_proveedor(c: _Ctx) -> None:
     raise FallaPaso("sin_proveedor")
 
@@ -322,9 +481,9 @@ PASOS: dict[str, Callable[[_Ctx], None]] = {
     "cambio": p_cambio,
     "borrar_rag": p_borrar_rag,
     "redactar_post": p_redactar_post,
-    # G3b (Loom) y G3c (StickyHive) los reemplazan
-    "subir_loom": _sin_proveedor,
-    "retirar_loom": _sin_proveedor,
+    "subir_loom": _con_loom(p_subir_loom),
+    "retirar_loom": _con_loom(p_retirar_loom),
+    # G3c (StickyHive) los reemplaza
     "publicar_post": _sin_proveedor,
     "borrar_post": _sin_proveedor,
 }
@@ -474,6 +633,9 @@ def servicios_reales() -> Servicios:
         from pipeline import buscador
         return buscador.obtener("pinecone")
 
+    def bajar_video(k: str, ruta: Path) -> None:
+        s3.download_file(bucket, k, str(ruta))
+
     terminos = []
     try:
         terminos = [l.strip() for l in grabaciones.TERMINOS.read_text(encoding="utf-8").splitlines()
@@ -484,7 +646,8 @@ def servicios_reales() -> Servicios:
         tabla=tabla, guardar_json=guardar_json, leer_json=leer_json, liga_video=liga_video,
         transcriptor=lambda: transcripcion.AssemblyAI(os.getenv("ASSEMBLYAI_API_KEY", "")),
         resumidor=lambda: aula_resumen.OpenAI(os.getenv("OPENAI_API_KEY", "")),
-        motor=motor, sumar_costo=costos.sumar, terminos=terminos, ahora=ahora_iso)
+        motor=motor, loom=aula_loom.desde_entorno, bajar_video=bajar_video,
+        sumar_costo=costos.sumar, terminos=terminos, ahora=ahora_iso)
 
 
 def ahora_iso() -> str:

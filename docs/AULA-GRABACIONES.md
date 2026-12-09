@@ -43,7 +43,7 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
 | G2 | Pasar las 109 lecciones de `catalogo.json` (+ ligas de `loom.json`) a la tabla, y que «Pregúntale a la clase» lea de ahí | Hecho (#221). El dueño lo corrió en dev el 9 dic: 109 lecciones y 4 familias |
 | E1 · familias | «Curso nuevo»: `POST /familias` agrega un curso a una familia (y crea la familia) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E1 |
 | G3a · E2 | El worker: cola SQS + Lambda (solo dev), los pasos sin proveedor nuevo (transcribir, trocear, resumir, RAG, publicar, cambio, ocultar, borrar RAG, redactar el post). Enciende `GRABACIONES_COLA_URL` | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
-| G3b · E2 | `subir_loom` y `retirar_loom` (Loom por el MCP de Atlassian) | Por hacer |
+| G3b · E2 | `subir_loom` y `retirar_loom` (Loom por el MCP de Atlassian) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
 | G3c · E2 | `publicar_post` y `borrar_post` (StickyHive por su MCP) | Por hacer |
 
 **Detalles de G1 que la UI tiene que saber:**
@@ -103,8 +103,28 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
   (o el paso) queda en `error`.
 - La transcripción y el resumen quedan en S3, en `clases/<id>/grabacion/`, por clase: cada versión
   conserva los suyos.
-- Mientras falten G3b y G3c, `subir_loom`, `retirar_loom`, `publicar_post` y `borrar_post` terminan en
-  `error` con el texto «Este paso todavía no está conectado en este entorno.»
+- Mientras falte G3c, `publicar_post` y `borrar_post` terminan en `error` con el texto «Este paso
+  todavía no está conectado en este entorno.»
+
+**Loom en el worker (G3b, E2):**
+- `subir_loom` baja el video de S3 a la Lambda y lo sube a Loom por el MCP de Atlassian (el mismo
+  camino que `tools/ingesta_aula.py subir-loom`), en la carpeta del curso (la crea la primera lección
+  del curso), **`PUBLIC`** (C-D5) y con el título «Curso · orden. Título». Deja en la clase
+  `loom: {ari, url, carpeta, visibilidad}` y la liga de la clase pasa a ser la de Loom.
+- Si Loom falla después de publicar, Reintentar no vuelve a subir: sigue desde lo que faltó.
+- `retirar_loom` (al retirar, sobre la misma clase; al sustituir, sobre la vieja) deja el video
+  **privado** (`OWNER`) y lo mueve a la carpeta «Retiradas» (C-D4), que se crea la primera vez.
+  En `loom` quedan además `retirada: true`, `retiradas` (la carpeta) y `mover_pendiente`: si Loom no
+  dejó moverlo, el video ya quedó privado pero sigue en la carpeta de su curso (`mover_pendiente:
+  true`). Si una clase nunca estuvo en Loom, el paso no hace nada.
+- Restaurar una lección retirada **no** la vuelve pública en Loom: eso se hace a mano.
+- Textos fijos de error: faltan las claves de Loom, Loom no dejó entrar con la clave, Loom no acepta el
+  video (formato, tamaño o duración) y Loom no respondió como se esperaba.
+- Claves: `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` y `LOOM_SITIO` en el parámetro de SSM del entorno
+  (los mismos nombres que el `.env` de la herramienta de consola).
+- **Por confirmar en la primera corrida real:** los nombres de entrada de `moveLoomObjectToFolder`
+  (se mandan `identifier` y `folderId`, como en las otras herramientas). Si no son, el video queda
+  privado con `mover_pendiente: true` y el log lo dice.
 
 ### C0. La idea en una línea
 

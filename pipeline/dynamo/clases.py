@@ -830,6 +830,12 @@ def grabacion_guardar(id_: str, *, antes: str, operacion: dict, trabajo: dict | 
     return _cambiar(id_, cambios=todo, viva=None, extra_cond=cond)
 
 
+def grabacion_loom(id_: str, loom: dict) -> dict | None:
+    """Sustituir, paso `retirar_loom`: anota en la clase VIEJA (archivada) que su video de Loom
+    quedó privado (y dónde). No toca su operación ni su estado."""
+    return _cambiar(id_, cambios={"loom": loom}, viva=None)
+
+
 def grabacion_ocultar(id_: str) -> dict | None:
     """Sustituir, paso `cambio` (1 de 2): la clase VIEJA deja de servirse (`publicada` falso). Es
     idempotente: ya oculta, la devuelve igual."""
