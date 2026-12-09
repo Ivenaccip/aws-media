@@ -198,6 +198,27 @@ Desde la raíz del repo, en la máquina del dueño. Cada paso se puede repetir.
 `invitaciones_solicitudes` (dura un día) y la columna `usuarios.slots` (el cupo de
 proyectos de la app de edición). Las tres van en la exportación de M6.
 
+**La exportación de M6 (OS·79).** `tools/aurora_exportar.py` exporta **todas** las tablas
+de la base (las 26 de `pipeline/db.py`, y avisa si hay más o menos):
+
+```bash
+venv/Scripts/python tools/aurora_exportar.py --entorno dev
+```
+
+```bash
+venv/Scripts/python tools/aurora_exportar.py --entorno dev --ejecutar
+```
+
+- Solo hace SELECT. Cada fila sale como `to_jsonb(fila)::text`, el JSON que arma Postgres,
+  en el orden de la llave primaria. Una fila de más de 1 MB (el corte del Data API) se lee
+  en trozos.
+- Primero lee todo y cuenta cada tabla antes y después. Si algo cambió mientras leía, no
+  escribe nada: en S3 nada se borra y una carpeta a medias se quedaría.
+- Escribe `respaldos/aurora/<fecha>/<tabla>.jsonl`, un archivo por tabla (también las vacías),
+  y al final `manifiesto.json` con filas, bytes, sha256, llave y columnas. Sin manifiesto, la
+  carpeta no está completa. Nada se pisa (`IfNoneMatch`) y `respaldos/` está cerrado al CDN.
+- En pantalla solo salen conteos. Con prod solo ensaya (regla del 9 dic: solo dev).
+
 **Diferencias a propósito con Aurora** (las pruebas de paridad las conocen):
 
 - El correo del miembro queda en minúsculas.
