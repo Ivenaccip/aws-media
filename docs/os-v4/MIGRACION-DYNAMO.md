@@ -238,8 +238,12 @@ stack no borra los archivos, y un borrado por error se puede deshacer. Lo que un
 con la persona (su correo) está en Cognito, en `miembros` (DynamoDB) y en la tabla `usuarios`,
 que va a S3 en la exportación de M6.
 
-**Antes de apagar, falta:** un inventario en S3 (miembro, correo, tipo, archivo, fecha y
-tamaño) para que cualquiera encuentre lo de una persona sin cruzar tablas.
+**El inventario (OS·74):** `tools/indice_imagen.py --entorno dev` cuenta (ensayo) y con
+`--ejecutar` escribe `indices/imagen/<fecha>.json` y `.csv` en el bucket de media: sub,
+correo, tipo (`imagen`, `clip`, `clip_datos`, `pedido`, `estilo`), clave, fecha y bytes. Los
+perfiles de la Copiadora (`usuarios/<sub>/estilos/`) también entran. El correo sale de
+Cognito y, si la cuenta ya no está, de la fila del miembro. `indices/` está cerrado al CDN
+y nada se pisa (`IfNoneMatch`). Con prod solo lee (regla del 9 dic: solo dev).
 
 ### Los costos de IA sin Aurora (D-M4)
 
