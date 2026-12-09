@@ -94,6 +94,8 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
 - `procesar`, `aprobar` (con texto u omitir) y `retirar` mandan un mensaje a la cola. Si la cola falla,
   el paso que tocaba queda en `error` con un texto fijo, la operación en `error` y (al procesar) la
   clase en `estado: "error"`, así que **Reintentar** funciona igual que con cualquier otra falla.
+- Cada paso trae además `inicio` (al empezar) y `fin` (al quedar hecho, en error u omitido). La línea
+  `procesada` / `retirada` del historial lleva `por` = el admin que la mandó (y `costo_usd` real).
 - El worker avanza paso por paso y guarda tras cada uno (escritura condicional sobre
   `operacion.actualizada`: si un admin cambió la clase en medio, el worker se detiene sin pisar nada).
   Mientras AssemblyAI transcribe, el worker se vuelve a encolar con retraso (60 s) en vez de esperar.

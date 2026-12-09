@@ -609,10 +609,11 @@ def avanzar(id_: str, srv: Servicios, *, limite_s: float = LIMITE_S) -> Resultad
             return Resultado("seguir")            # que empiece con la invocación entera por delante
         paso = _paso(op, nombre)
         if paso["estado"] == grabaciones.PENDIENTE:
-            paso.update(estado=grabaciones.EN_CURSO, intentos=int(paso.get("intentos") or 0) + 1)
+            paso.update(estado=grabaciones.EN_CURSO, intentos=int(paso.get("intentos") or 0) + 1,
+                        inicio=srv.ahora(), fin=None)
         if nombre == "publicar_post" and (fila.get("post") or {}).get("estado") == \
                 grabaciones.POST_OMITIDO:
-            paso["estado"] = grabaciones.OMITIDO
+            paso.update(estado=grabaciones.OMITIDO, fin=srv.ahora())
             op["estado"] = grabaciones.OP_EN_CURSO
             op["actualizada"] = srv.ahora()
             if srv.tabla.grabacion_guardar(id_, antes=antes, operacion=op, trabajo=trabajo) is None:
@@ -638,7 +639,7 @@ def avanzar(id_: str, srv: Servicios, *, limite_s: float = LIMITE_S) -> Resultad
                 log.exception("clase %s: el paso %s falló (%s)", id_, nombre, type(e).__name__)
             else:
                 log.warning("clase %s: el paso %s falló (%s)", id_, nombre, clave)
-            paso.update(estado=grabaciones.ERROR, error=TEXTOS[clave])
+            paso.update(estado=grabaciones.ERROR, error=TEXTOS[clave], fin=srv.ahora())
             op["estado"] = grabaciones.OP_ERROR
             op["actualizada"] = srv.ahora()
             cambios = {}
@@ -651,7 +652,7 @@ def avanzar(id_: str, srv: Servicios, *, limite_s: float = LIMITE_S) -> Resultad
             _anotar(srv, id_, op, fallo=nombre)
             return Resultado("error")
 
-        paso.update(estado=grabaciones.HECHO, error=None)
+        paso.update(estado=grabaciones.HECHO, error=None, fin=srv.ahora())
         op["actualizada"] = srv.ahora()
         if srv.tabla.grabacion_guardar(id_, antes=antes, operacion=op, trabajo=c.trabajo,
                                        cambios=c.cambios) is None:
@@ -668,6 +669,8 @@ def _anotar(srv: Servicios, id_: str, op: dict, *, fallo: str | None = None) -> 
         entrada = {"accion": "fallo", "paso": fallo}
     else:
         entrada = {"accion": "retirada" if op["tipo"] == grabaciones.RETIRAR else "procesada"}
+    if op.get("creada_por"):
+        entrada["por"] = op["creada_por"]            # el admin que la mandó; el correo, al mostrarla
     if "real_usd" in costo:
         entrada["costo_usd"] = costo["real_usd"]
     try:

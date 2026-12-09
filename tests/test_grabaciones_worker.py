@@ -319,6 +319,9 @@ def test_omitir_el_post_cierra_la_operacion(d, srv, monkeypatch):
     assert clase["operacion"]["estado"] == "hecha" and pasos(d, id_)["publicar_post"] == "omitido"
     historial = d.historial(id_)
     assert historial[0]["accion"] == "procesada" and historial[0]["costo_usd"] > 0
+    assert historial[0]["por"] == "sub-admin", "el admin que la mandó a procesar"
+    for p in d.clases_obtener(id_)["operacion"]["pasos"]:
+        assert p["fin"] and (p["estado"] == "omitido" or p["inicio"] <= p["fin"]), p
     assert ag.avanzar(id_, srv).estado == "nada", "una operación hecha no se vuelve a correr"
 
 
