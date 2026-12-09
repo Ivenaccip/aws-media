@@ -6,6 +6,7 @@ import {
   agregarCurso,
   agrupar,
   revisarCursoNuevo,
+  revisarFamiliaNueva,
   SIN_RUTA_CURSO,
   cambiosEdicion,
   camposEdicion,
@@ -235,7 +236,8 @@ describe('las importadas del catálogo (G2)', () => {
 
 describe('el historial', () => {
   it('dice quién y qué, con el monto en dólares', () => {
-    expect(lineaDeMovimiento({ accion: 'procesar', en: null, costo_usd: 0.31 })).toBe('Mandó a procesar ($0.31 dólares)');
+    expect(lineaDeMovimiento({ accion: 'procesar', en: null, costo_usd: 0.31 })).toBe('Mandó a procesar (estimado: $0.31 dólares)');
+    expect(lineaDeMovimiento({ accion: 'procesada', en: null, costo_usd: 0.29 })).toBe('Terminó de procesarse (costó $0.29 dólares)');
     expect(lineaDeMovimiento({ accion: 'nueva_accion', en: null })).toBe('nueva_accion');
     expect(quienHizo({ accion: 'x', en: null, por_nombre: 'Ana', por_correo: 'ana@ejemplo.com' })).toBe('Ana (ana@ejemplo.com)');
     expect(quienHizo({ accion: 'x', en: null, por: 'u1' })).toBe('un admin');
@@ -266,6 +268,13 @@ describe('el nombre de un curso nuevo', () => {
     expect(revisarCursoNuevo('   ', 'Claude', familias)).toEqual({ error: 'Escribe el nombre del curso nuevo.' });
     expect('error' in revisarCursoNuevo('x'.repeat(81), 'Claude', familias)).toBe(true);
     expect(revisarCursoNuevo('  Claude   Code ', 'Claude', familias)).toEqual({ nombre: 'Claude Code' });
+  });
+
+  it('una familia nueva que ya existe se usa esa', () => {
+    expect(revisarFamiliaNueva('  claude ', familias)).toEqual({ existe: 'Claude' });
+    expect(revisarFamiliaNueva('Diseño', familias)).toEqual({ nombre: 'Diseño' });
+    expect(revisarFamiliaNueva('', familias)).toEqual({ error: 'Escribe el nombre de la familia nueva.' });
+    expect(revisarCursoNuevo('Claude 101', ' CLAUDE', familias)).toEqual({ existe: 'Claude 101' });
   });
 
   it('si ya está en esta familia se elige ese; si está en otra, no se puede', () => {

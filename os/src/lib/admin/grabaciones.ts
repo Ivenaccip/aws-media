@@ -378,9 +378,11 @@ export const CAMPO_DEL_ERROR_LECCION: Record<string, keyof CamposLeccion> = {
 };
 
 // ---------------------------------------------------------------------------
-// Un curso nuevo (POST /api/admin/clases/familias, de «Fase 1 y RAG»)
+// Un curso nuevo, y si hace falta su familia (POST /api/admin/clases/familias, de «Fase 1 y RAG»). La ruta es idempotente: si el
+// curso ya está en esa familia contesta igual. Si la familia no existe, la crea al final de la lista. No toca Loom: la carpeta del
+// curso se crea al procesar su primera lección.
 
-/** El nombre de un curso va de 1 a 80 caracteres (el servidor manda `nombre_invalido` si no). */
+/** El nombre de un curso o de una familia va de 1 a 80 caracteres (el servidor manda `nombre_invalido` si no). */
 export const CURSO_MAX = 80;
 
 const limpio = (s: string) => s.trim().replace(/\s+/g, ' ');
@@ -399,10 +401,19 @@ export function revisarCursoNuevo(nombre: string, familia: string, familias: Fam
   for (const f of familias) {
     const ya = f.cursos.find((c) => mismo(c, n));
     if (!ya) continue;
-    if (f.nombre === familia) return { existe: ya };
+    if (mismo(f.nombre, familia)) return { existe: ya };
     return { error: `«${ya}» ya es un curso de la familia «${f.nombre}».` };
   }
   return { nombre: n };
+}
+
+/** El nombre de una familia nueva: si ya existe (sin distinguir mayúsculas ni espacios), se usa esa. */
+export function revisarFamiliaNueva(nombre: string, familias: Familia[]): RevisionCurso {
+  const n = limpio(nombre);
+  if (!n) return { error: 'Escribe el nombre de la familia nueva.' };
+  if (largo(n) > CURSO_MAX) return { error: `El nombre va hasta ${CURSO_MAX} caracteres.` };
+  const ya = familias.find((f) => mismo(f.nombre, n));
+  return ya ? { existe: ya.nombre } : { nombre: n };
 }
 
 export const SIN_RUTA_CURSO = 'Crear cursos desde aquí todavía no está disponible. Elige uno de la lista.';
@@ -433,11 +444,18 @@ const ACCIONES: Record<string, string> = {
   omitir_post: 'Omitió el post',
   sustituir: 'Empezó a sustituirla',
   retirar: 'La retiró',
+  procesada: 'Terminó de procesarse',
 };
+
+/** Al mandar a procesar el historial guarda lo estimado; al terminar (`procesada`), lo que costó de verdad. */
+const ESTIMADO = new Set(['procesar', 'reintentar']);
 
 export function lineaDeMovimiento(m: Movimiento): string {
   const que = ACCIONES[m.accion] ?? m.accion;
-  return typeof m.costo_usd === 'number' ? `${que} (${dolares(m.costo_usd)})` : que;
+  if (typeof m.costo_usd !== 'number') return que;
+  if (ESTIMADO.has(m.accion)) return `${que} (estimado: ${dolares(m.costo_usd)})`;
+  if (m.accion === 'procesada') return `${que} (costó ${dolares(m.costo_usd)})`;
+  return `${que} (${dolares(m.costo_usd)})`;
 }
 
 /** «Ana Ruiz (ana@…)» · el correo solo · el nombre solo · «un admin» · '' si nadie (lo hizo una herramienta, como el import). */

@@ -85,7 +85,9 @@ lecciones familia → curso → lección.
 - **Curso nuevo** (entrega E1): en «Subir grabación», «+ Curso nuevo…» agrega el curso a la familia elegida
   con `POST /api/admin/clases/familias {familia, curso}` (ruta de «Fase 1 y RAG») y luego da de alta la
   lección en el lugar 1. Si ya existe en esa familia se usa ese; si está en otra, no se puede. Si el servidor
-  todavía no tiene la ruta (404/405), lo dice en palabras. Familia nueva: falta confirmar con Fase 1.
+  todavía no tiene la ruta (404/405), lo dice en palabras. «+ Familia nueva…» crea la familia (al final) con
+  ese curso. La carpeta de Loom se crea al procesar la primera lección. El historial distingue el costo
+  estimado (`procesar`) del real (`procesada`).
 - La liga de Skool automática (paso `skool` con StickyHive) queda para G4, en la entrega E4.
 
 ---

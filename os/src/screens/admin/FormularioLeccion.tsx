@@ -4,8 +4,9 @@
 // «Crear y subir» da de alta la lección (POST /api/admin/clases con `curso`, en borrador) y le entrega el archivo a su tarjeta, que
 // lo sube como siempre (permiso → S3 → confirmar → medir). La clave hace idempotente el doble clic, como en R6.
 //
-// Los cursos salen de `familias` (la lista del catálogo, en la tabla). «+ Curso nuevo…» agrega uno a la familia elegida
-// (POST /api/admin/clases/familias) justo antes de dar de alta la lección; si el servidor todavía no tiene esa ruta, lo dice.
+// Los cursos salen de `familias` (la lista del catálogo, en la tabla). «+ Curso nuevo…» agrega uno a la familia elegida, y
+// «+ Familia nueva…» crea la familia con ese curso (POST /api/admin/clases/familias), justo antes de dar de alta la lección; si el
+// servidor todavía no tiene esa ruta, lo dice.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { Ayuda, Err } from '../../components/ui';
@@ -19,6 +20,7 @@ import {
   limitesGrabacion,
   lugarSiguiente,
   revisarCursoNuevo,
+  revisarFamiliaNueva,
   validarLeccion,
   type CamposLeccion,
   type ErroresLeccion,
@@ -57,6 +59,8 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
   const [lugarTocado, setLugarTocado] = useState(false);
   // «+ Curso nuevo…»: el nombre que se escribe; `null` mientras se elige de la lista
   const [nuevo, setNuevo] = useState<string | null>(null);
+  // «+ Familia nueva…»: igual, y entonces el curso también es nuevo
+  const [familiaNueva, setFamiliaNueva] = useState<string | null>(null);
   const [archivo, setArchivo] = useState<File | null>(null);
   const [errores, setErrores] = useState<ErroresLeccion>({});
   const [general, setGeneral] = useState<string | null>(null);
@@ -65,6 +69,7 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
   const vuela = useRef(false);
   const refs = {
     familia: useRef<HTMLSelectElement>(null),
+    familiaNueva: useRef<HTMLInputElement>(null),
     curso: useRef<HTMLSelectElement>(null),
     nuevo: useRef<HTMLInputElement>(null),
     titulo: useRef<HTMLInputElement>(null),
@@ -86,6 +91,16 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
   }
 
   function elegirFamilia(familia: string) {
+    if (familia === NUEVO) {
+      setFamiliaNueva('');
+      setNuevo('');
+      setCampos((c) => ({ ...c, familia: '', curso: '', lugar: lugarTocado ? c.lugar : '1' }));
+      limpiar('familia');
+      limpiar('curso');
+      requestAnimationFrame(() => refs.familiaNueva.current?.focus());
+      return;
+    }
+    setFamiliaNueva(null);
     const lista = familias.find((f) => f.nombre === familia)?.cursos ?? [];
     // con un solo curso en la familia, ya está elegido
     const curso = lista.length === 1 ? lista[0]! : '';
@@ -119,21 +134,27 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
   function llevarAlPrimero(e: ErroresLeccion) {
     const orden: (keyof ErroresLeccion)[] = ['familia', 'curso', 'titulo', 'lugar', 'archivo'];
     const k = orden.find((x) => e[x]);
-    if (k) (k === 'curso' && nuevo !== null ? refs.nuevo : refs[k]).current?.focus();
+    if (!k) return;
+    if (k === 'familia' && familiaNueva !== null) refs.familiaNueva.current?.focus();
+    else if (k === 'curso' && nuevo !== null) refs.nuevo.current?.focus();
+    else refs[k].current?.focus();
   }
 
   async function enviar(ev: FormEvent) {
     ev.preventDefault();
     if (vuela.current) return;
-    // con curso nuevo, primero se revisa su nombre; los demás campos se validan como si ya existiera
-    const revision = nuevo !== null ? revisarCursoNuevo(nuevo, campos.familia, familias) : null;
+    // con familia o curso nuevos, primero se revisan sus nombres; los demás campos se validan como si ya existieran
+    const revFamilia = familiaNueva !== null ? revisarFamiliaNueva(familiaNueva, familias) : null;
+    const familia = !revFamilia ? campos.familia : 'error' in revFamilia ? '' : 'existe' in revFamilia ? revFamilia.existe : revFamilia.nombre;
+    const revision = nuevo !== null ? revisarCursoNuevo(nuevo, familia, familias) : null;
     const curso = !revision ? campos.curso : 'error' in revision ? '' : 'existe' in revision ? revision.existe : revision.nombre;
     const faltan = validarLeccion({ ...campos, curso }, l, archivo !== null);
     if (revision && 'error' in revision) faltan.curso = revision.error;
-    else if (nuevo !== null && !campos.familia) faltan.familia = 'Elige la familia del curso nuevo.';
+    if (revFamilia && 'error' in revFamilia) faltan.familia = revFamilia.error;
+    else if (nuevo !== null && !familia) faltan.familia = 'Elige la familia del curso nuevo.';
     const motivo = archivo ? motivoDeRechazo(archivo, l) : null;
     if (motivo) faltan.archivo = motivo;
-    if (!campos.familia && !campos.curso) faltan.familia = 'Elige la familia del curso.';
+    if (!familia && !curso && !faltan.familia) faltan.familia = 'Elige la familia del curso.';
     if (Object.keys(faltan).some((k) => faltan[k as keyof ErroresLeccion])) {
       setErrores(faltan);
       llevarAlPrimero(faltan);
@@ -146,7 +167,7 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
     try {
       if (revision && 'nombre' in revision) {
         try {
-          alCambiarFamilias(await agregarCurso(campos.familia, revision.nombre));
+          alCambiarFamilias(await agregarCurso(familia, revision.nombre));
         } catch (e) {
           if (ERRORES_DE_CURSO.has(codigoDe(e) ?? '')) throw Object.assign(e as Error, { campo: 'curso' as const });
           throw e;
@@ -155,7 +176,8 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
       // el curso ya existe (lo había o se acaba de crear): si el alta falla, reintentar no lo vuelve a pedir
       if (nuevo !== null) {
         setNuevo(null);
-        setCampos((c) => ({ ...c, curso }));
+        setFamiliaNueva(null);
+        setCampos((c) => ({ ...c, familia, curso }));
       }
       const nueva = await crearClase(cuerpoLeccion({ ...campos, curso }, clave));
       alCrear(nueva, archivo!);
@@ -197,13 +219,13 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
       ) : (
         <form onSubmit={(e) => void enviar(e)} noValidate>
           <div className="cls-form-fila grb-fila">
-            <Campo id={f('familia')} etiqueta="Familia" error={errores.familia}>
+            <Campo id={f('familia')} etiqueta="Familia" error={familiaNueva !== null ? undefined : errores.familia}>
               <select
                 ref={refs.familia}
                 id={f('familia')}
                 className="in cls-in grb-sel"
-                value={campos.familia}
-                {...describe(f('familia'), errores.familia, false)}
+                value={familiaNueva !== null ? NUEVO : campos.familia}
+                {...describe(f('familia'), familiaNueva !== null ? undefined : errores.familia, false)}
                 onChange={(e) => elegirFamilia(e.target.value)}
               >
                 <option value="">Elige la familia</option>
@@ -212,33 +234,57 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
                     {x.nombre}
                   </option>
                 ))}
+                <option value={NUEVO}>+ Familia nueva…</option>
               </select>
             </Campo>
-            <Campo id={f('curso')} etiqueta="Curso" ayuda="Es la carpeta de la lección en Loom." error={nuevo !== null ? undefined : errores.curso}>
-              <select
-                ref={refs.curso}
-                id={f('curso')}
-                className="in cls-in grb-sel"
-                value={nuevo !== null ? NUEVO : campos.curso}
-                disabled={!campos.familia}
-                {...describe(f('curso'), nuevo !== null ? undefined : errores.curso, true)}
-                onChange={(e) => elegirCurso(e.target.value)}
+            {familiaNueva !== null ? (
+              <Campo
+                id={f('familiaNueva')}
+                etiqueta="Nombre de la familia nueva"
+                ayuda={`Se agrega al final de la lista. ${largo(familiaNueva)} de ${CURSO_MAX}`}
+                error={errores.familia}
               >
-                <option value="">{campos.familia ? 'Elige el curso' : 'Primero la familia'}</option>
-                {cursos.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-                {campos.familia && <option value={NUEVO}>+ Curso nuevo…</option>}
-              </select>
-            </Campo>
+                <input
+                  ref={refs.familiaNueva}
+                  id={f('familiaNueva')}
+                  className="in cls-in"
+                  value={familiaNueva}
+                  maxLength={CURSO_MAX}
+                  autoComplete="off"
+                  {...describe(f('familiaNueva'), errores.familia, true)}
+                  onChange={(e) => {
+                    setFamiliaNueva(e.target.value);
+                    limpiar('familia');
+                  }}
+                />
+              </Campo>
+            ) : (
+              <Campo id={f('curso')} etiqueta="Curso" ayuda="Es la carpeta de la lección en Loom." error={nuevo !== null ? undefined : errores.curso}>
+                <select
+                  ref={refs.curso}
+                  id={f('curso')}
+                  className="in cls-in grb-sel"
+                  value={nuevo !== null ? NUEVO : campos.curso}
+                  disabled={!campos.familia}
+                  {...describe(f('curso'), nuevo !== null ? undefined : errores.curso, true)}
+                  onChange={(e) => elegirCurso(e.target.value)}
+                >
+                  <option value="">{campos.familia ? 'Elige el curso' : 'Primero la familia'}</option>
+                  {cursos.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                  {campos.familia && <option value={NUEVO}>+ Curso nuevo…</option>}
+                </select>
+              </Campo>
+            )}
           </div>
           {nuevo !== null && (
             <Campo
               id={f('nuevo')}
               etiqueta="Nombre del curso nuevo"
-              ayuda={`Se agrega a «${campos.familia}» al crear la lección. ${largo(nuevo)} de ${CURSO_MAX}`}
+              ayuda={`${familiaNueva !== null ? 'Es el primer curso de la familia nueva.' : `Se agrega a «${campos.familia}».`} La carpeta en Loom se crea al procesar la primera lección. ${largo(nuevo)} de ${CURSO_MAX}`}
               error={errores.curso}
             >
               <input
@@ -257,7 +303,12 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
             </Campo>
           )}
           <div className="cls-form-fila">
-            <Campo id={f('lugar')} etiqueta="Lugar en el curso" ayuda={hayCurso ? (ultimo > 0 ? `La última es la ${ultimo}.` : 'Es la primera del curso.') : undefined} error={errores.lugar}>
+            <Campo
+              id={f('lugar')}
+              etiqueta="Lugar en el curso"
+              ayuda={hayCurso ? (ultimo > 0 ? `La última es la ${ultimo}.` : 'Es la primera del curso.') : undefined}
+              error={errores.lugar}
+            >
               <input
                 ref={refs.lugar}
                 id={f('lugar')}
@@ -306,8 +357,8 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
             />
           </Campo>
           <Ayuda>
-            El resumen, la liga de Loom y el post los prepara el flujo cuando mandes la lección a procesar. Antes de procesar ves cuánto
-            cuesta y confirmas; el post no sale sin que lo apruebes.
+            El resumen, la liga de Loom y el post los prepara el flujo cuando mandes la lección a procesar. Antes de procesar ves cuánto cuesta y confirmas; el
+            post no sale sin que lo apruebes.
           </Ayuda>
           {general && <Err>{general}</Err>}
           <div className="cls-form-pie">
