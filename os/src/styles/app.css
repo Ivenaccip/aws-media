@@ -707,3 +707,54 @@ button.bv-pt { cursor: pointer; }
   .adm-cifras { grid-template-columns: minmax(0, 1fr); }
   .adm-top .marca-n { display: none; }
 }
+
+/* ── Panel · Grabaciones: clases (R6, screens/admin/) ── */
+.cls-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.cls-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cls-check input { width: 18px; height: 18px; accent-color: var(--ink-950); }
+.cls-lista { display: flex; flex-direction: column; gap: 12px; }
+.cls-carta { padding: 20px 24px; }
+.cls-cab { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
+.cls-tit { flex: 1 1 240px; min-width: 0; font-size: 17px; line-height: 1.35; font-weight: 700; overflow-wrap: anywhere; }
+.cls-tit:focus { outline: none; }
+.cls-tit:focus-visible { box-shadow: var(--focus-ring); border-radius: 6px; }
+.cls-chip.neutro { background: var(--ink-100); color: var(--ink-800); }
+.cls-chip.subiendo { background: var(--status-warning-bg); color: var(--status-warning-fg); }
+.cls-chip.listo { background: var(--status-success-bg); color: var(--status-success-fg); }
+.cls-chip.falla { background: var(--red-100); color: var(--red-700); }
+.cls-linea { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--text-secondary); overflow-wrap: anywhere; }
+.cls-resumen { margin-top: 8px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.cls-enlace { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin-top: 4px; font-size: 14px; font-weight: 600; color: var(--ink-950); text-decoration: underline; text-underline-offset: 4px; }
+.cls-video-linea { margin-top: 6px; font-size: 14px; font-weight: 600; }
+.cls-progreso { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 14px; }
+.cls-progreso .bar { align-self: stretch; }
+.cls-acc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.cls-subir { cursor: pointer; }
+.cls-subir:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.cls-video { display: block; width: 100%; aspect-ratio: 16 / 9; margin-top: 14px; border-radius: 14px; background: var(--ink-950); }
+.cls-confirma { margin-top: 14px; padding: 16px 18px; border-radius: 16px; background: var(--ink-50); box-shadow: inset 0 0 0 1.5px var(--ink-950); }
+.cls-confirma b { display: block; font-size: 15px; }
+.cls-confirma p { margin-top: 4px; }
+.cls-confirma .cls-acc { margin-top: 12px; }
+.card.cls-confirma { margin: 0 0 14px; }
+.cls-vacio { display: flex; flex-direction: column; gap: 4px; }
+.cls-archivadas { margin-top: 28px; }
+.cls-archivadas > .eb { margin-bottom: 12px; }
+.cls-form { margin-bottom: 14px; }
+.cls-form form { display: flex; flex-direction: column; gap: 16px; }
+.cls-form-tit { margin-bottom: 16px; font-size: 20px; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; }
+.cls-form-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; }
+.cls-campo { min-width: 0; }
+.cls-in { height: 48px; padding: 0 18px; font-size: 15px; }
+.cls-in[aria-invalid='true'], .cls-ta[aria-invalid='true'] { border-color: var(--red-700); }
+.cls-fecha { max-width: 260px; }
+.cls-ta { display: block; width: 100%; padding: 12px 18px; border: 1.5px solid var(--ink-950); border-radius: 18px; background: #fff; font: inherit; font-size: 15px; line-height: 1.5; resize: vertical; }
+.cls-ta:focus { outline: none; box-shadow: var(--focus-ring); }
+.cls-err-campo { margin-top: 6px; font-size: 13px; line-height: 1.45; font-weight: 600; color: var(--red-700); }
+.cls-ayuda-campo { margin-top: 6px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.cls-form-pie { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media (max-width: 560px) {
+  .cls-carta { padding: 18px; }
+  .cls-form-fila { grid-template-columns: minmax(0, 1fr); }
+  .cls-fecha { max-width: none; }
+}

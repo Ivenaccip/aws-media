@@ -2,6 +2,7 @@
 // /api/admin/panel/* (lib/admin/tipos.ts). Se enseñan solo cuando no hay API
 // detrás (D-H6) y siempre con su aviso. Correos @ejemplo.com: nadie real.
 import { diaCentro } from '../lib/admin/formato';
+import type { Clase, ListaClases } from '../lib/admin/clases';
 import type { Costos, Dia, Envio, GastoMiembro, Invitador, Miembro, Miembros, Persona } from '../lib/admin/tipos';
 
 const DOM = '@ejemplo.com';
@@ -200,3 +201,49 @@ function invitador(): Invitador {
 }
 
 export const muestra = { costos, miembros, invitador };
+
+// ─────────────────────────────────────────── Grabaciones · clases (R6)
+
+/** Los límites de muestra, iguales a los de pipeline/clases.py hoy. Con API, los dice el servidor en cada lista. */
+const LIMITES_CLASES: ListaClases['limites'] = {
+  max_bytes: 5 * 1024 ** 3,
+  extensiones: ['.mp4', '.mov', '.m4v'],
+  content_types: ['video/mp4', 'video/quicktime', 'video/x-m4v'],
+  presign_s: 900,
+  duracion_min_s: 60,
+  duracion_max_s: 7200,
+  titulo_max: 120,
+  resumen_max: 140,
+  numero_min: 1,
+  numero_max: 999,
+  liga_max: 500,
+};
+
+function clase(id: string, numero: number, titulo: string, extra: Partial<Clase>): Clase {
+  return {
+    id, numero, titulo, resumen: null, grabada_en: null, origen: 'archivo', nombre_original: null, liga: null, bytes: null,
+    duracion_s: null, estado: 'borrador', paso: null, error: null, publicada: false, creado: '2026-12-01 18:00:00.000000',
+    actualizado: '2026-12-01 18:00:00.000000', archivada_en: null, ...extra,
+  };
+}
+
+/** La lista de muestra de /api/admin/clases (`archivadas`: la de ?archivadas=1, que trae solo las archivadas). */
+export function muestraClases(archivadas: boolean): ListaClases {
+  const vivas = [
+    clase('cl-0000a001', 1, 'Cómo darle contexto a Claude', {
+      resumen: 'Qué contarle antes de pedirle algo.', grabada_en: '2026-11-18', nombre_original: 'clase-01.mp4',
+      bytes: 824_000_000, duracion_s: 3725, estado: 'subido',
+    }),
+    clase('cl-0000a002', 2, 'Tu primer flujo en Cowork', {
+      grabada_en: '2026-11-25', nombre_original: 'clase-02.mov', bytes: 1_380_000_000, estado: 'subido',
+    }),
+    clase('cl-0000a003', 3, 'Preguntas de la sesión en vivo', {}),
+    clase('cl-0000a004', 4, 'Guía de atajos', { origen: 'liga', liga: 'https://ejemplo.com/guia-de-atajos', estado: 'borrador' }),
+  ];
+  const viejas = [
+    clase('cl-0000a000', 1, 'Bienvenida (versión vieja)', {
+      nombre_original: 'bienvenida.mp4', bytes: 210_000_000, duracion_s: 412, estado: 'subido', archivada_en: '2026-11-30 20:00:00.000000',
+    }),
+  ];
+  return { clases: archivadas ? viejas : vivas, limites: LIMITES_CLASES };
+}

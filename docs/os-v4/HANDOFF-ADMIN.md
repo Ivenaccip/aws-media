@@ -53,6 +53,14 @@ de consola (D-H7). El mismo día, a pedido del dueño: secciones en barra latera
 para verlas día a día en una gráfica, y el costo por miembro ordenado por uso reciente (1.8). Después, un
 selector de herramienta junto al mes (Todas, COI…) que filtra toda la vista de costos.
 
+**Avance (9 dic 2026):** el OS ya se sirve en `/os/` de dev (OS·48) y R1 se vio con datos reales (OS·67
+cerrada). **R6 hecho en código** (OS·69, rama `claude/youthful-wright-esyzwj`): la sección **Grabaciones** del
+panel es hoy la pantalla de Clases del Estudio, mudada al OS sobre `/api/admin/clases` sin cambiar el back
+(crear, editar, subir el video a S3, confirmar, medir, vista previa, archivar y restaurar). Lógica en
+`os/src/lib/admin/clases.ts` (con pruebas), pantalla en `os/src/screens/admin/`. Se queda montada al cambiar
+de sección para no perder una subida. Grabaciones (OS·69.1) llega encima de esta lista cuando «Fase 1 y RAG»
+fije el contrato (`docs/AULA-GRABACIONES.md`, «Contrato v1»).
+
 ---
 
 ## 1. Lo que YA existe (no reconstruir)

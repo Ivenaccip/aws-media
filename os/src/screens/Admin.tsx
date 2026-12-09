@@ -1,8 +1,8 @@
-// Panel de administrador (Fase 3, rebanadas R1–R3 de docs/os-v4/HANDOFF-ADMIN.md):
-// costos de IA, miembros del export y el invitador. SOLO LEE: nada de aquí
-// escribe (D-H3). Los números se calculan al abrir (D-H5); «Actualizar» los vuelve
-// a pedir. Quién entra lo decide el servidor (grupo `admin` de Cognito): esta
-// pantalla no esconde nada por su cuenta.
+// Panel de administrador (Fase 3, docs/os-v4/HANDOFF-ADMIN.md): costos de IA (R1), miembros del export (R2), el
+// invitador (R3) y Grabaciones, que hoy son las clases (R6). Costos, miembros e invitador SOLO LEEN (D-H3). Los números se
+// calculan al abrir (D-H5); «Actualizar» los vuelve a pedir. Grabaciones sí escribe (crear, subir el video, archivar) sobre
+// /api/admin/clases, sin nada que cueste. Quién entra lo decide el servidor (grupo `admin` de Cognito): esta pantalla no
+// esconde nada por su cuenta.
 //
 // Las secciones van en una barra a la izquierda (en celular, pestañas arriba). Sin
 // API detrás (el OS solo con Vite) enseña los datos de muestra, sin aviso: los
@@ -15,13 +15,14 @@ import { GraficaDias } from '../components/GraficaDias';
 import { Ayuda, Barra, Boton, Err, Insignia, Logo, Pestanas, Tarjeta } from '../components/ui';
 import { muestra } from '../data/muestraAdmin';
 import { pedir, type FiltroCostos, type Resultado } from '../lib/admin/api';
+import { Clases } from './admin/Clases';
 import {
   dia, dolares, enPeriodo, estadoMiembro, fechaHora, FILTROS, filtrar, mesesRecientes, METRICAS, modo, nombreHerramienta, nombreMes,
   ORIGEN, PERIODOS, porIngreso, resultado, resumir, cifraMetrica, type Filtro, type Metrica, type Periodo,
 } from '../lib/admin/formato';
 import type { Costos, Datos, Envio, Invitador, Miembros, Persona, Vista } from '../lib/admin/tipos';
 
-/** Las secciones del panel: las tres que leen el API y dos que el dueño definirá (8 dic 2026). */
+/** Las secciones del panel: las tres que leen el API, Comunicación (StickyHive, por definir) y Grabaciones. */
 type Seccion = Vista | 'comunicacion' | 'grabaciones';
 
 const PESTANAS: readonly (readonly [Seccion, string])[] = [
@@ -485,6 +486,12 @@ const volver = () => {
 
 export function Admin() {
   const [vista, setVista] = useState<Seccion>('costos');
+  // Grabaciones se queda montada (oculta) una vez abierta: una subida en curso o un formulario a medias no se pierden al cambiar de sección
+  const [grabacionesAbierta, setGrabacionesAbierta] = useState(false);
+  const elegir = (v: Seccion) => {
+    if (v === 'grabaciones') setGrabacionesAbierta(true);
+    setVista(v);
+  };
   return (
     <div className="shell adm">
       <nav className="side adm-side" aria-label="Secciones del panel">
@@ -494,7 +501,7 @@ export function Admin() {
           const I = ICONO[v];
           const on = v === vista;
           return (
-            <button key={v} type="button" className={`ni${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => setVista(v)}>
+            <button key={v} type="button" className={`ni${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => elegir(v)}>
               <I size={20} aria-hidden />
               <span className="sp">{t}</span>
             </button>
@@ -518,16 +525,20 @@ export function Admin() {
           <div className="wrap-c">
             <div className="cab">
               <h1 className="h1">Panel</h1>
-              <p className="sub">Lo que ya tiene datos reales: el gasto en IA, los miembros del export de Skool y el invitador. Se calcula cada vez que lo abres.</p>
+              <p className="sub">El gasto en IA, los miembros del export de Skool, el invitador y las clases. Se calcula cada vez que lo abres.</p>
             </div>
             <div className="adm-secciones">
-              <Pestanas items={PESTANAS} valor={vista} cambia={setVista} etiqueta="Secciones del panel" />
+              <Pestanas items={PESTANAS} valor={vista} cambia={elegir} etiqueta="Secciones del panel" />
             </div>
             {vista === 'costos' && <VistaCostos />}
             {vista === 'miembros' && <VistaMiembros />}
             {vista === 'invitador' && <VistaInvitador />}
             {vista === 'comunicacion' && <PorDefinir titulo="Comunicación" />}
-            {vista === 'grabaciones' && <PorDefinir titulo="Grabaciones" />}
+            {grabacionesAbierta && (
+              <div hidden={vista !== 'grabaciones'}>
+                <Clases />
+              </div>
+            )}
           </div>
         </main>
       </div>
