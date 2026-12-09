@@ -235,6 +235,9 @@ venv/Scripts/python tools/aurora_exportar.py --entorno dev --verificar
 
 Termina en «VERIFICADO» y código 0 solo si todo cuadra. Es requisito de OS·81.
 
+Corrido en dev el 9 dic 2026 sobre `2026-12-09T155234Z`: 26 tablas y 126 filas cuadran, y
+salió «VERIFICADO» contra Aurora de hoy.
+
 **Diferencias a propósito con Aurora** (las pruebas de paridad las conocen):
 
 - El correo del miembro queda en minúsculas.

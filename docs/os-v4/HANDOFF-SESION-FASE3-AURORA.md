@@ -204,7 +204,7 @@ Prefijo de ARI: `ari:cloud:trello::<tipo>/workspace/64a26ae9eb05f4066869503f/<id
 | OS·76 App de edición, MIX y /automatiza se apagan | ✅ Hecho en dev (E1); prod con OS·81 | 6b184537e0da3c19f7518b3f | pLDcQxCI |
 | OS·77 Soltar el API y los jobs de la base en el CDK | ✅ Hecho en dev (E1); falta prod | 6b184538452e1cf9c40ccc74 | oygwF3vN |
 | OS·78 «Tiene cuenta» sin Aurora | **Tuya, código.** Va antes de OS·40 | 6b1845397e8ad2116d9ef22c | nxkisJML |
-| OS·79 Exportar las 26 tablas a S3 | ✅ Hecho en dev (respaldo `2026-12-09T155234Z`). `--verificar` (OS·79b) en E2 | 6b184539b40c645ddcd5fc54 | WzgIkERz |
+| OS·79 Exportar las 26 tablas a S3 | ✅ Hecho en dev (respaldo `2026-12-09T155234Z`). `--verificar` (OS·79b) salió VERIFICADO el 9 dic | 6b184539b40c645ddcd5fc54 | WzgIkERz |
 | OS·80 Esperar 1–2 semanas | Dev: en E3b, tras OS·73. Prod: después de M5 | 6b18453a99e2cf2a8bb48fd6 | a6kkHWNf |
 | OS·81 M6 · Apagar Aurora (irreversible) | Dev: en E3b, solo con `--verificar` en VERIFICADO. Prod: al final | 6b18453b134d19aad9926175 | i0v1WMAE |
 
@@ -290,6 +290,7 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
    tu parte de una entrega, avisa al dueño y, con send_message, a Fase 1 y al Panel.
    - **E2 · OS·79b:** `--verificar` en `tools/aurora_exportar.py`. Revisa el respaldo contra su
      manifiesto y contra Aurora de hoy. Solo lee.
+     ✅ El dueño lo corrió en dev el 9 dic: salió VERIFICADO (26 tablas, 126 filas).
    - **E3 · OS·73:** con OS·45 (Fase 1).
    - **E3b · OS·80/81 en dev:** espera y borrar `aws-media-db-dev`. Es un PR solo de CDK.
      Requiere que `--verificar` salga en VERIFICADO. Confirma dos veces con el dueño.
