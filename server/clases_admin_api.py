@@ -113,7 +113,13 @@ ERRORES: dict[str, tuple[int, str]] = {
     "titulo_no_coincide": (422, "El título que escribiste no es el de la clase. No se retiró nada."),
     "no_publicada": (409, "Esta clase no está publicada: si no la quieres, archívala."),
     "ya_se_sustituye": (409, "Ya hay una clase nueva sustituyendo a esta. Termínala o archívala."),
+    "curso_en_otra_familia": (409, "Ese curso ya está en otra familia. Para moverlo pídelo a quien "
+                                   "mantiene el catálogo: cambiaría la ruta de los alumnos."),
 }
+
+# `nombre_invalido` es el mismo código que el del nombre del archivo; en «Curso nuevo» va con este texto
+_NOMBRE_FAMILIA = (f"Escribe el nombre de la familia y el del curso, de 1 a {grabaciones.NOMBRE_MAX} "
+                   "caracteres cada uno.")
 
 # lo que se guarda en `clases.error` cuando medir falla: un texto fijo, jamás el mensaje de una excepción
 _ERROR_MEDIR = "No pudimos leer la duración del video."
@@ -285,6 +291,35 @@ def listar(archivadas: bool = False):
     familias = _familias()
     return {"clases": [_publica(f, familias) for f in filas], "familias": familias,
             "limites": dict(clases.limites(), max_bytes_grabacion=grabaciones.MAX_BYTES)}
+
+
+class FamiliaIn(_Cuerpo):
+    familia: StrictStr
+    curso: StrictStr
+
+
+@router.post("/familias")
+def familia_curso(body: FamiliaIn):
+    """«Curso nuevo»: agrega `curso` a `familia` (y crea la familia, al final, si no existe). Si ya
+    estaba ahí no cambia nada. No toca Loom: la carpeta del curso nace con la primera lección."""
+    d = _dynamo()
+
+    def cambio(actuales):
+        try:
+            return grabaciones.agregar_curso(actuales, body.familia, body.curso)
+        except grabaciones.NombreInvalido:
+            raise falla("nombre_invalido", _NOMBRE_FAMILIA) from None
+        except grabaciones.CursoEnOtraFamilia as err:
+            raise falla("curso_en_otra_familia", familia=err.familia) from None
+
+    try:
+        familias = d.familias_cambiar(cambio)
+    except HTTPException:
+        raise
+    except Exception as err:  # noqa: BLE001 — como `_bd`: sin el mensaje de la excepción
+        log.warning("clases: las familias fallaron (%s)", type(err).__name__)
+        raise falla("no_disponible") from None
+    return {"familias": familias}
 
 
 class CrearIn(_Cuerpo):

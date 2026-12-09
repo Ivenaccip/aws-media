@@ -56,6 +56,25 @@ def digests_vivos() -> dict[str, str]:
     return vivos
 
 
+# Por debajo de esto el aviso sube de tono: a una imagen por entrega (CI con
+# concurrency en los push a dev), son las entregas que faltan para perder prod.
+MARGEN_AVISO = 5
+
+
+def margen(imagenes: list[dict], digest: str, conserva: int) -> int | None:
+    """Cuántas imágenes nuevas aguanta `digest` antes de que la política lo expire.
+
+    La regla conserva las `conserva` más recientes por `imagePushedAt`. Si hay
+    `n` más nuevas que la viva, aguanta `conserva - n - 1` más; la siguiente la
+    saca de la lista. Negativo = ya está fuera. None = el digest no está en el
+    repo (ya se borró o es de otro repo)."""
+    fecha = {i["imageDigest"]: i["imagePushedAt"] for i in imagenes}
+    if digest not in fecha:
+        return None
+    mas_nuevas = sum(1 for d, f in fecha.items() if d != digest and f > fecha[digest])
+    return conserva - mas_nuevas - 1
+
+
 def preview(ecr) -> list[dict]:
     texto = POLITICA.read_text(encoding="utf-8")
     try:
@@ -79,14 +98,11 @@ def main() -> int:
     expira = preview(ecr)
     marcados = {x["imageDigest"] for x in expira}
 
-    total = sum(len(p["imageDetails"]) for p in
-                ecr.get_paginator("describe_images").paginate(repositoryName=REPO))
-    bytes_fuera = bytes_total = 0
-    for p in ecr.get_paginator("describe_images").paginate(repositoryName=REPO):
-        for i in p["imageDetails"]:
-            bytes_total += i["imageSizeInBytes"]
-            if i["imageDigest"] in marcados:
-                bytes_fuera += i["imageSizeInBytes"]
+    imagenes = [i for p in ecr.get_paginator("describe_images").paginate(repositoryName=REPO)
+                for i in p["imageDetails"]]
+    total = len(imagenes)
+    bytes_total = sum(i["imageSizeInBytes"] for i in imagenes)
+    bytes_fuera = sum(i["imageSizeInBytes"] for i in imagenes if i["imageDigest"] in marcados)
 
     print(f"politica: conserva las {conserva} mas recientes")
     print(f"  ahora:       {total:3d} imagenes  {bytes_total / 1e9:6.1f} GB")
@@ -97,17 +113,30 @@ def main() -> int:
 
     vivos = digests_vivos()
     en_peligro = []
+    margenes = []
     for etiqueta, dig in vivos.items():
         if dig.startswith("("):
             print(f"  ?  {etiqueta:14s} {dig}")
             en_peligro.append(etiqueta)          # no poder comprobarlo NO es un ok
-        elif dig in marcados:
+            continue
+        m = margen(imagenes, dig, int(conserva)) if conserva != "?" else None
+        if m is not None:
+            margenes.append(m)
+        if dig in marcados:
             print(f"  !! {etiqueta:14s} {dig[:26]}...  EN LA LISTA DE BORRADO")
             en_peligro.append(etiqueta)
         else:
-            print(f"  ok {etiqueta:14s} {dig[:26]}...  se conserva")
+            resto = f"aguanta {m} imagenes nuevas mas" if m is not None else "margen desconocido"
+            print(f"  ok {etiqueta:14s} {dig[:26]}...  se conserva; {resto}")
 
     print()
+    if margenes:
+        m = min(margenes)
+        print(f"Margen de prod: {m} imagenes nuevas (una por entrega a dev); la siguiente la expira.")
+        if 0 <= m < MARGEN_AVISO:
+            print(f"  OJO: quedan menos de {MARGEN_AVISO}. Antes de la proxima entrega, "
+                  "sube countNumber en infra/ecr-lifecycle.json o despliega prod.")
+        print()
     if en_peligro:
         print("NO APLIQUES la politica: " + ", ".join(en_peligro))
         print("Despliega primero, o sube countNumber en infra/ecr-lifecycle.json.")
