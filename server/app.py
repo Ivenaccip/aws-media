@@ -64,6 +64,7 @@ from server.biblioteca_api import router as biblioteca_router
 from server.clases_admin_api import router as clases_admin_router
 from server.panel_admin_api import router as panel_admin_router
 from server.os_pregunta_api import router as os_pregunta_router
+from server import os_web
 
 
 def _configurar_logging() -> None:
@@ -1549,5 +1550,7 @@ def _plantilla_cruda(request: Request):
 # UI·7 · y las URLs viejas de las pantallas que se migran: server/migracion.py
 # decide si sirven la vieja o redirigen a la nueva.
 migracion.montar(app, web.montar(app), ROOT / "static")
+# OS·48 · Irremplazables OS v4 (os/dist) en /os/, si está compilado. También antes de «/»
+os_web.montar(app)
 
 app.mount("/", _StaticCacheado(directory=ROOT / "static", html=True), name="static")
