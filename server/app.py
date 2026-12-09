@@ -63,6 +63,7 @@ from server.automatiza_api import router as automatiza_router
 from server.biblioteca_api import router as biblioteca_router
 from server.clases_admin_api import router as clases_admin_router
 from server.panel_admin_api import router as panel_admin_router
+from server.os_pregunta_api import router as os_pregunta_router
 
 
 def _configurar_logging() -> None:
@@ -167,6 +168,8 @@ app.include_router(clases_admin_router)
 # El panel de administrador del OS (HANDOFF-ADMIN R1–R3): /api/admin/panel/*, solo admin y solo
 # lectura, sobre DynamoDB. También antes del mount de static/
 app.include_router(panel_admin_router)
+# OS·43.2 «Pregúntale a la clase»: /api/os/pregunta (con sesión), Pinecone + DynamoDB. Antes de static/
+app.include_router(os_pregunta_router)
 
 
 # Aurora dormida (mín 0 ACU) puede tardar más en despertar que el presupuesto
