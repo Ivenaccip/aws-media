@@ -2,6 +2,7 @@
 // /api/admin/panel/* (lib/admin/tipos.ts). Se enseñan solo cuando no hay API
 // detrás (D-H6) y siempre con su aviso. Correos @ejemplo.com: nadie real.
 import { diaCentro } from '../lib/admin/formato';
+import type { Clase, Familia, ListaClases, OperacionClase } from '../lib/admin/clases';
 import type { Costos, Dia, Envio, GastoMiembro, Invitador, Miembro, Miembros, Persona } from '../lib/admin/tipos';
 
 const DOM = '@ejemplo.com';
@@ -200,3 +201,140 @@ function invitador(): Invitador {
 }
 
 export const muestra = { costos, miembros, invitador };
+
+// ─────────────────────────────────────────── Grabaciones · clases (R6)
+
+/** Los límites de muestra, iguales a los de pipeline/clases.py hoy. Con API, los dice el servidor en cada lista. */
+const LIMITES_CLASES: ListaClases['limites'] = {
+  max_bytes: 5 * 1024 ** 3,
+  extensiones: ['.mp4', '.mov', '.m4v'],
+  content_types: ['video/mp4', 'video/quicktime', 'video/x-m4v'],
+  presign_s: 900,
+  duracion_min_s: 60,
+  duracion_max_s: 7200,
+  titulo_max: 120,
+  resumen_max: 140,
+  numero_min: 1,
+  numero_max: 999,
+  liga_max: 500,
+  max_bytes_grabacion: 4 * 1000 ** 3,
+};
+
+function clase(id: string, numero: number, titulo: string, extra: Partial<Clase>): Clase {
+  return {
+    id, numero, titulo, resumen: null, grabada_en: null, origen: 'archivo', nombre_original: null, liga: null, bytes: null,
+    duracion_s: null, estado: 'borrador', paso: null, error: null, publicada: false, creado: '2026-12-01 18:00:00.000000',
+    actualizado: '2026-12-01 18:00:00.000000', archivada_en: null, ...extra,
+  };
+}
+
+// Grabaciones (OS·69.1): las familias y algunas lecciones de muestra en cada estado del contrato v1. Los nombres de familias y
+// cursos son los del catálogo del Aula; los títulos, textos y ligas son inventados (ninguna liga de Loom es real).
+const FAMILIAS: Familia[] = [
+  { nombre: 'Academia de Fundamentos', primero: true, cursos: ['Prompting', 'Flash Básico'] },
+  { nombre: 'Claude', cursos: ['Claude 101', 'Claude Chrome', 'Claude Cowork'] },
+  { nombre: 'Marketing', cursos: ['Marketing v2.0', 'Marketing y Creación de Contenido con IA', 'Blotato'] },
+  { nombre: 'Automatizaciones', cursos: ['Vende 24/7 en WhatsApp'] },
+];
+
+type Paso = OperacionClase['pasos'][number];
+const PASOS_NUEVA = ['transcribir', 'trocear', 'resumir', 'subir_rag', 'subir_loom', 'publicar', 'redactar_post', 'publicar_post'];
+
+/** Los pasos de una operación `nueva`: los primeros `hechos` hechos, el siguiente en `siguiente` y el resto pendientes. */
+function pasos(hechos: number, siguiente: 'en_curso' | 'error' | 'pendiente' = 'pendiente', error: string | null = null): Paso[] {
+  return PASOS_NUEVA.map((paso, i) => ({
+    paso,
+    estado: i < hechos ? 'hecho' : i === hechos ? siguiente : 'pendiente',
+    error: i === hechos && siguiente === 'error' ? error : null,
+    intentos: i < hechos || (i === hechos && siguiente !== 'pendiente') ? 1 : 0,
+  }));
+}
+
+function operacion(tipo: string, estado: string, p: Paso[]): OperacionClase {
+  return {
+    tipo, estado, pasos: p, costo: { estimado_usd: 0.31, visto_usd: 0.31, sin_precio: ['pinecone', 'stickyhive'] },
+    creada_por: 'muestra', creada: '2026-12-08T20:00:00Z', actualizada: '2026-12-08T20:06:00Z',
+  };
+}
+
+const loom = (n: string) => ({ url: `https://www.loom.com/share/muestra-${n}`, visibilidad: 'PUBLIC' });
+
+function leccion(id: string, curso: string, lugar: number, titulo: string, extra: Partial<Clase>): Clase {
+  return clase(id, lugar, titulo, {
+    curso, familia: FAMILIAS.find((f) => f.cursos.includes(curso))?.nombre ?? null, orden: lugar, leccion_id: null, loom: null,
+    version: 1, sustituye: null, post: null, operacion: null, ...extra,
+  });
+}
+
+const enLineaCon = (post: NonNullable<Clase['post']>, extra: Partial<Clase> = {}): Partial<Clase> => ({
+  nombre_original: 'leccion.mp4', bytes: 640_000_000, duracion_s: 1490, estado: 'lista', publicada: true,
+  resumen: 'Qué es, para qué sirve y un primer ejemplo de punta a punta.', post,
+  operacion: operacion('nueva', post.estado === 'por_aprobar' ? 'esperando_aprobacion' : 'hecha', pasos(post.estado === 'por_aprobar' ? 7 : 8)),
+  ...extra,
+});
+
+function lecciones(): Clase[] {
+  return [
+    leccion('cl-0000b001', 'Prompting', 1, 'Qué es un prompt', enLineaCon({ estado: 'publicado', texto: 'Nueva lección: qué es un prompt.', liga: null }, { leccion_id: 'prompting-01', loom: loom('prompting-01') })),
+    leccion('cl-0000b011', 'Claude 101', 1, 'Qué es Claude y cómo se usa', enLineaCon({ estado: 'publicado', texto: 'Nueva lección en Claude 101.', liga: null }, { leccion_id: 'claude-101-01', loom: loom('claude-101-01') })),
+    leccion('cl-0000b012', 'Claude 101', 2, 'Proyectos y conocimiento', enLineaCon({
+      estado: 'por_aprobar',
+      texto: '🎥 Nueva lección en Claude 101: «Proyectos y conocimiento».\n\nAprende a darle a Claude tus documentos una sola vez y a trabajar sobre ellos en cada conversación.\n\nYa está en el Aula.',
+      liga: null,
+    }, { leccion_id: 'claude-101-02', loom: loom('claude-101-02'), resumen: 'Cómo guardar tus documentos en un proyecto para no repetirlos en cada chat.' })),
+    leccion('cl-0000b013', 'Claude 101', 3, 'Artefactos', {
+      nombre_original: 'artefactos.mp4', bytes: 512_000_000, duracion_s: 1210, estado: 'procesando', paso: 'subir_loom', leccion_id: 'claude-101-03',
+      operacion: operacion('nueva', 'en_curso', pasos(4, 'en_curso')),
+    }),
+    leccion('cl-0000b021', 'Claude Cowork', 1, 'Tu primer flujo en Cowork', { nombre_original: 'cowork-01.mp4', bytes: 1_380_000_000, duracion_s: 2765, estado: 'subido' }),
+    leccion('cl-0000b022', 'Claude Cowork', 2, 'Conectores', {
+      nombre_original: 'cowork-02.mp4', bytes: 900_000_000, duracion_s: 1980, estado: 'error', leccion_id: 'claude-cowork-02',
+      error: 'Loom no contestó a tiempo. Reintenta en unos minutos.', paso: 'subir_loom',
+      operacion: operacion('nueva', 'error', pasos(4, 'error', 'Loom no contestó a tiempo. Reintenta en unos minutos.')),
+    }),
+    leccion('cl-0000b031', 'Blotato', 1, 'Conecta tus redes', enLineaCon({ estado: 'omitido', texto: null, liga: null }, { leccion_id: 'blotato-01', loom: loom('blotato-01') })),
+    leccion('cl-0000b032', 'Blotato', 1, 'Conecta tus redes (2026)', { sustituye: 'cl-0000b031', version: 2, leccion_id: 'blotato-01' }),
+    leccion('cl-0000b041', 'Vende 24/7 en WhatsApp', 17, 'Respuestas automáticas', {}),
+    // como llegan del import del catálogo (G2): de origen «liga», ya en línea, con la liga de Skool de relleno o ya puesta
+    ...[1, 2].map((n) =>
+      leccion(`cl-0000c00${n}`, 'Vende 24/7 en WhatsApp', n, n === 1 ? 'Introducción' : 'Tu catálogo en WhatsApp', {
+        origen: 'liga', estado: 'lista', publicada: true, leccion_id: `vende-wpp-0${n}`, post: { estado: 'omitido', texto: null, liga: null },
+        liga: n === 1 ? 'https://ejemplo.com/skool/POR-LLENAR-vende-wpp-01' : 'https://ejemplo.com/skool/vende-wpp-02',
+        loom: n === 2 ? loom('vende-wpp-02') : null,
+      }),
+    ),
+  ];
+}
+
+function retiradas(): Clase[] {
+  return [
+    leccion('cl-0000b051', 'Marketing v2.0', 3, 'Herramientas de 2024', {
+      ...enLineaCon({ estado: 'publicado', texto: 'Nueva lección.', liga: null }, { leccion_id: 'marketing-v2-03', loom: loom('marketing-v2-03') }),
+      publicada: false, archivada_en: '2026-12-02 16:00:00.000000',
+      operacion: operacion('retirar', 'hecha', ['ocultar', 'borrar_rag', 'borrar_post', 'retirar_loom'].map((paso) => ({ paso, estado: 'hecho', error: null, intentos: 1 }))),
+    }),
+  ];
+}
+
+/** La lista de muestra de /api/admin/clases (`archivadas`: la de ?archivadas=1, que trae solo las archivadas). */
+export function muestraClases(archivadas: boolean): ListaClases {
+  const vivas = [
+    clase('cl-0000a001', 1, 'Cómo darle contexto a Claude', {
+      resumen: 'Qué contarle antes de pedirle algo.', grabada_en: '2026-11-18', nombre_original: 'clase-01.mp4',
+      bytes: 824_000_000, duracion_s: 3725, estado: 'subido',
+    }),
+    clase('cl-0000a002', 2, 'Tu primer flujo en Cowork', {
+      grabada_en: '2026-11-25', nombre_original: 'clase-02.mov', bytes: 1_380_000_000, estado: 'subido',
+    }),
+    clase('cl-0000a003', 3, 'Preguntas de la sesión en vivo', {}),
+    clase('cl-0000a004', 4, 'Guía de atajos', { origen: 'liga', liga: 'https://ejemplo.com/guia-de-atajos', estado: 'borrador' }),
+    ...lecciones(),
+  ];
+  const viejas = [
+    clase('cl-0000a000', 1, 'Bienvenida (versión vieja)', {
+      nombre_original: 'bienvenida.mp4', bytes: 210_000_000, duracion_s: 412, estado: 'subido', archivada_en: '2026-11-30 20:00:00.000000',
+    }),
+    ...retiradas(),
+  ];
+  return { clases: archivadas ? viejas : vivas, limites: LIMITES_CLASES, familias: FAMILIAS };
+}

@@ -53,6 +53,43 @@ de consola (D-H7). El mismo día, a pedido del dueño: secciones en barra latera
 para verlas día a día en una gráfica, y el costo por miembro ordenado por uso reciente (1.8). Después, un
 selector de herramienta junto al mes (Todas, COI…) que filtra toda la vista de costos.
 
+**Avance (9 dic 2026):** el OS ya se sirve en `/os/` de dev (OS·48) y R1 se vio con datos reales (OS·67
+cerrada). **R6 hecho en código** (OS·69, rama `claude/youthful-wright-esyzwj`): la sección **Grabaciones** del
+panel es hoy la pantalla de Clases del Estudio, mudada al OS sobre `/api/admin/clases` sin cambiar el back
+(crear, editar, subir el video a S3, confirmar, medir, vista previa, archivar y restaurar). Lógica en
+`os/src/lib/admin/clases.ts` (con pruebas), pantalla en `os/src/screens/admin/`. Se queda montada al cambiar
+de sección para no perder una subida. Grabaciones (OS·69.1) llega encima de esta lista cuando «Fase 1 y RAG»
+fije el contrato (`docs/AULA-GRABACIONES.md`, «Contrato v1»).
+
+**OS·69.1 Grabaciones, UI hecha sobre el contrato v1 (9 dic 2026, misma rama):** la sección agrupa las
+lecciones familia → curso → lección.
+- **Subir grabación:** familia, curso, título, lugar (al final, si no lo cambias) y el video. Se crea la
+  lección y el video se sube solo.
+- **Procesar…:** primero el ensayo con el costo de `pricing.json` por partida («sin precio confirmado» para
+  Pinecone y StickyHive) y luego la confirmación con el monto. Igual para «Reintentar…».
+- Cada lección muestra los pasos del flujo, el resumen y la liga de Loom (de solo lectura) y el post por
+  aprobar, que se puede editar u omitir.
+- **Sustituir video**, **Retirar…** (con el título exacto) y el historial.
+- «Ver retiradas» lista las lecciones retiradas y archivadas, con Restaurar.
+- Las clases sueltas de R6 quedan abajo, en «Clases sueltas».
+- La lista se vuelve a pedir cada 20 s mientras algo se procesa.
+- Lógica en `os/src/lib/admin/grabaciones.ts` (con pruebas); pantalla en
+  `os/src/screens/admin/{Grabaciones,TarjetaLeccion,FormularioLeccion}.tsx`.
+- Sin datos reales hasta G2 (el catálogo pasa a la tabla) y sin procesar de verdad hasta G3 (el worker; antes
+  el back contesta 503 `procesar_apagado`).
+- Lista para las 109 importadas de G2 (PR #221): son de origen «liga», ya están en línea y no se procesan.
+  La liga de relleno «POR-LLENAR» no se vuelve enlace; se marca «Falta la liga de Skool» y se pega con
+  **Editar** (título, lugar y liga). Cada curso dice cuántas faltan. El historial muestra «Se importó del
+  catálogo».
+  Si la lección ya tenía Loom, G2 guarda en `liga` la URL de Loom: el panel tampoco la toma como de Skool.
+- **Curso nuevo** (entrega E1): en «Subir grabación», «+ Curso nuevo…» agrega el curso a la familia elegida
+  con `POST /api/admin/clases/familias {familia, curso}` (ruta de «Fase 1 y RAG») y luego da de alta la
+  lección en el lugar 1. Si ya existe en esa familia se usa ese; si está en otra, no se puede. Si el servidor
+  todavía no tiene la ruta (404/405), lo dice en palabras. «+ Familia nueva…» crea la familia (al final) con
+  ese curso. La carpeta de Loom se crea al procesar la primera lección. El historial distingue el costo
+  estimado (`procesar`) del real (`procesada`).
+- La liga de Skool automática (paso `skool` con StickyHive) queda para G4, en la entrega E4.
+
 ---
 
 ## 1. Lo que YA existe (no reconstruir)
