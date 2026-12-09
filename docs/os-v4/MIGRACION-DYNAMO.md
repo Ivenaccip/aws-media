@@ -218,6 +218,22 @@ venv/Scripts/python tools/aurora_exportar.py --entorno dev --ejecutar
   y al final `manifiesto.json` con filas, bytes, sha256, llave y columnas. Sin manifiesto, la
   carpeta no está completa. Nada se pisa (`IfNoneMatch`) y `respaldos/` está cerrado al CDN.
 - En pantalla solo salen conteos. Con prod solo ensaya (regla del 9 dic: solo dev).
+- En dev ya se corrió: `respaldos/aurora/2026-12-09T155234Z/`, 26 tablas y 126 filas.
+
+**Verificar el respaldo antes de borrar Aurora (OS·79b).** Solo lee. Sin fecha, toma el más
+reciente:
+
+```bash
+venv/Scripts/python tools/aurora_exportar.py --entorno dev --verificar
+```
+
+1. Contra su manifiesto: baja cada archivo y revisa bytes, sha256, número de filas y que cada
+   línea sea un objeto JSON. Tampoco puede faltar ni sobrar ningún archivo.
+2. Contra Aurora de hoy: la vuelve a leer como al exportar y compara el sha256 de cada tabla.
+   Si algo cambió desde el respaldo, dice qué tabla y pide respaldar otra vez antes de
+   borrarla. Con `--solo-s3` se salta este paso (sirve cuando Aurora ya no existe).
+
+Termina en «VERIFICADO» y código 0 solo si todo cuadra. Es requisito de OS·81.
 
 **Diferencias a propósito con Aurora** (las pruebas de paridad las conocen):
 

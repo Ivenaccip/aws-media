@@ -200,13 +200,13 @@ Prefijo de ARI: `ari:cloud:trello::<tipo>/workspace/64a26ae9eb05f4066869503f/<id
 | OS·72 M5 · prod a DynamoDB (de noche) | **En pausa:** no se toca `main` ni prod (regla del 9 dic) | 6b184535af4516e57a37784f | 2IvThMXY |
 | OS·73 Altas y cortesía sin Aurora | Espera OS·45 (Fase 1) | 6b18453547d531a0ef1b3691 | P7Tm2Qy4 |
 | OS·74 Imagen: índice en S3 | **Tuya, código.** Va antes de OS·45 | 6b1845363badc8ee7b0e32a9 | kfPm3sNN |
-| OS·75 Retirar el admin viejo y la copia Langfuse → costes | Código | 6b184537cad057c8b8590557 | uIgTY4BW |
-| OS·76 App de edición, MIX y /automatiza se apagan | Código | 6b184537e0da3c19f7518b3f | pLDcQxCI |
-| OS·77 Soltar el API y los jobs de la base en el CDK | Código | 6b184538452e1cf9c40ccc74 | oygwF3vN |
+| OS·75 Retirar el admin viejo y la copia Langfuse → costes | ✅ Hecho en dev (E1); prod con OS·72/81 | 6b184537cad057c8b8590557 | uIgTY4BW |
+| OS·76 App de edición, MIX y /automatiza se apagan | ✅ Hecho en dev (E1); prod con OS·81 | 6b184537e0da3c19f7518b3f | pLDcQxCI |
+| OS·77 Soltar el API y los jobs de la base en el CDK | ✅ Hecho en dev (E1); falta prod | 6b184538452e1cf9c40ccc74 | oygwF3vN |
 | OS·78 «Tiene cuenta» sin Aurora | **Tuya, código.** Va antes de OS·40 | 6b1845397e8ad2116d9ef22c | nxkisJML |
-| OS·79 Exportar las 26 tablas a S3 | Código | 6b184539b40c645ddcd5fc54 | WzgIkERz |
-| OS·80 Esperar 1–2 semanas | Después de M5 | 6b18453a99e2cf2a8bb48fd6 | a6kkHWNf |
-| OS·81 M6 · Apagar Aurora (irreversible) | Al final | 6b18453b134d19aad9926175 | i0v1WMAE |
+| OS·79 Exportar las 26 tablas a S3 | ✅ Hecho en dev (respaldo `2026-12-09T155234Z`). `--verificar` (OS·79b) en E2 | 6b184539b40c645ddcd5fc54 | WzgIkERz |
+| OS·80 Esperar 1–2 semanas | Dev: en E3b, tras OS·73. Prod: después de M5 | 6b18453a99e2cf2a8bb48fd6 | a6kkHWNf |
+| OS·81 M6 · Apagar Aurora (irreversible) | Dev: en E3b, solo con `--verificar` en VERIFICADO. Prod: al final | 6b18453b134d19aad9926175 | i0v1WMAE |
 
 **Fase 3 · Administrador:**
 
@@ -274,20 +274,25 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
    5. `os_dynamo=True` en `PROD` y deploy de api y jobs con `IMAGE_TAG=<sha de main>`;
    6. encender el invitador;
    7. probar.
-6. **OS·79**: código hecho en `tools/aurora_exportar.py` (pruebas en `tests/test_aurora_exportar.py`,
-   con un Postgres de verdad si hay `COI_PG_SOCK`). Falta que entre a `dev` y que el dueño lo
-   corra en dev: ensayo y luego `--ejecutar`. Ver «La exportación de M6» en MIGRACION-DYNAMO.md.
-   **OS·77**: código hecho. En dev, el API y los jobs reciben los dos ARN de Aurora como texto
-   (`infra/stacks/aurora.py`, leídos de los outputs de `aws-media-db-dev` en `app_dev.py`) y ya
-   no importan nada de la base. Prod no cambia (su template sale idéntico). Falta que entre a
-   `dev` y el deploy de dev del dueño. Pruebas: `test_os77_*` en `tests/test_entornos.py`.
-   **OS·75 y OS·76**: código hecho. Interruptor `app_vieja` por entorno (False en `DEV`):
-   `server/app_vieja.py` (410 antes de auth), `pipeline/publico.py` (`/automatiza` no se sirve),
-   `worker/lambda_worker.py` y `worker/publico.py` (descartan). Pruebas: `tests/test_app_vieja.py`
-   y `test_os75_76_*` en `tests/test_entornos.py`. Lo que el OS usa sigue: `/api/admin/panel`,
-   `/api/admin/clases`, COI, biblioteca, pregunta, acceso y el asistente. Créditos, Imagen y
-   Copiadora son de OS·45. La copia diaria Langfuse → `costes` solo existe en prod.
-   OS·73 se cierra cuando entre OS·45.
+6. **Hecho en dev (E1, 9 dic 2026):** OS·79, OS·77, OS·75 y OS·76 entraron con #219 y se
+   desplegaron con la imagen de E1 (merge de #222). `aws-media-db-dev` quedó sin cambios, `#/admin`
+   abre y `/editor` responde 410 `app_apagada`. El dueño corrió el respaldo con `--ejecutar`:
+   `respaldos/aurora/2026-12-09T155234Z/`, 26 tablas y 126 filas. Tarjetas en «Hecho».
+   - **OS·77:** el API y los jobs de dev reciben los dos ARN de Aurora como texto
+     (`infra/stacks/aurora.py`, leídos de los outputs de `aws-media-db-dev` en `app_dev.py`).
+     Prod no cambia. Pruebas: `test_os77_*` en `tests/test_entornos.py`.
+   - **OS·75 y OS·76:** interruptor `app_vieja` por entorno (False en `DEV`):
+     `server/app_vieja.py` (410 antes de auth), `pipeline/publico.py` (`/automatiza` no se
+     sirve), `worker/lambda_worker.py` y `worker/publico.py` (descartan). Pruebas:
+     `tests/test_app_vieja.py` y `test_os75_76_*` en `tests/test_entornos.py`.
+
+   **Por entregas (desde el 9 dic).** El dueño da las instrucciones aquí, por entrega. Al cerrar
+   tu parte de una entrega, avisa al dueño y, con send_message, a Fase 1 y al Panel.
+   - **E2 · OS·79b:** `--verificar` en `tools/aurora_exportar.py`. Revisa el respaldo contra su
+     manifiesto y contra Aurora de hoy. Solo lee.
+   - **E3 · OS·73:** con OS·45 (Fase 1).
+   - **E3b · OS·80/81 en dev:** espera y borrar `aws-media-db-dev`. Es un PR solo de CDK.
+     Requiere que `--verificar` salga en VERIFICADO. Confirma dos veces con el dueño.
 7. **Fase 3:** OS·69 (R6), la UI de Grabaciones, y luego OS·60–66 según lo que defina el dueño.
 8. **OS·80** (esperar) y **OS·81** (M6). M6 no se puede deshacer: confirma dos veces con el dueño.
 

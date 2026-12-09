@@ -11,6 +11,8 @@ Lo que se fija aquí:
   - En S3: carpeta con fecha, el manifiesto al final, nunca pisa una clave y `respaldos/` está
     cerrado al CDN.
   - En pantalla solo salen conteos. Con prod se niega a escribir (regla del dueño, 9 dic 2026).
+  - `--verificar` (OS·79b): cada archivo contra su manifiesto (bytes, sha256, filas, JSON, que
+    no falte ni sobre nada) y el respaldo contra Aurora de hoy. Solo lee.
 """
 from __future__ import annotations
 
@@ -186,6 +188,145 @@ def test_escribe_un_archivo_por_tabla_y_el_manifiesto_al_final(s3):
     assert hashlib.sha256(cuerpo).hexdigest() == leido["tablas"][0]["sha256"]
     with pytest.raises(ClientError):                    # misma carpeta: S3 se niega a pisarla
         ae.escribir(s3, "media-prueba", CARPETA, archivos, man)
+
+
+# ===========================================================================
+# --verificar (OS·79b): el respaldo contra su manifiesto y contra Aurora de hoy
+
+def _respaldo(s3, tablas=None, carpeta=CARPETA, cuando=CUANDO):
+    tablas = tablas if tablas is not None else {"a": _filas(3), "b": [], "usuarios": [
+        {"id": "s1", "email": "ana@x.com"}]}
+    datos = ae.leer_todo(AuroraFalsa(tablas).ejecutar, aviso=lambda _: None)
+    archivos, man = ae.armar(datos, generado=cuando, entorno="dev", base="media",
+                             cluster="c", esperadas_=set(tablas))
+    ae.escribir(s3, "media-prueba", carpeta, archivos, man)
+    return archivos, man
+
+
+def _pisar(s3, clave, cuerpo):
+    """Cambia un archivo ya escrito, como lo haría un error o alguien a mano."""
+    s3.put_object(Bucket="media-prueba", Key=clave, Body=cuerpo)
+
+
+def test_carpeta_pedida_solo_acepta_fechas_de_respaldo():
+    assert ae.carpeta_pedida("2026-12-09T155234Z") == "respaldos/aurora/2026-12-09T155234Z/"
+    assert ae.carpeta_pedida("respaldos/aurora/2026-12-09T155234Z/") == \
+        "respaldos/aurora/2026-12-09T155234Z/"
+    for malo in ("", "2026-12-09", "../usuarios", "2026-12-09T155234Z/../x", "imagenes/"):
+        with pytest.raises(ValueError):
+            ae.carpeta_pedida(malo)
+
+
+def test_un_respaldo_sano_cuadra_y_en_pantalla_solo_salen_conteos(s3):
+    _respaldo(s3)
+    lineas = []
+    problemas, man = ae.verificar(s3, "media-prueba", CARPETA, aviso=lineas.append)
+    assert problemas == [] and man["total_filas"] == 4
+    assert len(lineas) == 3 and all(l.endswith("ok") for l in lineas)
+    assert not any("ana@x.com" in l for l in lineas)
+
+
+def test_un_archivo_cambiado_o_cortado_no_cuadra(s3):
+    archivos, _ = _respaldo(s3)
+    original = dict(archivos)["a.jsonl"]
+    _pisar(s3, CARPETA + "a.jsonl", original.replace(b"x", b"y", 1))
+    problemas, _ = ae.verificar(s3, "media-prueba", CARPETA, aviso=lambda _: None)
+    assert problemas == ["a: el sha256 no es el del manifiesto"]
+
+    _pisar(s3, CARPETA + "a.jsonl", original[: original.index(b"\n") + 1])
+    problemas, _ = ae.verificar(s3, "media-prueba", CARPETA, aviso=lambda _: None)
+    assert any("1 filas y el manifiesto dice 3" in p for p in problemas)
+    assert any("bytes y el manifiesto dice" in p for p in problemas)
+
+    _pisar(s3, CARPETA + "a.jsonl", original[:-5])
+    problemas, _ = ae.verificar(s3, "media-prueba", CARPETA, aviso=lambda _: None)
+    assert any("quedó cortado" in p for p in problemas)
+
+
+def test_una_linea_que_no_es_json_no_cuadra():
+    cuerpo = b'{"id": 1}\nno es json\n'
+    t = {"bytes": len(cuerpo), "sha256": hashlib.sha256(cuerpo).hexdigest(), "filas": 2}
+    assert ae._revisar_archivo(cuerpo, t) == ["la fila 2 no es JSON"]
+    cuerpo = b'[1, 2]\n'
+    t = {"bytes": len(cuerpo), "sha256": hashlib.sha256(cuerpo).hexdigest(), "filas": 1}
+    assert ae._revisar_archivo(cuerpo, t) == ["la fila 1 no es un objeto"]
+
+
+def test_falta_un_archivo_o_sobra_otro(s3):
+    _respaldo(s3)
+    s3.delete_object(Bucket="media-prueba", Key=CARPETA + "b.jsonl")
+    _pisar(s3, CARPETA + "intruso.jsonl", b"{}\n")
+    lineas = []
+    problemas, _ = ae.verificar(s3, "media-prueba", CARPETA, aviso=lineas.append)
+    assert "b: falta el archivo" in problemas
+    assert "1 archivos en la carpeta que el manifiesto no nombra" in problemas
+    assert any(l.startswith("  b ") and l.endswith("NO CUADRA") for l in lineas)
+
+
+def test_sin_manifiesto_el_respaldo_quedo_a_medias(s3):
+    problemas, man = ae.verificar(s3, "media-prueba", CARPETA, aviso=lambda _: None)
+    assert man is None and problemas == [f"no hay ningún respaldo en {CARPETA}"]
+    _pisar(s3, CARPETA + "a.jsonl", b"")
+    problemas, man = ae.verificar(s3, "media-prueba", CARPETA, aviso=lambda _: None)
+    assert man is None and "a medias" in problemas[0]
+
+
+def test_el_manifiesto_tiene_que_sumar_lo_que_dicen_sus_tablas(s3):
+    _, man = _respaldo(s3)
+    man["total_filas"] += 1
+    _pisar(s3, CARPETA + "manifiesto.json", json.dumps(man).encode())
+    problemas, _ = ae.verificar(s3, "media-prueba", CARPETA, aviso=lambda _: None)
+    assert problemas == [f"total_filas dice {man['total_filas']} y las tablas suman 4"]
+
+
+def test_el_manifiesto_no_puede_mandar_a_leer_fuera_de_la_carpeta(s3):
+    _, man = _respaldo(s3)
+    man["tablas"][0]["archivo"] = "../../usuarios/x.jsonl"
+    _pisar(s3, CARPETA + "manifiesto.json", json.dumps(man).encode())
+    problemas, _ = ae.verificar(s3, "media-prueba", CARPETA, aviso=lambda _: None)
+    assert any("archivo raro" in p for p in problemas)
+
+
+def test_sin_fecha_toma_el_respaldo_mas_reciente(s3):
+    assert ae.ultima_carpeta(s3, "media-prueba") is None
+    _respaldo(s3)
+    otra = datetime(2026, 12, 10, 1, 2, 3, tzinfo=timezone.utc)
+    _respaldo(s3, carpeta=ae.carpeta_de(otra), cuando=otra)
+    _pisar(s3, ae.PREFIJO + "notas/leeme.txt", b"no es un respaldo")
+    assert ae.ultima_carpeta(s3, "media-prueba") == "respaldos/aurora/2026-12-10T010203Z/"
+
+
+def test_contra_aurora_de_hoy():
+    tablas = {"a": _filas(3), "b": []}
+    datos = ae.leer_todo(AuroraFalsa(tablas).ejecutar, aviso=lambda _: None)
+    _, man = ae.armar(datos, generado=CUANDO, entorno="dev", base="media", cluster="c",
+                      esperadas_=set(tablas))
+
+    def hoy(t):
+        d = ae.leer_todo(AuroraFalsa(t).ejecutar, aviso=lambda _: None)
+        return ae.armar(d, generado=CUANDO, entorno="dev", base="media", cluster="c",
+                        esperadas_=set(t))[0]
+
+    assert ae.comparar_con_aurora(man, hoy(tablas)) == []
+    assert ae.comparar_con_aurora(man, hoy({"a": _filas(4), "b": []})) == \
+        ["a: cambió (3 filas en el respaldo, 4 hoy)"]
+    assert ae.comparar_con_aurora(man, hoy({"a": _filas(3)})) == \
+        ["b: está en el respaldo y ya no en Aurora"]
+    assert ae.comparar_con_aurora(man, hoy({**tablas, "c": []})) == \
+        ["c: está en Aurora y no en el respaldo"]
+
+
+@pytest.mark.parametrize("argv, texto", [
+    (["--verificar", "--ejecutar"], "solo lee"),
+    (["--solo-s3"], "va con --verificar"),
+    (["--verificar", "../usuarios"], "no parece la fecha"),
+])
+def test_verificar_no_se_mezcla_con_escribir(monkeypatch, capsys, argv, texto):
+    monkeypatch.setattr(sys, "argv", ["aurora_exportar.py", "--entorno", "dev", *argv])
+    with pytest.raises(SystemExit) as fin:
+        ae.main()
+    assert fin.value.code == 2
+    assert texto in capsys.readouterr().err
 
 
 # ===========================================================================
