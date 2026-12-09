@@ -188,6 +188,15 @@ def _cliente_iniciado(*respuestas):
     return aula_loom.ClienteMCP("yo@x.com", "tkn", http=http, dormir=lambda s: None), http
 
 
+def test_mover_a_una_carpeta_usa_move_loom_object_to_folder():
+    cliente, http = _cliente_iniciado(resp(200, {"jsonrpc": "2.0", "id": 2, "result": {
+        "content": [{"type": "text", "text": "{}"}]}}))
+    aula_loom.Loom(cliente, "s").mover("ari:video", "ari:folder")
+    assert http.pedidas[-1].json["params"] == {"name": "executeWrite", "arguments": {
+        "name": "moveLoomObjectToFolder", "cloudId": "s",
+        "inputs": {"identifier": "ari:video", "folderId": "ari:folder"}}}
+
+
 def test_mcp_token_rechazado_es_sin_acceso():
     cliente = aula_loom.ClienteMCP("yo@x.com", "malo", http=HttpFalso(resp(401, texto="no")))
     with pytest.raises(aula_loom.SinAcceso, match="activado"):

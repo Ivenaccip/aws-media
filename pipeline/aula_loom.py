@@ -420,6 +420,12 @@ class Loom:
         return self._op("executeWrite", "updateLoomObjectMetadata",
                         {"identifier": ari, "title": titulo[:200]})
 
+    def mover(self, ari: str, carpeta: str) -> dict:
+        """Por confirmar en la primera corrida real: los nombres de entrada (los mismos de
+        `publishLoomObject` y `updateLoomObjectVisibility`). Si no son, el error lo dice."""
+        return self._op("executeWrite", "moveLoomObjectToFolder",
+                        {"identifier": ari, "folderId": carpeta})
+
     def crear_carpeta(self, nombre: str, workspace_arn: str | None) -> str:
         datos = self._op("executeWrite", "createLoomObjectFolder",
                          {"name": nombre, "visibility": "owner"})

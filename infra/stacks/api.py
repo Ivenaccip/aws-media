@@ -55,6 +55,7 @@ class ApiStack(Stack):
                  cdn_domain: str, jobs_queue: sqs.Queue,
                  producir_sm: sfn.StateMachine, image_ref: str = "latest",
                  entorno: Entorno = PROD, cola_publica: sqs.IQueue | None = None,
+                 cola_grabaciones: sqs.IQueue | None = None,
                  **kwargs) -> None:
         super().__init__(scope, id_, **kwargs)
         # Todos los nombres físicos salen de `entorno`. El default es PROD y
@@ -119,6 +120,11 @@ class ApiStack(Stack):
         media_bucket.grant_put(fn)
         media_bucket.grant_read(fn)
         jobs_queue.grant_send_messages(fn)
+        # G3 · Grabaciones: con la cola, «procesar», «aprobar» y «retirar» le avisan al worker. Sin
+        # ella (prod) procesar responde 503 procesar_apagado. Solo enviar.
+        if cola_grabaciones is not None:
+            fn.add_environment("GRABACIONES_COLA_URL", cola_grabaciones.queue_url)
+            cola_grabaciones.grant_send_messages(fn)
         # RAG·4: /api/publico/* encola en SU cola, nunca en la de pago. Solo
         # enviar: quien consume es el worker público.
         if cola_publica is not None:

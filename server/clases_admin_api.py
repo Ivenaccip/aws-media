@@ -239,6 +239,39 @@ def _encendido() -> bool:
     return bool(os.getenv("GRABACIONES_COLA_URL"))
 
 
+_NO_SE_ENCOLO = "No se pudo poner en la cola del worker. Reintenta."
+
+
+def _encolar(id_: str, fila: dict, *, clase_a_error: bool = False) -> dict:
+    """Le avisa al worker de Grabaciones que esta clase tiene trabajo. Si la cola no contesta, la
+    operación queda en `error` (con su paso y un texto fijo) para que Reintentar sirva, en vez de
+    quedarse «procesando» para siempre. Devuelve la clase como queda."""
+    from pipeline import jobs
+    try:
+        jobs.encolar_grabacion(id_)
+        return fila
+    except Exception as err:  # noqa: BLE001
+        log.error("clase %s: no se encoló (%s)", id_, type(err).__name__)
+    op = dict(fila.get("operacion") or {})
+    if not op:
+        return fila
+    pasos = [dict(p) for p in op.get("pasos") or []]
+    for p in pasos:
+        if p.get("estado") in (grabaciones.PENDIENTE, grabaciones.EN_CURSO):
+            p.update(estado=grabaciones.ERROR, error=_NO_SE_ENCOLO)
+            break
+    nueva_op = dict(op, pasos=pasos, estado=grabaciones.OP_ERROR,
+                    actualizada=db._creado_iso(_dynamo()._ahora()))
+    cambios = {"estado": clases.ERROR, "error": _NO_SE_ENCOLO} if clase_a_error else {}
+    try:
+        guardada = _dynamo().grabacion_guardar(id_, antes=op.get("actualizada"), operacion=nueva_op,
+                                               cambios=cambios)
+    except Exception as err:  # noqa: BLE001
+        log.error("clase %s: tampoco se marcó el error (%s)", id_, type(err).__name__)
+        guardada = None
+    return guardada or fila
+
+
 def _anotar(id_: str, accion: str, **detalle) -> None:
     """Una línea del historial. Si falla no tumba la acción (ya se hizo): solo se registra la clase
     del error."""
@@ -693,7 +726,7 @@ def procesar(clase_id: str, body: ProcesarIn):
     nueva = _bd(d.clases_a_procesando, id_, op)
     if nueva is None:
         raise _tras_cas_fallido(id_)
-    # (G3) aquí se encola el trabajo para el worker; sin worker no se llega aquí (`procesar_apagado`)
+    nueva = _encolar(id_, nueva, clase_a_error=True)
     _anotar(id_, "reintentar" if reintento else "procesar", costo_usd=costo["estimado_usd"])
     log.info("clase %s: → procesando (%s)", id_, op["tipo"])
     return JSONResponse(_clase(nueva), status_code=202)
@@ -729,7 +762,8 @@ def aprobar(clase_id: str, body: AprobarIn):
     fila = _bd(d.clases_post, id_, nuevo, grabaciones.POR_APROBAR)
     if fila is None:
         raise falla("post_no_pendiente")
-    # (G3) con texto, aquí se encola `publicar_post` para el worker
+    if _encendido():                 # publicar u omitir: el worker cierra `publicar_post`
+        fila = _encolar(id_, fila)
     _anotar(id_, "omitir_post" if body.omitir else "aprobar_post")
     log.info("clase %s: post %s", id_, nuevo["estado"])
     return JSONResponse(_clase(fila), status_code=202)
@@ -803,7 +837,8 @@ def retirar(clase_id: str, body: RetirarIn):
         if actual is None or actual["archivada_en"]:
             raise falla("no_existe")
         raise falla("no_publicada")
-    # (G3) aquí se encolan borrar_rag, borrar_post y retirar_loom para el worker
+    if _encendido():                 # sin worker, el retiro queda anotado y se corre al encenderlo
+        nueva = _encolar(id_, nueva)
     _anotar(id_, "retirar")
     log.info("clase %s: retirada", id_)
     return JSONResponse(_clase(nueva), status_code=202)

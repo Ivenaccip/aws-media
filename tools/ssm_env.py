@@ -71,6 +71,11 @@ CLAVES = [
     # entorno) y AULA_UMBRALES («parcial,alta») la enciende; sin cualquiera de las dos el
     # endpoint responde 503 no_disponible.
     "PINECONE_API_KEY", "AULA_UMBRALES",
+    # G3 — el worker de Grabaciones: Loom por el MCP de Atlassian (los mismos nombres que usa
+    # `tools/ingesta_aula.py subir-loom`) y el post en Skool por el MCP de StickyHive
+    # (STICKYHIVE_ESPACIO = el uid del espacio donde van los anuncios; no es secreto).
+    "ATLASSIAN_EMAIL", "ATLASSIAN_API_TOKEN", "LOOM_SITIO",
+    "STICKYHIVE_API_KEY", "STICKYHIVE_ESPACIO",
 ]
 # Los prefijos de PRODUCCIÓN siguen expuestos como constantes porque
 # tests/test_creditos_c5.py y tests/test_jobs_c4.py los importan, pero ya no son
