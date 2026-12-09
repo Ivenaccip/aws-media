@@ -230,7 +230,7 @@ const CORTOS: Record<string, string> = {
   resumir: 'Resumen',
   subir_rag: 'Pregúntale',
   subir_loom: 'Loom',
-  publicar: 'Publicar clase',
+  publicar: 'En línea',
   redactar_post: 'Post',
   publicar_post: 'Publicar post',
   cambio: 'Cambio',

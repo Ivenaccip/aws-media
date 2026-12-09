@@ -780,7 +780,7 @@ details[open] > .grb-curso-cab::before { transform: rotate(45deg); }
 .grb-partidas { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
 .grb-partidas li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--ink-200, #ddd); padding: 4px 0; }
 .grb-pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
-.grb-paso { position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: var(--ink-50); white-space: nowrap; }
+.grb-paso { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: var(--ink-50); white-space: nowrap; }
 .grb-paso.hecho { color: var(--status-success-fg); background: var(--status-success-bg); }
 .grb-paso.en_curso { background: var(--status-warning-bg); color: var(--status-warning-fg); font-weight: 700; }
 .grb-paso.error { background: var(--red-100); color: var(--red-700); font-weight: 700; }
