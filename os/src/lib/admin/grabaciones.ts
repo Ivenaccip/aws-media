@@ -251,6 +251,47 @@ export function tiempoDePaso(p: { estado: string; inicio?: string | null; fin?: 
 /** El paso que falló de la última operación, o null. */
 export const pasoFallido = (c: Clase) => c.operacion?.pasos.find((p) => p.estado === 'error') ?? null;
 
+/** Los topes del post, los mismos que el servidor: `POST_MAX` (pipeline/grabaciones.py) y `TITULO_MAX` (pipeline/aula_stickyhive.py). */
+export const POST_MAX = 3000;
+export const TITULO_POST_MAX = 200;
+
+/** El post en sus tres partes, como lo arma el worker: la primera línea es el título en Skool, lo demás el cuerpo, y la liga del
+ *  video (una línea sola al final) hace que Skool muestre el video. */
+export interface PartesPost {
+  titulo: string;
+  cuerpo: string;
+  liga: string;
+}
+
+const SOLO_LIGA = /^https?:\/\/\S+$/i;
+
+export function partirPost(texto: string): PartesPost {
+  const lineas = texto.replace(/\r\n/g, '\n').trim().split('\n');
+  const titulo = (lineas.shift() ?? '').trim();
+  let liga = '';
+  const ultima = lineas.length ? lineas[lineas.length - 1]!.trim() : '';
+  if (SOLO_LIGA.test(ultima)) {
+    liga = ultima;
+    lineas.pop();
+  }
+  return { titulo, cuerpo: lineas.join('\n').trim(), liga };
+}
+
+/** De vuelta a un solo texto, separado como lo espera el worker (`partir`: primera línea = título). */
+export function unirPost(p: PartesPost, conLiga: boolean): string {
+  const titulo = p.titulo.replace(/\s+/g, ' ').trim();
+  return [titulo, p.cuerpo.trim(), conLiga ? p.liga.trim() : ''].filter(Boolean).join('\n\n');
+}
+
+/** Qué le falta al post antes de aprobarlo, o null si se puede mandar. */
+export function faltaEnPost(p: PartesPost, conLiga: boolean): string | null {
+  const titulo = p.titulo.replace(/\s+/g, ' ').trim();
+  if (!titulo) return 'Escribe el título del post o elige «No publicar post».';
+  if (titulo.length > TITULO_POST_MAX) return `El título va hasta ${TITULO_POST_MAX} caracteres.`;
+  if (unirPost(p, conLiga).length > POST_MAX) return `El post va hasta ${POST_MAX} caracteres: acórtalo.`;
+  return null;
+}
+
 /** Por qué no salió el post: el texto fijo del paso que falló, o uno general. Volver a aprobarlo todavía no tiene ruta. */
 export function textoPostConError(c: Clase): string {
   const paso = c.operacion?.pasos.find((p) => p.paso === 'publicar_post' && p.estado === 'error');

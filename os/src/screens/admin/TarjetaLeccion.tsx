@@ -57,6 +57,7 @@ import {
   etiquetaEstadoPaso,
   etiquetaPartida,
   etiquetaPaso,
+  faltaEnPost,
   faltaLigaSkool,
   fechaHora,
   ligaSkool,
@@ -64,6 +65,7 @@ import {
   lineaDeMovimiento,
   montoPartida,
   omitirPost,
+  partirPost,
   pasoFallido,
   procesarLeccion,
   quienHizo,
@@ -72,6 +74,8 @@ import {
   tiempoDePaso,
   sustitutaDelError,
   textoPostConError,
+  TITULO_POST_MAX,
+  unirPost,
   validarEdicion,
   verLeccion,
   type CamposEdicion,
@@ -496,7 +500,8 @@ function PostDeLeccion({
   alAnuncio: (t: string) => void;
 }) {
   const post = clase.post!;
-  const [texto, setTexto] = useState(post.texto ?? '');
+  const [partes, setPartes] = useState(() => partirPost(post.texto ?? ''));
+  const [conLiga, setConLiga] = useState(true);
   const [enviando, setEnviando] = useState<'aprobar' | 'omitir' | null>(null);
   const [falla, setFalla] = useState<string | null>(null);
   const id = useId();
@@ -504,14 +509,15 @@ function PostDeLeccion({
 
   async function mandar(que: 'aprobar' | 'omitir') {
     if (enviando) return;
-    if (que === 'aprobar' && !texto.trim()) {
-      setFalla('Escribe el texto del post o elige «No publicar post».');
+    const falta = que === 'aprobar' ? faltaEnPost(partes, conLiga) : null;
+    if (falta) {
+      setFalla(falta);
       return;
     }
     setEnviando(que);
     setFalla(null);
     try {
-      const c = que === 'aprobar' ? await aprobarPost(clase.id, texto) : await omitirPost(clase.id);
+      const c = que === 'aprobar' ? await aprobarPost(clase.id, unirPost(partes, conLiga)) : await omitirPost(clase.id);
       alClase(c);
       alAnuncio(que === 'aprobar' ? `El post de la lección ${c.numero} se está publicando.` : `La lección ${c.numero} queda sin post.`);
     } catch (e) {
@@ -523,21 +529,51 @@ function PostDeLeccion({
   }
 
   if (post.estado === 'por_aprobar') {
+    const ligaVideo = ligaSegura(partes.liga);
     return (
-      <div className="grb-panel grb-post" role="group" aria-labelledby={`${id}-t`}>
-        <label id={`${id}-t`} htmlFor={`${id}-ta`} className="lbl">
+      <div className="grb-panel grb-post" role="group" aria-labelledby={`${id}-t`} aria-describedby={`${id}-a`}>
+        <p id={`${id}-t`} className="lbl">
           El post, listo para revisar
+        </p>
+        <label htmlFor={`${id}-ti`} className="sm sec">
+          Título
+        </label>
+        <input
+          id={`${id}-ti`}
+          className="in cls-in"
+          value={partes.titulo}
+          maxLength={TITULO_POST_MAX}
+          autoComplete="off"
+          onChange={(e) => setPartes({ ...partes, titulo: e.target.value })}
+        />
+        <label htmlFor={`${id}-ta`} className="sm sec">
+          Texto
         </label>
         <textarea
           id={`${id}-ta`}
           className="cls-ta grb-post-ta"
           rows={6}
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          aria-describedby={`${id}-a`}
+          value={partes.cuerpo}
+          onChange={(e) => setPartes({ ...partes, cuerpo: e.target.value })}
         />
+        {partes.liga && (
+          <div className="grb-post-liga">
+            <span className="sm sec">Liga del video</span>
+            {ligaVideo ? (
+              <a className="cls-enlace" href={ligaVideo} target="_blank" rel="noopener noreferrer">
+                {ligaVideo}
+                <ExternalLink size={14} aria-hidden />
+              </a>
+            ) : (
+              <span className="sm">{partes.liga}</span>
+            )}
+            <label className="sm">
+              <input type="checkbox" checked={conLiga} onChange={(e) => setConLiga(e.target.checked)} /> Incluir la liga: Skool muestra el video en el post
+            </label>
+          </div>
+        )}
         <p id={`${id}-a`} className="sm sec">
-          Se publica tal como lo ves aquí. Corrígelo si hace falta.
+          Se publica tal como lo ves aquí: el título arriba, luego el texto{partes.liga && conLiga ? ' y al final la liga del video' : ''}. Corrígelo si hace falta.
         </p>
         {falla && <Err>{falla}</Err>}
         <div className="cls-acc">

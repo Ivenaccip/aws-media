@@ -4,6 +4,11 @@ import { muestraClases } from '../../data/muestraAdmin';
 import { ErrorApi, type Clase, type LimitesClases } from './clases';
 import {
   tiempoDePaso,
+  partirPost,
+  unirPost,
+  faltaEnPost,
+  POST_MAX,
+  TITULO_POST_MAX,
   avisosDeRetiro,
   textoAlRestaurar,
   textoPostConError,
@@ -329,3 +334,30 @@ describe('lo que trae el worker (G3)', () => {
     expect(tiempoDePaso({ estado: 'pendiente' })).toBe('');
   });
 });
+
+describe('el post en tres partes', () => {
+  const liga = 'https://www.loom.com/share/abc123';
+  const texto = `Nueva clase en Vende: Título\n\nEl resumen.\nSegunda línea.\n\nTemas: a, b\n\n${liga}`;
+
+  it('parte título, cuerpo y liga como los arma el worker', () => {
+    expect(partirPost(texto)).toEqual({ titulo: 'Nueva clase en Vende: Título', cuerpo: 'El resumen.\nSegunda línea.\n\nTemas: a, b', liga });
+  });
+
+  it('sin liga al final, todo lo demás es cuerpo', () => {
+    expect(partirPost('Título\n\nTexto con https://x.com en medio')).toEqual({ titulo: 'Título', cuerpo: 'Texto con https://x.com en medio', liga: '' });
+  });
+
+  it('vuelve a unirlo igual, y sin la liga si se quita', () => {
+    expect(unirPost(partirPost(texto), true)).toBe(texto);
+    expect(unirPost(partirPost(texto), false)).not.toContain(liga);
+    expect(unirPost({ titulo: '  Dos\nlíneas ', cuerpo: '', liga }, true)).toBe(`Dos líneas\n\n${liga}`);
+  });
+
+  it('pide título y respeta los topes del servidor', () => {
+    expect(faltaEnPost({ titulo: ' ', cuerpo: 'x', liga: '' }, true)).toMatch(/título/);
+    expect(faltaEnPost({ titulo: 'a'.repeat(TITULO_POST_MAX + 1), cuerpo: '', liga: '' }, true)).toMatch(/200/);
+    expect(faltaEnPost({ titulo: 'T', cuerpo: 'x'.repeat(POST_MAX), liga: '' }, true)).toMatch(/3000/);
+    expect(faltaEnPost(partirPost(texto), true)).toBeNull();
+  });
+});
+

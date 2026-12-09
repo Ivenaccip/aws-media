@@ -96,6 +96,11 @@ lecciones familia → curso → lección.
   todavía no se reintenta desde aquí; publicado sin `liga`, dice cuándo salió. Una retirada dice si el retiro
   sigue, en qué paso falló (sin reintento: a mano), si Loom no la movió a «Retiradas» (`mover_pendiente`) y,
   al restaurar, que su video de Loom sigue privado.
+- **E2 cerrada el 9 dic 2026** (deploy dev `dev-8a0db85…`, probada por el dueño con la lección 17). Después, a
+  pedido del dueño: el post por aprobar se edita en tres partes, título (primera línea, hasta 200), texto y
+  la liga del video (solo se ve; se puede quitar). Al aprobar se unen con una línea en blanco, como espera
+  `partir()` del worker: la API no cambia. Pendiente de Fase 1, en E3 después de OS·45 (G4): crear la lección
+  en el Aula de Skool (hoy solo sale el post) y medir la duración de videos grandes.
 
 ---
 
