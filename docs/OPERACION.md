@@ -11,6 +11,7 @@ Aurora necesitan los ARNs (sección «Base de datos»).
 |---|---|
 | **Producto (API + web)** | https://irremplazables.xyz — el endpoint viejo sigue vivo: https://2ecset5i94.execute-api.us-east-1.amazonaws.com |
 | **Dashboard admin** | https://irremplazables.xyz/admin.html (la nueva, en prueba: `/estudio/admin/`) |
+| **Dev (API + web)** | https://illyp2jbff.execute-api.us-east-1.amazonaws.com — sin dominio propio; es el output `ApiUrl` de `aws-media-api-dev`. Su login usa el pool de dev (`us-east-1_XChDzHHjw`), no el de prod. Para probar: `/estudio/central/distrito/coi/`, `/estudio/central/distrito/biblioteca/` y `/estudio/admin/` (Clases) |
 | **Login (Hosted UI Cognito)** | https://media-ivenaccip.auth.us-east-1.amazoncognito.com — la misma pantalla cubre el cambio de contraseña del primer login; el branding se retoca en el editor visual de la consola Cognito (vive FUERA de CloudFormation) |
 | **CDN de media** | https://d8bfm82hs0s6a.cloudfront.net |
 | **Langfuse (trazas y prompts)** | https://us.cloud.langfuse.com |
@@ -741,6 +742,16 @@ set "PATH=D:\aws-project\venv\Scripts;C:\Program Files\nodejs;%PATH%" && set "IM
 
 Sin `--app` no pasa nada malo (esos nombres no existen en `app.py`). Ojo: las
 imágenes de dev cuentan para las 30 que conserva la regla del ECR.
+
+**«The image manifest, config or layer media type … is not supported».** Lambda
+solo acepta una imagen con un manifiesto. Si el deploy se cae con ese mensaje y
+CloudFormation hace rollback, la imagen es un índice (manifest list). La armó un
+CI sin `--provenance=false --sbom=false` en «Build de la imagen». Pasó el 8 dic
+2026 con `dev-b962dc2…`, la primera imagen construida en ubuntu-26.04. Volver a
+desplegar la misma imagen no lo arregla: hace falta la de un commit posterior a
+ese arreglo. Desde el arreglo, `app.py` y `app_dev.py` se paran antes de llegar a
+CloudFormation con un `ERROR` que lo explica, y la CI se cae si ECR recibe un
+índice.
 
 **En dev se navega por las pantallas nuevas.** La Lambda de `aws-media-api-dev`
 lleva `UI_ETAPA_MINIMA=todos`: cada URL vieja (`/clip.html`, `/crear.html`,

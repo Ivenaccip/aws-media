@@ -89,6 +89,31 @@ def test_dev_publica_despues_de_validar():
 
 
 # ---------------------------------------------------------------------------
+# una imagen que Lambda acepte
+
+def test_el_build_no_le_cuelga_atestaciones_a_la_imagen():
+    """Con ubuntu-26.04 BuildKit le agrega a la imagen una atestación de origen y
+    a ECR llega un índice (manifest list) en vez de un manifiesto. Lambda lo
+    rechaza a medio deploy: «The image manifest, config or layer media type ...
+    is not supported» (aws-media-jobs-dev, 8 dic 2026, con rollback)."""
+    build = _paso("Build de la imagen")
+    assert "--provenance=false" in build, "sin esto, BuildKit arma un índice"
+    assert "--sbom=false" in build, "un SBOM también se cuelga como atestación"
+
+
+@pytest.mark.parametrize("paso", ["Push a ECR (latest + sha)", "Push a ECR solo dev-<sha>"])
+def test_el_push_comprueba_que_ecr_no_recibio_un_indice(paso):
+    """Si otra actualización del runner vuelve a armar un índice, que se caiga
+    la CI, y no el deploy de alguien después."""
+    push = _paso(paso)
+    assert "imagetools inspect --raw" in push
+    assert push.index("imagetools inspect") > push.index("docker push")
+    for tipo in ("manifest.list", "image.index"):
+        assert tipo in push, f"la comprobación no reconoce un {tipo}"
+    assert "exit 1" in push
+
+
+# ---------------------------------------------------------------------------
 # pero dev y los PRs sí se validan
 
 def test_dev_y_los_prs_corren_la_suite():
