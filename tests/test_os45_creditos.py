@@ -231,3 +231,24 @@ def test_lo_de_la_app_vieja_se_niega_sin_creditos(usuarios_mod, monkeypatch, ord
     with pytest.raises(SystemExit, match="OS·45"):
         getattr(usuarios_mod, orden)(POOL, *args)
     assert usuarios_mod.falso.llamadas == [], "ni siquiera pregunta a Cognito"
+
+
+
+def test_importar_no_abre_aurora():
+    """Para E3b (sin Aurora en dev): importar el monedero, la base, el alta, el invitador, el
+    worker o la app no crea ningún cliente de boto3; solo una llamada a `db.ejecutar` lo haría.
+    En un proceso aparte, para no recargar módulos que otros tests ya parcharon."""
+    import subprocess
+    codigo = (
+        "import os, boto3\n"
+        "os.environ.update(STATE_BACKEND='postgres', DB_CLUSTER_ARN='arn:x', DB_SECRET_ARN='arn:y',"
+        " CREDITOS='apagados', CREDITOS_BACKEND='off')\n"
+        "creados = []\n"
+        "boto3.client = lambda *a, **k: creados.append(a)\n"
+        "import pipeline.creditos, pipeline.db, tools.usuarios, worker.invitador\n"
+        "import worker.lambda_worker, server.app\n"
+        "assert creados == [], creados\n"
+    )
+    r = subprocess.run([sys.executable, "-c", codigo], cwd=REPO, capture_output=True, text=True,
+                       timeout=120)
+    assert r.returncode == 0, r.stderr[-2000:]
