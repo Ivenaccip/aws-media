@@ -148,6 +148,11 @@ class Entorno:
     # descartan sus trabajos (server/app_vieja.py). No borra código ni recursos.
     # Prod la conserva encendida (regla del 9 dic: solo se despliega en dev).
     app_vieja: bool = True
+    # G3 · Grabaciones (docs/AULA-GRABACIONES.md): cola y worker propios que transcriben una clase,
+    # la suben al RAG y a Loom y redactan su post. Con False no se crea nada y el API no recibe
+    # GRABACIONES_COLA_URL: «procesar» responde 503 `procesar_apagado`. Necesita el OS en DynamoDB
+    # (`tablas_os` y `os_dynamo`). Prod en False (regla del 9 dic: solo se despliega en dev).
+    grabaciones: bool = False
 
     @property
     def es_prod(self) -> bool:
@@ -216,4 +221,5 @@ DEV = Entorno(
     # --ejecutar` y con una imagen que ya traiga pipeline/dynamo/.
     os_dynamo=True,
     app_vieja=False,
+    grabaciones=True,
 )

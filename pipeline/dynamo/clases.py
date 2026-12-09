@@ -798,3 +798,82 @@ def leccion_ligar(id_: str, *, liga: str, loom: dict | None) -> dict | None:
     """Cambia la liga (y el registro de Loom) de una lección VIVA importada del catálogo. None si no
     existe o ya no está viva."""
     return _cambiar(id_, cambios={"liga": liga, "loom": loom})
+
+
+# ---------------------------------------------------------------------------
+# G3: el worker de Grabaciones (pipeline/aula_grabaciones.py). Avanza la operación de UNA clase con
+# escrituras condicionadas a la operación que leyó (`operacion.actualizada`): si el admin o otro
+# worker la cambiaron en medio, la escritura no entra y el worker se detiene sin pisar nada.
+# `trabajo` es lo interno del worker (el id de AssemblyAI, lo que ya se guardó en S3): no sale hacia
+# el API ni hacia la web.
+
+def grabacion_leer(id_: str) -> tuple[dict, dict] | None:
+    """(la clase como la ve el API, su `trabajo`), viva o archivada (retirar trabaja sobre una
+    archivada), o None si no existe."""
+    item = _leer(id_)
+    if item is None:
+        return None
+    limpio = base.limpio(item)
+    return _clase(item), dict(limpio.get("trabajo") or {})
+
+
+def grabacion_guardar(id_: str, *, antes: str, operacion: dict, trabajo: dict | None = None,
+                      cambios: dict | None = None) -> dict | None:
+    """Guarda la operación (y `trabajo` si viene, y lo que el paso cambió en la clase) solo si la
+    operación guardada sigue siendo la que se leyó (`operacion.actualizada == antes`). Devuelve la
+    clase como queda o None si alguien la cambió en medio."""
+    def cond(e):
+        return (f"{e.n('operacion')}.{e.n('actualizada')} = {e.v(antes)}",)
+    todo = {**(cambios or {}), "operacion": operacion}
+    if trabajo is not None:
+        todo["trabajo"] = trabajo
+    return _cambiar(id_, cambios=todo, viva=None, extra_cond=cond)
+
+
+def grabacion_ocultar(id_: str) -> dict | None:
+    """Sustituir, paso `cambio` (1 de 2): la clase VIEJA deja de servirse (`publicada` falso). Es
+    idempotente: ya oculta, la devuelve igual."""
+    return _cambiar(id_, cambios={"publicada": False})
+
+
+def grabacion_cambio(nueva_id: str, vieja_id: str, *, cambios_nueva: dict) -> dict:
+    """Sustituir, paso `cambio` (2 de 2), en UNA transacción: la vieja se archiva, el lugar del curso
+    pasa a la nueva (el mismo candado, de una clase a la otra) y la nueva queda en línea con
+    `cambios_nueva` (estado, liga, loom…), ya sin `sustituye`. Si ya se había hecho, no hace nada.
+    Devuelve la nueva como queda."""
+    for intento in range(_INTENTOS):
+        nueva, vieja = _leer(nueva_id), _leer(vieja_id)
+        if nueva is None:
+            raise RuntimeError("clases: la clase nueva ya no existe")
+        if not nueva.get("sustituye"):
+            return _clase(nueva)                         # ya se hizo (un reintento del worker)
+        if nueva.get("sustituye") != vieja_id or nueva.get("archivada_en"):
+            raise RuntimeError("clases: la clase nueva ya no sustituye a esa")
+        ahora = _ahora()
+        numero, curso = int(nueva["numero"]), nueva.get("curso")
+        operaciones = [_op_update_clase(nueva_id, viva=True, iguales={"sustituye": vieja_id},
+                                        cambios={**cambios_nueva, "sustituye": None,
+                                                 "publicada": True, "actualizado": ahora})]
+        if vieja is not None and not vieja.get("archivada_en"):
+            operaciones.append(_op_update_clase(vieja_id, viva=True, iguales={},
+                                                cambios={"archivada_en": ahora, "publicada": False,
+                                                         "actualizado": ahora}))
+        operaciones.append({"Put": {
+            "TableName": base.nombre_tabla("clases"),
+            "Item": _serializar({"pk": _llave_numero(numero, curso), "sk": SK_CANDADO,
+                                 "id": nueva_id}),
+            "ConditionExpression": "attribute_not_exists(pk) OR #id IN (:vieja, :nueva)",
+            "ExpressionAttributeNames": {"#id": "id"},
+            "ExpressionAttributeValues": _serializar({":vieja": vieja_id, ":nueva": nueva_id})}})
+        try:
+            _transaccion(operaciones)
+            return clases_obtener(nueva_id)
+        except ClientError as err:
+            if (getattr(err, "response", None) or {}).get("Error", {}).get("Code") \
+                    != "TransactionCanceledException":
+                raise
+            if not _conflicto(err):
+                raise RuntimeError("clases: el cambio no se pudo hacer (el lugar es de otra clase "
+                                   "o alguna de las dos cambió)") from None
+            _esperar(intento)
+    raise RuntimeError("clases: el cambio chocó demasiadas veces")

@@ -42,7 +42,9 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
 | G1 | Campos de la clase, familias, las rutas de C3 y sus pruebas (`tests/test_grabaciones.py`) | Hecho en `claude/zen-hamilton-2o4fus`. Sin worker: confirmar `/procesar` y aprobar con texto responden 503 `procesar_apagado` |
 | G2 | Pasar las 109 lecciones de `catalogo.json` (+ ligas de `loom.json`) a la tabla, y que «Pregúntale a la clase» lea de ahí | Hecho (#221). El dueño lo corrió en dev el 9 dic: 109 lecciones y 4 familias |
 | E1 · familias | «Curso nuevo»: `POST /familias` agrega un curso a una familia (y crea la familia) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E1 |
-| G3 | El worker (pasos, cola, claves en SSM, Loom, StickyHive). Enciende `GRABACIONES_COLA_URL` | Por hacer |
+| G3a · E2 | El worker: cola SQS + Lambda (solo dev), los pasos sin proveedor nuevo (transcribir, trocear, resumir, RAG, publicar, cambio, ocultar, borrar RAG, redactar el post). Enciende `GRABACIONES_COLA_URL` | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
+| G3b · E2 | `subir_loom` y `retirar_loom` (Loom por el MCP de Atlassian) | Por hacer |
+| G3c · E2 | `publicar_post` y `borrar_post` (StickyHive por su MCP) | Por hacer |
 
 **Detalles de G1 que la UI tiene que saber:**
 - **`numero` es el lugar dentro del curso.** Al crear una lección se manda `curso` (de `familias`) y
@@ -85,6 +87,24 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
   mismo código del nombre de archivo, con otro texto).
 - No toca Loom: la carpeta del curso nace con el `subir_loom` de su primera lección. Dos admins a la
   vez no se pisan (escritura condicional; se vuelve a leer).
+
+**El worker (G3a, E2) — lo que la UI tiene que saber:**
+- **Solo existe en dev** (`grabaciones=True` en `infra/entornos.py`). La API de dev recibe
+  `GRABACIONES_COLA_URL`; con ella, confirmar `/procesar` y aprobar con texto ya no responden 503.
+- `procesar`, `aprobar` (con texto u omitir) y `retirar` mandan un mensaje a la cola. Si la cola falla,
+  el paso que tocaba queda en `error` con un texto fijo, la operación en `error` y (al procesar) la
+  clase en `estado: "error"`, así que **Reintentar** funciona igual que con cualquier otra falla.
+- El worker avanza paso por paso y guarda tras cada uno (escritura condicional sobre
+  `operacion.actualizada`: si un admin cambió la clase en medio, el worker se detiene sin pisar nada).
+  Mientras AssemblyAI transcribe, el worker se vuelve a encolar con retraso (60 s) en vez de esperar.
+- `operacion.costo.real_usd` se va sumando con lo que de verdad cobró cada proveedor (AssemblyAI,
+  OpenAI). Un reintento no vuelve a cobrar un paso que ya quedó `hecho`.
+- **El post no tumba la clase:** una falla después de `publicar` deja la clase en línea; solo el post
+  (o el paso) queda en `error`.
+- La transcripción y el resumen quedan en S3, en `clases/<id>/grabacion/`, por clase: cada versión
+  conserva los suyos.
+- Mientras falten G3b y G3c, `subir_loom`, `retirar_loom`, `publicar_post` y `borrar_post` terminan en
+  `error` con el texto «Este paso todavía no está conectado en este entorno.»
 
 ### C0. La idea en una línea
 

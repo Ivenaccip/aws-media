@@ -2,7 +2,7 @@
 filas en DynamoDB (pipeline/dynamo/clases.py) y las rutas nuevas de /api/admin/clases.
 
 Las rutas corren sobre el DynamoDB falso de moto, con el mismo `mundo` (S3 falso, medidor falso) de
-tests/test_clases_admin.py. Nada de aquí llama a un proveedor: el worker llega en G3.
+tests/test_clases_admin.py. Nada de aquí llama a un proveedor; el worker (G3) tiene sus pruebas en test_grabaciones_worker.py.
 """
 from __future__ import annotations
 
@@ -24,6 +24,15 @@ FAMILIAS = [
     {"nombre": "Automatizaciones", "cursos": ["Vende 24/7 en WhatsApp"]},
 ]
 COLA = "https://sqs.us-east-1.amazonaws.com/000000000000/grabaciones-dev"
+
+
+@pytest.fixture(autouse=True)
+def encolados(monkeypatch):
+    """La cola del worker (G3): cada prueba ve aquí los ids que el API encoló, sin SQS."""
+    from pipeline import jobs
+    ids: list[str] = []
+    monkeypatch.setattr(jobs, "encolar_grabacion", lambda clase_id, retraso_s=0: ids.append(clase_id))
+    return ids
 
 
 @pytest.fixture
@@ -538,3 +547,59 @@ def test_dos_admins_a_la_vez_no_se_pisan(aula, d, monkeypatch):
     assert len(llamadas) == 2
     assert d.familias_leer()[-1] == {"nombre": "Claude", "cursos": ["Claude Code", "Claude Cowork"]}
 
+
+
+# ===========================================================================
+# G3: el API le avisa al worker (la cola)
+
+def test_procesar_aprobar_y_retirar_encolan_la_clase(aula, d, monkeypatch, encolados):
+    monkeypatch.setenv("GRABACIONES_COLA_URL", COLA)
+    c = subida_medida(aula)
+    usd = ensayo(aula, c["id"]).json()["costo"]["estimado_usd"]
+    assert encolados == [], "el ensayo no encola nada"
+    assert confirmar(aula, c["id"], usd).status_code == 202
+    assert encolados == [c["id"]]
+
+    a, b = publicada(aula, d, numero=2, titulo="A"), publicada(aula, d, numero=3, titulo="B")
+    for x in (a, b):
+        d.clases_post(x["id"], {"estado": "por_aprobar", "texto": "Borrador"}, "sin_redactar")
+    assert aula.cliente.post(f"{PREFIJO}/{a['id']}/aprobar", json={"texto": "Va"}).status_code == 202
+    assert aula.cliente.post(f"{PREFIJO}/{b['id']}/aprobar", json={"omitir": True}).status_code == 202
+    assert encolados[1:] == [a["id"], b["id"]], "omitir también avisa: el worker cierra la operación"
+
+    r = aula.cliente.post(f"{PREFIJO}/{a['id']}/retirar", json={"titulo": "A"})
+    assert r.status_code == 202 and encolados[-1] == a["id"]
+
+
+def test_sin_worker_retirar_y_omitir_no_encolan(aula, d, monkeypatch, encolados):
+    monkeypatch.delenv("GRABACIONES_COLA_URL", raising=False)
+    c = publicada(aula, d)
+    d.clases_post(c["id"], {"estado": "por_aprobar", "texto": "x"}, "sin_redactar")
+    assert aula.cliente.post(f"{PREFIJO}/{c['id']}/aprobar", json={"omitir": True}).status_code == 202
+    assert aula.cliente.post(f"{PREFIJO}/{c['id']}/retirar",
+                             json={"titulo": "Cómo darle contexto"}).status_code == 202
+    assert encolados == []
+
+
+def test_si_la_cola_no_contesta_la_clase_queda_en_error_para_reintentar(aula, monkeypatch):
+    from pipeline import jobs
+
+    def cae(clase_id, retraso_s=0):
+        raise RuntimeError("https://sqs… SECRETO-COLA")
+    monkeypatch.setattr(jobs, "encolar_grabacion", cae)
+    monkeypatch.setenv("GRABACIONES_COLA_URL", COLA)
+    c = subida_medida(aula)
+    usd = ensayo(aula, c["id"]).json()["costo"]["estimado_usd"]
+    r = confirmar(aula, c["id"], usd)
+    assert r.status_code == 202, r.text
+    clase = r.json()["clase"]
+    assert clase["estado"] == "error" and "cola" in clase["error"]
+    assert clase["operacion"]["estado"] == "error"
+    primero = clase["operacion"]["pasos"][0]
+    assert primero["paso"] == "transcribir" and primero["estado"] == "error"
+    assert "SECRETO" not in json.dumps(clase)
+    # Reintentar vuelve a encolar desde ese paso
+    monkeypatch.setattr(jobs, "encolar_grabacion", lambda clase_id, retraso_s=0: None)
+    r = confirmar(aula, c["id"], usd)
+    assert r.status_code == 202 and r.json()["clase"]["estado"] == "procesando"
+    assert r.json()["clase"]["operacion"]["pasos"][0]["estado"] == "pendiente"

@@ -126,6 +126,20 @@ def encolar_publico(corrida_id: int) -> None:
                         MessageBody=json.dumps(mensaje_publico(corrida_id)))
 
 
+def mensaje_grabacion(clase_id: str) -> dict:
+    """G3 — lo único que viaja: el id de la clase. La operación vive en la clase, no en la cola."""
+    return {"tipo": "grabacion", "clase_id": str(clase_id)}
+
+
+def encolar_grabacion(clase_id: str, retraso_s: int = 0) -> None:
+    """Manda la clase a la cola de Grabaciones (GRABACIONES_COLA_URL, solo donde hay worker). Con
+    `retraso_s` (hasta 15 min, el tope de SQS) el worker la vuelve a ver más tarde: así espera a
+    AssemblyAI sin quedarse ocupado."""
+    url = os.environ["GRABACIONES_COLA_URL"]
+    _sqs().send_message(QueueUrl=url, MessageBody=json.dumps(mensaje_grabacion(clase_id)),
+                        DelaySeconds=max(0, min(int(retraso_s), 900)))
+
+
 def encolar_preparar(user_id: str, proyecto_id: str) -> None:
     _sqs().send_message(
         QueueUrl=os.environ["JOBS_QUEUE_URL"],

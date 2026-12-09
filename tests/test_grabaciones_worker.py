@@ -1,0 +1,391 @@
+"""Grabaciones · G3: el worker (pipeline/aula_grabaciones.py y worker/grabaciones.py).
+
+Corre sobre el DynamoDB falso de moto (la tabla `clases` de verdad, con sus condiciones) y con
+proveedores falsos: AssemblyAI, OpenAI y Pinecone no se tocan. S3 es un diccionario.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+
+import pytest
+
+from pipeline import aula_grabaciones as ag
+from pipeline import grabaciones
+from test_dynamo_clases import bd  # noqa: F401 — fixture por nombre
+
+pytest.importorskip("moto")
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+MUESTRA = json.loads((FIXTURES / "assemblyai_sample.json").read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------------------------
+# los falsos
+
+class Transcriptor:
+    def __init__(self, estados=("processing", "completed")):
+        self.estados = list(estados)
+        self.creadas: list[str] = []
+        self.consultas = 0
+
+    def crear(self, url, terminos=None):
+        self.creadas.append(url)
+        return f"tx-{len(self.creadas)}"
+
+    def consultar(self, tid):
+        self.consultas += 1
+        estado = self.estados.pop(0) if self.estados else "completed"
+        return {**MUESTRA, "id": tid, "status": estado} if estado == "completed" else {"status": estado}
+
+
+class Resumidor:
+    def __init__(self, error=None):
+        self.llamadas = 0
+        self.error = error
+
+    def resumir(self, leccion, trozos, nombre=None):
+        self.llamadas += 1
+        uso = {"modelo": nombre, "entrada": 1000, "salida": 200, "cache_leida": 0}
+        if self.error:
+            return None, uso, self.error
+        return ({"resumen": "Cómo darle contexto a Claude.", "temas": ["contexto", "prompts"],
+                 "contextos": [f"Parte {i}" for i in range(len(trozos))]}, uso, None)
+
+
+class Motor:
+    def __init__(self):
+        self.registros: dict[str, dict] = {}
+
+    def subir(self, registros):
+        for r in registros:
+            self.registros[r["_id"]] = r
+        return len(registros)
+
+    def listar_ids(self, prefijo):
+        return sorted(i for i in self.registros if i.startswith(prefijo))
+
+    def borrar(self, ids):
+        for i in ids:
+            self.registros.pop(i, None)
+
+
+class Reloj:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+@pytest.fixture
+def d(bd):  # noqa: F811
+    from pipeline.dynamo import clases as clases_d
+    return clases_d
+
+
+@pytest.fixture
+def srv(d):
+    s3: dict[str, dict] = {}
+    costos: list = []
+    contador = iter(range(10 ** 6))
+    s = ag.Servicios(
+        tabla=d,
+        guardar_json=lambda k, datos: s3.__setitem__(k, json.loads(json.dumps(datos))),
+        leer_json=lambda k: s3.get(k),
+        liga_video=lambda k: f"https://s3.firmada/{k}?X-Amz-Signature=SECRETO",
+        transcriptor=None, resumidor=None, motor=None,
+        sumar_costo=lambda h, u, usd: costos.append((h, u, usd)),
+        ahora=lambda: f"2026-12-09T20:00:00.{next(contador):06d}Z",
+        reloj=Reloj())
+    s.s3, s.costos = s3, costos
+    s.tx, s.res, s.pc = Transcriptor(), Resumidor(), Motor()
+    s.transcriptor, s.resumidor, s.motor = (lambda: s.tx), (lambda: s.res), (lambda: s.pc)
+    return s
+
+
+def nueva(d, *, curso="Prompting", numero=1, titulo="Cómo darle contexto", sustituye=None,
+          leccion_id=None, tipo=grabaciones.NUEVA, id_=None) -> str:
+    """Una lección de archivo subida y medida, ya en `procesando` con su operación (lo que deja el
+    POST /procesar del API)."""
+    id_ = id_ or f"cl-{numero:02d}{'s' if sustituye else 'n'}aaaaa"[:11]
+    d.leccion_crear(id_=id_, clave=f"k-{id_}", numero=numero, titulo=titulo, resumen=None,
+                    grabada_en=None, origen="archivo", liga=None, creado_por="sub-admin",
+                    curso=curso, leccion_id=leccion_id, sustituye=sustituye)
+    d._cambiar(id_, cambios={"estado": "subido", "video_key": f"clases/{id_}/video.mp4",
+                             "duracion_s": 600.0, "bytes": 1000, "nombre_original": "clase.mp4"})
+    op = grabaciones.operacion_nueva(tipo, creada_por="sub-admin", ahora="2026-12-09T19:00:00Z",
+                                     costo={"estimado_usd": 0.1, "visto_usd": 0.1})
+    assert d.clases_a_procesando(id_, op) is not None
+    return id_
+
+
+def sin_loom(monkeypatch):
+    """G3a: Loom todavía no conectado; en estas pruebas el paso se da por hecho sin liga."""
+    monkeypatch.setitem(ag.PASOS, "subir_loom", lambda c: None)
+
+
+def pasos(d, id_) -> dict[str, str]:
+    return {p["paso"]: p["estado"] for p in d.clases_obtener(id_)["operacion"]["pasos"]}
+
+
+def hasta_parar(srv, id_, veces=20):
+    """Corre el worker como la cola: mientras diga esperar o seguir, otra vez."""
+    for _ in range(veces):
+        r = ag.avanzar(id_, srv)
+        if r.estado not in ("esperar", "seguir"):
+            return r
+    raise AssertionError("el worker no paró")
+
+
+# ===========================================================================
+# nueva
+
+def test_nueva_de_punta_a_punta_queda_en_linea_y_el_post_espera_al_admin(d, srv, monkeypatch):
+    sin_loom(monkeypatch)
+    id_ = nueva(d)
+    r = ag.avanzar(id_, srv)
+    assert (r.estado, r.esperar_s) == ("esperar", ag.ESPERA_TRANSCRIPCION_S)
+    assert srv.tx.creadas == [f"https://s3.firmada/clases/{id_}/video.mp4?X-Amz-Signature=SECRETO"]
+    assert pasos(d, id_)["transcribir"] == "en_curso"
+
+    r = hasta_parar(srv, id_)
+    assert r.estado == "esperando"
+    clase = d.clases_obtener(id_)
+    assert clase["estado"] == "lista" and clase["publicada"] is True
+    assert clase["operacion"]["estado"] == "esperando_aprobacion"
+    assert pasos(d, id_) == {"transcribir": "hecho", "trocear": "hecho", "resumir": "hecho",
+                             "subir_rag": "hecho", "subir_loom": "hecho", "publicar": "hecho",
+                             "redactar_post": "hecho", "publicar_post": "pendiente"}
+    assert clase["post"]["estado"] == "por_aprobar"
+    assert clase["post"]["texto"].startswith("Nueva clase en Prompting: Cómo darle contexto")
+    assert "Cómo darle contexto a Claude." in clase["post"]["texto"]
+    # el RAG: los trozos con contexto y el registro del resumen, bajo el prefijo de la lección
+    ids = srv.pc.listar_ids(f"{id_}#")
+    assert f"{id_}#r#0" in ids and len(ids) == clase["trozos_n"]
+    assert all("Parte" in srv.pc.registros[i]["texto"] for i in ids if "#v#" in i)
+    # lo producido, junto al video
+    assert set(srv.s3) == {ag.llave(id_, "transcripcion"), ag.llave(id_, "resumen")}
+    assert srv.s3[ag.llave(id_, "transcripcion")]["source"]["id"] == id_
+
+
+def test_el_costo_real_se_anota_con_precios_de_la_tarifa(d, srv, monkeypatch):
+    from pipeline import aula_resumen, transcripcion
+    sin_loom(monkeypatch)
+    id_ = nueva(d)
+    hasta_parar(srv, id_)
+    tx = round(transcripcion.costo_usd(600.0, False), 6)
+    res = aula_resumen.costo_usd(aula_resumen.modelo(), 1000, 200, 0)
+    assert srv.costos == [("grabaciones", "sub-admin", tx), ("grabaciones", "sub-admin", res)]
+    costo = d.clases_obtener(id_)["operacion"]["costo"]
+    assert costo["real_usd"] == pytest.approx(tx + res)
+    assert costo["estimado_usd"] == 0.1, "el estimado que vio el admin no se toca"
+
+
+def test_nada_secreto_sale_hacia_la_web_ni_al_log(d, srv, monkeypatch, caplog):
+    sin_loom(monkeypatch)
+    caplog.set_level(logging.DEBUG, logger="aula_grabaciones")
+    id_ = nueva(d)
+    hasta_parar(srv, id_)
+    clase = d.clases_obtener(id_)
+    assert "trabajo" not in clase, "lo interno del worker no sale hacia el API"
+    assert "SECRETO" not in json.dumps(clase) and "SECRETO" not in caplog.text
+    assert d.grabacion_leer(id_)[1]["transcribir"] == {"id": "tx-1", "listo": True}
+
+
+def test_post_aprobado_sin_conector_queda_en_error_y_la_clase_sigue_en_linea(d, srv, monkeypatch):
+    sin_loom(monkeypatch)
+    id_ = nueva(d)
+    hasta_parar(srv, id_)
+    d.clases_post(id_, {"estado": "publicando", "texto": "Va"}, "por_aprobar")
+    assert ag.avanzar(id_, srv).estado == "error"
+    clase = d.clases_obtener(id_)
+    assert clase["estado"] == "lista" and clase["publicada"] is True
+    assert clase["post"]["estado"] == "error"
+    assert clase["operacion"]["estado"] == "error"
+    assert pasos(d, id_)["publicar_post"] == "error"
+
+
+def test_omitir_el_post_cierra_la_operacion(d, srv, monkeypatch):
+    sin_loom(monkeypatch)
+    id_ = nueva(d)
+    hasta_parar(srv, id_)
+    d.clases_post(id_, {"estado": "omitido", "texto": "x"}, "por_aprobar")
+    assert ag.avanzar(id_, srv).estado == "hecha"
+    clase = d.clases_obtener(id_)
+    assert clase["operacion"]["estado"] == "hecha" and pasos(d, id_)["publicar_post"] == "omitido"
+    historial = d.historial(id_)
+    assert historial[0]["accion"] == "procesada" and historial[0]["costo_usd"] > 0
+    assert ag.avanzar(id_, srv).estado == "nada", "una operación hecha no se vuelve a correr"
+
+
+# ===========================================================================
+# fallas y reintentos
+
+def test_sin_loom_conectado_la_clase_queda_en_error_en_ese_paso(d, srv):
+    id_ = nueva(d)
+    assert hasta_parar(srv, id_).estado == "error"
+    clase = d.clases_obtener(id_)
+    assert clase["estado"] == "error" and clase["publicada"] is False
+    assert pasos(d, id_)["subir_loom"] == "error"
+    assert clase["error"] == ag.TEXTOS["sin_proveedor"]
+    assert d.historial(id_)[0] == {**d.historial(id_)[0], "accion": "fallo", "paso": "subir_loom"}
+
+
+def test_reintentar_no_vuelve_a_pagar_lo_hecho(d, srv, monkeypatch):
+    id_ = nueva(d)
+    hasta_parar(srv, id_)                                    # cae en subir_loom
+    assert len(srv.tx.creadas) == 1 and srv.res.llamadas == 1
+    fila = d.clases_obtener(id_)
+    op = grabaciones.reintentar(fila["operacion"], ahora="2026-12-09T21:00:00Z")
+    assert d.clases_a_procesando(id_, op) is not None       # lo que hace POST /procesar
+    sin_loom(monkeypatch)
+    assert hasta_parar(srv, id_).estado == "esperando"
+    assert len(srv.tx.creadas) == 1 and srv.res.llamadas == 1, "ni transcribe ni resume otra vez"
+    assert pasos(d, id_)["subir_loom"] == "hecho"
+
+
+def test_assemblyai_con_error_deja_reintentar_mandando_otra_vez(d, srv):
+    srv.tx = Transcriptor(estados=("error",))
+    id_ = nueva(d)
+    assert hasta_parar(srv, id_).estado == "error"
+    assert d.clases_obtener(id_)["error"] == ag.TEXTOS["transcribir_error"]
+    assert "id" not in d.grabacion_leer(id_)[1]["transcribir"]
+
+
+def test_envio_incierto_no_se_reintenta_solo(d, srv):
+    from pipeline import transcripcion
+
+    class Incierto(Transcriptor):
+        def crear(self, url, terminos=None):
+            raise transcripcion.EnvioIncierto("cortado")
+    srv.tx = Incierto()
+    id_ = nueva(d)
+    assert ag.avanzar(id_, srv).estado == "error"
+    assert d.clases_obtener(id_)["error"] == ag.TEXTOS["transcribir_incierto"]
+
+
+def test_un_resumen_que_no_sirve_se_cobra_y_deja_error(d, srv):
+    srv.res = Resumidor(error="la respuesta no es JSON")
+    id_ = nueva(d)
+    assert hasta_parar(srv, id_).estado == "error"
+    assert pasos(d, id_)["resumir"] == "error"
+    assert len(srv.costos) == 2, "la llamada que no sirvió también se anota"
+
+
+def test_un_error_inesperado_da_un_texto_fijo(d, srv, monkeypatch):
+    def truena(c):
+        raise ValueError("https://interno… SECRETO")
+    monkeypatch.setitem(ag.PASOS, "trocear", truena)
+    id_ = nueva(d)
+    assert hasta_parar(srv, id_).estado == "error"
+    clase = d.clases_obtener(id_)
+    assert clase["error"] == ag.TEXTOS["inesperado"] and "SECRETO" not in json.dumps(clase)
+
+
+def test_si_el_admin_cambia_la_operacion_en_medio_el_worker_no_la_pisa(d, srv, monkeypatch):
+    id_ = nueva(d)
+
+    def otro_toca(c):
+        # mientras el paso corre, alguien guarda otra operación
+        d._cambiar(id_, cambios={"operacion": {**c.op, "actualizada": "otra"}})
+    monkeypatch.setitem(ag.PASOS, "transcribir", otro_toca)
+    assert ag.avanzar(id_, srv).estado == "detenido"
+    assert d.clases_obtener(id_)["operacion"]["actualizada"] == "otra"
+
+
+def test_se_suelta_al_pasar_del_limite_y_loom_arranca_en_invocacion_nueva(d, srv, monkeypatch):
+    sin_loom(monkeypatch)
+    srv.tx = Transcriptor(estados=("completed",))
+    id_ = nueva(d)
+    assert ag.avanzar(id_, srv).estado == "esperar"           # mandó a transcribir
+    reloj = srv.reloj
+    original = ag.PASOS["trocear"]
+
+    def lento(c):
+        reloj.t += ag.LIMITE_S + 1
+        original(c)
+    monkeypatch.setitem(ag.PASOS, "trocear", lento)
+    assert ag.avanzar(id_, srv).estado == "seguir"
+    assert pasos(d, id_)["trocear"] == "hecho" and pasos(d, id_)["resumir"] == "pendiente"
+    monkeypatch.setitem(ag.PASOS, "trocear", original)
+    reloj.t = 0
+    corrida = []
+    monkeypatch.setitem(ag.PASOS, "subir_rag", lambda c: reloj.__setattr__("t", reloj.t + 5))
+    monkeypatch.setitem(ag.PASOS, "subir_loom", lambda c: corrida.append("loom"))
+    assert ag.avanzar(id_, srv).estado == "seguir", "Loom no arranca a media invocación"
+    assert corrida == [] and pasos(d, id_)["subir_loom"] == "pendiente"
+
+
+# ===========================================================================
+# sustituir y retirar
+
+def test_sustituir_cambia_la_leccion_en_su_lugar_sin_perder_el_prefijo(d, srv, monkeypatch):
+    sin_loom(monkeypatch)
+    vieja = nueva(d, id_="cl-vieja001")
+    hasta_parar(srv, vieja)
+    viejos = set(srv.pc.listar_ids("cl-vieja001#"))
+    srv.pc.registros["cl-vieja001#v#99"] = {"_id": "cl-vieja001#v#99", "texto": "sobrante"}
+    srv.tx = Transcriptor()
+    nueva_id = nueva(d, id_="cl-nueva001", sustituye=vieja, leccion_id="cl-vieja001",
+                     titulo="Cómo darle contexto (2026)", tipo=grabaciones.SUSTITUIR)
+    r = hasta_parar(srv, nueva_id)
+    assert r.estado == "error", "retirar_loom de la vieja: Loom todavía no conectado"
+    assert pasos(d, nueva_id)["cambio"] == "hecho"
+    n, v = d.clases_obtener(nueva_id), d.clases_obtener(vieja)
+    assert n["publicada"] is True and n["estado"] == "lista" and n["sustituye"] is None
+    assert v["archivada_en"] and v["publicada"] is False
+    assert d._candado(d._llave_numero(1, "Prompting"))["id"] == nueva_id, "el lugar pasó a la nueva"
+    ids = set(srv.pc.listar_ids("cl-vieja001#"))
+    assert "cl-vieja001#v#99" not in ids and ids == viejos, "mismo prefijo, sin sobrantes"
+    assert all("2026" in srv.pc.registros[i]["texto"] for i in ids)
+    assert n["estado"] == "lista", "una falla después del cambio no tumba la clase en línea"
+    assert d.grabacion_leer(nueva_id)[1]["vieja"] == vieja
+
+
+def test_el_cambio_repetido_no_hace_nada(d, srv, monkeypatch):
+    sin_loom(monkeypatch)
+    monkeypatch.setitem(ag.PASOS, "retirar_loom", lambda c: None)
+    vieja = nueva(d, id_="cl-vieja002")
+    hasta_parar(srv, vieja)
+    nueva_id = nueva(d, id_="cl-nueva002", sustituye=vieja, leccion_id="cl-vieja002",
+                     tipo=grabaciones.SUSTITUIR)
+    srv.tx = Transcriptor()
+    hasta_parar(srv, nueva_id)
+    antes = d.clases_obtener(nueva_id)
+    assert d.grabacion_cambio(nueva_id, vieja, cambios_nueva={"estado": "lista"})["id"] == nueva_id
+    assert d.clases_obtener(nueva_id)["publicada"] == antes["publicada"] is True
+
+
+def test_retirar_borra_los_registros_de_la_leccion(d, srv, monkeypatch):
+    sin_loom(monkeypatch)
+    id_ = nueva(d)
+    hasta_parar(srv, id_)
+    d.clases_post(id_, {"estado": "omitido"}, "por_aprobar")
+    hasta_parar(srv, id_)
+    otra = "otra-leccion#v#0"
+    srv.pc.registros[otra] = {"_id": otra}
+    op = grabaciones.operacion_nueva(grabaciones.RETIRAR, creada_por="sub-admin",
+                                     ahora="2026-12-09T22:00:00Z", hechos=("ocultar",),
+                                     omitidos=("borrar_post", "retirar_loom"))
+    assert d.clases_retirar(id_, op) is not None
+    assert hasta_parar(srv, id_).estado == "hecha"
+    assert srv.pc.listar_ids(f"{id_}#") == [] and otra in srv.pc.registros
+    assert d.historial(id_)[0]["accion"] == "retirada"
+
+
+# ===========================================================================
+# el handler de la Lambda
+
+def test_el_handler_vuelve_a_encolar_cuando_toca(d, srv, monkeypatch):
+    import worker.grabaciones as w
+    sin_loom(monkeypatch)
+    id_ = nueva(d)
+    encolados = []
+    assert w.procesar(id_, servicios=srv, encolar=lambda i, s: encolados.append((i, s))) == "esperar"
+    assert encolados == [(id_, ag.ESPERA_TRANSCRIPCION_S)]
+    monkeypatch.setattr(w, "procesar", lambda clase_id: encolados.append(clase_id))
+    w.handler({"Records": [{"body": json.dumps({"tipo": "grabacion", "clase_id": id_})},
+                           {"body": json.dumps({"tipo": "otra", "clase_id": id_})}]})
+    assert encolados[-1] == id_ and len(encolados) == 2, "un mensaje ajeno se descarta"
