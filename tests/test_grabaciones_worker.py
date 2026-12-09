@@ -148,6 +148,70 @@ class Posts:
         return [l for l in self.llamadas if l[0] == nombre]
 
 
+class Aula:
+    """El cliente de aula_skool.Aula, sin red. `falla` = {operación: excepción} (una sola vez);
+    `cola` = operaciones que StickyHive deja en cola (Pendiente) y cuántas consultas tarda el job."""
+
+    def __init__(self, falla=None, cola=None):
+        self.falla = dict(falla or {})
+        self.cola = dict(cola or {})
+        self.jobs: dict[str, list] = {}         # job → [consultas que faltan, resultado]
+        self.llamadas: list[tuple] = []
+        self.paginas: dict[str, dict] = {}
+        self.n = 0
+
+    def _anotar(self, *llamada):
+        self.llamadas.append(llamada)
+        e = self.falla.pop(llamada[0], None)
+        if e:
+            raise e
+
+    def _quizas_en_cola(self, que, resultado):
+        if que in self.cola:
+            job = f"job-{que}-{len(self.jobs) + 1}"
+            self.jobs[job] = [self.cola.pop(que), resultado]
+            from pipeline import aula_skool
+            raise aula_skool.Pendiente(job)
+        return resultado
+
+    def crear(self, curso_id, padre, titulo):
+        self._anotar("crear", curso_id, padre, titulo)
+        self.n += 1
+        pagina = f"pag{self.n}"
+        self.paginas[pagina] = {"curso_id": curso_id, "padre": padre, "titulo": titulo,
+                                "estado": "borrador"}
+        return self._quizas_en_cola("crear", pagina)
+
+    def actualizar(self, pagina, *, titulo_=None, texto=None, video=None, video_ms=None):
+        self._anotar("actualizar", pagina, titulo_, texto, video, video_ms)
+        self.paginas.setdefault(pagina, {}).update(titulo=titulo_, texto=texto, video=video,
+                                                   video_ms=video_ms)
+        return self._quizas_en_cola("actualizar", None)
+
+    def publicar(self, pagina):
+        self._anotar("publicar", pagina)
+        self.paginas.setdefault(pagina, {})["estado"] = "publicada"
+        return self._quizas_en_cola("publicar", None)
+
+    def despublicar(self, pagina):
+        self._anotar("despublicar", pagina)
+        self.paginas.setdefault(pagina, {})["estado"] = "despublicada"
+        return self._quizas_en_cola("despublicar", None)
+
+    def terminar(self, job):
+        from pipeline import aula_skool
+        self._anotar("terminar", job)
+        falta = self.jobs[job]
+        if falta[0] > 0:
+            falta[0] -= 1
+            raise aula_skool.Pendiente(job)
+        r = falta[1]
+        return {"id": r} if isinstance(r, str) else {}
+
+    def hechas(self, nombre):
+        return [l for l in self.llamadas if l[0] == nombre]
+
+
 class Reloj:
     def __init__(self):
         self.t = 0.0
@@ -180,6 +244,8 @@ def srv(d):
     s.tx, s.res, s.pc = Transcriptor(), Resumidor(), Motor()
     s.transcriptor, s.resumidor, s.motor = (lambda: s.tx), (lambda: s.res), (lambda: s.pc)
     s.bajadas = []
+    s.au = Aula()                       # G4: el Aula de Skool «conectada» (sin red)
+    s.aula = lambda: s.au
     return s
 
 
@@ -205,13 +271,14 @@ def con_loom(srv, monkeypatch):
 
 
 def nueva(d, *, curso="Prompting", numero=1, titulo="Cómo darle contexto", sustituye=None,
-          leccion_id=None, tipo=grabaciones.NUEVA, id_=None) -> str:
+          leccion_id=None, tipo=grabaciones.NUEVA, id_=None, seccion=None) -> str:
     """Una lección de archivo subida y medida, ya en `procesando` con su operación (lo que deja el
     POST /procesar del API)."""
     id_ = id_ or f"cl-{numero:02d}{'s' if sustituye else 'n'}aaaaa"[:11]
     d.leccion_crear(id_=id_, clave=f"k-{id_}", numero=numero, titulo=titulo, resumen=None,
                     grabada_en=None, origen="archivo", liga=None, creado_por="sub-admin",
-                    curso=curso, leccion_id=leccion_id, sustituye=sustituye)
+                    curso=curso, leccion_id=leccion_id, sustituye=sustituye,
+                    extra={"seccion": seccion} if seccion else None)
     d._cambiar(id_, cambios={"estado": "subido", "video_key": f"clases/{id_}/video.mp4",
                              "duracion_s": 600.0, "bytes": 1000, "nombre_original": "clase.mp4"})
     op = grabaciones.operacion_nueva(tipo, creada_por="sub-admin", ahora="2026-12-09T19:00:00Z",
@@ -255,8 +322,9 @@ def test_nueva_de_punta_a_punta_queda_en_linea_y_el_post_espera_al_admin(d, srv,
     assert clase["estado"] == "lista" and clase["publicada"] is True
     assert clase["operacion"]["estado"] == "esperando_aprobacion"
     assert pasos(d, id_) == {"transcribir": "hecho", "trocear": "hecho", "resumir": "hecho",
-                             "subir_rag": "hecho", "subir_loom": "hecho", "publicar": "hecho",
-                             "redactar_post": "hecho", "publicar_post": "pendiente"}
+                             "subir_rag": "hecho", "subir_loom": "hecho", "subir_aula": "hecho",
+                             "publicar": "hecho", "redactar_post": "hecho",
+                             "publicar_post": "pendiente"}
     assert clase["post"]["estado"] == "por_aprobar"
     assert clase["post"]["texto"].startswith("Nueva clase en Prompting: Cómo darle contexto")
     assert "Cómo darle contexto a Claude." in clase["post"]["texto"]
@@ -758,3 +826,213 @@ def test_el_handler_vuelve_a_encolar_cuando_toca(d, srv, monkeypatch):
     w.handler({"Records": [{"body": json.dumps({"tipo": "grabacion", "clase_id": id_})},
                            {"body": json.dumps({"tipo": "otra", "clase_id": id_})}]})
     assert encolados[-1] == id_ and len(encolados) == 2, "un mensaje ajeno se descarta"
+
+
+# ===========================================================================
+# G4: la lección en el Aula de Skool
+
+PROMPTING = ("04dbf9e6a11a428582da2a6a10602122", "d52ba240175e4a9e92f34dc56ef96e05")
+VENDE = "e4cddd9a105b4178846a6085d7c4ad74"
+GRANDES = "650eb980ba13410e89373724c887ec50"
+
+
+def test_la_leccion_va_al_aula_en_borrador_con_su_video_y_se_publica_al_publicar(d, con_loom):
+    srv = con_loom
+    id_ = nueva(d)
+    assert hasta_parar(srv, id_).estado == "esperando"
+    au = srv.au
+    assert au.hechas("crear") == [("crear", *PROMPTING, "Cómo darle contexto")], \
+        "al curso y la sección fijos del mapa"
+    pagina = "pag1"
+    _, pag, titulo, texto, video, ms = au.hechas("actualizar")[0]
+    assert (pag, titulo, video, ms) == (pagina, "Cómo darle contexto",
+                                        "https://www.loom.com/share/v1", 600_000)
+    assert texto.startswith("[v2]") and "Cómo darle contexto a Claude." in texto
+    assert [l[0] for l in au.llamadas] == ["crear", "actualizar", "publicar"], \
+        "se publica DESPUÉS de tener video y resumen"
+    aula = d.clases_obtener(id_)["aula"]
+    assert aula == {**aula, "pagina": pagina, "curso_id": PROMPTING[0], "seccion": PROMPTING[1],
+                    "estado": "publicada",
+                    "url": f"https://www.skool.com/irremplazables/classroom/00fb9fa3?md={pagina}"}
+    assert d.clases_obtener(id_)["liga"] == "https://www.loom.com/share/v1", "la liga sigue siendo Loom"
+
+
+def test_omitir_el_post_igual_deja_la_leccion_publicada_en_el_aula(d, con_loom):
+    srv = con_loom
+    id_ = nueva(d)
+    hasta_parar(srv, id_)
+    d.clases_post(id_, {"estado": "omitido", "texto": "x"}, "por_aprobar")
+    assert hasta_parar(srv, id_).estado == "hecha"
+    assert d.clases_obtener(id_)["aula"]["estado"] == "publicada"
+    assert len(srv.au.hechas("publicar")) == 1
+
+
+@pytest.mark.parametrize("seccion,padre", [(GRANDES, GRANDES), (None, VENDE)])
+def test_vende_24_7_va_a_la_carpeta_elegida_o_a_la_raiz(d, srv, monkeypatch, seccion, padre):
+    sin_loom(monkeypatch)
+    id_ = nueva(d, curso="Vende 24/7 en WhatsApp", seccion=seccion)
+    hasta_parar(srv, id_)
+    assert srv.au.hechas("crear") == [("crear", VENDE, padre, "Cómo darle contexto")]
+    assert d.clases_obtener(id_)["aula"]["seccion"] == seccion
+
+
+def test_un_curso_fuera_del_mapa_deja_la_clase_en_error_sin_tocar_skool(d, srv, monkeypatch):
+    sin_loom(monkeypatch)
+    id_ = nueva(d, curso="Curso sin lugar")
+    assert hasta_parar(srv, id_).estado == "error"
+    clase = d.clases_obtener(id_)
+    assert clase["estado"] == "error" and clase["error"] == ag.TEXTOS["aula_sin_curso"]
+    assert clase["publicada"] is False and pasos(d, id_)["subir_aula"] == "error"
+    assert srv.au.llamadas == []
+
+
+@pytest.mark.parametrize("clave,excepcion", [("aula_sin_config", "FaltaConfig"),
+                                             ("aula_sin_acceso", "SinAcceso"),
+                                             ("aula_error", "ErrorPost")])
+def test_las_fallas_de_stickyhive_en_el_aula_dan_un_texto_fijo(d, srv, monkeypatch, caplog,
+                                                                 clave, excepcion):
+    from pipeline import aula_stickyhive
+    sin_loom(monkeypatch)
+    srv.au.falla = {"crear": getattr(aula_stickyhive, excepcion)("Bearer SECRETO")}
+    id_ = nueva(d)
+    with caplog.at_level(logging.INFO):
+        assert hasta_parar(srv, id_).estado == "error"
+    assert d.clases_obtener(id_)["error"] == ag.TEXTOS[clave]
+    assert "SECRETO" not in caplog.text
+
+
+def test_sin_aula_conectada_la_clase_no_se_publica(d, srv, monkeypatch):
+    sin_loom(monkeypatch)
+    srv.aula = None
+    id_ = nueva(d)
+    assert hasta_parar(srv, id_).estado == "error"
+    assert d.clases_obtener(id_)["error"] == ag.TEXTOS["aula_sin_config"]
+
+
+def test_si_publicar_falla_el_reintento_no_crea_otra_pagina(d, srv, monkeypatch):
+    from pipeline import aula_stickyhive
+    sin_loom(monkeypatch)
+    srv.au.falla = {"publicar": aula_stickyhive.ErrorPost("no")}
+    id_ = nueva(d)
+    assert hasta_parar(srv, id_).estado == "error"
+    clase = d.clases_obtener(id_)
+    assert pasos(d, id_)["publicar"] == "error" and clase["error"] == ag.TEXTOS["aula_error"]
+    assert clase["publicada"] is False
+    d.grabacion_guardar(id_, antes=clase["operacion"]["actualizada"],
+                        operacion=grabaciones.reintentar(clase["operacion"],
+                                                         ahora="2026-12-09T23:00:00Z"))
+    assert hasta_parar(srv, id_).estado == "esperando"
+    assert len(srv.au.hechas("crear")) == 1 and len(srv.au.hechas("actualizar")) == 1
+    assert d.clases_obtener(id_)["aula"]["estado"] == "publicada"
+
+
+def test_una_escritura_en_cola_se_espera_sin_pedirla_otra_vez(d, srv, monkeypatch):
+    sin_loom(monkeypatch)
+    srv.au.cola = {"crear": 2, "publicar": 0}
+    id_ = nueva(d)
+    estados = []
+    for _ in range(20):
+        r = ag.avanzar(id_, srv)
+        estados.append((r.estado, r.esperar_s))
+        if r.estado not in ("esperar", "seguir"):
+            break
+    assert estados.count(("esperar", ag.ESPERA_AULA_S)) == 4, "crear: 3 veces; publicar: 1"
+    assert len(srv.au.hechas("crear")) == 1, "nunca se pide crear dos veces"
+    assert d.clases_obtener(id_)["aula"]["pagina"] == "pag1", "el id sale del job"
+    assert d.clases_obtener(id_)["aula"]["estado"] == "publicada"
+
+
+def test_un_job_que_no_termina_avisa_y_el_reintento_pregunta_por_el_mismo(d, srv, monkeypatch):
+    sin_loom(monkeypatch)
+    srv.au.cola = {"crear": ag.MAX_CONSULTAS_AULA + 5}
+    id_ = nueva(d)
+    assert hasta_parar(srv, id_, veces=ag.MAX_CONSULTAS_AULA + 10).estado == "error"
+    assert d.clases_obtener(id_)["error"] == ag.TEXTOS["aula_tarda"]
+    job = d.grabacion_leer(id_)[1]["aula"]["job"]
+    assert job["que"] == "crear" and job["consultas"] == 0
+    clase = d.clases_obtener(id_)
+    d.grabacion_guardar(id_, antes=clase["operacion"]["actualizada"],
+                        operacion=grabaciones.reintentar(clase["operacion"],
+                                                         ahora="2026-12-09T23:00:00Z"))
+    assert hasta_parar(srv, id_).estado == "esperando"
+    assert len(srv.au.hechas("crear")) == 1
+
+
+def test_sustituir_cambia_el_video_en_la_misma_pagina_del_aula(d, con_loom):
+    srv = con_loom
+    vieja = nueva(d, id_="cl-vieja004")
+    hasta_parar(srv, vieja)
+    srv.tx = Transcriptor()
+    nueva_id = nueva(d, id_="cl-nueva004", sustituye=vieja, leccion_id="cl-vieja004",
+                     titulo="Cómo darle contexto (2026)", tipo=grabaciones.SUSTITUIR)
+    hasta_parar(srv, nueva_id)
+    au = srv.au
+    assert len(au.hechas("crear")) == 1 and len(au.hechas("publicar")) == 1, \
+        "ni página nueva ni otra publicación"
+    ultima = au.hechas("actualizar")[-1]
+    assert ultima[1] == "pag1" and ultima[2] == "Cómo darle contexto (2026)"
+    assert ultima[4] == d.clases_obtener(nueva_id)["loom"]["url"] == "https://www.loom.com/share/v2"
+    n = d.clases_obtener(nueva_id)
+    assert n["aula"]["pagina"] == "pag1" and n["aula"]["estado"] == "publicada"
+    # el video viejo se hace privado DESPUÉS de que la página ya tiene el nuevo
+    orden = [p["paso"] for p in n["operacion"]["pasos"]]
+    assert orden.index("subir_aula") < orden.index("retirar_loom")
+
+
+def test_sustituir_una_leccion_sin_pagina_crea_una_y_la_publica_en_el_cambio(d, con_loom,
+                                                                              monkeypatch):
+    srv = con_loom
+    vieja = nueva(d, id_="cl-vieja005")
+    original = ag.PASOS["subir_aula"]
+    monkeypatch.setitem(ag.PASOS, "subir_aula", lambda c: None)   # una lección de antes de G4
+    hasta_parar(srv, vieja)
+    monkeypatch.setitem(ag.PASOS, "subir_aula", original)
+    srv.tx = Transcriptor()
+    nueva_id = nueva(d, id_="cl-nueva005", sustituye=vieja, leccion_id="cl-vieja005",
+                     tipo=grabaciones.SUSTITUIR)
+    hasta_parar(srv, nueva_id)
+    assert [l[0] for l in srv.au.llamadas] == ["crear", "actualizar", "publicar"]
+    assert d.clases_obtener(nueva_id)["aula"]["estado"] == "publicada"
+
+
+def test_retirar_despublica_la_leccion_del_aula_antes_que_el_video(d, con_loom):
+    srv = con_loom
+    id_ = nueva(d)
+    hasta_parar(srv, id_)
+    d.clases_post(id_, {"estado": "omitido"}, "por_aprobar")
+    hasta_parar(srv, id_)
+    _retirar(d, id_)
+    assert hasta_parar(srv, id_).estado == "hecha"
+    assert srv.au.hechas("despublicar") == [("despublicar", "pag1")]
+    aula = d.grabacion_leer(id_)[0]["aula"]
+    assert aula["estado"] == "despublicada" and aula["despublicada_en"]
+    assert not srv.au.hechas("borrar"), "no se borra: se puede deshacer"
+
+
+def test_si_no_se_puede_despublicar_se_avisa_y_la_clase_no_se_toca(d, con_loom):
+    from pipeline import aula_stickyhive
+    srv = con_loom
+    id_ = nueva(d)
+    hasta_parar(srv, id_)
+    d.clases_post(id_, {"estado": "omitido"}, "por_aprobar")
+    hasta_parar(srv, id_)
+    srv.au.falla = {"despublicar": aula_stickyhive.ErrorPost("no")}
+    _retirar(d, id_)
+    assert hasta_parar(srv, id_).estado == "error"
+    fila = d.grabacion_leer(id_)[0]
+    assert pasos(d, id_)["retirar_aula"] == "error"
+    assert fila["operacion"]["pasos"][1]["error"] == ag.TEXTOS["aula_retirar"]
+    assert fila["aula"]["estado"] == "publicada" and fila["estado"] == "lista"
+    assert pasos(d, id_)["retirar_loom"] == "pendiente", "el video no se hace privado antes"
+
+
+def test_una_operacion_de_antes_de_g4_sigue_sin_el_aula(d, srv, monkeypatch):
+    sin_loom(monkeypatch)
+    id_ = nueva(d)
+    fila = d.clases_obtener(id_)
+    op = fila["operacion"]
+    op["pasos"] = [p for p in op["pasos"] if p["paso"] != "subir_aula"]
+    d.grabacion_guardar(id_, antes=op["actualizada"], operacion=op)
+    assert hasta_parar(srv, id_).estado == "esperando"
+    assert srv.au.llamadas == [] and d.clases_obtener(id_)["aula"] is None
+    assert d.clases_obtener(id_)["publicada"] is True

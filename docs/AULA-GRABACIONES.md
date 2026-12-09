@@ -45,6 +45,7 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
 | G3a · E2 | El worker: cola SQS + Lambda (solo dev), los pasos sin proveedor nuevo (transcribir, trocear, resumir, RAG, publicar, cambio, ocultar, borrar RAG, redactar el post). Enciende `GRABACIONES_COLA_URL` | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
 | G3b · E2 | `subir_loom` y `retirar_loom` (Loom por el MCP de Atlassian) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
 | G3c · E2 | `publicar_post` y `borrar_post` (StickyHive por su MCP) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
+| G4 · E3 | La lección en el Aula (classroom) de Skool: `subir_aula`, publicarla en `publicar`/`cambio` y `retirar_aula` (StickyHive por su MCP) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E3 |
 
 **Detalles de G1 que la UI tiene que saber:**
 - **`numero` es el lugar dentro del curso.** Al crear una lección se manda `curso` (de `familias`) y
@@ -105,6 +106,41 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
   (o el paso) queda en `error`.
 - La transcripción y el resumen quedan en S3, en `clases/<id>/grabacion/`, por clase: cada versión
   conserva los suyos.
+
+**La lección en el Aula de Skool (G4, E3), por el MCP de StickyHive** (`pipeline/aula_skool.py`).
+Decisiones del dueño del 9-dic-2026:
+- **Adónde va:** `media/library/aula/skool.json` dice el curso y la sección de Skool de cada curso del
+  OS (una sección fija por curso). Excepción: **Vende 24/7 en WhatsApp**, donde la carpeta se elige
+  al subir (empresas chicas, empresas grandes o uso personal; sin elegir, la raíz del curso). Un curso
+  que no esté en el mapa no se deja procesar (`409 curso_sin_aula`, antes de pagar); si aun así llega
+  al worker, la clase queda en `error` («agrégalo al mapa») sin tocar Skool.
+- **`subir_aula`** (tras `subir_loom`) crea la lección en **borrador**, al final de su sección, y le
+  pone el video de Loom, su duración y el resumen (con sus temas). **`publicar`** (nueva) o **`cambio`**
+  (sustituir) la publica, aunque después el post se omita. Nadie ve una lección sin video.
+- **Sustituir** le cambia el video y el título a la **misma** página de la vieja (conserva su liga y
+  sus comentarios); si la vieja no tenía página (es de antes de G4), crea una y la publica en
+  `cambio`. El video viejo se hace privado en Loom después (`retirar_loom`), cuando la página ya tiene
+  el nuevo.
+- **Retirar** la **despublica** (`retirar_aula`, antes de `retirar_loom`); no la borra, así que se
+  puede deshacer en Skool. Si el OS no creó la página (las lecciones de antes de G4), el API omite el
+  paso: esa se despublica a mano. Restaurar una lección **no** la vuelve a publicar en Skool.
+- La clase lleva `aula: {pagina, curso_id, seccion, url, estado}` (`estado`: `borrador`,
+  `publicada` o `despublicada`; además `publicada_en` / `despublicada_en`) y `seccion` (la carpeta
+  elegida al subir, o `null`). `url` es la liga a la lección dentro del Aula.
+- Si Skool deja la escritura en cola, el paso pregunta por ESE trabajo cada 30 s (nunca la pide otra
+  vez: no quedan dos páginas); a los ~10 min avisa «Skool no confirmó» y Reintentar sigue preguntando
+  por el mismo.
+- Textos fijos de error: falta la clave de StickyHive, StickyHive no dejó entrar, el curso no tiene
+  lugar en el Aula, StickyHive no pudo guardar la lección, Skool no confirmó en 10 minutos, y no se
+  pudo despublicar («despublícala a mano en Skool»). `subir_aula`/`publicar`/`cambio` dejan la clase en
+  `error` (no sale en línea); `retirar_aula` solo la operación.
+- **Ojo: en dev la lección sale en el Aula de Skool DE VERDAD**, como el post.
+- Sin costo nuevo: StickyHive ya está en «sin precio confirmado».
+- Claves: la misma `STICKYHIVE_API_KEY` del post (no necesita `STICKYHIVE_ESPACIO`).
+- **Por confirmar en la primera corrida real:** con qué llave devuelve `create_course_page` el id de
+  la página, que Skool acepte la liga de Loom como video, y el formato de la liga a la lección
+  (`…/classroom/<curso>?md=<página>`).
+- Cambiar el título de una lección ya publicada (PATCH) **no** lo cambia en Skool todavía.
 
 **El post en Skool (G3c, E2), por el MCP de StickyHive:**
 - Al aprobar con texto, `publicar_post` crea el post en StickyHive (título = la primera línea del
@@ -168,6 +204,8 @@ Se suman a los de hoy (`id`, `titulo`, `resumen`, `grabada_en`, `origen`, `nombr
   "version": 2,
   "sustituye": null,
   "post": {"estado": "por_aprobar", "texto": "…", "liga": null},
+  "seccion": null,
+  "aula": {"pagina": "…", "curso_id": "…", "seccion": "…", "url": "https://www.skool.com/…", "estado": "publicada"},
   "operacion": {
     "tipo": "nueva",
     "estado": "en_curso",
@@ -225,18 +263,24 @@ lista + archivada_en  = retirada
 | `POST /{id}/procesar` | `{"confirmar": true, "costo_visto_usd": 0.31}` | `subido` o `error` → `procesando` y encola | `202 {"clase"}`. Si el costo ya no es el que se vio: `409 costo_cambio` con el nuevo |
 | `POST /{id}/aprobar` | `{"texto": "…"}` o `{"omitir": true}` | Guarda el texto editado y publica el post, u omite el post | `202 {"clase"}` (`post.estado` pasa a `publicado` cuando StickyHive conteste) |
 | `POST /{id}/sustituir` | `{"clave": "<uuid>", "titulo": "…"?}` | Crea una clase **nueva** en `borrador` con `sustituye = id`, mismo curso y orden. Sigue el flujo de siempre (`/subida`, `/confirmar`, `/medir`, `/procesar`); la vieja sigue en línea hasta el paso `cambio` | `201 {"clase"}` (la nueva) |
-| `POST /{id}/retirar` | `{"titulo": "<el título exacto>"}` | Confirmación fuerte. Oculta **al momento** y encola `borrar_rag`, `borrar_post`, `retirar_loom` | `202 {"clase"}`. Título distinto: `422 titulo_no_coincide` |
+| `POST /{id}/retirar` | `{"titulo": "<el título exacto>"}` | Confirmación fuerte. Oculta **al momento** y encola `retirar_aula`, `borrar_rag`, `borrar_post`, `retirar_loom` | `202 {"clase"}`. Título distinto: `422 titulo_no_coincide` |
 | `GET /{id}` | — | Una clase con `historial` | `200 {"clase", "historial": [...]}` |
 
 - `GET ""` agrega `familias` (la lista ordenada con sus cursos), para agrupar «Revisar» y para el
   selector de curso de «Subir».
+- G4: `GET ""` agrega `secciones_aula: {curso: [{id, titulo}]}`, solo con los cursos donde la carpeta
+  del Aula se elige al subir (hoy, Vende 24/7). `POST ""` acepta `seccion` (uno de esos `id`; `null` =
+  la raíz); en otro curso, o con un id que no está, `422 seccion_invalida`. La sustituta hereda la de
+  la vieja. `/procesar` (ensayo y confirmación) responde `409 curso_sin_aula` si el curso no está en el
+  mapa (un «Curso nuevo» todavía sin lugar en Skool), antes de pagar nada.
 - `DELETE /{id}` (archivar) y `/restaurar` se quedan como hoy para clases sin publicar. En una clase
   publicada, `DELETE` responde `409 usa_retirar`.
 - Errores nuevos del catálogo (`server/clases_admin_api.py`, `ERRORES`): `curso_invalido` (422),
   `no_es_leccion` (409), `sin_duracion` (409: mide el video primero), `video_grande` (409: más de 4 GB),
   `costo_cambio` (409, trae `costo`), `procesar_apagado` (503: no hay worker en el entorno),
   `post_no_pendiente` (409), `texto_invalido` (422), `usa_retirar` (409), `titulo_no_coincide` (422),
-  `no_publicada` (409), `ya_se_sustituye` (409, trae `sustituta`). Sin DynamoDB: 503 `no_nube`.
+  `no_publicada` (409), `ya_se_sustituye` (409, trae `sustituta`), `seccion_invalida` (422, G4), `curso_sin_aula` (409, G4). Sin
+  DynamoDB: 503 `no_nube`.
 
 ### C4. La subida no cambia
 
@@ -248,9 +292,9 @@ queda para después si un video real lo necesita.
 
 | Tipo | Pasos, en orden |
 |---|---|
-| `nueva` | `transcribir` · `trocear` · `resumir` · `subir_rag` · `subir_loom` · `publicar` · `redactar_post` → (aprobar) → `publicar_post` |
-| `sustituir` (en la clase nueva) | `transcribir` · `trocear` · `resumir` · `subir_loom` · `cambio` (oculta la vieja, sube los trozos con su `leccion_id`, borra sobrantes, publica la nueva y archiva la vieja: unos segundos fuera de la búsqueda) · `retirar_loom` (de la vieja) · `borrar_post` (de la vieja) · `redactar_post` → (aprobar) → `publicar_post` |
-| `retirar` | `ocultar` (ya hecho al responder) · `borrar_rag` · `borrar_post` · `retirar_loom` |
+| `nueva` | `transcribir` · `trocear` · `resumir` · `subir_rag` · `subir_loom` · `subir_aula` · `publicar` · `redactar_post` → (aprobar) → `publicar_post` |
+| `sustituir` (en la clase nueva) | `transcribir` · `trocear` · `resumir` · `subir_loom` · `subir_aula` (el video nuevo en la página de la vieja) · `cambio` (oculta la vieja, sube los trozos con su `leccion_id`, borra sobrantes, publica la nueva y archiva la vieja: unos segundos fuera de la búsqueda) · `retirar_loom` (de la vieja) · `borrar_post` (de la vieja) · `redactar_post` → (aprobar) → `publicar_post` |
+| `retirar` | `ocultar` (ya hecho al responder) · `retirar_aula` · `borrar_rag` · `borrar_post` · `retirar_loom` |
 
 Cada llamada con costo anota `costos.sumar("grabaciones", <sub del admin>, usd)`.
 

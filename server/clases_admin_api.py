@@ -60,7 +60,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictFloat, StrictInt, StrictStr
 
-from pipeline import clases, db, grabaciones, media_sync
+from pipeline import aula_skool, clases, db, grabaciones, media_sync
 from server import auth, edicion_api
 
 log = logging.getLogger("clases_admin")
@@ -101,6 +101,9 @@ ERRORES: dict[str, tuple[int, str]] = {
                          "revisa que el archivo sea un video que abra."),
     # Grabaciones
     "curso_invalido": (422, "Ese curso no está en la lista de familias del Aula."),
+    "seccion_invalida": (422, "Esa carpeta del Aula de Skool no es una de las de este curso."),
+    "curso_sin_aula": (409, "Este curso todavía no tiene lugar en el Aula de Skool: pide que lo "
+                            "agreguen al mapa antes de procesar (así no se paga de más)."),
     "no_es_leccion": (409, "Esta clase no es una lección del Aula (no tiene curso)."),
     "sin_duracion": (409, "Primero mide el video: sin su duración no podemos calcular el costo."),
     "video_grande": (409, "El video pasa de 4 GB, el máximo que acepta Loom. Súbelo más ligero."),
@@ -308,6 +311,8 @@ def _publica(f: dict, familias: list[dict] | None = None) -> dict:
         "orden": f["numero"] if f.get("curso") else None,
         "loom": f.get("loom"), "version": f.get("version"), "sustituye": f.get("sustituye"),
         "post": f.get("post"), "operacion": f.get("operacion"),
+        # G4: la carpeta del Aula de Skool elegida al subir (None = la fija del curso) y su página
+        "seccion": f.get("seccion"), "aula": f.get("aula"),
     }
 
 
@@ -323,7 +328,18 @@ def listar(archivadas: bool = False):
     filas = _bd(db.clases_listar, archivadas)
     familias = _familias()
     return {"clases": [_publica(f, familias) for f in filas], "familias": familias,
-            "limites": dict(clases.limites(), max_bytes_grabacion=grabaciones.MAX_BYTES)}
+            "limites": dict(clases.limites(), max_bytes_grabacion=grabaciones.MAX_BYTES),
+            "secciones_aula": _secciones_aula()}
+
+
+def _secciones_aula() -> dict[str, list[dict]]:
+    """G4: los cursos donde la carpeta del Aula de Skool se elige al subir, con sus opciones
+    ({curso: [{id, titulo}]}). Sin el mapa (no debería), ninguno: la lección va a la fija."""
+    try:
+        return aula_skool.opciones()
+    except (OSError, ValueError, KeyError) as err:
+        log.warning("clases: sin el mapa del Aula de Skool (%s)", type(err).__name__)
+        return {}
 
 
 class FamiliaIn(_Cuerpo):
@@ -364,6 +380,7 @@ class CrearIn(_Cuerpo):
     origen: Literal["archivo", "liga"]
     liga: StrictStr | None = None
     curso: StrictStr | None = None          # Grabaciones: una lección del Aula (numero = lugar en él)
+    seccion: StrictStr | None = None        # G4: la carpeta del Aula de Skool (solo cursos con opciones)
 
 
 @router.post("", status_code=201)
@@ -386,6 +403,14 @@ def crear(body: CrearIn):
         if body.curso not in grabaciones.cursos(_familias()):
             raise falla("curso_invalido")
         crear_fn, extra = _dynamo().leccion_crear, {"curso": body.curso}
+        try:
+            seccion = aula_skool.validar_seccion(body.curso, body.seccion)
+        except aula_skool.SeccionInvalida:
+            raise falla("seccion_invalida") from None
+        if seccion:
+            extra["extra"] = {"seccion": seccion}
+    elif body.seccion is not None:
+        raise falla("seccion_invalida")
     for _ in range(3):
         try:
             fila, creada = _bd(crear_fn, id_=clases.id_nuevo(), clave=clave, numero=numero,
@@ -708,6 +733,9 @@ def procesar(clase_id: str, body: ProcesarIn):
         raise falla("video_grande")
     tipo = grabaciones.SUSTITUIR if fila.get("sustituye") else grabaciones.NUEVA
     reintento = fila["estado"] == clases.ERROR and fila.get("operacion")
+    con_aula = not reintento or any(p["paso"] == "subir_aula" for p in fila["operacion"]["pasos"])
+    if con_aula and not aula_skool.tiene_lugar(fila.get("curso")):
+        raise falla("curso_sin_aula")             # G4: antes de pagar transcripción, resumen y Loom
     costo = grabaciones.costo(fila["duracion_s"], tipo=tipo)
     if not body.confirmar:
         return JSONResponse({"clase": _publica(fila), "costo": costo, "reintento": bool(reintento)},
@@ -798,7 +826,9 @@ def sustituir(clase_id: str, body: SustituirIn):
                                resumen=vieja["resumen"], grabada_en=None, origen="archivo", liga=None,
                                creado_por=db.usuario_actual(), curso=vieja["curso"],
                                leccion_id=vieja.get("leccion_id"), sustituye=id_,
-                               extra={"version": int(vieja.get("version") or 1) + 1})
+                               extra={"version": int(vieja.get("version") or 1) + 1,
+                                      **({"seccion": vieja["seccion"]} if vieja.get("seccion")
+                                         else {})})
         except db.ClaseIdRepetido:
             continue
         if creada:
@@ -826,7 +856,8 @@ def retirar(clase_id: str, body: RetirarIn):
         raise falla("titulo_no_coincide")
     post = fila.get("post") or {}
     omitidos = tuple(p for p, falta in (("borrar_post", not post.get("liga")),
-                                        ("retirar_loom", not (fila.get("loom") or {}).get("url")))
+                                        ("retirar_loom", not (fila.get("loom") or {}).get("url")),
+                                        ("retirar_aula", not (fila.get("aula") or {}).get("pagina")))
                      if falta)
     op = grabaciones.operacion_nueva(grabaciones.RETIRAR, creada_por=db.usuario_actual(),
                                      ahora=db._creado_iso(d._ahora()), hechos=("ocultar",),
