@@ -43,6 +43,8 @@ export interface Movimiento {
   por_nombre?: string | null;
   costo_usd?: number | null;
   nueva?: string | null;
+  /** En `fallo`: el paso que falló. */
+  paso?: string | null;
 }
 
 export interface Detalle {
@@ -232,6 +234,38 @@ export const etiquetaEstadoPaso = (estado: string) => ESTADOS_PASO[estado] ?? es
 
 /** El paso que falló de la última operación, o null. */
 export const pasoFallido = (c: Clase) => c.operacion?.pasos.find((p) => p.estado === 'error') ?? null;
+
+/** Por qué no salió el post: el texto fijo del paso que falló, o uno general. Volver a aprobarlo todavía no tiene ruta. */
+export function textoPostConError(c: Clase): string {
+  const paso = c.operacion?.pasos.find((p) => p.paso === 'publicar_post' && p.estado === 'error');
+  const por = paso?.error?.trim();
+  return `El post no se pudo publicar${por ? `: ${por.replace(/\.$/, '')}` : ''}. Todavía no se puede reintentar desde aquí; si hace falta, publícalo a mano en Skool.`;
+}
+
+/** Lo que una lección retirada tiene que decir de su retiro (G3): en curso, qué falló, o qué quedó por hacer a mano en Loom. */
+export function avisosDeRetiro(c: Clase): { texto: string; error: boolean }[] {
+  const avisos: { texto: string; error: boolean }[] = [];
+  const op = c.operacion;
+  if (op?.tipo === 'retirar') {
+    const falla = op.pasos.find((p) => p.estado === 'error');
+    if (op.estado === 'error' || falla) {
+      const por = falla?.error?.trim();
+      avisos.push({
+        texto: `El retiro falló${falla ? ` en «${etiquetaPaso(falla.paso)}»` : ''}${por ? `: ${por.replace(/\.$/, '')}` : ''}. Todavía no se puede reintentar desde aquí; termínalo a mano.`,
+        error: true,
+      });
+    } else if (op.estado !== 'hecha') {
+      avisos.push({ texto: 'Se está quitando de «Pregúntale a la clase», de Skool y de Loom.', error: false });
+    }
+  }
+  if (c.loom?.mover_pendiente)
+    avisos.push({ texto: 'Su video quedó privado en Loom, pero no se pudo mover a la carpeta «Retiradas»: muévelo a mano.', error: false });
+  return avisos;
+}
+
+/** Restaurar una retirada no vuelve público su video de Loom (G3b). */
+export const textoAlRestaurar = (c: Clase) =>
+  `Si la restauras vuelve sin publicar: hay que procesarla otra vez.${c.loom?.retirada ? ' Su video de Loom sigue privado: hazlo público a mano.' : ''}`;
 
 // ---------------------------------------------------------------------------
 // El costo, en dólares
@@ -446,21 +480,24 @@ const ACCIONES: Record<string, string> = {
   sustituir: 'Empezó a sustituirla',
   retirar: 'La retiró',
   procesada: 'Terminó de procesarse',
+  retirada: 'Terminó de retirarse',
+  fallo: 'Falló',
 };
 
-/** Al mandar a procesar el historial guarda lo estimado; al terminar (`procesada`), lo que costó de verdad. */
+/** Al mandar a procesar el historial guarda lo estimado; al terminar (`procesada`, `retirada`, `fallo`), lo que costó de verdad. */
 const ESTIMADO = new Set(['procesar', 'reintentar']);
+const TERMINADAS = new Set(['procesada', 'retirada', 'fallo']);
 
 export function lineaDeMovimiento(m: Movimiento): string {
-  const que = ACCIONES[m.accion] ?? m.accion;
+  const que = m.accion === 'fallo' && m.paso ? `Falló en «${etiquetaPaso(m.paso)}»` : (ACCIONES[m.accion] ?? m.accion);
   if (typeof m.costo_usd !== 'number') return que;
   if (ESTIMADO.has(m.accion)) return `${que} (estimado: ${dolares(m.costo_usd)})`;
-  if (m.accion === 'procesada') return `${que} (costó ${dolares(m.costo_usd)})`;
+  if (TERMINADAS.has(m.accion)) return `${que} (costó ${dolares(m.costo_usd)})`;
   return `${que} (${dolares(m.costo_usd)})`;
 }
 
 /** Lo que anota el flujo solo (el worker), no una persona. */
-const AUTOMATICAS = new Set(['procesada']);
+const AUTOMATICAS = TERMINADAS;
 
 /** «Ana Ruiz (ana@…)» · el correo solo · el nombre solo · «un admin» · '' si nadie (lo hizo una herramienta, como el import, o el flujo). */
 export function quienHizo(m: Movimiento): string {
