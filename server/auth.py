@@ -13,15 +13,19 @@ como DEFAULT_USER_ID, igual que siempre.
 """
 from __future__ import annotations
 
+import logging
 import os
 from contextvars import ContextVar
 from functools import lru_cache
 from urllib.parse import quote
 
 from fastapi.responses import JSONResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
 from pipeline import db
 from pipeline import publico
+
+log = logging.getLogger("auth")
 
 # M6 — grupos de Cognito del token del request (p. ej. "admin"); los fija el
 # middleware junto con el sub. En dev local (sin Cognito) el dueño es admin.
@@ -88,6 +92,48 @@ def verificar(token: str) -> dict:
     return claims
 
 
+# OS·78 — (sub, correo) que este proceso ya anotó en `miembros`: una escritura por persona y
+# por contenedor, no una por request. Si crece de más (no debería: ~1,200 miembros) se vacía.
+_cuentas_anotadas: set[tuple[str, str]] = set()
+_TOPE_ANOTADAS = 5000
+
+
+def _correo_verificado(claims: dict) -> str | None:
+    """El correo del id_token, solo si Cognito lo marca verificado (el alta lo verifica)."""
+    if claims.get("email_verified") not in (True, "true"):
+        return None
+    correo = (claims.get("email") or "").strip().lower()
+    return correo or None
+
+
+def _falta_anotar(claims: dict) -> bool:
+    """¿Este login todavía no quedó anotado en `miembros` desde este proceso? (sin red)"""
+    if os.getenv("OS_BACKEND") != "dynamo":
+        return False
+    sub, correo = claims.get("sub"), _correo_verificado(claims)
+    return bool(sub and correo) and (sub, correo) not in _cuentas_anotadas
+
+
+def anotar_cuenta(claims: dict) -> None:
+    """OS·78: deja el sub del login en la fila del miembro (`pipeline/dynamo/cuentas.py`).
+
+    Solo con el OS en DynamoDB (con Aurora, el sub ya vive en `usuarios`). Nunca tumba el
+    login: si DynamoDB falla, se anota en el log SIN correo ni sub y se vuelve a intentar en
+    el siguiente request."""
+    if not _falta_anotar(claims):
+        return
+    sub, correo = claims["sub"], _correo_verificado(claims)
+    try:
+        from pipeline.dynamo import cuentas
+        cuentas.guardar_sub(correo, sub)
+    except Exception as err:  # noqa: BLE001
+        log.warning("OS·78: no se pudo anotar la cuenta en miembros (%s)", type(err).__name__)
+        return
+    if len(_cuentas_anotadas) >= _TOPE_ANOTADAS:
+        _cuentas_anotadas.clear()
+    _cuentas_anotadas.add((sub, correo))
+
+
 def _token_del_request(request) -> str | None:
     auth = request.headers.get("authorization", "")
     if auth.lower().startswith("bearer "):
@@ -121,6 +167,8 @@ async def middleware(request, call_next):
                 return _rechazo(request, "Tu sesión venció — vuelve a iniciar sesión")
             marca = db.fijar_usuario(claims["sub"])
             marca_g = _grupos_request.set(tuple(claims.get("cognito:groups") or ()))
+            if _falta_anotar(claims):     # OS·78: la primera vez de cada persona
+                await run_in_threadpool(anotar_cuenta, claims)
     try:
         return await call_next(request)
     finally:

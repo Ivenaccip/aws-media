@@ -93,6 +93,14 @@ prod, protección contra borrado.
 y una persona existe antes de tener cuenta en Cognito. El sub se agrega a la fila
 cuando entra por primera vez.
 
+**Cómo llega el sub (OS·78).** Con `OS_BACKEND=dynamo`, el middleware de login
+(`server/auth.py`) llama a `pipeline/dynamo/cuentas.guardar_sub(correo, sub)` la primera
+vez que ve a una persona en cada contenedor, solo si el id_token trae el correo
+verificado. Escribe solo `sub` (y `correo` si la fila es nueva: una cortesía o el dueño,
+que no vienen en el export); si otra fila tenía ese sub, se lo quita. Si DynamoDB falla,
+el login sigue y el log no lleva ni el correo ni el sub. La copia desde Aurora (M3/M5)
+sigue llenando el sub de quien ya tenía cuenta; el login cubre las cuentas nuevas.
+
 ---
 
 ## 3. Los candados: lo que Postgres garantizaba y cómo se hace en DynamoDB
