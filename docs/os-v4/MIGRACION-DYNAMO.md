@@ -239,7 +239,7 @@ del dueño (7 dic 2026):
 | **Registro de costos** (tabla `costes`) | Ver «Los costos de IA sin Aurora», abajo |
 | **Imagen** (cobra créditos) | Se apaga con los créditos (D-M3). Antes, lo creado queda respaldado en S3 con su miembro e identificador: ver «Lo que se creó con Imagen», abajo |
 | **Edición, MIX y `/automatiza`** | Se van apagando en dev |
-| **Infraestructura**: `aws-media-api-dev` y `aws-media-jobs-dev` reciben el clúster del stack de la base | Soltarlos en el CDK y desplegar antes de borrar `aws-media-db-dev`: CloudFormation no borra un stack que otro usa |
+| **Infraestructura**: `aws-media-api-dev` y `aws-media-jobs-dev` reciben el clúster del stack de la base | Soltarlos en el CDK y desplegar antes de borrar `aws-media-db-dev`: CloudFormation no borra un stack que otro usa. **Hecho en código (OS·77):** en dev reciben los dos ARN como texto (`infra/stacks/aurora.py`), leídos al sintetizar de los outputs de la base; la base conserva sus dos exports para que el `deploy --all` no se trabe. Prod sigue igual |
 
 Dev es el ensayo de M6: se apaga primero ahí.
 

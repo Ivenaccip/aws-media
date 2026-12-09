@@ -17,7 +17,6 @@ from aws_cdk import (
     aws_lambda as lambda_,
     aws_lambda_destinations as destinos,
     aws_logs as logs,
-    aws_rds as rds,
     aws_s3 as s3,
     aws_sns as sns,
     aws_sqs as sqs,
@@ -26,6 +25,7 @@ from aws_cdk import (
 from constructs import Construct
 
 from entornos import PROD, Entorno
+from stacks.aurora import Aurora, arns, dar_acceso
 from stacks.estado_os import ACCIONES_OS, arns_de_tablas
 
 # El nombre público del producto. Vive en una constante y no cableado en tres
@@ -51,7 +51,7 @@ TOPICO_ALERTAS = "aws-media-alertas"
 
 class ApiStack(Stack):
     def __init__(self, scope: Construct, id_: str, *,
-                 cluster: rds.DatabaseCluster, media_bucket: s3.Bucket,
+                 cluster: Aurora, media_bucket: s3.Bucket,
                  cdn_domain: str, jobs_queue: sqs.Queue,
                  producir_sm: sfn.StateMachine, image_ref: str = "latest",
                  entorno: Entorno = PROD, cola_publica: sqs.IQueue | None = None,
@@ -63,6 +63,9 @@ class ApiStack(Stack):
         # infra/entornos.py y tests/test_entornos.py.
         e = entorno
 
+        # OS·77: `cluster` es el clúster (prod) o sus dos ARN como texto (dev,
+        # stacks/aurora.py), para que este stack no importe nada de la base.
+        db_cluster_arn, db_secret_arn = arns(cluster)
         repo = ecr.Repository.from_repository_name(self, "Repo", "aws-media")
         fn = lambda_.DockerImageFunction(
             self, "Api",
@@ -85,8 +88,8 @@ class ApiStack(Stack):
                 # el workdir cae en /tmp (artefactos efímeros hasta C3/S3).
                 "STATE_BACKEND": "postgres",
                 "WORK_DIR": "/tmp/work",
-                "DB_CLUSTER_ARN": cluster.cluster_arn,
-                "DB_SECRET_ARN": cluster.secret.secret_arn,
+                "DB_CLUSTER_ARN": db_cluster_arn,
+                "DB_SECRET_ARN": db_secret_arn,
                 "DB_NAME": "media",
                 # C3: subidas prefirmadas a S3, servidas por CloudFront
                 "MEDIA_BUCKET": media_bucket.bucket_name,
@@ -110,7 +113,7 @@ class ApiStack(Stack):
             # En C1 no hay estado que proteger: FS de solo lectura y sin datos.
         )
 
-        cluster.grant_data_api_access(fn)   # rds-data + leer el secreto del clúster
+        dar_acceso(cluster, fn)   # rds-data + leer el secreto del clúster
         self._estado_os(fn, e)              # las 5 tablas del OS en DynamoDB
         # presign PUT + head_object; SIN delete a propósito (las versiones no se borran)
         media_bucket.grant_put(fn)
@@ -343,7 +346,7 @@ class ApiStack(Stack):
             actions=ACCIONES_OS,
             resources=arns_de_tablas(self.region, self.account, e.tablas_os)))
 
-    def _invitador(self, repo, image_ref: str, cluster: rds.DatabaseCluster,
+    def _invitador(self, repo, image_ref: str, cluster: Aurora,
                    pool: cognito.UserPool, e: Entorno) -> lambda_.DockerImageFunction:
         """Fase 2 — el bot de invitaciones y recordatorios (worker/invitador.py).
 
@@ -377,8 +380,8 @@ class ApiStack(Stack):
             log_retention=logs.RetentionDays.ONE_WEEK,
             environment={
                 "STATE_BACKEND": "postgres",
-                "DB_CLUSTER_ARN": cluster.cluster_arn,
-                "DB_SECRET_ARN": cluster.secret.secret_arn,
+                "DB_CLUSTER_ARN": arns(cluster)[0],
+                "DB_SECRET_ARN": arns(cluster)[1],
                 "DB_NAME": "media",
                 "HOME": "/tmp",
                 "PYTHONIOENCODING": "utf-8",
@@ -389,7 +392,7 @@ class ApiStack(Stack):
                 "INVITADOR_PERMITIDOS": "" if e.es_prod else ",".join(e.invitador_permitidos),
             },
         )
-        cluster.grant_data_api_access(fn)
+        dar_acceso(cluster, fn)
         self._estado_os(fn, e)
         fn.add_to_role_policy(iam.PolicyStatement(
             actions=["cognito-idp:AdminCreateUser", "cognito-idp:AdminGetUser",

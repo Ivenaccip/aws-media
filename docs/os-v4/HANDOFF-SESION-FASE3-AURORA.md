@@ -277,7 +277,11 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
 6. **OS·79**: código hecho en `tools/aurora_exportar.py` (pruebas en `tests/test_aurora_exportar.py`,
    con un Postgres de verdad si hay `COI_PG_SOCK`). Falta que entre a `dev` y que el dueño lo
    corra en dev: ensayo y luego `--ejecutar`. Ver «La exportación de M6» en MIGRACION-DYNAMO.md.
-   Después: **OS·77, OS·75 y OS·76.** OS·73 se cierra cuando entre OS·45.
+   **OS·77**: código hecho. En dev, el API y los jobs reciben los dos ARN de Aurora como texto
+   (`infra/stacks/aurora.py`, leídos de los outputs de `aws-media-db-dev` en `app_dev.py`) y ya
+   no importan nada de la base. Prod no cambia (su template sale idéntico). Falta que entre a
+   `dev` y el deploy de dev del dueño. Pruebas: `test_os77_*` en `tests/test_entornos.py`.
+   Después: **OS·75 y OS·76.** OS·73 se cierra cuando entre OS·45.
 7. **Fase 3:** OS·69 (R6), la UI de Grabaciones, y luego OS·60–66 según lo que defina el dueño.
 8. **OS·80** (esperar) y **OS·81** (M6). M6 no se puede deshacer: confirma dos veces con el dueño.
 
