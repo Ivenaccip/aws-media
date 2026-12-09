@@ -774,6 +774,27 @@ migración: espera 1–2 min y vuelve a correrla, las veces que haga falta; es
 idempotente. La primera llamada de la app tras la pausa también tarda: la API
 contesta 503 con `Retry-After` y la pantalla reintenta sola.
 
+### Entregas a dev: una imagen por entrega
+
+Desde el 9 dic 2026 tres sesiones trabajan sobre `dev` (Fase 1 y RAG, el panel
+del admin, Fase 3 y Aurora) y no despliegan cada una por su lado. El trabajo va
+en **entregas** (E1, E2…): cada sesión abre su PR a `dev` cuando su parte está
+lista, con la CI en verde y al día con `dev`, y una sola sesión (Fase 1) arma la
+lista. Cuando el dueño dice «ventana»:
+
+1. `venv\Scripts\python tools\ecr_preview.py`. Imprime cuántas imágenes nuevas
+   aguanta la imagen de prod. Si quedan menos de 5, antes de fusionar se sube
+   `countNumber` en `infra/ecr-lifecycle.json` (o se despliega prod).
+2. El dueño fusiona juntos los PRs de la entrega. La CI tiene un grupo de
+   `concurrency` solo para los push a `dev`: cada fusión cancela la corrida de
+   `dev` que siga en curso, así que sale **una** imagen `dev-<sha>`, la del
+   último merge, que ya trae todo.
+3. Un solo `cdk diff` y un solo `cdk deploy` con ese `IMAGE_TAG` (arriba).
+
+Lo que no esté listo pasa a la siguiente entrega. Excepción: lo «urgente»
+(algo roto en dev) va solo, y se dice por qué. Un push a `main`, un PR o un
+`workflow_dispatch` nunca se cancelan: cada uno va en su propio grupo.
+
 ## Deploy (checklist)
 
 1. PR `dev` → `main` y merge → GitHub Actions construye la imagen y la

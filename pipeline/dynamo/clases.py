@@ -653,6 +653,39 @@ def familias_guardar(familias: list[dict]) -> None:
                             "actualizado": _ahora()})
 
 
+def familias_cambiar(cambio, *, intentos: int = 5) -> list[dict]:
+    """Leer-cambiar-escribir la lista de familias sin pisar a otro admin.
+
+    `cambio(actuales)` devuelve la lista nueva, o None si no hay nada que escribir (y puede lanzar
+    sus propios errores, que salen tal cual). La escritura exige que `valor` siga siendo el que se
+    leyó (o que el registro siga sin existir); si otro escribió en medio, se vuelve a leer."""
+    for intento in range(intentos):
+        r = _tabla().get_item(Key={"pk": PK_FAMILIAS, "sk": SK_CONFIG}, ConsistentRead=True)
+        antes = (r.get("Item") or {}).get("valor")
+        try:
+            actuales = json.loads(antes) if antes else []
+        except (TypeError, ValueError):
+            actuales = []
+        nuevas = cambio(actuales)
+        if nuevas is None:
+            return actuales
+        if antes is None:
+            condicion = {"ConditionExpression": "attribute_not_exists(pk)"}
+        else:
+            condicion = {"ConditionExpression": "#v = :antes", "ExpressionAttributeNames": {"#v": "valor"},
+                         "ExpressionAttributeValues": {":antes": antes}}
+        try:
+            _tabla().put_item(Item={"pk": PK_FAMILIAS, "sk": SK_CONFIG, "clave": "familias",
+                                    "valor": json.dumps(nuevas, ensure_ascii=False),
+                                    "actualizado": _ahora()}, **condicion)
+            return nuevas
+        except ClientError as err:
+            if not base.condicion_fallida(err):
+                raise
+            _esperar(intento)
+    raise RuntimeError("clases: las familias chocaron demasiadas veces")
+
+
 def _estado_en(*estados: str):
     """`estado IN (…)` como condición extra de `_cambiar`."""
     def cond(e):

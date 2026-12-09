@@ -458,3 +458,83 @@ def test_las_rutas_nuevas_no_tocan_s3(aula, d, monkeypatch):
     aula.cliente.post(f"{PREFIJO}/{c['id']}/sustituir", json={"clave": str(uuid.uuid4())})
     aula.cliente.post(f"{PREFIJO}/{c['id']}/retirar", json={"titulo": c["titulo"]})
     assert aula.s3.llamadas == antes
+
+
+# ===========================================================================
+# «Curso nuevo» (E1): POST /api/admin/clases/familias
+
+def test_curso_nuevo_en_una_familia_que_existe(aula, d):
+    r = aula.cliente.post(f"{PREFIJO}/familias", json={"familia": "automatizaciones ", "curso": "Zapier"})
+    assert r.status_code == 200, r.text
+    fams = r.json()["familias"]
+    assert fams[1] == {"nombre": "Automatizaciones", "cursos": ["Vende 24/7 en WhatsApp", "Zapier"]}
+    assert d.familias_leer() == fams
+    assert fams[0]["primero"] is True, "las demás familias no se tocan"
+    leccion(aula, curso="Zapier")      # y ya se puede crear una lección en él
+
+
+def test_familia_nueva_va_al_final_sin_primero(aula):
+    r = aula.cliente.post(f"{PREFIJO}/familias", json={"familia": "  Ventas   B2B ", "curso": "Cierre"})
+    assert r.status_code == 200, r.text
+    assert r.json()["familias"][-1] == {"nombre": "Ventas B2B", "cursos": ["Cierre"]}
+
+
+def test_curso_nuevo_es_idempotente(aula, d):
+    antes = d.familias_leer()
+    r = aula.cliente.post(f"{PREFIJO}/familias", json={"familia": "ACADEMIA de fundamentos",
+                                                       "curso": " prompting"})
+    assert r.status_code == 200, r.text
+    assert r.json()["familias"] == antes == d.familias_leer(), "se guarda como se escribió la 1.ª vez"
+
+
+def test_un_curso_de_otra_familia_es_409(aula, d):
+    antes = d.familias_leer()
+    r = aula.cliente.post(f"{PREFIJO}/familias", json={"familia": "Automatizaciones", "curso": "PROMPTING"})
+    assert (r.status_code, codigo(r)) == (409, "curso_en_otra_familia")
+    assert r.json()["detail"]["familia"] == "Academia de Fundamentos"
+    assert d.familias_leer() == antes
+
+
+@pytest.mark.parametrize("cuerpo", [
+    {"familia": "", "curso": "X"},
+    {"familia": "   ", "curso": "X"},
+    {"familia": "Claude", "curso": "x" * 81},
+    {"familia": "Claude\x07", "curso": "X"},
+])
+def test_nombres_que_no_sirven_son_422(aula, d, cuerpo):
+    antes = d.familias_leer()
+    r = aula.cliente.post(f"{PREFIJO}/familias", json=cuerpo)
+    assert (r.status_code, codigo(r)) == (422, "nombre_invalido")
+    assert "familia" in r.json()["detail"]["texto"]
+    assert d.familias_leer() == antes
+
+
+def test_curso_nuevo_sin_familias_guardadas(mundo, d):  # noqa: F811
+    r = mundo.cliente.post(f"{PREFIJO}/familias", json={"familia": "Claude", "curso": "Claude 101"})
+    assert r.status_code == 200, r.text
+    assert d.familias_leer() == [{"nombre": "Claude", "cursos": ["Claude 101"]}]
+
+
+def test_campos_de_mas_o_de_otro_tipo_son_422(aula):
+    assert aula.cliente.post(f"{PREFIJO}/familias", json={"familia": "C", "curso": "X", "primero": True}) \
+        .status_code == 422
+    assert aula.cliente.post(f"{PREFIJO}/familias", json={"familia": 3, "curso": "X"}).status_code == 422
+
+
+def test_dos_admins_a_la_vez_no_se_pisan(aula, d, monkeypatch):
+    """Otro admin escribe entre la lectura y la escritura: se vuelve a leer y quedan los dos cursos."""
+    real = grabaciones.agregar_curso
+    llamadas = []
+
+    def con_carrera(actuales, familia, curso):
+        llamadas.append(curso)
+        if len(llamadas) == 1:
+            d.familias_guardar(real(actuales, "Claude", "Claude Code"))
+        return real(actuales, familia, curso)
+
+    monkeypatch.setattr(grabaciones, "agregar_curso", con_carrera)
+    r = aula.cliente.post(f"{PREFIJO}/familias", json={"familia": "Claude", "curso": "Claude Cowork"})
+    assert r.status_code == 200, r.text
+    assert len(llamadas) == 2
+    assert d.familias_leer()[-1] == {"nombre": "Claude", "cursos": ["Claude Code", "Claude Cowork"]}
+

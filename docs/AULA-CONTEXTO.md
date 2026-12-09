@@ -82,7 +82,7 @@ Archivo: `media/library/aula/catalogo.json`, validado por `pipeline/aula_catalog
   |---|---|---|
   | Academia de Fundamentos | Prompting → Flash Básico (la tercera sección no está subida) | Siempre primero |
   | Claude | Claude 101 → Claude Chrome → Claude Cowork | Sin orden fijo |
-  | Marketing | Marketing v2.0 → Marketing y Creación de Contenido con IA → Blotato | Sin orden fijo |
+  | Marketing | Marketing y Creación de Contenido con IA → Blotato («Marketing v2.0» fue una corrección que no se hizo: fuera del catálogo desde el 9 dic) | Sin orden fijo |
   | Automatizaciones | Vende 24/7 en WhatsApp | Sin orden fijo |
 
   - En cada búsqueda, entre las familias sin orden fijo va antes la que trae la lección con más
