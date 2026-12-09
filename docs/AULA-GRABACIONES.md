@@ -40,7 +40,7 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
 | Rebanada | Qué | Estado |
 |---|---|---|
 | G1 | Campos de la clase, familias, las rutas de C3 y sus pruebas (`tests/test_grabaciones.py`) | Hecho en `claude/zen-hamilton-2o4fus`. Sin worker: confirmar `/procesar` y aprobar con texto responden 503 `procesar_apagado` |
-| G2 | Pasar las 109 lecciones de `catalogo.json` (+ ligas de `loom.json`) a la tabla, y que «Pregúntale a la clase» lea de ahí | Por hacer |
+| G2 | Pasar las 109 lecciones de `catalogo.json` (+ ligas de `loom.json`) a la tabla, y que «Pregúntale a la clase» lea de ahí | Hecho en `claude/festive-fermat-xdpfl3` (`tools/aula_a_tabla.py`, `tests/test_aula_a_tabla.py`). Falta que el dueño lo corra en dev |
 | G3 | El worker (pasos, cola, claves en SSM, Loom, StickyHive). Enciende `GRABACIONES_COLA_URL` | Por hacer |
 
 **Detalles de G1 que la UI tiene que saber:**
@@ -54,6 +54,23 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
 - El historial de `GET /{id}`: `[{accion, por, por_correo, por_nombre, en, …}]`, lo más nuevo primero.
   `accion`: `procesar`, `reintentar`, `aprobar_post`, `omitir_post`, `sustituir`, `retirar`.
 - Restaurar una lección retirada la regresa **sin publicar** (sus registros del RAG ya se borraron).
+
+**Detalles de G2 que la UI tiene que saber:**
+- Tras el import, la lista trae **las 109 lecciones del Aula** (más las clases de S1). Cada una:
+  `curso`, `orden` (= `numero`), `leccion_id` (el id del catálogo, prefijo en Pinecone),
+  `origen: "liga"`, `estado: "lista"`, `publicada` (= `visible` del catálogo), `version: 1` y
+  `post.estado: "omitido"` (ya existían: no se anuncian). `loom` trae `{ari, url, carpeta,
+  visibilidad}` si el video ya está en Loom; si no, `null` y la liga es la del catálogo (hoy muchas
+  dicen «POR-LLENAR»: se editan en el admin como cualquier liga).
+- Como son de origen «liga», no se procesan (409 `origen_liga`); sí se **retiran** y se **sustituyen**.
+- El historial de una importada empieza con `accion: "importar"` (sin `por`); un registro nuevo de
+  Loom deja `ligar_loom`.
+- «Pregúntale a la clase» lee lecciones y familias de la tabla, con un minuto de caché: retirar u
+  ocultar se nota en el siguiente minuto. Mientras la tabla no tenga lecciones (un entorno sin
+  import), sigue leyendo el `catalogo.json` de la imagen.
+- La herramienta: `python tools/aula_a_tabla.py` (ensayo) y `--confirmar`. Solo escribe en la tabla de
+  dev (fijo en el código). Volver a correrla no duplica; actualiza la liga si `loom.json` trae una nueva
+  y nunca pisa las familias que ya estén en la tabla.
 
 ### C0. La idea en una línea
 
