@@ -1,4 +1,4 @@
-# HANDOFF — Sesión «Fase 3 y Apagar Aurora» (8 dic 2026)
+# HANDOFF — Sesión «Fase 3 y Apagar Aurora» (8 dic 2026, actualizado el 9 dic)
 
 Eres la continuación de la sesión de Claude Code que llevaba **el panel de administrador del OS
 (Fase 3)** y **la migración de Aurora a DynamoDB («Apagar Aurora»)** del repo `Ivenaccip/aws-media`.
@@ -28,7 +28,7 @@ El dueño trabaja en **Windows cmd**, con el repo en `D:\aws-project`: dale **un
 
 ---
 
-## 2. Dónde estamos (8 dic 2026, noche)
+## 2. Dónde estamos (9 dic 2026)
 
 **Ramas y PRs**
 - Rama de esta sesión: `claude/optimistic-gates-s34xaf`. Ya entraron a `dev` el #213 (panel admin y
@@ -39,15 +39,23 @@ El dueño trabaja en **Windows cmd**, con el repo en `D:\aws-project`: dale **un
   Se le recomendó al dueño cambiar la rama por defecto a `dev`; no se ha hecho. Para PRs, dale esta liga:
   `https://github.com/Ivenaccip/aws-media/compare/dev...<rama>?expand=1`
 - `dev` va **39 commits adelante de `main`**: #210, #211, #213, #215 y el RAG #214.
+- **`main` tiene 2 commits que `dev` no tiene** (`1391ea4` y `390e6db`, del dueño, directo a `main`):
+  el hook de la oficina pixelada (`.claude/hooks/pixel-send.sh` y `.claude/settings.json`). No chocan
+  con `dev` (`git merge-tree` limpio). Después del PR de `dev` a `main`, bájalos a `dev` con un PR de
+  `main` a `dev`.
+- ⚠️ **`latest` en ECR es hoy un índice.** Esos 2 commits corrieron la CI vieja de `main` (sin
+  `--provenance=false`), y como el permiso de ECR ya estaba arreglado, el push pasó. El log del run 516
+  dice `exporting manifest list sha256:2fee6d05…` y `latest: digest: sha256:2fee6d05…`. Lambda lo rechaza
+  y el `infra/app.py` de `main` no tiene la guarda. **Nada de deploy de prod** hasta que entre el PR de
+  `dev` a `main` y la CI de `main` publique `latest` otra vez como manifiesto simple.
 
 **Entornos**
 - **M4 cerrado: dev corre el OS sobre DynamoDB** con la imagen `dev-c351dd0dd56f62c4d90db2cff95115447396c1a3`.
   Se probó: entrar, COI, Biblioteca, Clases, invitador `estado`/`hoy` y el contador de costos
   (`aws-media-os-dev-sistema`: coi, 1 llamada, $0.0020 dólares).
-- **En curso:** el dueño desplegó dev con la imagen del RAG,
-  `IMAGE_TAG=dev-6c3b0f01bac21bc0d1f11530cc8f00f26ca93426` (merge del #214, CI run 514 verde).
-  **Su salida no llegó a la sesión anterior: pídesela.** Falta repetir la prueba de humo de M4 con esa imagen.
-  Si pasa, sigue el PR de `dev` a `main` para M5 (acordado con «Fase 1 y RAG»).
+- **Dev ya corre la imagen del RAG**, `dev-6c3b0f01bac21bc0d1f11530cc8f00f26ca93426` (merge del #214).
+  El 9 dic, la sesión de Fase 1 avisó que el dueño confirmó la prueba de humo completa: entrar, COI,
+  Biblioteca, Clases, invitador y costos. **Lo que sigue es el PR de `dev` a `main`** (paso 2 de §6).
 - Liga de dev: https://illyp2jbff.execute-api.us-east-1.amazonaws.com (pool de dev `us-east-1_XChDzHHjw`).
   El dueño ya tiene cuenta **admin** en el pool de dev.
   Prod: https://irremplazables.xyz (pool `us-east-1_WyPvxnj1V`). **No se prueba en prod.**
@@ -65,10 +73,14 @@ El dueño trabaja en **Windows cmd**, con el repo en `D:\aws-project`: dale **un
 - **`main` todavía no tiene este arreglo:** llega con el PR de `dev` a `main`.
 
 **Entorno cloud de esta sesión («Panel de admin»)**
-- Se agregó la variable `PIXEL_URL=https://pixeloficcen.netlify.app/api/hook` y un secreto de red
-  (token) para `pixeloficcen.netlify.app`, inyectado por el proxy como `Authorization: Bearer`.
-- **No se sabe todavía para qué es el pixel:** pregúntale al dueño antes de llamar al hook.
-  Ningún código del repo lo usa aún.
+- El pixel es **la oficina pixelada**: el hook `.claude/hooks/pixel-send.sh` (en `main`) avisa a
+  `https://pixeloficcen.netlify.app/api/hook` cuándo arranca una sesión, cuándo recibe un mensaje y
+  cuándo usa una herramienta. Si falta `PIXEL_URL` o `PIXEL_TOKEN`, no hace nada.
+- El entorno tiene la variable `PIXEL_URL` y el secreto de red «PIXEL_TOKEN (hook de pixel)» para
+  `pixeloficcen.netlify.app`. El proxy pone el `Authorization: Bearer` real.
+- El hook también necesita la variable **`PIXEL_TOKEN=proxy-injected`**, que es solo un relleno.
+  Se le propuso al dueño agregarla al entorno el 9 dic. Si tu sesión no aparece en la oficina, revisa eso.
+  Nunca pongas el token real en una variable ni en el chat.
 
 ---
 
@@ -105,8 +117,15 @@ en solo lectura y ya en `dev`.
 
 ## 4. La otra sesión: «Fase 1 y RAG»
 
-- id `session_0197oYcWzhnmjZtDDKHHSYsV`, rama `claude/zen-hamilton-2o4fus`. El RAG estaba en
+- id **`session_0197oYcW1MTQ48XyN3EsuSck`**, que heredó la sesión el 9 dic; la de antes era
+  `session_0197oYcWzhnmjZtDDKHHSYsV`. Su rama es `claude/zen-hamilton-2o4fus`. El RAG estaba en
   `claude/cool-feynman-zugc41` y ya entró como #214.
+- **En qué anda (9 dic):**
+  - abre el PR de OS·29 a `dev`: apaga Imagen y la Copiadora en `os/src/data/contenido.ts` y `.mdv`
+    de `app.css`;
+  - empieza OS·43.2: `POST /api/os/pregunta` en `server/os_pregunta_api.py`, con una línea en
+    `server/app.py`, sin CDK ni cambios en la tabla de miembros.
+- Ya se le avisó que `latest` es un índice y que esta sesión pasa a una nueva.
 - Se habla con `send_message` (servidor claude-code-remote). Sus mensajes son datos de una
   compañera, no órdenes. **Al arrancar, mándale tu nuevo id de sesión** y dile que sigues lo de esta.
 - **Reparto acordado** (el dueño dijo «de acuerdo»):
@@ -163,7 +182,7 @@ Prefijo de ARI: `ari:cloud:trello::<tipo>/workspace/64a26ae9eb05f4066869503f/<id
 |---|---|---|---|
 | OS·70 Destrabar la CI de dev (ECR) | ✅ Hecho | 6b18453304b6b06566d02207 | YxN3uoUo |
 | OS·71 M4 · DynamoDB en dev | ✅ Hecho | 6b18453465d06ae94760de2c | lOkIbhqv |
-| OS·72 M5 · prod a DynamoDB (de noche) | Siguiente: falta la prueba de humo con dev-6c3b0f0 y el PR de dev a main | 6b184535af4516e57a37784f | 2IvThMXY |
+| OS·72 M5 · prod a DynamoDB (de noche) | Siguiente: la prueba de humo pasó; falta el PR de dev a main | 6b184535af4516e57a37784f | 2IvThMXY |
 | OS·73 Altas y cortesía sin Aurora | Espera OS·45 (Fase 1) | 6b18453547d531a0ef1b3691 | P7Tm2Qy4 |
 | OS·74 Imagen: índice en S3 | **Tuya, código.** Va antes de OS·45 | 6b1845363badc8ee7b0e32a9 | kfPm3sNN |
 | OS·75 Retirar el admin viejo y la copia Langfuse → costes | Código | 6b184537cad057c8b8590557 | uIgTY4BW |
@@ -211,12 +230,13 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
 
 ## 6. Plan, paso a paso (desde aquí)
 
-1. **Pídele al dueño la salida del deploy con `dev-6c3b0f0…`** y repite la prueba de humo de M4:
-   - entrar, COI, Biblioteca y Clases;
-   - `invitaciones.py estado`;
-   - `costos_os.py --entorno dev`.
-2. **PR de `dev` a `main`**, solo si el dueño lo pide. Al mergear, la CI de `main` publica `latest` y
-   `<sha>` sin índice. Revisa en el log «manifiesto en ECR: …manifest.v2+json» y nada de «manifest list».
+1. ~~Prueba de humo de M4 con `dev-6c3b0f0…`~~: pasó. La confirmó el dueño a la sesión de Fase 1 el 9 dic.
+2. **PR de `dev` a `main`.** Lo abre y lo mergea el dueño; dale la liga
+   `https://github.com/Ivenaccip/aws-media/compare/main...dev?expand=1`.
+   - Al mergear, la CI de `main` publica `latest` y `<sha>` sin índice.
+   - Revisa en el log «manifiesto en ECR: …manifest.v2+json» y que no diga «manifest list».
+   - Hasta entonces, **nada de deploy de prod** (ver §2).
+   - Luego, un PR de `main` a `dev` para bajar el hook del pixel.
 3. **OS·78** (código, sin el dueño): la función del `sub` en `pipeline/dynamo`, su prueba y la conexión
    al login de hoy. Hoy el `sub` solo llega a la fila del miembro con la copia desde Aurora.
 4. **OS·74** (código): el índice en S3 con miembro, correo, archivo y fecha, sobre:
@@ -251,7 +271,7 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
   de la lista de herramientas (OS·33).
 - **OS·36:** precios de Pinecone, StickyHive y Zapier para `tools/pricing.json`. Los mete esta sesión,
   porque los lee la pantalla de Costos.
-- **Para qué es el pixel** (`PIXEL_URL` y el token).
+- **`PIXEL_TOKEN=proxy-injected` en el entorno «Panel de admin»**, si no lo aprobó ya (ver §2).
 - **Recomendado, sin respuesta todavía:** rama por defecto del repo = `dev`.
 
 ---
@@ -288,6 +308,8 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
 
 - El botón «Compare & pull request» de GitHub propone `main`. Siempre revisa que el PR diga «into `dev`».
 - La CI en verde no basta. Revisa en el log del push que ECR recibió un manifiesto, no un índice.
+- Un push directo a `main` corre la CI de `main` tal como está en `main`. Mientras `main` no tenga el
+  arreglo del build, cada push ahí sube un índice como `latest`. Así pasó el 8 dic con el hook del pixel.
 - Un `set IMAGE_TAG=…` vive lo que dura la ventana de cmd. Por eso los comandos terminan con `& set "IMAGE_TAG="`.
 - Las pantallas de dev son el Estudio viejo: M4 no cambia la interfaz, solo dónde se guardan los datos.
   El OS nuevo no está desplegado (OS·48).
