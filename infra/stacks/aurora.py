@@ -50,6 +50,26 @@ class AuroraPorArn:
 Aurora = rds.DatabaseCluster | AuroraPorArn
 
 
+def variables(aurora: Aurora | None) -> dict[str, str]:
+    """Las variables de la base para una Lambda o tarea. OS·81: sin Aurora (`None`, un entorno
+    con `aurora=False`) no va ninguna: ni los ARN ni STATE_BACKEND=postgres. La app queda en
+    el default (`json`) para lo que no es del OS, que en ese entorno está apagado, y una
+    llamada perdida a la base falla al no encontrar DB_CLUSTER_ARN en vez de despertar nada."""
+    if aurora is None:
+        return {}
+    cluster_arn, secret_arn = arns(aurora)
+    return {"STATE_BACKEND": "postgres", "DB_CLUSTER_ARN": cluster_arn,
+            "DB_SECRET_ARN": secret_arn, "DB_NAME": "media"}
+
+
+def exigir_coherencia(aurora: Aurora | None, sin_aurora: bool, stack: str) -> None:
+    """La base llega si y solo si el entorno la tiene: un `None` con `aurora=True` dejaría a la
+    app sin base con un deploy en verde, y una base con `aurora=False` la volvería a amarrar."""
+    if (aurora is None) != sin_aurora:
+        raise ValueError(f"{stack}: la base tiene que llegar si y solo si el entorno tiene "
+                         "Aurora (Entorno.aurora)")
+
+
 def arns(aurora: Aurora) -> tuple[str, str]:
     """(DB_CLUSTER_ARN, DB_SECRET_ARN) para las variables de las Lambdas y tareas."""
     if isinstance(aurora, AuroraPorArn):
@@ -57,8 +77,11 @@ def arns(aurora: Aurora) -> tuple[str, str]:
     return aurora.cluster_arn, aurora.secret.secret_arn
 
 
-def dar_acceso(aurora: Aurora, quien: iam.IGrantable) -> None:
-    """Data API + leer el secreto del clúster, sea cual sea la forma de `aurora`."""
+def dar_acceso(aurora: Aurora | None, quien: iam.IGrantable) -> None:
+    """Data API + leer el secreto del clúster, sea cual sea la forma de `aurora`. Sin Aurora
+    (`None`, OS·81) no da nada."""
+    if aurora is None:
+        return
     if not isinstance(aurora, AuroraPorArn):
         aurora.grant_data_api_access(quien)
         return

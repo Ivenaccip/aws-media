@@ -160,6 +160,18 @@ class Entorno:
     # GRABACIONES_COLA_URL: «procesar» responde 503 `procesar_apagado`. Necesita el OS en DynamoDB
     # (`tablas_os` y `os_dynamo`). Prod en False (regla del 9 dic: solo se despliega en dev).
     grabaciones: bool = False
+    # OS·81 (M6): ¿el entorno todavía tiene Aurora? Con False el API, los jobs y el invitador no
+    # reciben la base: sin DB_CLUSTER_ARN/DB_SECRET_ARN, sin STATE_BACKEND=postgres y sin permiso de
+    # Data API, y la app de entorno no crea el stack de la base. Solo vale con la app vieja y los
+    # créditos apagados y el OS en DynamoDB, que es todo lo que leía Aurora (lo fija `__post_init__`).
+    # Prod la conserva (regla del 9 dic: solo se despliega en dev).
+    aurora: bool = True
+
+    def __post_init__(self) -> None:
+        if not self.aurora and (self.app_vieja or self.creditos or not self.os_dynamo):
+            raise ValueError(
+                f"{self.nombre}: sin Aurora (aurora=False) hace falta app_vieja=False, "
+                "creditos=False y os_dynamo=True; si no, algo vivo seguiría leyendo la base")
 
     @property
     def es_prod(self) -> bool:
@@ -231,4 +243,7 @@ DEV = Entorno(
     # OS·45 (9 dic 2026): el índice de Imagen en S3 (OS·74) ya se corrió en dev.
     creditos=False,
     grabaciones=True,
+    # OS·81 (E3b, 10 dic 2026): respaldo de las 26 tablas en S3 VERIFICADO el 9 dic. En dev no hay
+    # espera (OS·80 va solo con prod: el dueño es el único usuario de dev).
+    aurora=False,
 )

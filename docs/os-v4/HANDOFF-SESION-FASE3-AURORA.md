@@ -295,6 +295,11 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
      no pide Aurora y el envío manual se anota en DynamoDB (`tests/test_os73_altas_sin_aurora.py`).
    - **E3b · OS·81 en dev:** borrar `aws-media-db-dev`, sin la espera de OS·80 (en dev el dueño es el único
      usuario; OS·80 va con prod). Es un PR solo de CDK.
+     Hecho en código: `aurora=False` en `DEV` (infra/entornos.py, exige app vieja y créditos apagados
+     y el OS en DynamoDB), `app_dev.py` sin `DbStack`, y `stacks/aurora.py` `variables()` /
+     `exigir_coherencia()`. El template de prod sale idéntico. Pasos del dueño: merge → deploy de dev →
+     probar /os/ y el admin → `aurora_exportar.py --entorno dev --verificar` →
+     `aws cloudformation delete-stack --stack-name aws-media-db-dev` (confirmado dos veces).
      Requiere que `--verificar` salga en VERIFICADO. Confirma dos veces con el dueño.
 7. **Fase 3:** OS·69 (R6), la UI de Grabaciones, y luego OS·60–66 según lo que defina el dueño.
 8. **OS·80** (esperar) y **OS·81** (M6). M6 no se puede deshacer: confirma dos veces con el dueño.

@@ -33,13 +33,13 @@ from aws_cdk import (
 from constructs import Construct
 
 from entornos import PROD, Entorno
-from stacks.aurora import Aurora, arns, dar_acceso
+from stacks.aurora import Aurora, dar_acceso, exigir_coherencia, variables
 from stacks.estado_os import ACCIONES_OS, arns_de_tablas
 
 
 class JobsStack(Stack):
     def __init__(self, scope: Construct, id_: str, *,
-                 cluster_db: Aurora, media_bucket: s3.Bucket,
+                 cluster_db: Aurora | None, media_bucket: s3.Bucket,
                  cdn_domain: str, image_ref: str = "latest",
                  entorno: Entorno = PROD, **kwargs) -> None:
         super().__init__(scope, id_, **kwargs)
@@ -49,15 +49,13 @@ class JobsStack(Stack):
         ssm_env = entorno.ssm_env
         ssm_usuarios = entorno.ssm_usuarios
 
-        # OS·77: `cluster_db` es el clúster (prod) o sus dos ARN como texto (dev,
-        # stacks/aurora.py), para que este stack no importe nada de la base.
-        db_cluster_arn, db_secret_arn = arns(cluster_db)
+        # OS·77: `cluster_db` es el clúster (prod) o sus dos ARN como texto (stacks/aurora.py),
+        # para que este stack no importe nada de la base. OS·81: `None` donde el entorno ya no
+        # tiene Aurora (`aurora=False`): ningún worker recibe la base ni su permiso.
+        exigir_coherencia(cluster_db, not entorno.aurora, "JobsStack")
         repo = ecr.Repository.from_repository_name(self, "Repo", "aws-media")
         env_comun = {
-            "STATE_BACKEND": "postgres",
-            "DB_CLUSTER_ARN": db_cluster_arn,
-            "DB_SECRET_ARN": db_secret_arn,
-            "DB_NAME": "media",
+            **variables(cluster_db),         # nada sin Aurora (OS·81)
             "MEDIA_BUCKET": media_bucket.bucket_name,
             "CDN_BASE": f"https://{cdn_domain}",
             "SSM_ENV_PREFIX": ssm_env,
@@ -341,10 +339,7 @@ class JobsStack(Stack):
             memory_size=1024,
             timeout=Duration.minutes(5),
             environment={
-                "STATE_BACKEND": "postgres",
-                "DB_CLUSTER_ARN": arns(cluster_db)[0],
-                "DB_SECRET_ARN": arns(cluster_db)[1],
-                "DB_NAME": "media",
+                **variables(cluster_db),     # nada sin Aurora (OS·81)
                 "MEDIA_BUCKET": media_bucket.bucket_name,
                 "CDN_BASE": f"https://{cdn_domain}",
                 # SOLO sus claves (capa 1): nunca el prefijo de plataforma
