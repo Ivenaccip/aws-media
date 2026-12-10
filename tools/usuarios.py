@@ -141,6 +141,15 @@ def _alta_sin_creditos(correo: str, sub: str) -> str:
     return sub
 
 
+def _bitacora_disponible() -> bool:
+    """¿Hay dónde anotar el envío manual? Con OS_BACKEND=dynamo va a DynamoDB
+    (`invitaciones_anotar_manual` es del OS) y no hace falta Aurora; sin eso, solo
+    si el .env trae la base (OS·73: cuando Aurora ya no exista, la bitácora sigue)."""
+    if os.getenv("OS_BACKEND") == "dynamo":
+        return True
+    return bool(os.getenv("DB_CLUSTER_ARN") and os.getenv("DB_SECRET_ARN"))
+
+
 def anotar_envio_manual(correo: str, reenviar: bool) -> None:
     """Fase 2: deja constancia para el invitador de lo que el dueño mandó a mano
     (invitaciones_envios, origen 'manual'). Sin eso el bot no sabría que esa
@@ -152,7 +161,7 @@ def anotar_envio_manual(correo: str, reenviar: bool) -> None:
     si no hay base, la tabla aún no existe (antes del db_migrate) o el registro
     falla, se avisa y se sigue — el correo ya salió y el loop diario del dueño no
     se puede caer por una bitácora."""
-    if not (os.getenv("DB_CLUSTER_ARN") and os.getenv("DB_SECRET_ARN")):
+    if not _bitacora_disponible():
         return
     try:
         from pipeline import db
@@ -447,7 +456,9 @@ def slots(pool: str, correo: str, valor: str) -> None:
 
 
 def lista(pool: str) -> None:
-    con_db = bool(os.getenv("DB_CLUSTER_ARN") and os.getenv("DB_SECRET_ARN"))
+    # OS·73: sin créditos no hay saldo que mostrar ni base a la que preguntarlo.
+    con_db = (bool(os.getenv("DB_CLUSTER_ARN") and os.getenv("DB_SECRET_ARN"))
+              and not creditos.apagados())
     if con_db:
         from pipeline import db
     pag = _cognito(pool).get_paginator("list_users")
@@ -504,7 +515,9 @@ def main() -> None:
     # El ensayo de una tanda no consulta la base: se puede revisar una lista
     # desde cualquier máquina, sin credenciales y sin .env.
     ensayo = bool(args.desde) and not args.ejecutar
-    if args.accion in ("alta", "adoptar", "slots") and not ensayo:
+    # OS·73: con los créditos apagados el alta es solo Cognito (+ `miembros` en
+    # DynamoDB) y adoptar/slots se niegan solos: ninguno necesita Aurora.
+    if args.accion in ("alta", "adoptar", "slots") and not ensayo and not creditos.apagados():
         if not args.cluster_arn or not args.secret_arn:
             ap.error("faltan --cluster-arn/--secret-arn (o DB_CLUSTER_ARN/DB_SECRET_ARN)")
         os.environ["DB_CLUSTER_ARN"] = args.cluster_arn
