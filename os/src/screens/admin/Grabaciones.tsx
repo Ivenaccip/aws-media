@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Ayuda, Boton, Err } from '../../components/ui';
 import { muestraClases } from '../../data/muestraAdmin';
-import { cargarClases, esSinApi, restaurarClase, type Clase, type Familia, type LimitesClases, type ListaClases } from '../../lib/admin/clases';
+import { cargarClases, esSinApi, restaurarClase, type Clase, type Familia, type LimitesClases, type ListaClases, type SeccionAula } from '../../lib/admin/clases';
 import { agrupar, avisosDeRetiro, esLeccion, estaRetirada, textoAlRestaurar, type GrupoCurso } from '../../lib/admin/grabaciones';
 import { Clases } from './Clases';
 import { FormularioLeccion } from './FormularioLeccion';
@@ -26,6 +26,7 @@ type Carga =
       clases: Clase[];
       limites: LimitesClases;
       familias: Familia[];
+      seccionesAula: Record<string, SeccionAula[]>;
     };
 
 type Guardadas = { tipo: 'cargando' } | { tipo: 'error'; mensaje: string } | { tipo: 'listo'; clases: Clase[] };
@@ -51,6 +52,7 @@ const vivas = (l: ListaClases): Carga => ({
   clases: l.clases.filter((c) => esLeccion(c) && !c.archivada_en),
   limites: l.limites,
   familias: l.familias ?? [],
+  seccionesAula: l.secciones_aula ?? {},
 });
 
 /** Hay algo que avanza solo (el worker): vale la pena volver a pedir la lista. */
@@ -338,6 +340,7 @@ export function Grabaciones() {
               key={formulario.curso ?? 'nueva'}
               limites={listo.limites}
               familias={listo.familias}
+              seccionesAula={listo.seccionesAula}
               clases={listo.clases}
               cursoInicial={formulario.curso}
               alCrear={alCrear}

@@ -126,11 +126,25 @@ const DE_RELLENO = /POR-LLENAR/i;
 const ligaDeSkool = (c: Clase): string | null =>
   c.liga && !DE_RELLENO.test(c.liga) && c.liga !== c.loom?.url ? c.liga : null;
 
-/** La liga de la lección en Skool, solo si es real y https. En las subidas aquí todavía no hay (llegará con el paso de Skool). */
+/** La liga de la lección en Skool, solo si es real y https: la de su página en el Aula (G4) o, en las importadas, la del catálogo.
+ *  Una página despublicada ya no la ven los miembros: no se ofrece. */
 export const ligaSkool = (c: Clase) => {
+  if (c.aula?.url && c.aula.estado !== 'despublicada') return ligaSegura(c.aula.url);
   const l = ligaDeSkool(c);
   return l ? ligaSegura(l) : null;
 };
+
+/** Lo que la tarjeta dice del Aula de Skool (G4), o null si no hay nada que decir. */
+export function lineaDelAula(c: Clase): string | null {
+  const a = c.aula;
+  if (a?.pagina || a?.url) {
+    if (a.estado === 'borrador') return c.estado === 'procesando' ? 'En el Aula de Skool como borrador: se publica al terminar.' : 'En el Aula de Skool sigue como borrador: los miembros todavía no la ven.';
+    return null;
+  }
+  // subida aquí y en línea, pero de antes de G4: el OS no creó su página en el Aula
+  if (c.origen === 'archivo' && enLinea(c) && !ligaDeSkool(c)) return 'No está en el Aula de Skool: se publicó antes de que el OS la subiera allá. Agrégala a mano en Skool.';
+  return null;
+}
 
 /** Una lección importada cuya liga de Skool falta (vacía, de relleno o la misma de Loom). */
 export const faltaLigaSkool = (c: Clase) => c.origen === 'liga' && !ligaDeSkool(c);
@@ -210,11 +224,13 @@ const PASOS: Record<string, string> = {
   resumir: 'Resumir',
   subir_rag: 'Subir a «Pregúntale a la clase»',
   subir_loom: 'Subir a Loom',
+  subir_aula: 'Subir al Aula de Skool',
   publicar: 'Publicar la lección',
   redactar_post: 'Redactar el post',
   publicar_post: 'Publicar el post',
   cambio: 'Cambiar la vieja por la nueva',
   retirar_loom: 'Retirar de Loom',
+  retirar_aula: 'Despublicar del Aula',
   borrar_post: 'Borrar el post',
   borrar_rag: 'Quitar de «Pregúntale a la clase»',
   ocultar: 'Ocultar',
@@ -251,6 +267,47 @@ export function tiempoDePaso(p: { estado: string; inicio?: string | null; fin?: 
 /** El paso que falló de la última operación, o null. */
 export const pasoFallido = (c: Clase) => c.operacion?.pasos.find((p) => p.estado === 'error') ?? null;
 
+/** Los topes del post, los mismos que el servidor: `POST_MAX` (pipeline/grabaciones.py) y `TITULO_MAX` (pipeline/aula_stickyhive.py). */
+export const POST_MAX = 3000;
+export const TITULO_POST_MAX = 200;
+
+/** El post en sus tres partes, como lo arma el worker: la primera línea es el título en Skool, lo demás el cuerpo, y la liga del
+ *  video (una línea sola al final) hace que Skool muestre el video. */
+export interface PartesPost {
+  titulo: string;
+  cuerpo: string;
+  liga: string;
+}
+
+const SOLO_LIGA = /^https?:\/\/\S+$/i;
+
+export function partirPost(texto: string): PartesPost {
+  const lineas = texto.replace(/\r\n/g, '\n').trim().split('\n');
+  const titulo = (lineas.shift() ?? '').trim();
+  let liga = '';
+  const ultima = lineas.length ? lineas[lineas.length - 1]!.trim() : '';
+  if (SOLO_LIGA.test(ultima)) {
+    liga = ultima;
+    lineas.pop();
+  }
+  return { titulo, cuerpo: lineas.join('\n').trim(), liga };
+}
+
+/** De vuelta a un solo texto, separado como lo espera el worker (`partir`: primera línea = título). */
+export function unirPost(p: PartesPost, conLiga: boolean): string {
+  const titulo = p.titulo.replace(/\s+/g, ' ').trim();
+  return [titulo, p.cuerpo.trim(), conLiga ? p.liga.trim() : ''].filter(Boolean).join('\n\n');
+}
+
+/** Qué le falta al post antes de aprobarlo, o null si se puede mandar. */
+export function faltaEnPost(p: PartesPost, conLiga: boolean): string | null {
+  const titulo = p.titulo.replace(/\s+/g, ' ').trim();
+  if (!titulo) return 'Escribe el título del post o elige «No publicar post».';
+  if (titulo.length > TITULO_POST_MAX) return `El título va hasta ${TITULO_POST_MAX} caracteres.`;
+  if (unirPost(p, conLiga).length > POST_MAX) return `El post va hasta ${POST_MAX} caracteres: acórtalo.`;
+  return null;
+}
+
 /** Por qué no salió el post: el texto fijo del paso que falló, o uno general. Volver a aprobarlo todavía no tiene ruta. */
 export function textoPostConError(c: Clase): string {
   const paso = c.operacion?.pasos.find((p) => p.paso === 'publicar_post' && p.estado === 'error');
@@ -274,14 +331,18 @@ export function avisosDeRetiro(c: Clase): { texto: string; error: boolean }[] {
       avisos.push({ texto: 'Se está quitando de «Pregúntale a la clase», de Skool y de Loom.', error: false });
     }
   }
+  if (op?.tipo === 'retirar' && op.pasos.some((p) => p.paso === 'retirar_aula' && p.estado === 'omitido'))
+    avisos.push({ texto: 'El OS no la subió al Aula de Skool: si está ahí, despublícala a mano.', error: false });
   if (c.loom?.mover_pendiente)
     avisos.push({ texto: 'Su video quedó privado en Loom, pero no se pudo mover a la carpeta «Retiradas»: muévelo a mano.', error: false });
   return avisos;
 }
 
-/** Restaurar una retirada no vuelve público su video de Loom (G3b). */
+/** Restaurar una retirada no vuelve público su video de Loom (G3b) ni la vuelve a publicar en el Aula de Skool (G4). */
 export const textoAlRestaurar = (c: Clase) =>
-  `Si la restauras vuelve sin publicar: hay que procesarla otra vez.${c.loom?.retirada ? ' Su video de Loom sigue privado: hazlo público a mano.' : ''}`;
+  `Si la restauras vuelve sin publicar: hay que procesarla otra vez.${c.loom?.retirada ? ' Su video de Loom sigue privado: hazlo público a mano.' : ''}${
+    c.aula?.estado === 'despublicada' ? ' En el Aula de Skool sigue despublicada: publícala a mano.' : ''
+  }`;
 
 // ---------------------------------------------------------------------------
 // El costo, en dólares
@@ -393,6 +454,8 @@ export interface CamposLeccion {
   curso: string;
   titulo: string;
   lugar: string;
+  /** G4: la carpeta del Aula, solo si el curso la elige al subir. `''` = la raíz del curso. */
+  seccion?: string;
 }
 
 export type ErroresLeccion = Partial<Record<keyof CamposLeccion | 'archivo', string>>;
@@ -418,6 +481,7 @@ export const cuerpoLeccion = (c: CamposLeccion, clave: string): NuevaClase => ({
   titulo: c.titulo.trim(),
   origen: 'archivo',
   curso: c.curso,
+  ...(c.seccion !== undefined ? { seccion: c.seccion || null } : {}),
 });
 
 /** El campo del alta al que pertenece cada error del servidor. */
@@ -426,6 +490,7 @@ export const CAMPO_DEL_ERROR_LECCION: Record<string, keyof CamposLeccion> = {
   numero_repetido: 'lugar',
   titulo_invalido: 'titulo',
   curso_invalido: 'curso',
+  seccion_invalida: 'seccion',
 };
 
 // ---------------------------------------------------------------------------

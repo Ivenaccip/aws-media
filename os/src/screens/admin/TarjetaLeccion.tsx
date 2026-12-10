@@ -8,6 +8,8 @@
 // · Retirar pide el título exacto (confirmación fuerte). Archivar (borrado suave) es solo para lo que no se publicó.
 // · Todo lo del servidor se pinta como texto; las ligas solo se vuelven enlace si son https.
 import {
+  BookUp,
+  BookX,
   Circle,
   Eraser,
   ExternalLink,
@@ -57,13 +59,16 @@ import {
   etiquetaEstadoPaso,
   etiquetaPartida,
   etiquetaPaso,
+  faltaEnPost,
   faltaLigaSkool,
   fechaHora,
   ligaSkool,
   limitesGrabacion,
+  lineaDelAula,
   lineaDeMovimiento,
   montoPartida,
   omitirPost,
+  partirPost,
   pasoFallido,
   procesarLeccion,
   quienHizo,
@@ -72,6 +77,8 @@ import {
   tiempoDePaso,
   sustitutaDelError,
   textoPostConError,
+  TITULO_POST_MAX,
+  unirPost,
   validarEdicion,
   verLeccion,
   type CamposEdicion,
@@ -144,6 +151,7 @@ export function TarjetaLeccion(p: PropsTarjetaLeccion) {
   const archivable = !clase.publicada && clase.estado !== 'procesando' && !subiendo;
   const enlaceLoom = ligaSegura(clase.loom?.url ?? null);
   const enlaceSkool = ligaSkool(clase);
+  const aula = lineaDelAula(clase);
   const editable = !subiendo && clase.estado !== 'procesando';
   const falla = pasoFallido(clase);
   const linea = lineaDelVideo(clase);
@@ -185,6 +193,7 @@ export function TarjetaLeccion(p: PropsTarjetaLeccion) {
         </div>
       )}
       {faltaLigaSkool(clase) && <Linea>Falta la liga de Skool: pégala con «Editar».</Linea>}
+      {aula && <Linea>{aula}</Linea>}
       <p role="status" className={linea ? 'cls-video-linea' : 'cls-sr'}>
         {linea}
       </p>
@@ -338,11 +347,13 @@ const ICONOS: Record<string, LucideIcon> = {
   resumir: ScrollText,
   subir_rag: MessageCircleQuestion,
   subir_loom: Video,
+  subir_aula: BookUp,
   publicar: Globe,
   redactar_post: PenLine,
   publicar_post: Send,
   cambio: Replace,
   retirar_loom: VideoOff,
+  retirar_aula: BookX,
   borrar_post: Trash2,
   borrar_rag: Eraser,
   ocultar: EyeOff,
@@ -456,7 +467,7 @@ function Procesar({ clase, alHecho, alCerrar, alRecargar }: { clase: Clase; alHe
           {p.costo.sin_precio.length > 0 && <p className="sm sec">El total no incluye lo que no tiene precio confirmado: {enLista(p.costo.sin_precio)}.</p>}
           {!p.reintento && (
             <p className="sm sec">
-              Al confirmar se transcribe, se resume, se sube a «Pregúntale a la clase» y a Loom, y se publica la lección. El post espera tu aprobación.
+              Al confirmar se transcribe, se resume, se sube a «Pregúntale a la clase», a Loom y al Aula de Skool, y se publica la lección. El post espera tu aprobación.
             </p>
           )}
         </>
@@ -496,7 +507,8 @@ function PostDeLeccion({
   alAnuncio: (t: string) => void;
 }) {
   const post = clase.post!;
-  const [texto, setTexto] = useState(post.texto ?? '');
+  const [partes, setPartes] = useState(() => partirPost(post.texto ?? ''));
+  const [conLiga, setConLiga] = useState(true);
   const [enviando, setEnviando] = useState<'aprobar' | 'omitir' | null>(null);
   const [falla, setFalla] = useState<string | null>(null);
   const id = useId();
@@ -504,14 +516,15 @@ function PostDeLeccion({
 
   async function mandar(que: 'aprobar' | 'omitir') {
     if (enviando) return;
-    if (que === 'aprobar' && !texto.trim()) {
-      setFalla('Escribe el texto del post o elige «No publicar post».');
+    const falta = que === 'aprobar' ? faltaEnPost(partes, conLiga) : null;
+    if (falta) {
+      setFalla(falta);
       return;
     }
     setEnviando(que);
     setFalla(null);
     try {
-      const c = que === 'aprobar' ? await aprobarPost(clase.id, texto) : await omitirPost(clase.id);
+      const c = que === 'aprobar' ? await aprobarPost(clase.id, unirPost(partes, conLiga)) : await omitirPost(clase.id);
       alClase(c);
       alAnuncio(que === 'aprobar' ? `El post de la lección ${c.numero} se está publicando.` : `La lección ${c.numero} queda sin post.`);
     } catch (e) {
@@ -523,21 +536,51 @@ function PostDeLeccion({
   }
 
   if (post.estado === 'por_aprobar') {
+    const ligaVideo = ligaSegura(partes.liga);
     return (
-      <div className="grb-panel grb-post" role="group" aria-labelledby={`${id}-t`}>
-        <label id={`${id}-t`} htmlFor={`${id}-ta`} className="lbl">
+      <div className="grb-panel grb-post" role="group" aria-labelledby={`${id}-t`} aria-describedby={`${id}-a`}>
+        <p id={`${id}-t`} className="lbl">
           El post, listo para revisar
+        </p>
+        <label htmlFor={`${id}-ti`} className="sm sec">
+          Título
+        </label>
+        <input
+          id={`${id}-ti`}
+          className="in cls-in"
+          value={partes.titulo}
+          maxLength={TITULO_POST_MAX}
+          autoComplete="off"
+          onChange={(e) => setPartes({ ...partes, titulo: e.target.value })}
+        />
+        <label htmlFor={`${id}-ta`} className="sm sec">
+          Texto
         </label>
         <textarea
           id={`${id}-ta`}
           className="cls-ta grb-post-ta"
           rows={6}
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          aria-describedby={`${id}-a`}
+          value={partes.cuerpo}
+          onChange={(e) => setPartes({ ...partes, cuerpo: e.target.value })}
         />
+        {partes.liga && (
+          <div className="grb-post-liga">
+            <span className="sm sec">Liga del video</span>
+            {ligaVideo ? (
+              <a className="cls-enlace" href={ligaVideo} target="_blank" rel="noopener noreferrer">
+                {ligaVideo}
+                <ExternalLink size={14} aria-hidden />
+              </a>
+            ) : (
+              <span className="sm">{partes.liga}</span>
+            )}
+            <label className="sm">
+              <input type="checkbox" checked={conLiga} onChange={(e) => setConLiga(e.target.checked)} /> Incluir la liga: Skool muestra el video en el post
+            </label>
+          </div>
+        )}
         <p id={`${id}-a`} className="sm sec">
-          Se publica tal como lo ves aquí. Corrígelo si hace falta.
+          Se publica tal como lo ves aquí: el título arriba, luego el texto{partes.liga && conLiga ? ' y al final la liga del video' : ''}. Corrígelo si hace falta.
         </p>
         {falla && <Err>{falla}</Err>}
         <div className="cls-acc">

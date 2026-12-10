@@ -10,7 +10,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { Ayuda, Err } from '../../components/ui';
-import { aceptar, claveNueva, codigoDe, crearClase, largo, motivoDeRechazo, tamano, type Clase, type LimitesClases } from '../../lib/admin/clases';
+import { aceptar, claveNueva, codigoDe, crearClase, largo, motivoDeRechazo, tamano, type Clase, type LimitesClases, type SeccionAula } from '../../lib/admin/clases';
 import {
   agregarCurso,
   CAMPO_DEL_ERROR_LECCION,
@@ -39,6 +39,8 @@ export interface PropsFormularioLeccion {
   /** El servidor agregó un curso: la lista de familias nueva. */
   alCambiarFamilias: (f: Familia[]) => void;
   alCancelar: () => void;
+  /** G4: los cursos donde la carpeta del Aula de Skool se elige al subir, con sus opciones (del servidor). */
+  seccionesAula?: Record<string, SeccionAula[]> | undefined;
 }
 
 /** El valor de la opción «+ Curso nuevo…» (no puede ser el nombre de un curso: lleva un carácter de control). */
@@ -46,7 +48,7 @@ const NUEVO = '\u0000nuevo';
 
 const familiaDe = (familias: Familia[], curso: string | undefined) => (curso ? (familias.find((f) => f.cursos.includes(curso))?.nombre ?? '') : '');
 
-export function FormularioLeccion({ limites, familias, clases, cursoInicial, alCrear, alCambiarFamilias, alCancelar }: PropsFormularioLeccion) {
+export function FormularioLeccion({ limites, familias, clases, cursoInicial, alCrear, alCambiarFamilias, alCancelar, seccionesAula }: PropsFormularioLeccion) {
   const id = useId();
   const l = limitesGrabacion(limites);
   const [campos, setCampos] = useState<CamposLeccion>(() => ({
@@ -62,6 +64,8 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
   // «+ Familia nueva…»: igual, y entonces el curso también es nuevo
   const [familiaNueva, setFamiliaNueva] = useState<string | null>(null);
   const [archivo, setArchivo] = useState<File | null>(null);
+  // G4: la carpeta del Aula va pegada al curso en que se eligió; al cambiar de curso vuelve a la raíz
+  const [carpeta, setCarpeta] = useState({ curso: '', id: '' });
   const [errores, setErrores] = useState<ErroresLeccion>({});
   const [general, setGeneral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -74,6 +78,7 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
     nuevo: useRef<HTMLInputElement>(null),
     titulo: useRef<HTMLInputElement>(null),
     lugar: useRef<HTMLInputElement>(null),
+    seccion: useRef<HTMLSelectElement>(null),
     archivo: useRef<HTMLInputElement>(null),
   };
 
@@ -84,6 +89,8 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
 
   const cursos = familias.find((f) => f.nombre === campos.familia)?.cursos ?? [];
   const sinCatalogo = familias.length === 0;
+  const carpetas = nuevo === null && campos.curso ? seccionesAula?.[campos.curso] : undefined;
+  const seccion = carpeta.curso === campos.curso ? carpeta.id : '';
 
   function limpiar(k: keyof ErroresLeccion) {
     setErrores((e) => (e[k] ? { ...e, [k]: undefined } : e));
@@ -132,7 +139,7 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
   }
 
   function llevarAlPrimero(e: ErroresLeccion) {
-    const orden: (keyof ErroresLeccion)[] = ['familia', 'curso', 'titulo', 'lugar', 'archivo'];
+    const orden: (keyof ErroresLeccion)[] = ['familia', 'curso', 'seccion', 'titulo', 'lugar', 'archivo'];
     const k = orden.find((x) => e[x]);
     if (!k) return;
     if (k === 'familia' && familiaNueva !== null) refs.familiaNueva.current?.focus();
@@ -179,7 +186,7 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
         setFamiliaNueva(null);
         setCampos((c) => ({ ...c, familia, curso }));
       }
-      const nueva = await crearClase(cuerpoLeccion({ ...campos, curso }, clave));
+      const nueva = await crearClase(cuerpoLeccion({ ...campos, curso, ...(carpetas && curso === campos.curso ? { seccion } : {}) }, clave));
       alCrear(nueva, archivo!);
     } catch (e) {
       const texto = e instanceof Error ? e.message : String(e);
@@ -300,6 +307,28 @@ export function FormularioLeccion({ limites, familias, clases, cursoInicial, alC
                   limpiar('curso');
                 }}
               />
+            </Campo>
+          )}
+          {carpetas && carpetas.length > 0 && (
+            <Campo id={f('seccion')} etiqueta="Carpeta en el Aula de Skool" ayuda="Si no eliges, va a la raíz del curso." error={errores.seccion}>
+              <select
+                ref={refs.seccion}
+                id={f('seccion')}
+                className="in cls-in grb-sel"
+                value={seccion}
+                {...describe(f('seccion'), errores.seccion, true)}
+                onChange={(e) => {
+                  setCarpeta({ curso: campos.curso, id: e.target.value });
+                  limpiar('seccion');
+                }}
+              >
+                <option value="">La raíz del curso</option>
+                {carpetas.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.titulo}
+                  </option>
+                ))}
+              </select>
             </Campo>
           )}
           <div className="cls-form-fila">

@@ -4,6 +4,12 @@ import { muestraClases } from '../../data/muestraAdmin';
 import { ErrorApi, type Clase, type LimitesClases } from './clases';
 import {
   tiempoDePaso,
+  lineaDelAula,
+  partirPost,
+  unirPost,
+  faltaEnPost,
+  POST_MAX,
+  TITULO_POST_MAX,
   avisosDeRetiro,
   textoAlRestaurar,
   textoPostConError,
@@ -329,3 +335,70 @@ describe('lo que trae el worker (G3)', () => {
     expect(tiempoDePaso({ estado: 'pendiente' })).toBe('');
   });
 });
+
+describe('el post en tres partes', () => {
+  const liga = 'https://www.loom.com/share/abc123';
+  const texto = `Nueva clase en Vende: Título\n\nEl resumen.\nSegunda línea.\n\nTemas: a, b\n\n${liga}`;
+
+  it('parte título, cuerpo y liga como los arma el worker', () => {
+    expect(partirPost(texto)).toEqual({ titulo: 'Nueva clase en Vende: Título', cuerpo: 'El resumen.\nSegunda línea.\n\nTemas: a, b', liga });
+  });
+
+  it('sin liga al final, todo lo demás es cuerpo', () => {
+    expect(partirPost('Título\n\nTexto con https://x.com en medio')).toEqual({ titulo: 'Título', cuerpo: 'Texto con https://x.com en medio', liga: '' });
+  });
+
+  it('vuelve a unirlo igual, y sin la liga si se quita', () => {
+    expect(unirPost(partirPost(texto), true)).toBe(texto);
+    expect(unirPost(partirPost(texto), false)).not.toContain(liga);
+    expect(unirPost({ titulo: '  Dos\nlíneas ', cuerpo: '', liga }, true)).toBe(`Dos líneas\n\n${liga}`);
+  });
+
+  it('pide título y respeta los topes del servidor', () => {
+    expect(faltaEnPost({ titulo: ' ', cuerpo: 'x', liga: '' }, true)).toMatch(/título/);
+    expect(faltaEnPost({ titulo: 'a'.repeat(TITULO_POST_MAX + 1), cuerpo: '', liga: '' }, true)).toMatch(/200/);
+    expect(faltaEnPost({ titulo: 'T', cuerpo: 'x'.repeat(POST_MAX), liga: '' }, true)).toMatch(/3000/);
+    expect(faltaEnPost(partirPost(texto), true)).toBeNull();
+  });
+});
+
+describe('la lección en el Aula de Skool (G4)', () => {
+  const aula = (estado: string) => ({ pagina: 'p1', curso_id: 'c1', seccion: 's1', url: 'https://www.skool.com/irremplazables/classroom/abc?md=1', estado });
+  const viva = (extra: Partial<Clase>) => leccion({ estado: 'lista', publicada: true, ...extra });
+
+  it('nombra los pasos nuevos', () => {
+    expect(etiquetaPaso('subir_aula')).toBe('Subir al Aula de Skool');
+    expect(etiquetaPaso('retirar_aula')).toBe('Despublicar del Aula');
+  });
+
+  it('«Ver en Skool» sale de la página del Aula, salvo despublicada', () => {
+    expect(ligaSkool(viva({ aula: aula('publicada') }))).toBe('https://www.skool.com/irremplazables/classroom/abc?md=1');
+    expect(ligaSkool(viva({ aula: aula('borrador') }))).not.toBeNull();
+    expect(ligaSkool(viva({ aula: aula('despublicada') }))).toBeNull();
+    expect(ligaSkool(viva({ aula: { ...aula('publicada'), url: 'javascript:alert(1)' } }))).toBeNull();
+  });
+
+  it('dice si sigue como borrador o si nunca llegó al Aula', () => {
+    expect(lineaDelAula(viva({ aula: aula('publicada') }))).toBeNull();
+    expect(lineaDelAula(leccion({ estado: 'procesando', aula: aula('borrador') }))).toMatch(/se publica al terminar/);
+    expect(lineaDelAula(leccion({ estado: 'error', aula: aula('borrador') }))).toMatch(/todavía no la ven/);
+    expect(lineaDelAula(viva({}))).toMatch(/Agrégala a mano/);
+    expect(lineaDelAula(leccion({ estado: 'subido' }))).toBeNull();
+    expect(lineaDelAula(viva({ origen: 'liga', liga: 'https://www.skool.com/irremplazables/classroom/x' }))).toBeNull();
+  });
+
+  it('el retiro avisa si el OS no la subió al Aula, y restaurar no la republica', () => {
+    const op = (estado: string) => ({ tipo: 'retirar', estado: 'hecha', cursos: [], pasos: [{ paso: 'retirar_aula', estado, error: null, intentos: 0 }] });
+    expect(avisosDeRetiro(leccion({ operacion: op('omitido') })).map((a) => a.texto)).toContain('El OS no la subió al Aula de Skool: si está ahí, despublícala a mano.');
+    expect(avisosDeRetiro(leccion({ operacion: op('hecho') }))).toEqual([]);
+    expect(textoAlRestaurar(leccion({ aula: aula('despublicada') }))).toMatch(/sigue despublicada: publícala a mano/);
+  });
+
+  it('el alta manda la carpeta solo si el curso la elige; vacía es la raíz', () => {
+    const base = { familia: 'Automatizaciones', curso: 'Vende 24/7 en WhatsApp', titulo: 'T', lugar: '18' };
+    expect(cuerpoLeccion(base, 'k')).not.toHaveProperty('seccion');
+    expect(cuerpoLeccion({ ...base, seccion: '' }, 'k').seccion).toBeNull();
+    expect(cuerpoLeccion({ ...base, seccion: 'sec-chicas' }, 'k').seccion).toBe('sec-chicas');
+  });
+});
+

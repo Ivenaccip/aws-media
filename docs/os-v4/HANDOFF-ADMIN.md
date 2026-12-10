@@ -96,6 +96,21 @@ lecciones familia → curso → lección.
   todavía no se reintenta desde aquí; publicado sin `liga`, dice cuándo salió. Una retirada dice si el retiro
   sigue, en qué paso falló (sin reintento: a mano), si Loom no la movió a «Retiradas» (`mover_pendiente`) y,
   al restaurar, que su video de Loom sigue privado.
+- **E2 cerrada el 9 dic 2026** (deploy dev `dev-8a0db85…`, probada por el dueño con la lección 17). Después, a
+  pedido del dueño: el post por aprobar se edita en tres partes, título (primera línea, hasta 200), texto y
+  la liga del video (solo se ve; se puede quitar). Al aprobar se unen con una línea en blanco, como espera
+  `partir()` del worker: la API no cambia. Pendiente de Fase 1, en E3 después de OS·45 (G4): crear la lección
+  en el Aula de Skool (hoy solo sale el post) y medir la duración de videos grandes.
+- **E3 · G4 en el panel** (contrato de Fase 1 en `claude/festive-fermat-xdpfl3`, sha 0b6b4e5):
+  - pasos `subir_aula` («Subir al Aula de Skool») y `retirar_aula` («Despublicar del Aula»), con su ícono;
+  - «Ver en Skool» sale de `aula.url`, salvo que la página esté despublicada;
+  - la tarjeta avisa si la página sigue en borrador, y en una subida en línea sin `aula` (de antes de G4)
+    dice que se agregue a mano;
+  - al retirar, si `retirar_aula` salió omitido, avisa que se despublique a mano; al restaurar, que en el
+    Aula sigue despublicada;
+  - «Subir» muestra «Carpeta en el Aula de Skool» solo en los cursos de `secciones_aula` (hoy Vende 24/7);
+    vacía = la raíz, manda `seccion` y `seccion_invalida` va a ese campo;
+  - `curso_sin_aula` (409 al procesar) sale con el texto del servidor, como los demás errores.
 
 ---
 

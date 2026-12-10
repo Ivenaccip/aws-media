@@ -793,6 +793,8 @@ details[open] > .grb-curso-cab::before { transform: rotate(45deg); }
 @keyframes grb-latido { 50% { transform: scale(1.08); } }
 @media (prefers-reduced-motion: reduce) { .grb-paso.en_curso .grb-paso-i { animation: none; } }
 .grb-post-ta { min-height: 140px; }
+.grb-post-liga { display: flex; flex-direction: column; gap: 4px; }
+.grb-post-liga .cls-enlace { word-break: break-all; }
 .grb-hist { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
 .grb-video { flex-basis: 100%; }
 .grb-archivo { font-size: 14px; }
