@@ -111,6 +111,28 @@ lecciones familia → curso → lección.
   - «Subir» muestra «Carpeta en el Aula de Skool» solo en los cursos de `secciones_aula` (hoy Vende 24/7);
     vacía = la raíz, manda `seccion` y `seccion_invalida` va a ese campo;
   - `curso_sin_aula` (409 al procesar) sale con el texto del servidor, como los demás errores.
+- **E4 · Comunicación, primera parte** (10 dic 2026, lo pidió el dueño). Es SOLO LECTURA de StickyHive y tiene
+  dos cuadros:
+  - **Mensajes directos a miembros:** las secuencias de StickyHive. Muestra cómo entra y sale un miembro,
+    los pasos (esperas, mensajes, correos, etiquetas, condiciones con sus ramas) y cuántos inscritos hay.
+  - **Automatizaciones:** los workflows agrupados por los disparadores que eligió el dueño, en este orden:
+    - entra, se activa, se vuelve inactivo, regresa;
+    - va a cancelar, le rechazan la tarjeta;
+    - publica su primer post, nadie contestó su primer post.
+
+    Para cada uno se ve qué hace, cuándo corrió por última vez y cuántas veces corrió.
+
+  Cómo está armado:
+  - Rutas: `GET /api/admin/panel/comunicacion/{mensajes|automatizaciones}[/{uid}]`, en `panel_admin_api.py`,
+    detrás de la misma puerta del panel.
+  - La traducción vive en `pipeline/comunicacion.py`. Usa el `ClienteMCP` del post de Grabaciones con
+    `STICKYHIVE_API_KEY`, que el API ya carga de SSM, así que no cambia nada de infraestructura.
+  - El HTML de un correo llega como texto y cada imagen en base64 queda como «[imagen]». Una sola
+    automatización pesaba 2.4 MB.
+  - No salen `reply_to` ni `sender_user_id`.
+  - El log solo guarda la clase del error.
+  - Todavía no se puede prender, apagar ni editar nada desde el panel: el dueño lo ampliará después.
+  - Antes de mandar mensajes automáticos desde el OS hay que cambiar el aviso de privacidad.
 
 ---
 
