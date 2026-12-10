@@ -414,8 +414,7 @@ def test_la_politica_de_ses_autoriza_al_remitente_del_template(prod, dev):
 
 # --- dev: su propia app, infra/app_dev.py (paso 8) --------------------------
 
-# OS·77: los ARN de Aurora que `_aurora_de_dev()` lee de los outputs de la base
-# de dev al sintetizar. Aquí van de mentira: `construir()` no habla con AWS.
+# OS·77: ARN de mentira con la forma de los de Aurora, para probar `AuroraPorArn`.
 ARN_CLUSTER_DEV = "arn:aws:rds:us-east-1:191241816158:cluster:aws-media-db-dev-db-prueba"
 ARN_SECRETO_DEV = "arn:aws:secretsmanager:us-east-1:191241816158:secret:DbSecret-prueba-AbCdEf"
 
@@ -428,10 +427,8 @@ def dev_ensamblado(cdk):
     prod: unos stacks montados aquí seguirían en verde aunque `app_dev.py`
     dejara de pasar `entorno=DEV`, que es justo el fallo que importa."""
     app_dev = importlib.import_module("app_dev")
-    from stacks.aurora import AuroraPorArn
     app = cdk.App()
-    app_dev.construir(app, "sha256:" + "1" * 64,
-                      AuroraPorArn(ARN_CLUSTER_DEV, ARN_SECRETO_DEV))
+    app_dev.construir(app, "sha256:" + "1" * 64)
     return app.synth()
 
 
@@ -441,11 +438,12 @@ def dev(dev_ensamblado):
     return {s.stack_name: s.template for s in dev_ensamblado.stacks}
 
 
-def test_app_dev_arma_los_cinco_stacks_y_ninguno_mas(dev):
+def test_app_dev_arma_los_cuatro_stacks_y_ninguno_mas(dev):
     """`base`, `alertas` y `dominio` no se instancian a propósito: el rol OIDC
     es único y ya existe, las alertas llevan los ids de producción cableados
-    (vigilarían prod con nombre de dev) y el dominio es irremplazables.xyz."""
-    assert set(dev) == {"aws-media-db-dev", "aws-media-os-dev", "aws-media-media-dev",
+    (vigilarían prod con nombre de dev) y el dominio es irremplazables.xyz.
+    OS·81: la base de dev tampoco, dev ya no tiene Aurora."""
+    assert set(dev) == {"aws-media-os-dev", "aws-media-media-dev",
                         "aws-media-jobs-dev", "aws-media-api-dev"}
 
 
@@ -455,22 +453,22 @@ def test_app_dev_solo_sintetiza_bajo_main():
     guarda = 'if __name__ == "__main__":'
     assert guarda in APP_DEV
     cabecera = APP_DEV.split(guarda, 1)[0]
-    for llamada in ("app = cdk.App()", "app.synth()", "aurora = _aurora_de_dev()",
-                    "construir(app, digest, aurora)"):
+    for llamada in ("app = cdk.App()", "app.synth()", "construir(app, digest)"):
         assert llamada in APP_DEV.split(guarda, 1)[1]
         assert llamada not in cabecera
 
 
-def test_app_dev_le_pasa_entorno_a_los_cinco_stacks():
-    """El default de los cinco es PROD. Olvidar un `entorno=DEV` no rompe el
+def test_app_dev_le_pasa_entorno_a_los_cuatro_stacks():
+    """El default de los cuatro es PROD. Olvidar un `entorno=DEV` no rompe el
     synth: deja ese stack de dev hablando con los nombres de producción."""
     cuerpo = APP_DEV[APP_DEV.index("def construir"):
                      APP_DEV.index('if __name__ == "__main__":')]
     codigo = cuerpo.split('"""')[2]   # sin el docstring, que también los nombra
-    for stack in ("DbStack(", "EstadoOsStack(", "MediaStack(", "JobsStack(", "ApiStack("):
+    for stack in ("EstadoOsStack(", "MediaStack(", "JobsStack(", "ApiStack("):
         assert stack in codigo, f"falta {stack}"
-    assert codigo.count("entorno=DEV") == 5, (
-        "los cinco stacks de dev tienen que recibir entorno=DEV")
+    assert "DbStack(" not in codigo, "OS·81: dev ya no tiene base"
+    assert codigo.count("entorno=DEV") == 4, (
+        "los cuatro stacks de dev tienen que recibir entorno=DEV")
 
 
 def test_app_dev_no_toca_los_stacks_de_una_sola_cuenta():
@@ -525,35 +523,13 @@ def _cluster(template):
     return cs[0]
 
 
-def test_la_aurora_de_dev_duerme_y_la_de_prod_no(dev, prod):
-    """La diferencia que paga el entorno. El suelo de 0.5 ACU de producción
-    cuesta $43.80 dólares al mes esté quieto o no; dev con suelo 0 y auto-pausa
-    solo paga mientras se usa. Decisión del dueño del 27-sep-2026.
-
-    La ventana son 5 min, decidido el 28-sep: dev se usa a vistazos sueltos
-    para ver un cambio, no en sesiones largas, así que no hay nada que proteger
-    de un despertar y sí una hora de suelo que se pagaría sin que nadie mire.
-    El valor va escrito en el stack aunque coincida con el default del CDK —
-    aquí se fija para que ni un cambio de default lo mueva en silencio."""
-    d = _cluster(dev["aws-media-db-dev"])["Properties"]["ServerlessV2ScalingConfiguration"]
-    assert d["MinCapacity"] == 0
-    assert d["SecondsUntilAutoPause"] == 300
-
-    p_ = _cluster(prod["aws-media-db"])["Properties"]["ServerlessV2ScalingConfiguration"]
-    assert p_["MinCapacity"] == 0.5, "prod no se pausa: un 503 dentro del muro de 29 s"
-    assert "SecondsUntilAutoPause" not in p_
-
-
-def test_la_base_de_dev_se_puede_tirar_y_la_de_prod_no(dev, prod):
-    """Un entorno de pruebas que no se puede destruir deja de ser de pruebas:
-    con DeletionProtection el `cdk destroy` de dev falla y hay que ir a
-    apagarla a mano. Y su snapshot final sería almacenamiento pagado para
-    siempre por datos que nadie va a restaurar."""
-    d = _cluster(dev["aws-media-db-dev"])
-    assert d["Properties"].get("DeletionProtection") is False
-    assert d.get("DeletionPolicy") == "Delete"
-
+def test_la_aurora_de_prod_no_se_pausa_y_no_se_puede_tirar(prod):
+    """Prod conserva su base tal cual (regla del 9 dic: solo se despliega en dev).
+    Suelo de 0.5 ACU (un despertar es un 503 dentro del muro de 29 s), protección
+    contra borrado y snapshot final. Dev ya no tiene base (OS·81)."""
     p_ = _cluster(prod["aws-media-db"])
+    assert p_["Properties"]["ServerlessV2ScalingConfiguration"]["MinCapacity"] == 0.5
+    assert "SecondsUntilAutoPause" not in p_["Properties"]["ServerlessV2ScalingConfiguration"]
     assert p_["Properties"].get("DeletionProtection") is True
     assert p_.get("DeletionPolicy") == "Snapshot"
 
@@ -586,53 +562,57 @@ def test_os77_el_api_y_los_jobs_de_dev_no_dependen_de_la_base(dev, dev_ensamblad
         assert "aws-media-db-dev" not in {d.id for d in pila.dependencies}, nombre
 
 
-def test_os77_la_app_de_dev_sigue_hablando_con_la_misma_aurora(dev):
-    """Soltar el amarre no apaga nada: cada Lambda que tenía la base la sigue
-    teniendo, con los ARN como texto, y sus roles pueden usar el Data API y leer
-    el secreto de ESE clúster."""
-    for nombre, esperadas in (("aws-media-api-dev", {"Api", "Invitador"}),
-                              ("aws-media-jobs-dev", {"Worker", "WorkerPublico"})):
-        fns = {k: r["Properties"].get("Environment", {}).get("Variables", {})
-               for k, r in dev[nombre]["Resources"].items()
-               if r["Type"] == "AWS::Lambda::Function"}
-        con_base = {k for k, v in fns.items() if "DB_CLUSTER_ARN" in v}
-        for e in esperadas:
-            assert any(k.startswith(e) for k in con_base), (nombre, e, sorted(con_base))
-        assert len(con_base) == len(esperadas), (nombre, sorted(con_base))
-        for k in con_base:
-            assert fns[k]["DB_CLUSTER_ARN"] == ARN_CLUSTER_DEV, k
-            assert fns[k]["DB_SECRET_ARN"] == ARN_SECRETO_DEV, k
-        declaraciones = [d for r in dev[nombre]["Resources"].values()
-                         if r["Type"] == "AWS::IAM::Policy"
-                         for d in r["Properties"]["PolicyDocument"]["Statement"]]
-        data_api = [d for d in declaraciones if "rds-data:ExecuteStatement" in d["Action"]]
-        secreto = [d for d in declaraciones
-                   if "secretsmanager:GetSecretValue" in d["Action"]]
-        assert data_api and all(d["Resource"] == ARN_CLUSTER_DEV for d in data_api), nombre
-        assert secreto and all(d["Resource"] == ARN_SECRETO_DEV for d in secreto), nombre
+def test_os81_nada_de_dev_recibe_la_base(dev):
+    """OS·81: ninguna Lambda ni tarea de Fargate de dev recibe Aurora: ni sus ARN ni
+    STATE_BACKEND=postgres. Lo que el OS usa va por OS_BACKEND=dynamo."""
+    for nombre, template in dev.items():
+        for k, v in _variables(template).items():
+            for var in ("DB_CLUSTER_ARN", "DB_SECRET_ARN", "DB_NAME", "STATE_BACKEND"):
+                assert var not in v, (nombre, k, var)
+            if "OS_TABLAS" in v:
+                assert v.get("OS_BACKEND") == "dynamo", (nombre, k)
 
 
-def test_os77_la_tarea_de_fargate_de_dev_lleva_los_mismos_arn(dev):
-    tareas = [r["Properties"] for r in dev["aws-media-jobs-dev"]["Resources"].values()
-              if r["Type"] == "AWS::ECS::TaskDefinition"]
-    assert tareas
-    for t in tareas:
-        for c in t["ContainerDefinitions"]:
-            env = {v["Name"]: v["Value"] for v in c.get("Environment", [])}
-            assert env.get("DB_CLUSTER_ARN") == ARN_CLUSTER_DEV
-            assert env.get("DB_SECRET_ARN") == ARN_SECRETO_DEV
+def test_os81_ningun_rol_de_dev_puede_usar_el_data_api(dev):
+    """Sin base no hay permiso: ni rds-data ni leer el secreto del clúster."""
+    import json
+    for nombre, template in dev.items():
+        texto = json.dumps([r for r in template["Resources"].values()
+                            if r["Type"] == "AWS::IAM::Policy"])
+        assert "rds-data:" not in texto, nombre
+        assert "secretsmanager:GetSecretValue" not in texto, nombre
 
 
-def test_os77_la_base_conserva_sus_dos_exports(dev, prod):
-    """En el mismo `deploy --all` la base se actualiza antes que el API. Si el
-    CDK quitara solo los exports que el API viejo aún importa, CloudFormation
-    fallaría ahí. Siguen fijos, con los nombres de siempre, en dev y en prod."""
-    for pila, nombre in ((dev["aws-media-db-dev"], "aws-media-db-dev"),
-                         (prod["aws-media-db"], "aws-media-db")):
-        exports = {o["Export"]["Name"] for o in pila.get("Outputs", {}).values()
-                   if "Export" in o}
-        assert exports == {f"{nombre}:ExportsOutputRefDb5D02A0A92EB6BABB",
-                           f"{nombre}:ExportsOutputRefDbSecretAttachment7AED447C36A58A6F"}
+def test_os81_dev_sin_aurora_exige_todo_lo_demas_apagado():
+    """`aurora=False` solo vale con la app vieja y los créditos apagados y el OS en
+    DynamoDB: si no, algo vivo seguiría leyendo una base que ya no existe."""
+    import dataclasses
+    assert DEV.aurora is False and PROD.aurora is True
+    for cambio in ({"app_vieja": True}, {"creditos": True}, {"os_dynamo": False}):
+        with pytest.raises(ValueError):
+            dataclasses.replace(DEV, **cambio)
+
+
+def test_os81_la_base_llega_si_y_solo_si_el_entorno_la_tiene(cdk):
+    from stacks.aurora import AuroraPorArn, exigir_coherencia, variables
+    a = AuroraPorArn(ARN_CLUSTER_DEV, ARN_SECRETO_DEV)
+    exigir_coherencia(None, True, "x")
+    exigir_coherencia(a, False, "x")
+    with pytest.raises(ValueError):
+        exigir_coherencia(None, False, "x")    # prod sin base: deploy en verde y app sin base
+    with pytest.raises(ValueError):
+        exigir_coherencia(a, True, "x")        # dev amarrado otra vez a una base
+    assert variables(None) == {}
+    assert variables(a) == {"STATE_BACKEND": "postgres", "DB_CLUSTER_ARN": ARN_CLUSTER_DEV,
+                            "DB_SECRET_ARN": ARN_SECRETO_DEV, "DB_NAME": "media"}
+
+
+def test_os81_la_base_de_prod_conserva_sus_dos_exports(prod):
+    """Los exports de OS·77 siguen fijos en prod, con los nombres de siempre."""
+    exports = {o["Export"]["Name"] for o in prod["aws-media-db"].get("Outputs", {}).values()
+               if "Export" in o}
+    assert exports == {"aws-media-db:ExportsOutputRefDb5D02A0A92EB6BABB",
+                       "aws-media-db:ExportsOutputRefDbSecretAttachment7AED447C36A58A6F"}
 
 
 def test_os77_prod_sigue_amarrado_a_su_base(prod):
@@ -649,42 +629,6 @@ def test_os77_arn_que_no_son_de_aurora_paran_el_synth(cdk):
         AuroraPorArn("", ARN_SECRETO_DEV)
     with pytest.raises(ValueError):
         AuroraPorArn(ARN_CLUSTER_DEV, "arn:aws:s3:::otra-cosa")
-
-
-def test_os77_sin_la_base_de_dev_el_synth_se_para(monkeypatch):
-    """Sin credenciales o sin el stack, seguir dejaría al API sin base con un
-    deploy en verde. `_aurora_de_dev` se para y lo dice."""
-    pytest.importorskip("aws_cdk")
-    app_dev = importlib.import_module("app_dev")
-    import boto3
-
-    class SinPila:
-        def describe_stacks(self, **_):
-            raise RuntimeError("Stack with id aws-media-db-dev does not exist")
-
-    monkeypatch.setattr(boto3, "client", lambda *a, **k: SinPila())
-    with pytest.raises(SystemExit) as e:
-        app_dev._aurora_de_dev()
-    assert "aws-media-db-dev" in str(e.value)
-
-    class SinSalidas:
-        def describe_stacks(self, **_):
-            return {"Stacks": [{"Outputs": [{"OutputKey": "ClusterArn",
-                                             "OutputValue": ARN_CLUSTER_DEV}]}]}
-
-    monkeypatch.setattr(boto3, "client", lambda *a, **k: SinSalidas())
-    with pytest.raises(SystemExit):
-        app_dev._aurora_de_dev()
-
-    class ConSalidas:
-        def describe_stacks(self, **_):
-            return {"Stacks": [{"Outputs": [
-                {"OutputKey": "ClusterArn", "OutputValue": ARN_CLUSTER_DEV},
-                {"OutputKey": "SecretArn", "OutputValue": ARN_SECRETO_DEV}]}]}
-
-    monkeypatch.setattr(boto3, "client", lambda *a, **k: ConSalidas())
-    a = app_dev._aurora_de_dev()
-    assert (a.cluster_arn, a.secret_arn) == (ARN_CLUSTER_DEV, ARN_SECRETO_DEV)
 
 
 def _variables(template):
@@ -1102,7 +1046,9 @@ def test_los_permisos_del_invitador_son_los_justos(prod, dev):
         (sns,) = [s for s in sentencias if any(a.startswith("sns:") for a in _acciones(s))]
         assert _acciones(sns) == ["sns:Publish"]
         assert sns["Resource"] == "arn:aws:sns:us-east-1:191241816158:aws-media-alertas"
-        assert any("rds-data:ExecuteStatement" in _acciones(s) for s in sentencias)
+        # la base por Data API solo donde hay base (OS·81: dev ya no tiene)
+        con_data_api = any("rds-data:ExecuteStatement" in _acciones(s) for s in sentencias)
+        assert con_data_api == (nombre == "prod"), nombre
         env = fn["Properties"]["Environment"]["Variables"]
         assert "SSM_ENV_PREFIX" not in env and "COGNITO_DOMINIO" not in env
         assert env["INVITADOR_TOPICO"] == sns["Resource"]

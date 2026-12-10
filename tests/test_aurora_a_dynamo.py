@@ -223,7 +223,8 @@ def test_el_entorno_da_el_prefijo_de_las_tablas_y_el_stack_de_aurora():
     assert aad.prefijo_de("dev") == "aws-media-os-dev"
     assert aad.prefijo_de("prod") == "aws-media-os"
     assert 'DbStack(app, "aws-media-db", ' in (RAIZ / "infra" / "app.py").read_text()
-    assert 'DbStack(app, "aws-media-db-dev", ' in (RAIZ / "infra" / "app_dev.py").read_text()
+    # OS·81: dev ya no declara su base; el nombre se queda para los respaldos de antes
+    assert "DbStack(" not in (RAIZ / "infra" / "app_dev.py").read_text().split('"""')[2]
     assert aad.STACK_AURORA == {"prod": "aws-media-db", "dev": "aws-media-db-dev"}
 
 
