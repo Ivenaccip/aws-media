@@ -198,7 +198,7 @@ Prefijo de ARI: `ari:cloud:trello::<tipo>/workspace/64a26ae9eb05f4066869503f/<id
 | OS·70 Destrabar la CI de dev (ECR) | ✅ Hecho | 6b18453304b6b06566d02207 | YxN3uoUo |
 | OS·71 M4 · DynamoDB en dev | ✅ Hecho | 6b18453465d06ae94760de2c | lOkIbhqv |
 | OS·72 M5 · prod a DynamoDB (de noche) | **En pausa:** no se toca `main` ni prod (regla del 9 dic) | 6b184535af4516e57a37784f | 2IvThMXY |
-| OS·73 Altas y cortesía sin Aurora | Hecho en código (E3), va detrás de OS·45 | 6b18453547d531a0ef1b3691 | P7Tm2Qy4 |
+| OS·73 Altas y cortesía sin Aurora | ✅ Hecho en dev (E3, PR #229) | 6b18453547d531a0ef1b3691 | P7Tm2Qy4 |
 | OS·74 Imagen: índice en S3 | **Tuya, código.** Va antes de OS·45 | 6b1845363badc8ee7b0e32a9 | kfPm3sNN |
 | OS·75 Retirar el admin viejo y la copia Langfuse → costes | ✅ Hecho en dev (E1); prod con OS·72/81 | 6b184537cad057c8b8590557 | uIgTY4BW |
 | OS·76 App de edición, MIX y /automatiza se apagan | ✅ Hecho en dev (E1); prod con OS·81 | 6b184537e0da3c19f7518b3f | pLDcQxCI |
@@ -206,7 +206,7 @@ Prefijo de ARI: `ari:cloud:trello::<tipo>/workspace/64a26ae9eb05f4066869503f/<id
 | OS·78 «Tiene cuenta» sin Aurora | **Tuya, código.** Va antes de OS·40 | 6b1845397e8ad2116d9ef22c | nxkisJML |
 | OS·79 Exportar las 26 tablas a S3 | ✅ Hecho en dev (respaldo `2026-12-09T155234Z`). `--verificar` (OS·79b) salió VERIFICADO el 9 dic | 6b184539b40c645ddcd5fc54 | WzgIkERz |
 | OS·80 Esperar 1–2 semanas | Solo prod, después de M5. En dev no aplica (dueño, 9 dic: es el único usuario y no usa la plataforma) | 6b18453a99e2cf2a8bb48fd6 | a6kkHWNf |
-| OS·81 M6 · Apagar Aurora (irreversible) | Dev: en E3b, solo con `--verificar` en VERIFICADO. Prod: al final | 6b18453b134d19aad9926175 | i0v1WMAE |
+| OS·81 M6 · Apagar Aurora (irreversible) | ✅ Dev: `aws-media-db-dev` borrada el 10 dic (E3b, PR #230). Prod: al final, dormida a 0 ACU unos días antes de borrar | 6b18453b134d19aad9926175 | i0v1WMAE |
 
 **Fase 3 · Administrador:**
 
@@ -301,8 +301,16 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
      probar /os/ y el admin → `aurora_exportar.py --entorno dev --verificar` →
      `aws cloudformation delete-stack --stack-name aws-media-db-dev` (confirmado dos veces).
      Requiere que `--verificar` salga en VERIFICADO. Confirma dos veces con el dueño.
+     ✅ **Cerrada el 10 dic 2026.** Deploy de dev con `IMAGE_TAG=dev-a28e8be…` (4 stacks), /os/ y el
+     admin cargan, `--verificar` en VERIFICADO, dos confirmaciones del dueño y `delete-stack`:
+     `describe-stacks` dice «does not exist». Sin foto final: la única copia es el respaldo en S3.
+     Ojo para otro deploy de dev: sin `IMAGE_TAG=dev-<sha>` `app_dev.py` toma `latest` (la de prod) y
+     falla con «es un índice»; y hay que `git pull` antes, o despliega la infra vieja.
 7. **Fase 3:** OS·69 (R6), la UI de Grabaciones, y luego OS·60–66 según lo que defina el dueño.
-8. **OS·80** (esperar) y **OS·81** (M6). M6 no se puede deshacer: confirma dos veces con el dueño.
+8. **OS·80** (esperar) y **OS·81** (M6) en prod, cuando se toque `main`. Decisión del dueño (10 dic):
+   antes de borrar, la Aurora de prod se deja dormida a 0 ACU unos días. Hoy prod tiene mínimo 0.5 ACU y
+   sin auto-pausa (`infra/stacks/db.py`): hace falta un cambio de CDK. M6 no se puede deshacer: confirma
+   dos veces con el dueño.
 
 ---
 
