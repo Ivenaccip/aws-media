@@ -73,6 +73,9 @@ class JobsStack(Stack):
         # trabajos (worker/lambda_worker.py). Solo donde `app_vieja` es False.
         if not entorno.app_vieja:
             env_comun["APP_VIEJA"] = "apagada"
+        # OS·45: sin monedero, el worker descarta Imagen, estilo, competencia y clip.
+        if not entorno.creditos:
+            env_comun.update(CREDITOS_BACKEND="off", CREDITOS="apagados")
 
         def dar_permisos(role: iam.IRole) -> None:
             dar_acceso(cluster_db, role)

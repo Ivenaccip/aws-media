@@ -32,8 +32,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from pipeline import (aula_catalogo, aula_loom, aula_resumen, aula_stickyhive, aula_trozos,
-                      grabaciones, transcripcion)
+from pipeline import (aula_catalogo, aula_loom, aula_resumen, aula_skool, aula_stickyhive,
+                      aula_trozos, grabaciones, transcripcion)
 
 log = logging.getLogger("aula_grabaciones")
 
@@ -47,6 +47,9 @@ VISIBILIDAD_RETIRADA = "OWNER"       # C-D4: al retirar o sustituir, privado…
 CARPETA_RETIRADAS = "Retiradas"      # …y a esta carpeta (se puede deshacer; Loom no deja borrar)
 ESPERA_POST_S = 30                   # cada cuánto se pregunta a StickyHive si ya salió el post
 MAX_CONSULTAS_POST = 40              # ~20 min: después se avisa en vez de esperar para siempre
+ESPERA_AULA_S = 30                   # G4: cada cuánto se pregunta por una escritura en cola en Skool
+MAX_CONSULTAS_AULA = 20              # ~10 min
+AULA_BORRADOR, AULA_PUBLICADA, AULA_DESPUBLICADA = "borrador", "publicada", "despublicada"
 
 # textos fijos para la persona (el detalle técnico va al log)
 TEXTOS = {
@@ -69,6 +72,16 @@ TEXTOS = {
     "post_tarda": "StickyHive no confirmó el post en 20 minutos. Revisa en StickyHive si salió.",
     "post_borrar": "StickyHive no pudo borrar el post: bórralo a mano en Skool.",
     "post_a_mano": "Este post no lo publicó el OS: bórralo a mano en Skool.",
+    "aula_sin_config": "Falta la clave de StickyHive en este entorno: la lección no puede ir al Aula "
+                       "de Skool.",
+    "aula_sin_acceso": "StickyHive no dejó entrar con la clave guardada: revísala.",
+    "aula_sin_curso": "Este curso no tiene lugar en el Aula de Skool: agrégalo al mapa "
+                      "(skool.json) y reintenta.",
+    "aula_error": "StickyHive no pudo guardar la lección en el Aula de Skool. Revisa en Skool si "
+                  "quedó un borrador y reintenta.",
+    "aula_tarda": "Skool no confirmó la lección en 10 minutos. Revisa en Skool y reintenta.",
+    "aula_retirar": "StickyHive no pudo despublicar la lección del Aula: despublícala a mano en "
+                    "Skool.",
     "inesperado": "Algo falló en este paso. Reintenta; si se repite, avisa a quien mantiene el OS.",
 }
 
@@ -102,6 +115,7 @@ class Servicios:
     loom: Callable[[], object] | None = None            # → aula_loom.Loom
     bajar_video: Callable[[str, Path], None] | None = None  # (llave S3, ruta local) para Loom
     post: Callable[[], object] | None = None            # → aula_stickyhive.Posts
+    aula: Callable[[], object] | None = None            # → aula_skool.Aula (G4)
     sumar_costo: Callable[[str, str | None, float | None], object] = lambda *a: None
     pricing: dict | None = None
     terminos: list[str] = field(default_factory=list)
@@ -274,6 +288,7 @@ def _liga_loom(c: _Ctx) -> str | None:
 
 
 def p_publicar(c: _Ctx) -> None:
+    _publicar_aula(c)
     liga = _liga_loom(c) or c.fila.get("liga")
     c.cambios.update({"estado": "lista", "publicada": True, "error": None})
     if liga:
@@ -287,6 +302,7 @@ def p_cambio(c: _Ctx) -> None:
     if vieja is None:                    # ya se hizo (la nueva ya no sustituye a nadie)
         return
     c.trabajo["vieja"] = vieja
+    _publicar_aula(c)                    # una página nueva (la vieja no tenía); la heredada ya está
     c.srv.tabla.grabacion_ocultar(vieja)
     _subir_trozos(c)
     cambios = {"estado": "lista", "error": None, **c.cambios}
@@ -549,23 +565,154 @@ def p_borrar_post(c: _Ctx) -> None:
         c.srv.tabla.grabacion_post(objetivo, post)
 
 
+# ---------------------------------------------------------------------------
+# G4: la lección en el Aula de Skool (pipeline/aula_skool.py)
+
+def _aula(c: _Ctx):
+    if c.srv.aula is None:
+        raise FallaPaso("aula_sin_config")
+    try:
+        return c.srv.aula()
+    except aula_stickyhive.FaltaConfig:
+        raise FallaPaso("aula_sin_config") from None
+
+
+def _con_aula(paso: Callable[[_Ctx], None], falla: str) -> Callable[[_Ctx], None]:
+    """Las fallas del Aula como textos fijos (solo su tipo va al log)."""
+    def envuelto(c: _Ctx) -> None:
+        try:
+            paso(c)
+        except aula_skool.SinCurso:
+            raise FallaPaso("aula_sin_curso") from None
+        except aula_stickyhive.SinAcceso:
+            raise FallaPaso("aula_sin_acceso") from None
+        except aula_stickyhive.FaltaConfig:
+            raise FallaPaso("aula_sin_config") from None
+        except aula_stickyhive.ErrorPost:
+            raise FallaPaso(falla) from None
+    envuelto.__name__ = paso.__name__
+    return envuelto
+
+
+def _en_skool(aula, t: dict, que: str, hacer: Callable[[], object]) -> tuple[object, bool]:
+    """Una escritura en Skool que StickyHive puede dejar en cola. Si quedó en cola, su job se anota en
+    `t["job"]` y el paso espera; al volver se pregunta por ESE job (no se pide otra vez: crear dos
+    veces dejaría dos páginas). Devuelve (resultado, salió_de_un_job)."""
+    job = t.get("job")
+    if job and job.get("que") == que:
+        try:
+            datos = aula.terminar(job["id"])
+        except aula_skool.Pendiente:
+            job["consultas"] = int(job.get("consultas") or 0) + 1
+            if job["consultas"] > MAX_CONSULTAS_AULA:
+                job["consultas"] = 0              # reintentar vuelve a preguntar por el mismo job
+                raise FallaPaso("aula_tarda") from None
+            raise Esperar(ESPERA_AULA_S) from None
+        except aula_stickyhive.ErrorPost:
+            t.pop("job", None)                    # el job falló: reintentar lo vuelve a pedir
+            raise
+        t.pop("job", None)
+        return datos, True
+    try:
+        return hacer(), False
+    except aula_skool.Pendiente as p:
+        t["job"] = {"que": que, "id": p.job_id, "consultas": 0}
+        raise Esperar(ESPERA_AULA_S) from None
+
+
+def _registro(t: dict, estado: str, **extra) -> dict:
+    """La columna `aula` de la clase: dónde quedó su página y en qué estado."""
+    reg = {k: t.get(k) for k in ("pagina", "curso_id", "seccion", "url")}
+    return {**reg, "estado": estado, **extra}
+
+
+def _pagina_de_la_vieja(c: _Ctx) -> dict | None:
+    """Sustituir: el registro del Aula de la clase vieja, si tiene una página viva."""
+    if c.op["tipo"] != grabaciones.SUSTITUIR:
+        return None
+    vieja = c.fila.get("sustituye") or c.trabajo.get("vieja")
+    leido = c.srv.tabla.grabacion_leer(vieja) if vieja else None
+    reg = (leido[0].get("aula") if leido else None) or {}
+    if reg.get("pagina") and reg.get("estado") != AULA_DESPUBLICADA:
+        return reg
+    return None
+
+
+def p_subir_aula(c: _Ctx) -> None:
+    """La lección en el Aula de Skool, en BORRADOR, con el video de Loom, su duración y el resumen.
+    Va al curso y la sección del mapa (o a la carpeta que se eligió al subir). Al sustituir, a la
+    MISMA página de la vieja se le cambia el video (conserva su liga y sus comentarios). La página
+    queda en `trabajo["aula"]`: un reintento no crea otra."""
+    t = c.trabajo.setdefault("aula", {})
+    fila = c.fila
+    aula = _aula(c)
+    if not t.get("pagina"):
+        previa = _pagina_de_la_vieja(c)
+        if previa:
+            t.update(pagina=previa["pagina"], curso_id=previa.get("curso_id"),
+                     seccion=previa.get("seccion"), url=previa.get("url"),
+                     publicada=previa.get("estado") == AULA_PUBLICADA, de_la_vieja=True)
+        else:
+            dest = aula_skool.destino(fila["curso"], fila.get("seccion"))
+            datos, de_job = _en_skool(aula, t, "crear", lambda: aula.crear(
+                dest["curso_id"], dest["padre"], fila["titulo"]))
+            pagina = aula_skool.Aula.pagina_de(datos) if de_job else datos
+            t.update(pagina=pagina, curso_id=dest["curso_id"], seccion=dest["seccion"],
+                     url=aula_skool.url(dest["curso_nombre"], pagina), publicada=False)
+    if not t.get("puesta"):
+        resumen = c.srv.leer_json(llave(c.id, "resumen"))
+        duracion = fila.get("duracion_s")
+        _en_skool(aula, t, "actualizar", lambda: aula.actualizar(
+            t["pagina"], titulo_=fila["titulo"], texto=aula_skool.contenido(resumen),
+            video=_liga_loom(c), video_ms=int(duracion * 1000) if duracion else None))
+        t["puesta"] = True
+    c.cambios["aula"] = _registro(t, AULA_PUBLICADA if t.get("publicada") else AULA_BORRADOR)
+
+
+def _publicar_aula(c: _Ctx) -> None:
+    """`publicar` / `cambio`: la página que dejó `subir_aula` se publica (si no lo está ya). Sin
+    página (una operación de antes de G4) no hay nada que hacer."""
+    t = c.trabajo.get("aula") or {}
+    if not t.get("pagina"):
+        return
+    if not t.get("publicada"):
+        aula = _aula(c)
+        _en_skool(aula, t, "publicar", lambda: aula.publicar(t["pagina"]))
+        t["publicada"] = True
+    c.cambios["aula"] = _registro(t, AULA_PUBLICADA, publicada_en=c.srv.ahora())
+
+
+def p_retirar_aula(c: _Ctx) -> None:
+    """Retirar: la lección del Aula se DESPUBLICA (no se borra: se puede deshacer en Skool). Sin
+    página que haya creado el OS no hay nada que hacer (el API ya omite el paso)."""
+    reg = dict(c.fila.get("aula") or {})
+    if not reg.get("pagina") or reg.get("estado") == AULA_DESPUBLICADA:
+        return
+    t = c.trabajo.setdefault("aula", {})
+    aula = _aula(c)
+    _en_skool(aula, t, "despublicar", lambda: aula.despublicar(reg["pagina"]))
+    c.cambios["aula"] = {**reg, "estado": AULA_DESPUBLICADA, "despublicada_en": c.srv.ahora()}
+
+
 PASOS: dict[str, Callable[[_Ctx], None]] = {
     "transcribir": p_transcribir,
     "trocear": p_trocear,
     "resumir": p_resumir,
     "subir_rag": p_subir_rag,
-    "publicar": p_publicar,
-    "cambio": p_cambio,
+    "publicar": _con_aula(p_publicar, "aula_error"),
+    "cambio": _con_aula(p_cambio, "aula_error"),
     "borrar_rag": p_borrar_rag,
     "redactar_post": p_redactar_post,
     "subir_loom": _con_loom(p_subir_loom),
     "retirar_loom": _con_loom(p_retirar_loom),
     "publicar_post": _con_post(p_publicar_post, "post_error"),
     "borrar_post": _con_post(p_borrar_post, "post_borrar"),
+    "subir_aula": _con_aula(p_subir_aula, "aula_error"),
+    "retirar_aula": _con_aula(p_retirar_aula, "aula_retirar"),
 }
 
 # Una falla en estos ya no toca la clase (ya está en línea o ya se retiró): solo la operación.
-_TRAS_PUBLICAR = ("redactar_post", "publicar_post", "retirar_loom", "borrar_post")
+_TRAS_PUBLICAR = ("redactar_post", "publicar_post", "retirar_loom", "borrar_post", "retirar_aula")
 
 
 # ---------------------------------------------------------------------------
@@ -726,7 +873,7 @@ def servicios_reales() -> Servicios:
         transcriptor=lambda: transcripcion.AssemblyAI(os.getenv("ASSEMBLYAI_API_KEY", "")),
         resumidor=lambda: aula_resumen.OpenAI(os.getenv("OPENAI_API_KEY", "")),
         motor=motor, loom=aula_loom.desde_entorno, bajar_video=bajar_video,
-        post=aula_stickyhive.desde_entorno,
+        post=aula_stickyhive.desde_entorno, aula=aula_skool.desde_entorno,
         sumar_costo=costos.sumar, terminos=terminos, ahora=ahora_iso)
 
 

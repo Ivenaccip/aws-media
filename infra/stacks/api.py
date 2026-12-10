@@ -326,6 +326,10 @@ class ApiStack(Stack):
         # OS·75/76: la app vieja apagada en este entorno (server/app_vieja.py).
         if not e.app_vieja:
             fn.add_environment("APP_VIEJA", "apagada")
+        # OS·45: el monedero apagado (server/app_vieja.py, rutas de créditos en 410).
+        if not e.creditos:
+            fn.add_environment("CREDITOS_BACKEND", "off")
+            fn.add_environment("CREDITOS", "apagados")
 
         invitador = self._invitador(repo, image_ref, cluster, pool, e)
 
@@ -403,6 +407,9 @@ class ApiStack(Stack):
         )
         dar_acceso(cluster, fn)
         self._estado_os(fn, e)
+        # OS·45: el alta ya no abona cortesía ni escribe `usuarios` (tools/usuarios.py).
+        if not e.creditos:
+            fn.add_environment("CREDITOS", "apagados")
         fn.add_to_role_policy(iam.PolicyStatement(
             actions=["cognito-idp:AdminCreateUser", "cognito-idp:AdminGetUser",
                      "cognito-idp:ListUsers"],

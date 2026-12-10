@@ -85,20 +85,24 @@ def confirmar(m, id_, usd):
 
 def test_los_pasos_de_cada_operacion_van_en_el_orden_del_contrato():
     assert grabaciones.PASOS["nueva"] == ("transcribir", "trocear", "resumir", "subir_rag", "subir_loom",
-                                          "publicar", "redactar_post", "publicar_post")
-    assert grabaciones.PASOS["sustituir"][:5] == ("transcribir", "trocear", "resumir", "subir_loom", "cambio")
-    assert grabaciones.PASOS["retirar"] == ("ocultar", "borrar_rag", "borrar_post", "retirar_loom")
+                                          "subir_aula", "publicar", "redactar_post", "publicar_post")
+    assert grabaciones.PASOS["sustituir"][:6] == ("transcribir", "trocear", "resumir", "subir_loom",
+                                                  "subir_aula", "cambio")
+    # G4: la lección del Aula se despublica antes de que su video de Loom se haga privado
+    assert grabaciones.PASOS["retirar"] == ("ocultar", "retirar_aula", "borrar_rag", "borrar_post",
+                                            "retirar_loom")
 
 
 def test_una_operacion_nueva_nace_pendiente_y_con_lo_hecho_y_omitido_marcado():
     op = grabaciones.operacion_nueva("retirar", creada_por="sub-a", ahora="2026-12-09T20:00:00Z",
                                      hechos=("ocultar",), omitidos=("borrar_post",))
     assert [(p["paso"], p["estado"]) for p in op["pasos"]] == [
-        ("ocultar", "hecho"), ("borrar_rag", "pendiente"), ("borrar_post", "omitido"),
-        ("retirar_loom", "pendiente")]
+        ("ocultar", "hecho"), ("retirar_aula", "pendiente"), ("borrar_rag", "pendiente"),
+        ("borrar_post", "omitido"), ("retirar_loom", "pendiente")]
     assert op["estado"] == "en_curso" and op["creada_por"] == "sub-a"
     todo = grabaciones.operacion_nueva("retirar", creada_por="s", ahora="t", hechos=("ocultar",),
-                                       omitidos=("borrar_rag", "borrar_post", "retirar_loom"))
+                                       omitidos=("retirar_aula", "borrar_rag", "borrar_post",
+                                                 "retirar_loom"))
     assert todo["estado"] == "hecha"
     with pytest.raises(ValueError):
         grabaciones.operacion_nueva("borrar", creada_por="s", ahora="t")
@@ -362,7 +366,8 @@ def test_retirar_pide_el_titulo_exacto_y_deja_de_servir_al_momento(aula, d):
     op = x["operacion"]
     assert op["tipo"] == "retirar"
     assert {p["paso"]: p["estado"] for p in op["pasos"]} == {
-        "ocultar": "hecho", "borrar_rag": "pendiente", "borrar_post": "omitido", "retirar_loom": "omitido"}
+        "ocultar": "hecho", "retirar_aula": "omitido", "borrar_rag": "pendiente", "borrar_post": "omitido",
+        "retirar_loom": "omitido"}
     # su lugar en el curso queda libre
     leccion(aula, numero=4, titulo="La que la reemplaza a mano")
     assert codigo(aula.cliente.post(url, json={"titulo": "Cómo darle contexto"})) == "no_existe"
@@ -603,3 +608,61 @@ def test_si_la_cola_no_contesta_la_clase_queda_en_error_para_reintentar(aula, mo
     r = confirmar(aula, c["id"], usd)
     assert r.status_code == 202 and r.json()["clase"]["estado"] == "procesando"
     assert r.json()["clase"]["operacion"]["pasos"][0]["estado"] == "pendiente"
+
+
+# ===========================================================================
+# G4: la carpeta del Aula de Skool y la página de la lección
+
+GRANDES = "650eb980ba13410e89373724c887ec50"
+
+
+def test_la_lista_dice_que_cursos_eligen_carpeta_en_el_aula(aula):
+    secciones = aula.cliente.get(PREFIJO).json()["secciones_aula"]
+    assert list(secciones) == ["Vende 24/7 en WhatsApp"]
+    assert {"id": GRANDES, "titulo": "Ventas WA - empresas grandes"} in secciones["Vende 24/7 en WhatsApp"]
+
+
+def test_la_carpeta_se_elige_al_subir_solo_en_los_cursos_con_opciones(aula):
+    c = leccion(aula, curso="Vende 24/7 en WhatsApp", numero=1, seccion=GRANDES)
+    assert c["seccion"] == GRANDES and c["aula"] is None
+    assert leccion(aula, curso="Vende 24/7 en WhatsApp", numero=2)["seccion"] is None, "sin elegir: la raíz"
+    for curso, seccion in (("Vende 24/7 en WhatsApp", "otra-carpeta"),
+                           ("Prompting", GRANDES),         # Prompting va a su sección fija
+                           ("Vende 24/7 en WhatsApp", "")):
+        r = aula.cliente.post(PREFIJO, json={"clave": str(uuid.uuid4()), "numero": 9, "titulo": "X",
+                                             "origen": "archivo", "curso": curso, "seccion": seccion})
+        assert r.status_code == 422 and codigo(r) == "seccion_invalida", (curso, seccion)
+    r = aula.cliente.post(PREFIJO, json={"clave": str(uuid.uuid4()), "numero": 9, "titulo": "X",
+                                         "origen": "archivo", "seccion": GRANDES})
+    assert r.status_code == 422 and codigo(r) == "seccion_invalida", "una clase de S1 no va al Aula"
+
+
+def test_la_sustituta_hereda_la_carpeta_de_la_vieja(aula, d):
+    vieja = publicada(aula, d, curso="Vende 24/7 en WhatsApp", numero=7, seccion=GRANDES)
+    r = aula.cliente.post(f"{PREFIJO}/{vieja['id']}/sustituir", json={"clave": str(uuid.uuid4())})
+    assert r.status_code == 201 and r.json()["clase"]["seccion"] == GRANDES
+
+
+def test_retirar_despublica_del_aula_solo_si_el_os_creo_la_pagina(aula, d):
+    con = publicada(aula, d, numero=8)
+    d._cambiar(con["id"], cambios={"aula": {"pagina": "pag1", "estado": "publicada"}})
+    sin = publicada(aula, d, numero=9)
+    pasos = {}
+    for c in (con, sin):
+        r = aula.cliente.post(f"{PREFIJO}/{c['id']}/retirar", json={"titulo": c["titulo"]})
+        assert r.status_code == 202, r.text
+        pasos[c["id"]] = {p["paso"]: p["estado"] for p in r.json()["clase"]["operacion"]["pasos"]}
+    assert pasos[con["id"]]["retirar_aula"] == "pendiente"
+    assert pasos[sin["id"]]["retirar_aula"] == "omitido"
+
+
+def test_un_curso_sin_lugar_en_el_aula_no_se_procesa_antes_de_pagar(aula, d, monkeypatch):
+    monkeypatch.setenv("GRABACIONES_COLA_URL", COLA)
+    r = aula.cliente.post(f"{PREFIJO}/familias", json={"familia": "Automatizaciones",
+                                                       "curso": "Curso sin lugar"})
+    assert r.status_code == 200, r.text
+    c = subida_medida(aula, curso="Curso sin lugar")
+    for cuerpo in ({"confirmar": False}, {"confirmar": True, "costo_visto_usd": 0.0}):
+        r = aula.cliente.post(f"{PREFIJO}/{c['id']}/procesar", json=cuerpo)
+        assert r.status_code == 409 and codigo(r) == "curso_sin_aula", cuerpo
+    assert aula.cliente.get(f"{PREFIJO}/{c['id']}").json()["clase"]["estado"] == "subido"

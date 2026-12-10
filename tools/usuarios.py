@@ -43,6 +43,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pipeline.config  # noqa: E402,F401 — carga el .env (DB_CLUSTER_ARN/DB_SECRET_ARN)
+from pipeline import creditos  # noqa: E402 — OS·45: `creditos.apagados()`
 
 # La consola de Windows es cp1252 y no sabe encodear «→»: sin esto, `slots` y
 # el informe de las tandas mueren con UnicodeEncodeError en vez de imprimir.
@@ -51,6 +52,15 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 POOL_DEFAULT = os.getenv("COGNITO_POOL_ID", "us-east-1_WyPvxnj1V")
+
+# OS·45: lo que solo existe por la app vieja y sus créditos (en Aurora) no corre donde se apagaron.
+SIN_CREDITOS = ("Los créditos se apagaron en este entorno (CREDITOS=apagados, OS·45): "
+                "{} era de la app vieja y escribe en Aurora.")
+
+
+def _exigir_creditos(que: str) -> None:
+    if creditos.apagados():
+        raise SystemExit(SIN_CREDITOS.format(que))
 
 
 def cortesia(plan: str) -> int:
@@ -97,6 +107,8 @@ def alta(pool: str, correo: str, plan: str, reenviar: bool = False) -> str:
         return _sub(c.admin_get_user(UserPoolId=pool, Username=correo))
     r = c.admin_create_user(**kwargs)
     sub = _sub(r["User"])
+    if creditos.apagados():
+        return _alta_sin_creditos(correo, sub)
     db.ejecutar("""INSERT INTO usuarios (id, email) VALUES (:i, :e)
                    ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email""",
                 {"i": sub, "e": correo})
@@ -108,6 +120,23 @@ def alta(pool: str, correo: str, plan: str, reenviar: bool = False) -> str:
     tope = "ilimitados" if plan == "anual" else "6"
     print(f"{correo}: alta OK (id {sub}) — {cortesia(plan)} créditos de cortesía, "
           f"saldo {saldo}, slots de proyectos: {tope}")
+    print("Cognito le envió la contraseña provisional por email; el primer login fuerza el cambio.")
+    return sub
+
+
+def _alta_sin_creditos(correo: str, sub: str) -> str:
+    """OS·45: sin créditos (CREDITOS=apagados) el alta es solo la cuenta de Cognito. No escribe
+    `usuarios` en Aurora, no abona cortesía y no fija slots (eran de la app vieja). El sub se anota
+    en la fila del miembro (`miembros`, DynamoDB) para que el panel lo cuente con cuenta desde ya;
+    si eso falla, lo anota su primer login (OS·78), así que el alta no se da por fallida: la
+    cuenta ya existe y el correo con la provisional ya salió."""
+    try:
+        from pipeline.dynamo import cuentas
+        cuentas.guardar_sub(correo, sub)
+        donde = "sub anotado en miembros"
+    except Exception as e:                            # noqa: BLE001 — se dice y se sigue
+        donde = f"el sub se anota en su primer login ({_codigo(e)})"
+    print(f"{correo}: alta OK (id {sub}) — sin créditos en este entorno; {donde}")
     print("Cognito le envió la contraseña provisional por email; el primer login fuerza el cambio.")
     return sub
 
@@ -379,6 +408,7 @@ def reactivar(pool: str, correo: str) -> None:
 def adoptar(pool: str, correo: str, de: str) -> None:
     """Migra TODO lo del id viejo (p. ej. el 'piloto' de antes del login) al
     usuario real: proyectos, versiones, costes, movimientos y saldo."""
+    _exigir_creditos("adoptar")
     from pipeline import db
     sub = _sub(_cognito(pool).admin_get_user(UserPoolId=pool, Username=correo))
     db.ejecutar("INSERT INTO usuarios (id, email) VALUES (:i, :e) ON CONFLICT (id) DO NOTHING",
@@ -408,6 +438,7 @@ def admin(pool: str, correo: str) -> None:
 
 def slots(pool: str, correo: str, valor: str) -> None:
     """M12: cambia el tope de proyectos activos (`ilimitado` o un número)."""
+    _exigir_creditos("slots")
     from pipeline import db
     sub = _sub(_cognito(pool).admin_get_user(UserPoolId=pool, Username=correo))
     n = None if valor == "ilimitado" else int(valor)

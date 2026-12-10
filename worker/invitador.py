@@ -176,12 +176,22 @@ def _existe(pool: str, correo: str) -> bool:
         return False
 
 
+def _sin_creditos() -> bool:
+    from pipeline import creditos
+    return creditos.apagados()
+
+
 def _cortesia(pool: str, e: inv.Elegido) -> str:
     """Tras un alta a medias, ¿entró la cortesía? `alta()` la abona ANTES de los
     slots del anual, y el Data API puede perder la respuesta de un abono que sí
-    se confirmó: decirle al dueño «abónala» sin mirar la abonaría dos veces."""
+    se confirmó: decirle al dueño «abónala» sin mirar la abonaría dos veces.
+
+    OS·45: sin créditos (CREDITOS=apagados) el alta no abona nada ni fija slots, así que no hay
+    qué comprobar ni qué abonar, y no se consulta Aurora."""
     from pipeline import db
     from tools import usuarios
+    if _sin_creditos():
+        return "sin créditos en este entorno: no hay cortesía ni slots que abonar"
     plan = e.plan or "anual"
     try:
         sub = usuarios._sub(usuarios._cognito(pool).admin_get_user(UserPoolId=pool,
@@ -448,8 +458,12 @@ def resumen(foto: Foto, r: Corrida, *, entorno: str) -> tuple[str, str]:
             linea = f"    - {a['correo']} ({inv.NOMBRE_PASO.get(paso, paso)})"
             if paso == 0 and a["correo"] in con_cuenta:
                 # Cognito sí la creó: lo que pudo quedar a medias es la base
-                linea += (" — TIENE cuenta: verifica su fila en usuarios y la cortesía "
-                          "(monedero_movimientos, referencia alta-<plan>) antes de abonar")
+                if _sin_creditos():
+                    # OS·45: sin créditos el alta es solo Cognito; no hay base que revisar
+                    linea += " — TIENE cuenta: su alta ya está completa"
+                else:
+                    linea += (" — TIENE cuenta: verifica su fila en usuarios y la cortesía "
+                              "(monedero_movimientos, referencia alta-<plan>) antes de abonar")
             l.append(linea)
     if inv.lleva_semanal(foto.cada_dias, foto.ahora):
         frios = inv.frios(foto.usuarios, foto.envios, foto.ahora)
