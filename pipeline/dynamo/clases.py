@@ -56,7 +56,8 @@ _COLUMNAS = ("id", "numero", "titulo", "resumen", "grabada_en", "origen", "video
 # Grabaciones (contrato v1, docs/AULA-GRABACIONES.md): la clase con `curso` es una lección del Aula y
 # su `numero` es su lugar DENTRO del curso (el «orden» del catálogo). Estas columnas solo salen en
 # esas clases: las de S1 siguen saliendo con las mismas columnas que en Aurora.
-_COLUMNAS_GRABACION = ("curso", "leccion_id", "loom", "version", "sustituye", "post", "operacion")
+_COLUMNAS_GRABACION = ("curso", "leccion_id", "loom", "version", "sustituye", "post", "operacion",
+                       "seccion", "aula")   # G4: la carpeta elegida del Aula y su página en Skool
 
 _INTENTOS = 6     # transacciones que chocan con otra en curso (TransactionConflict): se reintentan
 

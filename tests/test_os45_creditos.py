@@ -250,5 +250,6 @@ def test_importar_no_abre_aurora():
         "assert creados == [], creados\n"
     )
     r = subprocess.run([sys.executable, "-c", codigo], cwd=REPO, capture_output=True, text=True,
+                       encoding="utf-8",
                        timeout=120)
     assert r.returncode == 0, r.stderr[-2000:]

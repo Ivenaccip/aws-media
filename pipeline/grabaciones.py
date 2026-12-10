@@ -39,12 +39,15 @@ NUEVA, SUSTITUIR, RETIRAR = "nueva", "sustituir", "retirar"
 TIPOS = (NUEVA, SUSTITUIR, RETIRAR)
 
 PASOS: dict[str, tuple[str, ...]] = {
-    NUEVA: ("transcribir", "trocear", "resumir", "subir_rag", "subir_loom", "publicar",
-            "redactar_post", "publicar_post"),
-    SUSTITUIR: ("transcribir", "trocear", "resumir", "subir_loom", "cambio", "retirar_loom",
-                "borrar_post", "redactar_post", "publicar_post"),
-    RETIRAR: ("ocultar", "borrar_rag", "borrar_post", "retirar_loom"),
+    NUEVA: ("transcribir", "trocear", "resumir", "subir_rag", "subir_loom", "subir_aula",
+            "publicar", "redactar_post", "publicar_post"),
+    SUSTITUIR: ("transcribir", "trocear", "resumir", "subir_loom", "subir_aula", "cambio",
+                "retirar_loom", "borrar_post", "redactar_post", "publicar_post"),
+    RETIRAR: ("ocultar", "retirar_aula", "borrar_rag", "borrar_post", "retirar_loom"),
 }
+# G4: `subir_aula` deja la lección del Aula de Skool en BORRADOR con su video y su resumen (sustituir
+# le cambia el video a la página de la vieja); `publicar` / `cambio` la publican; `retirar_aula` la
+# despublica, antes de que el video de Loom se haga privado (que nadie vea un video roto).
 
 # estados de un paso
 PENDIENTE, EN_CURSO, HECHO, ERROR, OMITIDO = "pendiente", "en_curso", "hecho", "error", "omitido"

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import ast
 import http.server
+import io
 import json
 import logging
 import os
@@ -71,9 +72,17 @@ class S3Falso:
     def firmadas(self) -> list[tuple[str, dict]]:
         return [(op, p) for op, p in self.llamadas if op in ("put_object", "get_object")]
 
-    def poner(self, key: str, bytes_: int, tipo: str = "video/mp4") -> None:
-        """Lo que dejó el PUT del navegador."""
-        self.objetos[key] = {"bytes": bytes_, "tipo": tipo}
+    def poner(self, key: str, bytes_: int, tipo: str = "video/mp4", contenido: bytes | None = None) -> None:
+        """Lo que dejó el PUT del navegador. Sin `contenido`, el archivo son ceros (no es un MP4)."""
+        self.objetos[key] = {"bytes": bytes_, "tipo": tipo, "contenido": contenido}
+
+    def get_object(self, Bucket, Key, Range=None):  # noqa: N803
+        """Solo la lectura por rango del índice del video (medir)."""
+        self.llamadas.append(("leer_rango", {"Bucket": Bucket, "Key": Key, "Range": Range}))
+        o = self.objetos[Key]
+        desde, hasta = (int(x) for x in Range.removeprefix("bytes=").split("-"))
+        datos = o["contenido"] if o["contenido"] is not None else bytes(o["bytes"])
+        return {"Body": io.BytesIO(datos[desde:hasta + 1])}
 
     def generate_presigned_url(self, ClientMethod, Params=None, ExpiresIn=3600):  # noqa: N803
         self.llamadas.append((ClientMethod, {**(Params or {}), "ExpiresIn": ExpiresIn}))
@@ -107,8 +116,9 @@ class Medidor:
         self.resultado: dict | None = {"duracion_s": 3720.4, "ancho": 1920, "alto": 1080, "audio": True}
         self.llamadas: list[str] = []
 
-    def __call__(self, key):
+    def __call__(self, key, bytes_=None):
         self.llamadas.append(key)
+        self.bytes = bytes_
         return self.resultado
 
 
@@ -914,7 +924,7 @@ def test_crear_y_listar_sin_precios_y_con_los_limites(mundo):
     assert lista["limites"] == dict(clases.limites(), max_bytes_grabacion=grabaciones.MAX_BYTES)
     # `familias` es de Grabaciones (la lista del Aula; vacía sin DynamoDB). Sin precios en la lista:
     # el costo sale del ensayo de /procesar, clase por clase
-    assert set(lista) == {"clases", "familias", "limites"}
+    assert set(lista) == {"clases", "familias", "limites", "secciones_aula"}
 
 
 def test_la_lista_va_por_numero_y_separa_vivas_de_archivadas(mundo):
@@ -2457,3 +2467,57 @@ def test_operacion_cita_el_diseno_por_su_ruta_real_y_no_repite_encabezados_de_la
     resto = encabezados[:inicio] + encabezados[fin:]
     assert not set(propios) & set(resto), f"encabezados repetidos: {sorted(set(propios) & set(resto))}"
     assert len(propios) == len(set(propios))
+
+
+# ===========================================================================
+# E3: medir un video grande por su índice (pipeline/mp4_duracion.py), sin esperar a ffprobe
+
+def _mp4_con_indice_al_final(segundos: float) -> bytes:
+    from test_mp4_duracion import FTYP, caja, moov
+    return FTYP + caja(b"mdat", bytes(5000)) + moov(escala=1000, dur=int(segundos * 1000))
+
+
+def test_medir_lee_el_indice_del_mp4_y_no_corre_ffprobe(mundo, monkeypatch):
+    monkeypatch.setattr(clases_admin_api, "_medir", MEDIR_REAL)
+    contenido = _mp4_con_indice_al_final(3720.4)
+    id_ = subido(mundo, bytes_=len(contenido))
+    mundo.s3.poner(f"clases/{id_}/video.mp4", len(contenido), contenido=contenido)
+
+    def run(cmd, **kw):
+        raise AssertionError("ffprobe no debía correr")
+    monkeypatch.setattr(edicion_api.subprocess, "run", run)
+    r = mundo.cliente.post(f"{PREFIJO}/{id_}/medir")
+    assert r.status_code == 200, r.text
+    assert r.json()["clase"]["duracion_s"] == 3720.4
+    rangos = [p["Range"] for op, p in mundo.s3.llamadas if op == "leer_rango"]
+    assert 1 <= len(rangos) <= 5 and all(p["Key"] == f"clases/{id_}/video.mp4"
+                                         for op, p in mundo.s3.llamadas if op == "leer_rango")
+
+
+def test_si_el_indice_no_da_sigue_ffprobe(mundo, monkeypatch):
+    monkeypatch.setattr(clases_admin_api, "_medir", MEDIR_REAL)
+    id_ = subido(mundo)                       # puros ceros: no es un MP4 que se pueda leer
+    comandos = _ffprobe_falso(monkeypatch)
+    r = mundo.cliente.post(f"{PREFIJO}/{id_}/medir")
+    assert r.status_code == 200 and r.json()["clase"]["duracion_s"] == 12.0
+    assert len(comandos) == 1 and "-protocol_whitelist" in comandos[0]
+
+
+def test_si_s3_falla_al_leer_el_indice_sigue_ffprobe_sin_filtrar_el_error(mundo, monkeypatch, caplog):
+    monkeypatch.setattr(clases_admin_api, "_medir", MEDIR_REAL)
+    id_ = subido(mundo)
+
+    def falla(*a, **k):
+        raise ClientError({"Error": {"Code": "AccessDenied", "Message": f"firma {FIRMA}"}}, "GetObject")
+    monkeypatch.setattr(media_sync, "leer_rango", falla)
+    comandos = _ffprobe_falso(monkeypatch)
+    with caplog.at_level(logging.INFO):
+        r = mundo.cliente.post(f"{PREFIJO}/{id_}/medir")
+    assert r.status_code == 200 and len(comandos) == 1
+    assert FIRMA not in caplog.text
+
+
+def test_medir_le_pasa_el_tamano_confirmado(mundo):
+    id_ = subido(mundo, bytes_=678_800_000)
+    assert mundo.cliente.post(f"{PREFIJO}/{id_}/medir").status_code == 200
+    assert mundo.medidor.bytes == 678_800_000
