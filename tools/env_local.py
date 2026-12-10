@@ -95,6 +95,25 @@ LITERALES = {
     "CREDITOS_BACKEND": "postgres",
 }
 
+
+def literales(entorno: entornos.Entorno) -> dict[str, str]:
+    """Los literales de ESE entorno, igual que se los pone el CDK a la Lambda del API.
+
+    OS·81: sin Aurora (`aurora=False`) no va la base (ni DB_NAME ni STATE_BACKEND=postgres).
+    OS·45: sin créditos, el monedero en `off` y `CREDITOS=apagados`. Y el OS en DynamoDB
+    (`OS_TABLAS`, `OS_BACKEND=dynamo`) donde el entorno ya lo movió: sin eso, el 8011 de un
+    entorno sin base dejaría el OS en archivos locales."""
+    valores = dict(LITERALES)
+    if not entorno.aurora:
+        del valores["DB_NAME"], valores["STATE_BACKEND"]
+    if not entorno.creditos:
+        valores.update(CREDITOS_BACKEND="off", CREDITOS="apagados")
+    if entorno.tablas_os:
+        valores["OS_TABLAS"] = entorno.tablas_os
+        if entorno.os_dynamo:
+            valores["OS_BACKEND"] = "dynamo"
+    return valores
+
 # Las que NUNCA se escriben. tests/test_entorno_local.py fija esta lista: si
 # alguien añade una aquí o allá sin la otra, el test lo dice.
 PROHIBIDAS = (
@@ -106,9 +125,10 @@ PROHIBIDAS = (
 
 
 def stacks_de(entorno: entornos.Entorno) -> dict[str, str]:
-    """Los tres stacks que tienen los outputs que necesita el 8011."""
+    """Los stacks que tienen los outputs que necesita el 8011. Sin Aurora (OS·81) no hay `db`."""
     sufijo = "" if entorno.es_prod else f"-{entorno.nombre}"
-    return {k: f"aws-media-{k}{sufijo}" for k in ("api", "db", "media")}
+    claves = ("api", "db", "media") if entorno.aurora else ("api", "media")
+    return {k: f"aws-media-{k}{sufijo}" for k in claves}
 
 
 def outputs(cfn, stack: str) -> dict[str, str]:
@@ -134,6 +154,9 @@ def cluster_del_entorno(entorno: entornos.Entorno) -> str:
     tools/creditos.py para negarse a mover créditos si el clúster que recibió no
     es el del entorno que le declararon."""
     import boto3
+    if not entorno.aurora:
+        raise SystemExit(f"{entorno.nombre} ya no tiene Aurora (OS·81): no hay clúster que "
+                         "preguntar, ni créditos que mover.")
     stack = stacks_de(entorno)["db"]
     outs = outputs(boto3.client("cloudformation"), stack)
     if "ClusterArn" not in outs:
@@ -157,6 +180,8 @@ def recolectar(entorno: entornos.Entorno) -> dict[str, str]:
 
     valores: dict[str, str] = {}
     for var, stack, clave in DESDE_STACK:
+        if stack not in nombres:        # OS·81: el stack de la base ya no existe
+            continue
         if clave not in por_stack[stack]:
             raise SystemExit(
                 f"El stack {nombres[stack]} no publica el output {clave}, que es "
@@ -182,7 +207,7 @@ def recolectar(entorno: entornos.Entorno) -> dict[str, str]:
         f"{entorno.dominio_cognito}.auth.{region}.amazoncognito.com")
     # Los dos prefijos de SSM del entorno NO se escriben — ver PROHIBIDAS y el
     # docstring. El de usuarios publicaría en la cuenta de redes de un cliente.
-    valores.update(LITERALES)
+    valores.update(literales(entorno))
     # RAG·17: el índice del RAG no es output de ningún stack (lo crea
     # tools/vectores.py, no el CDK); su nombre vive en infra/entornos.py.
     if entorno.vectores_bucket and entorno.vectores_indice:
