@@ -125,6 +125,52 @@ def test_una_liga_nueva_de_loom_se_actualiza_y_sin_loom_no_se_pisa_la_del_admin(
     assert filas["prompting-02"]["liga"] == "https://www.skool.com/la-buena"
 
 
+SKOOL_P2 = "https://www.skool.com/irremplazables/classroom/00fb9fa3?md=" + "b" * 32
+
+
+def _con_skool(archivos):
+    """OS·43.4: el catálogo ya trae la liga de la lección de Skool de prompting-02."""
+    cat = archivos[0]
+    datos = json.loads(cat.read_text(encoding="utf-8"))
+    datos["lecciones"][1]["url"] = SKOOL_P2
+    cat.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
+
+
+def test_con_liga_de_skool_en_el_catalogo_esa_es_la_liga_y_queda_su_pagina(d, archivos):
+    _con_skool(archivos)
+    importar(d, archivos)
+    dos = _por_leccion(d)["prompting-02"]
+    assert dos["liga"] == SKOOL_P2, "lo que ve el alumno es la lección de Skool"
+    assert dos["aula"] == {"pagina": "b" * 32, "curso_id": "04dbf9e6a11a428582da2a6a10602122",
+                           "url": SKOOL_P2, "estado": "publicada", "importada": True}
+    assert "aula" not in _por_leccion(d)["prompting-01"]
+
+
+def test_volver_a_correr_con_la_liga_de_skool_la_pone_sin_tocar_loom(d, archivos):
+    importar(d, archivos)                                   # antes de OS·43.4: POR-LLENAR
+    _con_skool(archivos)
+    pasos, hecho = importar(d, archivos)
+    assert {p.leccion.id: p.accion for p in pasos}["prompting-02"] == "ligar"
+    assert hecho["ligadas"] == 1
+    dos = _por_leccion(d)["prompting-02"]
+    assert dos["liga"] == SKOOL_P2 and dos["aula"]["pagina"] == "b" * 32
+    assert d.historial(dos["id"])[0]["accion"] == "ligar_skool"
+    pasos, hecho = importar(d, archivos)
+    assert {p.accion for p in pasos} == {"igual"}, "una tercera corrida no cambia nada"
+
+
+def test_el_catalogo_real_trae_ligas_de_skool_validas():
+    """OS·43.4: cada liga ya llenada es de una lección de nuestra comunidad, ninguna se repite y sus
+    cursos están en el mapa de Skool."""
+    from pipeline import aula_skool
+    lecciones = aula_catalogo.cargar()
+    llenas = [l for l in lecciones if "POR-LLENAR" not in l.url]
+    regs = [aula_skool.de_url(l.url) for l in llenas]
+    assert llenas and all(regs), [l.id for l, r in zip(llenas, regs) if not r]
+    assert len({r["pagina"] for r in regs}) == len(regs)
+    assert all(r["curso_id"] for r in regs)
+
+
 def test_no_escribe_si_el_lugar_ya_es_de_otra_clase_ni_toca_una_retirada(d, archivos):
     d.leccion_crear(id_="cl-00000001", clave="otra-clave-1", numero=2, titulo="Otra", resumen=None,
                     grabada_en=None, origen="archivo", liga=None, creado_por="u1", curso="Prompting")

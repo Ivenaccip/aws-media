@@ -46,6 +46,7 @@ seis decisiones de C6 como se recomiendan («todas como recomiendas, va», 9-dic
 | G3b · E2 | `subir_loom` y `retirar_loom` (Loom por el MCP de Atlassian) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
 | G3c · E2 | `publicar_post` y `borrar_post` (StickyHive por su MCP) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E2 |
 | G4 · E3 | La lección en el Aula (classroom) de Skool: `subir_aula`, publicarla en `publicar`/`cambio` y `retirar_aula` (StickyHive por su MCP) | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E3 |
+| G4 · E4 (OS·43.4) | La liga de cada clase es la de su lección de Skool; las ligas `POR-LLENAR` del catálogo llenas (79 de 107) y su página en la tabla | Hecho en `claude/festive-fermat-xdpfl3`, va en la entrega E4 |
 
 **Detalles de G1 que la UI tiene que saber:**
 - **`numero` es el lugar dentro del curso.** Al crear una lección se manda `curso` (de `familias`) y
@@ -118,8 +119,9 @@ Decisiones del dueño del 9-dic-2026:
   pone el video de Loom, su duración y el resumen (con sus temas). **`publicar`** (nueva) o **`cambio`**
   (sustituir) la publica, aunque después el post se omita. Nadie ve una lección sin video.
 - **Sustituir** le cambia el video y el título a la **misma** página de la vieja (conserva su liga y
-  sus comentarios); si la vieja no tenía página (es de antes de G4), crea una y la publica en
-  `cambio`. El video viejo se hace privado en Loom después (`retirar_loom`), cuando la página ya tiene
+  sus comentarios); si esa página es de las importadas del catálogo (`aula.importada`, OS·43.4: la
+  escribió el dueño a mano), **solo** le cambia el video y la duración, no el título ni el texto. Si
+  la vieja no tenía página (es de antes de G4), crea una y la publica en `cambio`. El video viejo se hace privado en Loom después (`retirar_loom`), cuando la página ya tiene
   el nuevo.
 - **Retirar** la **despublica** (`retirar_aula`, antes de `retirar_loom`); no la borra, así que se
   puede deshacer en Skool. Si el OS no creó la página (las lecciones de antes de G4), el API omite el
@@ -137,9 +139,18 @@ Decisiones del dueño del 9-dic-2026:
 - **Ojo: en dev la lección sale en el Aula de Skool DE VERDAD**, como el post.
 - Sin costo nuevo: StickyHive ya está en «sin precio confirmado».
 - Claves: la misma `STICKYHIVE_API_KEY` del post (no necesita `STICKYHIVE_ESPACIO`).
-- **Por confirmar en la primera corrida real:** con qué llave devuelve `create_course_page` el id de
-  la página, que Skool acepte la liga de Loom como video, y el formato de la liga a la lección
-  (`…/classroom/<curso>?md=<página>`).
+- **La liga de la clase es la de su lección de Skool** (OS·43.4, E4): es lo que ve el alumno en prod.
+  `publicar` / `cambio` ponen `liga` = `aula.url`; sin página (no debería pasar: el curso tiene que
+  estar en el mapa), la de Loom. El post enlaza a la lección de Skool. Loom sigue en `loom`.
+- **Las lecciones importadas del catálogo** (OS·43.4, E4): `catalogo.json` trae en `url` la liga de
+  la lección de Skool de cada una (el dueño confirmó cada pareja viendo los dos videos el 10-dic).
+  `tools/aula_a_tabla.py` pone esa liga y `aula: {pagina, curso_id, url, estado: publicada,
+  importada: true}`; volver a correrla las actualiza (historial `ligar_skool`). Con eso, retirar
+  despublica esa página y sustituir le cambia el video. Las que siguen en `POR-LLENAR` (no están en
+  Skool o faltan) se quedan con la liga de Loom.
+- El formato de la liga (`…/classroom/<curso>?md=<página>`) ya está confirmado (el dueño la abrió el
+  10-dic). **Por confirmar en la primera corrida real:** con qué llave devuelve `create_course_page`
+  el id de la página y que Skool acepte la liga de Loom como video.
 - Cambiar el título de una lección ya publicada (PATCH) **no** lo cambia en Skool todavía.
 
 **El post en Skool (G3c, E2), por el MCP de StickyHive:**
