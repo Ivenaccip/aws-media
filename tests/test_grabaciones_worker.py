@@ -553,7 +553,7 @@ def test_retirar_borra_los_registros_de_la_leccion(d, srv, monkeypatch):
 # ===========================================================================
 # Loom (G3b)
 
-def test_subir_loom_publica_en_la_carpeta_del_curso_y_la_liga_es_la_de_loom(d, con_loom):
+def test_subir_loom_publica_en_la_carpeta_del_curso_y_la_liga_es_la_de_skool(d, con_loom):
     srv = con_loom
     id_ = nueva(d, titulo="Cómo darle contexto")
     assert hasta_parar(srv, id_).estado == "esperando"
@@ -569,8 +569,10 @@ def test_subir_loom_publica_en_la_carpeta_del_curso_y_la_liga_es_la_de_loom(d, c
     clase = d.clases_obtener(id_)
     assert clase["loom"] == {"ari": ari, "url": "https://www.loom.com/share/v1", "carpeta": carpeta,
                              "visibilidad": "PUBLIC"}
-    assert clase["liga"] == "https://www.loom.com/share/v1" and clase["publicada"] is True
-    assert "https://www.loom.com/share/v1" in clase["post"]["texto"]
+    skool = clase["aula"]["url"]
+    assert skool.startswith("https://www.skool.com/irremplazables/classroom/")
+    assert clase["liga"] == skool and clase["publicada"] is True, "OS·43.4: el alumno ve Skool"
+    assert skool in clase["post"]["texto"] and "loom.com" not in clase["post"]["texto"]
     assert all(not r.exists() for r in srv.rutas), "el video bajado no se queda en /tmp"
 
 
@@ -693,7 +695,8 @@ def test_sustituir_deja_privado_el_video_de_la_vieja(d, con_loom):
     assert pasos(d, nueva_id)["retirar_loom"] == "hecho"
     v, n = d.grabacion_leer(vieja)[0], d.clases_obtener(nueva_id)
     assert v["loom"]["visibilidad"] == "OWNER" and v["loom"]["retirada"] is True
-    assert n["loom"]["visibilidad"] == "PUBLIC" and n["liga"] == n["loom"]["url"]
+    assert n["loom"]["visibilidad"] == "PUBLIC" and n["liga"] == n["aula"]["url"] == v["aula"]["url"], \
+        "la nueva conserva la liga de la MISMA página de Skool"
     assert v["loom"]["url"] != n["loom"]["url"]
 
 
@@ -854,7 +857,7 @@ def test_la_leccion_va_al_aula_en_borrador_con_su_video_y_se_publica_al_publicar
     assert aula == {**aula, "pagina": pagina, "curso_id": PROMPTING[0], "seccion": PROMPTING[1],
                     "estado": "publicada",
                     "url": f"https://www.skool.com/irremplazables/classroom/00fb9fa3?md={pagina}"}
-    assert d.clases_obtener(id_)["liga"] == "https://www.loom.com/share/v1", "la liga sigue siendo Loom"
+    assert d.clases_obtener(id_)["liga"] == aula["url"], "OS·43.4: la liga es la de Skool, no la de Loom"
 
 
 def test_omitir_el_post_igual_deja_la_leccion_publicada_en_el_aula(d, con_loom):
@@ -977,6 +980,29 @@ def test_sustituir_cambia_el_video_en_la_misma_pagina_del_aula(d, con_loom):
     # el video viejo se hace privado DESPUÉS de que la página ya tiene el nuevo
     orden = [p["paso"] for p in n["operacion"]["pasos"]]
     assert orden.index("subir_aula") < orden.index("retirar_loom")
+
+
+def test_sustituir_una_importada_del_catalogo_solo_cambia_el_video_de_su_pagina(d, con_loom):
+    """OS·43.4: la página de una lección importada la escribió el dueño a mano: al sustituir se le
+    cambia el video (y la duración), no el título ni el texto, y la liga sigue siendo la de Skool."""
+    srv = con_loom
+    url = "https://www.skool.com/irremplazables/classroom/00fb9fa3?md=" + "a" * 32
+    d.leccion_crear(id_="cl-impor006", clave="aula-prompting-03", numero=3, titulo="Estructuras",
+                    resumen=None, grabada_en=None, origen="liga", liga=url, creado_por="import-catalogo",
+                    curso="Prompting", leccion_id="prompting-03",
+                    extra={"estado": "lista", "publicada": True, "post": {"estado": "omitido"},
+                           "aula": {"pagina": "a" * 32, "curso_id": PROMPTING[0], "url": url,
+                                    "estado": "publicada", "importada": True}})
+    nueva_id = nueva(d, id_="cl-nueva006", numero=3, sustituye="cl-impor006",
+                     leccion_id="prompting-03", titulo="Estructuras (2026)", tipo=grabaciones.SUSTITUIR)
+    hasta_parar(srv, nueva_id)
+    au = srv.au
+    assert not au.hechas("crear") and not au.hechas("publicar"), "la misma página, ya publicada"
+    (act,) = au.hechas("actualizar")
+    assert act[1] == "a" * 32 and act[2] is None and act[3] is None, "ni título ni texto"
+    assert act[4] == "https://www.loom.com/share/v1"
+    n = d.clases_obtener(nueva_id)
+    assert n["liga"] == url and n["aula"]["importada"] is True and n["aula"]["pagina"] == "a" * 32
 
 
 def test_sustituir_una_leccion_sin_pagina_crea_una_y_la_publica_en_el_cambio(d, con_loom,
