@@ -133,6 +133,14 @@ lecciones familia → curso → lección.
   - El log solo guarda la clase del error.
   - Todavía no se puede prender, apagar ni editar nada desde el panel: el dueño lo ampliará después.
   - Antes de mandar mensajes automáticos desde el OS hay que cambiar el aviso de privacidad.
+- **OS como principal** (11 dic 2026, lo pidió el dueño mientras OS·48 y OS·72 esperan prod). Va con
+  la bandera `os_principal` de `infra/entornos.py`: dev la tiene en True y prod en False. Con ella,
+  el CDK pone `OS_PRINCIPAL=1` en la Lambda del API, y `server/os_web.py` hace esto:
+  - «/» sirve el OS y `/assets/*` sus archivos. La portada del Estudio deja de salir en «/».
+  - `/os/` lleva a «/». El navegador conserva el `#/ruta`, así que el panel queda en `/#/admin`.
+  - `/estudio/` lleva a «/». El login aterriza ahí, así que quien entra cae en el OS.
+  - Las pantallas de adentro del Estudio no cambian. Cuándo se apaga el Estudio entero es D-H1.
+  - Hace falta deploy de `aws-media-api-dev` con la imagen nueva, porque cambia el CDK.
 
 ---
 
