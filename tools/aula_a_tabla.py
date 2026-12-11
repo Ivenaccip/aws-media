@@ -224,15 +224,14 @@ def reporte(pasos: list[Paso], *, familias: list, familias_en_tabla: bool) -> No
         if p.accion in (CHOCA, INVALIDA):
             print(f"  NO va {p.leccion.id}: {p.detalle}")
     van = [p for p in pasos if p.accion in (CREAR, LIGAR)]
-    con_loom = [p for p in van if p.loom]
+    con_loom = [p for p in van if p.loom and not p.aula]      # las que el alumno ve en Loom
     vis = Counter((p.loom.get("visibilidad") or "¿?").lower() for p in con_loom)
     if van:
         con_skool = sum(1 for p in van if p.aula)
         print(f"De las que se escriben: {con_skool} con la liga de su lección de Skool (la que ve el "
-              f"alumno); el resto con la de Loom o la del catálogo.")
-        print(f"  {len(con_loom)} traen registro de Loom "
+              f"alumno), {len(con_loom)} con la de Loom "
               f"({', '.join(f'{k}: {v}' for k, v in sorted(vis.items())) or '—'}) y "
-              f"{len(van) - len(con_loom)} con la liga del catálogo.")
+              f"{len(van) - con_skool - len(con_loom)} con la del catálogo.")
         privadas = sum(v for k, v in vis.items() if k != "public")
         if privadas:
             print(f"  Ojo: {privadas} videos de Loom no son públicos; con esa liga un alumno no los ve. "
