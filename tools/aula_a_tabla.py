@@ -18,15 +18,18 @@ QUÉ ESCRIBE POR LECCIÓN
 
 - Una clase con `curso`, `numero` = «orden», `titulo` y `leccion_id` = el id del catálogo (el prefijo
   de sus trozos en Pinecone: no cambia, así que no hay que volver a subir nada).
-- Origen «liga». La liga es la de Loom si el video está en loom.json; si no, la del catálogo.
+- Origen «liga». La liga es la de la lección de Skool si el catálogo ya la trae (OS·43.4: es lo que ve
+  el alumno); si no, la de Loom si el video está en loom.json; si no, la del catálogo («POR-LLENAR»).
+- Con liga de Skool, la columna `aula` dice qué página es ({pagina, curso_id, url, estado publicada,
+  importada}): así retirar la despublica y sustituir le cambia el video a esa MISMA página.
 - Estado «lista»: ya está en Pinecone desde `ingesta_aula.py subir`. En línea si es `visible`.
 - Post «omitido»: son clases que ya existían; no se anuncian en Skool.
 - Id fijo (`cl-` + 8 del sha256 del id) y clave de idempotencia «aula-<id>»: correrla dos veces no
   duplica nada.
 - Las familias solo se escriben si la tabla aún no tiene: después las cambia el admin.
 
-VOLVER A CORRER crea lo que falte y, si un video tiene un registro NUEVO en loom.json (otra liga),
-actualiza su liga. Nunca borra, renumera ni toca una lección retirada. Si el lugar (curso + orden) ya
+VOLVER A CORRER crea lo que falte y, si un video tiene un registro NUEVO en loom.json (otra liga) o
+el catálogo le trae otra lección de Skool, actualiza su liga. Nunca borra, renumera ni toca una lección retirada. Si el lugar (curso + orden) ya
 lo tiene otra clase en línea, esa lección no se escribe y lo dice.
 """
 from __future__ import annotations
@@ -43,7 +46,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
-from pipeline import aula_catalogo, aula_loom, clases, db, grabaciones  # noqa: E402
+from pipeline import aula_catalogo, aula_loom, aula_skool, clases, db, grabaciones  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -78,6 +81,15 @@ def registro_loom(leccion, estado_loom: dict) -> dict | None:
     return None
 
 
+def registro_aula(leccion) -> dict | None:
+    """OS·43.4: la página de Skool de la lección, si su `url` del catálogo ya es la de una lección."""
+    info = aula_skool.de_url(leccion.url)
+    if info is None:
+        return None
+    return {"pagina": info["pagina"], "curso_id": info["curso_id"], "url": info["url"],
+            "estado": "publicada", "importada": True}
+
+
 def duracion_de(leccion_id: str, carpeta: Path = TRANSCRIPTS) -> float | None:
     ruta = carpeta / f"{leccion_id}.canonical.json"
     try:
@@ -95,6 +107,7 @@ class Paso:
     loom: dict | None
     fila: dict | None = None      # la que ya está en la tabla (por su clave), o la que choca
     detalle: str = ""
+    aula: dict | None = None      # la página de Skool (OS·43.4), si el catálogo ya la trae
 
 
 def planear(lecciones: list, estado_loom: dict, filas: list[dict]) -> list[Paso]:
@@ -110,32 +123,36 @@ def planear(lecciones: list, estado_loom: dict, filas: list[dict]) -> list[Paso]
     pasos = []
     for l in lecciones:
         loom = registro_loom(l, estado_loom)
-        liga = loom["url"] if loom else l.url
+        aula = registro_aula(l)
+        liga = aula["url"] if aula else loom["url"] if loom else l.url
         try:
             clases.validar_titulo(l.titulo)
         except clases.ValorInvalido:
-            pasos.append(Paso(l, INVALIDA, liga, loom,
+            pasos.append(Paso(l, INVALIDA, liga, loom, aula=aula,
                               detalle=f"el título pasa de {clases.TITULO_MAX} caracteres"))
             continue
         if not clases.NUMERO_MIN <= l.orden <= clases.NUMERO_MAX:
-            pasos.append(Paso(l, INVALIDA, liga, loom, detalle="el orden va de 1 a 999"))
+            pasos.append(Paso(l, INVALIDA, liga, loom, aula=aula, detalle="el orden va de 1 a 999"))
             continue
         fila = por_clave.get(clave_de(l.id))
         if fila is not None:
+            pagina = (fila.get("aula") or {}).get("pagina")
             if fila.get("archivada_en"):
                 accion = RETIRADA
             elif loom is not None and (fila.get("loom") or None) != loom:
                 accion = LIGAR
+            elif aula is not None and pagina != aula["pagina"]:
+                accion = LIGAR
             else:
                 accion = IGUAL
-            pasos.append(Paso(l, accion, liga, loom, fila))
+            pasos.append(Paso(l, accion, liga, loom, fila, aula=aula))
             continue
         otra = lugares.get((l.curso, l.orden))
         if otra is not None:
-            pasos.append(Paso(l, CHOCA, liga, loom, otra,
+            pasos.append(Paso(l, CHOCA, liga, loom, otra, aula=aula,
                               detalle=f"«{l.curso}» {l.orden} ya es la clase {otra['id']}"))
             continue
-        pasos.append(Paso(l, CREAR, liga, loom))
+        pasos.append(Paso(l, CREAR, liga, loom, aula=aula))
     return pasos
 
 
@@ -148,7 +165,7 @@ def familias_json(familias: list) -> list[dict]:
 def _crear(p: Paso, d, transcripts: Path) -> tuple[dict, bool]:
     l = p.leccion
     extra = {"estado": clases.LISTA, "publicada": bool(l.visible),
-             "post": {"estado": grabaciones.POST_OMITIDO}, "loom": p.loom,
+             "post": {"estado": grabaciones.POST_OMITIDO}, "loom": p.loom, "aula": p.aula,
              "archivo": l.archivo, "modulo": l.modulo, "nivel": l.nivel,
              "herramienta": l.herramienta, "duracion_s": duracion_de(l.id, transcripts)}
     return d.leccion_crear(id_=id_de(l.id), clave=clave_de(l.id), numero=l.orden,
@@ -184,11 +201,13 @@ def aplicar(pasos: list[Paso], familias: list, d, *, transcripts: Path = TRANSCR
             else:
                 hecho["igual"] += 1
         elif p.accion == LIGAR:
-            if d.leccion_ligar(p.fila["id"], liga=p.liga, loom=p.loom) is None:
+            if d.leccion_ligar(p.fila["id"], liga=p.liga, loom=p.loom, aula=p.aula) is None:
                 print(f"  {corto}: no se cambió la liga: la clase ya no está viva")
                 hecho["error"] += 1
                 continue
-            d.historial_anotar(p.fila["id"], {"accion": "ligar_loom", "desde": "loom.json"})
+            de_skool = p.aula is not None and (p.fila.get("aula") or {}).get("pagina") != p.aula["pagina"]
+            d.historial_anotar(p.fila["id"], {"accion": "ligar_skool" if de_skool else "ligar_loom",
+                                              "desde": "catalogo.json" if de_skool else "loom.json"})
             hecho["ligadas"] += 1
         else:
             hecho[p.accion] += 1
@@ -198,23 +217,28 @@ def aplicar(pasos: list[Paso], familias: list, d, *, transcripts: Path = TRANSCR
 def reporte(pasos: list[Paso], *, familias: list, familias_en_tabla: bool) -> None:
     n = Counter(p.accion for p in pasos)
     print(f"Lecciones en catalogo.json: {len(pasos)}")
-    print(f"  por crear: {n[CREAR]} · ya están: {n[IGUAL]} · liga de Loom nueva: {n[LIGAR]}")
+    print(f"  por crear: {n[CREAR]} · ya están: {n[IGUAL]} · liga nueva (Skool o Loom): {n[LIGAR]}")
     if n[RETIRADA]:
         print(f"  retiradas en la tabla (no se tocan): {n[RETIRADA]}")
     for p in pasos:
         if p.accion in (CHOCA, INVALIDA):
             print(f"  NO va {p.leccion.id}: {p.detalle}")
     van = [p for p in pasos if p.accion in (CREAR, LIGAR)]
-    con_loom = [p for p in van if p.loom]
+    con_loom = [p for p in van if p.loom and not p.aula]      # las que el alumno ve en Loom
     vis = Counter((p.loom.get("visibilidad") or "¿?").lower() for p in con_loom)
     if van:
-        print(f"De las que se escriben: {len(con_loom)} con liga de Loom "
+        con_skool = sum(1 for p in van if p.aula)
+        print(f"De las que se escriben: {con_skool} con la liga de su lección de Skool (la que ve el "
+              f"alumno), {len(con_loom)} con la de Loom "
               f"({', '.join(f'{k}: {v}' for k, v in sorted(vis.items())) or '—'}) y "
-              f"{len(van) - len(con_loom)} con la liga del catálogo.")
+              f"{len(van) - con_skool - len(con_loom)} con la del catálogo.")
         privadas = sum(v for k, v in vis.items() if k != "public")
         if privadas:
             print(f"  Ojo: {privadas} videos de Loom no son públicos; con esa liga un alumno no los ve. "
                   "Se cambian en Loom (o con `ingesta_aula.py subir-loom --visibilidad public`).")
+        sin_skool = [p.leccion.id for p in van if not p.aula]
+        if sin_skool:
+            print(f"  Sin lección de Skool en el catálogo ({len(sin_skool)}): {', '.join(sin_skool)}")
         placeholder = sum(1 for p in van if not p.loom and "POR-LLENAR" in p.liga)
         if placeholder:
             print(f"  Ojo: {placeholder} ligas del catálogo dicen «POR-LLENAR». Se pueden editar "

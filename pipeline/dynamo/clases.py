@@ -795,10 +795,16 @@ def lecciones_del_aula() -> list[dict]:
     return [base.limpio(f) for f in filas]
 
 
-def leccion_ligar(id_: str, *, liga: str, loom: dict | None) -> dict | None:
-    """Cambia la liga (y el registro de Loom) de una lección VIVA importada del catálogo. None si no
-    existe o ya no está viva."""
-    return _cambiar(id_, cambios={"liga": liga, "loom": loom})
+def leccion_ligar(id_: str, *, liga: str, loom: dict | None, aula: dict | None = None) -> dict | None:
+    """Cambia la liga (y el registro de Loom y, si viene, el de su página del Aula de Skool) de una
+    lección VIVA importada del catálogo. Un registro que no viene (None) no se toca. None si no existe
+    o ya no está viva."""
+    cambios: dict = {"liga": liga}
+    if loom is not None:
+        cambios["loom"] = loom
+    if aula is not None:
+        cambios["aula"] = aula
+    return _cambiar(id_, cambios=cambios)
 
 
 # ---------------------------------------------------------------------------
