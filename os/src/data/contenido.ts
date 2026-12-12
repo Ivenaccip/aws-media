@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 
 import type { Ruta } from '../lib/router';
+import caminosAula from './caminos.json';
 
 export const SKOOL = 'https://www.skool.com/irremplazables';
 /** Nombre de la llama (lo define el dueño). */
@@ -33,44 +34,64 @@ export const MIEMBROS: readonly Miembro[] = [
 ];
 
 // ── Caminos (paso 3 de la ficha) ──
+// Cursos y temas de semana: de caminos.json (copia de media/library/aula/caminos.json, la misma
+// que leerá la temporada del RAG; tests/test_caminos.py compara las dos). Decisión del dueño del
+// 12 dic 2026. Aquí solo van los textos de pantalla, por id y en el mismo orden.
+export type Semanas = readonly [string, string, string, string];
 export interface Camino {
+  /** El mismo id que en caminos.json: lo que debe guardar la ficha. */
+  id: string;
   nm: string;
   corto: string;
   /** Qué perfil de persona es (la vista 1×4 lo dice). */
   perfil: string;
-  aula: string;
+  /** Cursos del Aula de los que sale la temporada: Fundamentos primero. */
+  cursos: readonly string[];
   desc: string;
   para: string;
   porque: string;
   entrega: string;
-  sem: readonly [string, string, string, string];
+  /** Tema de cada semana (también es la consulta con la que la temporada busca clases). */
+  sem: Semanas;
 }
-export const CAMINOS: readonly Camino[] = [
-  {
-    nm: 'Empezar desde cero', corto: 'Las bases de la IA y tu primera mejora real, sin tecnicismos.', perfil: 'Principiante con método', aula: 'Sácale el Jugo a Claude',
+type TextoCamino = Omit<Camino, 'id' | 'nm' | 'cursos' | 'sem'>;
+const TEXTOS: Readonly<Record<string, TextoCamino>> = {
+  'desde-cero': {
+    corto: 'Las bases de la IA y tu primera mejora real, sin tecnicismos.', perfil: 'Principiante con método',
     desc: 'Aprendes a darle contexto a la IA y la usas en algo de tu día a día desde la primera semana.',
     para: 'Quien empieza, o usa la IA a veces y quiere hacerlo con método.', porque: 'Parte de lo que ya sabes y te da una mejora real en la primera semana.',
-    entrega: 'Un aviso automático por pedido, funcionando con tres pedidos reales.', sem: ['Contesta más rápido', 'Que tu producto se vea', 'Cotiza con método', 'Déjalo corriendo'],
+    entrega: 'Tu primera skill de Claude, usada en una tarea real.',
   },
-  {
-    nm: 'IA en mi negocio', corto: 'Ahorra tiempo y quítate lo que se repite en tu operación.', perfil: 'Dueño(a) de negocio', aula: 'Industrial y Autónoma',
+  'mi-negocio': {
+    corto: 'Ahorra tiempo y quítate lo que se repite en tu operación.', perfil: 'Dueño(a) de negocio',
     desc: 'Encuentras qué se repite en tu negocio y lo conviertes en procesos que corren casi solos.',
     para: 'Quien ya tiene un negocio u operación y quiere ahorrar horas.', porque: 'Lleva la IA a tu operación: pedidos, mensajes y tareas que se repiten.',
-    entrega: 'Un proceso de tu negocio que corre solo, con tres corridas reales.', sem: ['Encuentra qué se repite', 'Automatiza tu primer proceso', 'Conecta tus herramientas', 'Que corra solo'],
+    entrega: 'Una tarea de tu negocio que corre sola, con tres corridas reales.',
   },
-  {
-    nm: 'Vender IA a clientes', corto: 'Convierte lo que sabes en un servicio con IA que otros te pagan.', perfil: 'Freelancer o consultor(a)', aula: 'Distrito Comercial',
-    desc: 'Defines a quién le vendes, armas tu oferta y cotizas y propones con ayuda de la IA.',
+  'vender-ia': {
+    corto: 'Convierte lo que sabes en un servicio con IA que otros te pagan.', perfil: 'Freelancer o consultor(a)',
+    desc: 'Aprendes lo que Claude puede hacer por tus clientes y les entregas un bot de WhatsApp funcionando.',
     para: 'Freelancers, consultores y agencias que quieren vender servicios con IA.', porque: 'Para convertir lo que sabes en un servicio que vendes con IA.',
-    entrega: 'Una propuesta enviada a un cliente real.', sem: ['Define a quién le vendes', 'Arma tu oferta con IA', 'Cotiza y propone', 'Cierra tu primer cliente'],
+    entrega: 'Un bot de WhatsApp funcionando para un cliente real.',
   },
-  {
-    nm: 'Crear audiencia con IA', corto: 'Publica con constancia y haz crecer tu audiencia con ayuda de la IA.', perfil: 'Creador(a) o marca', aula: 'Distrito Creativo',
-    desc: 'Defines tu voz, creas tus primeras piezas y montas un ritmo de publicación que puedes sostener.',
+  audiencia: {
+    corto: 'Publica con constancia y haz crecer tu audiencia con ayuda de la IA.', perfil: 'Creador(a) o marca',
+    desc: 'Creas imágenes y videos con IA y montas un ritmo de publicación que puedes sostener.',
     para: 'Creadores y marcas que quieren audiencia sin vivir pegados a las redes.', porque: 'Para publicar con constancia y ganar audiencia con ayuda de la IA.',
-    entrega: 'Cuatro semanas de publicaciones y tu primer reporte de resultados.', sem: ['Define tu voz', 'Crea tus primeras piezas', 'Publica con constancia', 'Mide y repite'],
+    entrega: 'Tus primeras piezas publicadas y tu primer reporte de resultados.',
   },
-];
+};
+
+function cuatro(id: string, s: readonly string[]): Semanas {
+  if (s.length !== 4) throw new Error(`caminos.json: «${id}» debe traer 4 semanas`);
+  return [s[0]!, s[1]!, s[2]!, s[3]!];
+}
+
+export const CAMINOS: readonly Camino[] = caminosAula.caminos.map((c) => {
+  const t = TEXTOS[c.id];
+  if (!t) throw new Error(`caminos.json: falta el texto de pantalla de «${c.id}»`);
+  return { id: c.id, nm: c.nombre, cursos: c.cursos, sem: cuatro(c.id, c.semanas), ...t };
+});
 
 export const SEMF = ['1 al 7 dic', '8 al 14 dic', '15 al 21 dic', '22 al 28 dic'] as const;
 

@@ -10,12 +10,14 @@ media/
 !media/library/n8n/
 # ...y el catálogo del Aula: lo validan las pruebas en la imagen y el API lo leerá para
 # «Pregúntale a la clase» (OS·43.2), y skool.json (G4: el mapa al Aula de Skool que usa el
-# worker de Grabaciones). SOLO estos archivos: los transcripts, los
+# worker de Grabaciones), y caminos.json (los cursos y semanas de cada camino: lo prueban en la
+# imagen y lo leerá la temporada del RAG). SOLO estos archivos: los transcripts, los
 # resúmenes y loom.json (ligas de Loom) se quedan fuera
 !media/library/aula/catalogo.json
 !media/library/aula/catalogo.ejemplo.json
 !media/library/aula/preguntas.json
 !media/library/aula/skool.json
+!media/library/aula/caminos.json
 videos/
 work/
 
