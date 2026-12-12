@@ -1,0 +1,25 @@
+{
+ "nota": "Prueba de caminos (12 dic 2026), pedida por el dueño: el RAG recomienda clases para cada camino SIN filtrar por curso, para compararlo con el reparto hecho a mano. Por camino, en este orden: 1 consulta del camino completo (de su descripción) y 4 de sus semanas. Caminos: Empezar desde cero, IA en mi negocio, Vender IA a clientes, Crear audiencia con IA. Las consultas no nombran cursos. Todas van como «leccion»: null: no hay respuesta esperada; lo que importa es la ruta que sale.",
+ "preguntas": [
+  {"pregunta": "Empiezo desde cero con la IA: quiero aprender a darle contexto y usarla en algo de mi día a día desde la primera semana", "leccion": null},
+  {"pregunta": "Entender cómo piensa y cómo funciona la IA", "leccion": null},
+  {"pregunta": "Escribir mejores prompts para que la IA me entienda", "leccion": null},
+  {"pregunta": "Darle contexto a la IA sobre mí y mi trabajo", "leccion": null},
+  {"pregunta": "Crear un asistente de IA que haga por mí una tarea que repito", "leccion": null},
+  {"pregunta": "Tengo un negocio y quiero encontrar qué se repite para convertirlo en procesos que corran casi solos con IA", "leccion": null},
+  {"pregunta": "Encontrar qué tareas se repiten en mi negocio para automatizarlas", "leccion": null},
+  {"pregunta": "Que la IA haga tareas por mí en el navegador y en mi computadora", "leccion": null},
+  {"pregunta": "Programar tareas para que la IA las haga sola todos los días", "leccion": null},
+  {"pregunta": "Atender a mis clientes por WhatsApp las 24 horas con IA", "leccion": null},
+  {"pregunta": "Soy freelancer o consultor y quiero vender servicios de IA a mis clientes", "leccion": null},
+  {"pregunta": "Definir a quién le vendo mis servicios de IA", "leccion": null},
+  {"pregunta": "Armar una oferta de servicios con IA para clientes", "leccion": null},
+  {"pregunta": "Cotizar y hacer una propuesta a un cliente con ayuda de la IA", "leccion": null},
+  {"pregunta": "Entregarle a mi cliente una solución de IA funcionando", "leccion": null},
+  {"pregunta": "Quiero crear audiencia en redes: definir mi voz, crear piezas y publicar con constancia con ayuda de la IA", "leccion": null},
+  {"pregunta": "Definir mi voz y mi estilo de marca para redes sociales", "leccion": null},
+  {"pregunta": "Crear imágenes y videos para mis redes con IA", "leccion": null},
+  {"pregunta": "Publicar con constancia en varias redes sin vivir pegado a ellas", "leccion": null},
+  {"pregunta": "Medir los resultados de mis publicaciones", "leccion": null}
+ ]
+}

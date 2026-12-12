@@ -1,5 +1,5 @@
 {
- "nota": "BORRADOR de R7 (11 dic 2026), escrito por la sesión del panel a pedido del dueño, mientras se juntan las preguntas reales de alumnos. Mismo formato que media/library/aula/preguntas.json. La lección esperada sale del TÍTULO en catalogo.json, no de oír la clase: el dueño confirma cada una (y el minuto, si lo sabe) antes de usarlas para fijar umbrales. «leccion»: null = de control (no hay clase sobre eso).",
+ "nota": "BORRADOR de R7 (11 dic 2026), escrito por la sesión del panel a pedido del dueño, mientras se juntan las preguntas reales de alumnos. Mismo formato que media/library/aula/preguntas.json. La lección esperada sale del TÍTULO en catalogo.json, no de oír la clase: el dueño confirma cada una (y el minuto, si lo sabe) antes de usarlas para fijar umbrales. «leccion»: null = de control (no hay clase sobre eso). 12 dic: el dueño pidió controles cercanos al temario (Pinecone, Gemini y Lovable, que no están en las clases); los tres primeros controles quedan como los lejanos.",
  "preguntas": [
   {"pregunta": "¿Qué diferencia hay entre la IA de siempre y la IA generativa?", "leccion": "flash-02"},
   {"pregunta": "¿Por qué la IA se olvida de lo que le dije al principio del chat?", "leccion": "flash-05"},
@@ -20,6 +20,12 @@
   {"pregunta": "¿Necesito un servidor propio para usar n8n con WhatsApp?", "leccion": "bot-wpp-09"},
   {"pregunta": "¿Cómo hago una factura electrónica en el SAT?", "leccion": null},
   {"pregunta": "¿Cómo quito el fondo de una foto en Photoshop?", "leccion": null},
-  {"pregunta": "¿Cómo abro mi tienda en Shopify?", "leccion": null}
+  {"pregunta": "¿Cómo abro mi tienda en Shopify?", "leccion": null},
+  {"pregunta": "¿Cómo guardo mis documentos en Pinecone para que la IA los consulte?", "leccion": null},
+  {"pregunta": "¿Qué es una base de datos vectorial como Pinecone y para qué sirve?", "leccion": null},
+  {"pregunta": "¿Cómo uso Gemini dentro de Gmail y Google Docs?", "leccion": null},
+  {"pregunta": "¿Cómo creo un Gem en Gemini?", "leccion": null},
+  {"pregunta": "¿Cómo hago una página web con Lovable?", "leccion": null},
+  {"pregunta": "¿Cómo publico la app que hice en Lovable?", "leccion": null}
  ]
 }
