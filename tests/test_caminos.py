@@ -25,6 +25,11 @@ def test_la_copia_del_os_es_identica():
         "os/src/data/caminos.json tiene que ser copia exacta de media/library/aula/caminos.json")
 
 
+def test_entra_en_la_imagen():
+    # Sin esto, las pruebas de la imagen no lo encuentran y la temporada del RAG tampoco.
+    assert "!media/library/aula/caminos.json" in (RAIZ / ".dockerignore").read_text(encoding="utf-8")
+
+
 def test_ids_y_nombres_unicos():
     caminos = _caminos()
     assert [c["id"] for c in caminos] == ["desde-cero", "mi-negocio", "vender-ia", "audiencia"]
