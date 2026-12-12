@@ -141,6 +141,33 @@ lecciones familia → curso → lección.
   - `/estudio/` lleva a «/». El login aterriza ahí, así que quien entra cae en el OS.
   - Las pantallas de adentro del Estudio no cambian. Cuándo se apaga el Estudio entero es D-H1.
   - Hace falta deploy de `aws-media-api-dev` con la imagen nueva, porque cambia el CDK.
+- **«Pregúntale a la clase» en el OS** (12 dic 2026, tarea 4 del RAG; es el front de R4). Es una
+  pantalla del miembro, no del panel: `#/herramientas/pregunta`, y la abre «Abrir» en Herramientas
+  (`abre` en `HERR`).
+  - **Archivos:** `os/src/screens/Pregunta.tsx` (la pantalla) y `os/src/lib/pregunta.ts` (el cliente
+    y la lógica, con pruebas en `pregunta.test.ts`).
+  - **Llamadas:** `GET /api/os/pregunta/estado` (cuántas le quedan y si está encendida) y
+    `POST /api/os/pregunta`, las dos con la cookie `token`. El contrato es el de `pipeline/aula_pregunta.py`.
+  - **Lo que enseña la respuesta:**
+    - la mejor clase con su minuto («Míralo desde el 12:40»), el fragmento tal cual se dijo y
+      «Ver la clase»;
+    - «Antes de la lección N conviene ver…», si aplica;
+    - la ruta agrupada por curso en el orden del Aula, con sus tramos;
+    - `otras`, solo si la ruta no trae nada más.
+  - **Cobertura:** con «parcial» lo dice («Lo más cercano que encontramos»). Con «ninguna» no presenta
+    ninguna lección y aclara que no cuenta para el tope.
+  - **Ligas:** una de relleno (`POR-LLENAR`) o que no es http(s) no se vuelve enlace.
+  - **Estados:**
+    - 401: «Entra con tu cuenta» → `/entrar?volver=/os/#/herramientas/pregunta`. `/entrar` no acepta «/»; `/os/` lleva al OS en los dos modos.
+    - Apagada (`encendida: false` o `no_disponible`): «Todavía no está lista».
+    - Tope: la cuenta del día lo dice y el botón se apaga.
+    - `rechazado`: el texto del servidor.
+    - `texto_invalido`: el aviso va bajo el campo.
+  - **Muestra:** sale solo sin API detrás (Vite solo), como en el panel, con lecciones reales y
+    minutos de relleno, y la pantalla lo dice.
+  - **Falta:** «También vive en cada paso de tu roadmap» espera a R6. El texto de la pregunta viaja
+    a Pinecone y a la moderación, y eso tiene que ir en el aviso de privacidad antes de prod
+    (HANDOFF-RAG §8).
 
 ---
 

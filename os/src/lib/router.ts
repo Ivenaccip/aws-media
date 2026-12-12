@@ -6,7 +6,7 @@ export type Ruta =
   | 'bienvenida' | 'recorrido'
   | 'cuentanos' | 'entendimos' | 'camino'
   | 'premio' | 'armando'
-  | 'inicio' | 'perfil' | 'roadmap' | 'herramientas' | 'beneficios' | 'miembros'
+  | 'inicio' | 'perfil' | 'roadmap' | 'herramientas' | 'pregunta' | 'beneficios' | 'miembros'
   | 'admin';
 
 /** Pantallas de acceso: las únicas que se ven sin sesión. */
@@ -32,6 +32,7 @@ export const RUTAS: readonly { id: Ruta; t: string; grupo: string }[] = [
   { id: 'perfil', t: 'Mi perfil (medallas)', grupo: '6 · Tu espacio' },
   { id: 'roadmap', t: 'Mi roadmap', grupo: '6 · Tu espacio' },
   { id: 'herramientas', t: 'Herramientas', grupo: '6 · Tu espacio' },
+  { id: 'pregunta', t: 'Pregúntale a la clase', grupo: '6 · Tu espacio' },
   { id: 'beneficios', t: 'Beneficios', grupo: '6 · Tu espacio' },
   { id: 'miembros', t: 'Miembros (pronto)', grupo: '6 · Tu espacio' },
   { id: 'admin', t: 'Panel (costos, miembros, invitador)', grupo: '7 · Administrador' },
@@ -42,7 +43,7 @@ const RUTA: Record<string, Ruta> = {
   bienvenida: 'bienvenida', recorrido: 'recorrido',
   'ficha/cuentanos': 'cuentanos', 'ficha/entendimos': 'entendimos', 'ficha/camino': 'camino',
   premio: 'premio', armando: 'armando',
-  inicio: 'inicio', perfil: 'perfil', roadmap: 'roadmap', herramientas: 'herramientas', beneficios: 'beneficios', miembros: 'miembros',
+  inicio: 'inicio', perfil: 'perfil', roadmap: 'roadmap', herramientas: 'herramientas', 'herramientas/pregunta': 'pregunta', beneficios: 'beneficios', miembros: 'miembros',
   admin: 'admin',
 };
 const HASH: Record<Ruta, string> = Object.fromEntries(Object.entries(RUTA).filter(([k]) => k).map(([k, v]) => [v, k])) as Record<Ruta, string>;
