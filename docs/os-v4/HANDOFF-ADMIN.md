@@ -139,7 +139,8 @@ lecciones familia → curso → lección.
   - «/» sirve el OS y `/assets/*` sus archivos. La portada del Estudio deja de salir en «/».
   - `/os/` lleva a «/». El navegador conserva el `#/ruta`, así que el panel queda en `/#/admin`.
   - `/estudio/` lleva a «/». El login aterriza ahí, así que quien entra cae en el OS.
-  - Las pantallas de adentro del Estudio no cambian. Cuándo se apaga el Estudio entero es D-H1.
+  - Las pantallas de adentro del Estudio no cambian. D-H1 ya decidió que el OS reemplaza al Estudio;
+    lo que sigue abierto es cuándo se apagan esas pantallas viejas.
   - Hace falta deploy de `aws-media-api-dev` con la imagen nueva, porque cambia el CDK.
 - **«Pregúntale a la clase» en el OS** (12 dic 2026, tarea 4 del RAG; es el front de R4). Es una
   pantalla del miembro, no del panel: `#/herramientas/pregunta`, y la abre «Abrir» en Herramientas
@@ -168,6 +169,26 @@ lecciones familia → curso → lección.
   - **Falta:** «También vive en cada paso de tu roadmap» espera a R6. El texto de la pregunta viaja
     a Pinecone y a la moderación, y eso tiene que ir en el aviso de privacidad antes de prod
     (HANDOFF-RAG §8).
+- **Los caminos ya son los del Aula** (12 dic 2026, tarea 5 del RAG; lo decidió el dueño).
+  - **Fuente:** `media/library/aula/caminos.json`: por camino, su `id`, `nombre`, los cursos del Aula
+    que entran y el tema de cada una de las 4 semanas. Lo leen el OS y la temporada del RAG (R6, Fase 1).
+  - **Copia:** el build de `os/` solo ve `os/`, así que el OS lee `os/src/data/caminos.json`, que es
+    copia exacta. `tests/test_caminos.py` falla si las dos no son iguales byte a byte, si un curso no
+    está en el catálogo o si Fundamentos no va primero. Al cambiar un camino, se cambian las dos.
+  - **Mapeo:**
+
+    | Camino | Cursos (en orden) |
+    |---|---|
+    | Empezar desde cero | Prompting, Flash Básico, Claude 101 |
+    | IA en mi negocio | Prompting, Flash Básico, Claude Cowork, Claude Chrome, Vende 24/7 en WhatsApp |
+    | Vender IA a clientes | Prompting, Flash Básico, Claude 101, Claude Chrome, Claude Cowork, Vende 24/7 en WhatsApp |
+    | Crear audiencia con IA | Prompting, Flash Básico, Marketing y Creación de Contenido con IA, Blotato |
+
+  - **En pantalla:** `CAMINOS` (`os/src/data/contenido.ts`) toma de ahí el nombre, los cursos y las
+    semanas. Lo demás (perfil, para quién, la entrega) sigue escrito en `contenido.ts`. Los pasos de
+    cada semana siguen siendo de muestra hasta R6.
+  - **Ojo:** el estado guarda el camino por su posición (0 a 3). No cambies el orden de
+    `caminos.json` sin migrar eso; OS·44 debería guardar el `id`.
 
 ---
 
