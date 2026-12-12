@@ -166,6 +166,11 @@ class Entorno:
     # créditos apagados y el OS en DynamoDB, que es todo lo que leía Aurora (lo fija `__post_init__`).
     # Prod la conserva (regla del 9 dic: solo se despliega en dev).
     aurora: bool = True
+    # OS·48 (pedido del dueño, 11 dic 2026): el OS (os/dist) es la página principal. Con True el
+    # CDK pone OS_PRINCIPAL=1 en la Lambda del API: «/» sirve el OS, y /os/ y /estudio/ llevan ahí
+    # (server/os_web.py). La portada y las pantallas de adentro del Estudio no se borran. Prod en
+    # False hasta OS·72 y el aviso de privacidad (regla del 9 dic: solo se despliega en dev).
+    os_principal: bool = False
 
     def __post_init__(self) -> None:
         if not self.aurora and (self.app_vieja or self.creditos or not self.os_dynamo):
@@ -243,6 +248,8 @@ DEV = Entorno(
     # OS·45 (9 dic 2026): el índice de Imagen en S3 (OS·74) ya se corrió en dev.
     creditos=False,
     grabaciones=True,
+    # OS·48 (11 dic 2026): el OS es la principal en dev; «/» deja de ser la portada del Estudio.
+    os_principal=True,
     # OS·81 (E3b, 10 dic 2026): respaldo de las 26 tablas en S3 VERIFICADO el 9 dic. En dev no hay
     # espera (OS·80 va solo con prod: el dueño es el único usuario de dev).
     aurora=False,

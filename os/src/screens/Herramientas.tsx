@@ -6,6 +6,7 @@ import { Llama } from '../components/Llama';
 import { Ayuda, Boton, Insignia, Pestanas, Tip } from '../components/ui';
 import { CATS, HERR, PASOS, type Categoria } from '../data/contenido';
 import { llano } from '../lib/ficha';
+import { ve } from '../lib/router';
 import { useOS } from '../state/store';
 
 type Filtro = 'todas' | Categoria;
@@ -99,7 +100,7 @@ export function Herramientas({ destaca }: { destaca?: string } = {}) {
                           {vis ? 'Se abre cuando conectes tu cuenta' : 'Se desbloquea al terminar tu ficha'}
                         </span>
                       ) : (
-                        <Boton tam="sm" icoDer={ArrowUpRight} onClick={() => avisa(`Aquí se abre ${x.t}.`)}>Abrir</Boton>
+                        <Boton tam="sm" icoDer={ArrowUpRight} onClick={() => (x.abre ? ve(x.abre) : avisa(`Aquí se abre ${x.t}.`))}>Abrir</Boton>
                       )}
                     </div>
                   </article>

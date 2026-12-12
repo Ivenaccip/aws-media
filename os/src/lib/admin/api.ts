@@ -44,7 +44,7 @@ function detalle(cuerpo: unknown): { codigo?: string; texto?: string } {
 /**
  * Qué hacer con una respuesta del servidor. Puro, para probarlo sin red:
  *   200 → lo real · 401 → inicia sesión · 403 → no eres admin (sin muestra)
- *   404 → no hay API detrás: la muestra
+ *   404 sin código → no hay API detrás: la muestra (con código, es error del panel)
  *   lo demás (503 no_nube, 503 no_disponible, 422, 5xx) → error con el texto del servidor
  */
 export function interpretar<T>(estado: number, cuerpo: unknown, muestra: T): Resultado<T> {
@@ -52,17 +52,23 @@ export function interpretar<T>(estado: number, cuerpo: unknown, muestra: T): Res
   const d = detalle(cuerpo);
   if (estado === 401) return { tipo: 'error', motivo: 'Inicia sesión con tu cuenta de administrador para ver el panel.' };
   if (estado === 403) return { tipo: 'error', motivo: d.texto ?? 'Solo para administradores' };
-  if (estado === 404) return { tipo: 'muestra', datos: muestra, motivo: 'No hay API detrás de esta página.' };
+  // un 404 CON código es del panel (p. ej. `no_existe` de Comunicación): error, no la muestra
+  if (estado === 404 && !d.codigo) return { tipo: 'muestra', datos: muestra, motivo: 'No hay API detrás de esta página.' };
   return { tipo: 'error', motivo: d.texto ?? `El panel no respondió bien (${estado}). Inténtalo en unos minutos.` };
 }
 
 /** Lo que dice la pantalla cuando ni siquiera hubo respuesta (sin red, o el OS corre solo con Vite). */
 export const SIN_API = 'No hay API detrás de esta página: sin red, o el OS corre solo con Vite.';
 
-export async function pedir<V extends Vista>(vista: V, muestra: Datos[V], filtro: FiltroCostos = {}): Promise<Resultado<Datos[V]>> {
+export function pedir<V extends Vista>(vista: V, muestra: Datos[V], filtro: FiltroCostos = {}): Promise<Resultado<Datos[V]>> {
+  return pedirRuta(ruta(vista, filtro), muestra);
+}
+
+/** Un GET del panel a cualquier ruta, con las mismas reglas que `interpretar`. */
+export async function pedirRuta<T>(url: string, muestra: T): Promise<Resultado<T>> {
   let r: Response;
   try {
-    r = await fetch(ruta(vista, filtro), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
   } catch {
     return { tipo: 'muestra', datos: muestra, motivo: SIN_API };
   }

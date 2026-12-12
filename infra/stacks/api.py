@@ -325,6 +325,9 @@ class ApiStack(Stack):
         # OS·75/76: la app vieja apagada en este entorno (server/app_vieja.py).
         if not e.app_vieja:
             fn.add_environment("APP_VIEJA", "apagada")
+        # OS·48: el OS es la página principal en este entorno (server/os_web.py).
+        if e.os_principal:
+            fn.add_environment("OS_PRINCIPAL", "1")
         # OS·45: el monedero apagado (server/app_vieja.py, rutas de créditos en 410).
         if not e.creditos:
             fn.add_environment("CREDITOS_BACKEND", "off")

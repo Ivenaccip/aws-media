@@ -1,0 +1,25 @@
+{
+ "nota": "BORRADOR de R7 (11 dic 2026), escrito por la sesión del panel a pedido del dueño, mientras se juntan las preguntas reales de alumnos. Mismo formato que media/library/aula/preguntas.json. La lección esperada sale del TÍTULO en catalogo.json, no de oír la clase: el dueño confirma cada una (y el minuto, si lo sabe) antes de usarlas para fijar umbrales. «leccion»: null = de control (no hay clase sobre eso).",
+ "preguntas": [
+  {"pregunta": "¿Qué diferencia hay entre la IA de siempre y la IA generativa?", "leccion": "flash-02"},
+  {"pregunta": "¿Por qué la IA se olvida de lo que le dije al principio del chat?", "leccion": "flash-05"},
+  {"pregunta": "¿Cómo funciona por dentro la IA cuando le escribo algo?", "leccion": "flash-04"},
+  {"pregunta": "¿Qué es darle un rol a la IA y para qué sirve?", "leccion": "prompting-04"},
+  {"pregunta": "¿Cómo le doy ejemplos a la IA para que escriba con mi estilo?", "leccion": "prompting-05"},
+  {"pregunta": "¿Cómo divido una tarea grande en varios prompts seguidos?", "leccion": "prompting-09"},
+  {"pregunta": "¿Qué es un JSON prompt y cuándo me conviene usarlo?", "leccion": "prompting-10"},
+  {"pregunta": "¿Cómo le doy contexto a Claude para que siempre sepa de mi negocio?", "leccion": "claude-101-05"},
+  {"pregunta": "¿Qué hago cuando Claude me dice que llegué al límite de mensajes?", "leccion": "claude-101-04"},
+  {"pregunta": "¿Cómo comparto una skill con mi equipo?", "leccion": "claude-101-09"},
+  {"pregunta": "¿Qué es el prompt injection y cómo me protejo?", "leccion": "claude-101-10"},
+  {"pregunta": "¿Puedo dejar a Claude en Chrome revisando algo todas las mañanas?", "leccion": "claude-chrome-07"},
+  {"pregunta": "¿Qué es Claude Dispatch?", "leccion": "claude-cowork-07"},
+  {"pregunta": "¿Cómo hago que mis imágenes con IA salgan iguales cada vez?", "leccion": "mk-contenido-04"},
+  {"pregunta": "¿Cómo clono mi voz con IA?", "leccion": "mk-contenido-19"},
+  {"pregunta": "¿Qué herramientas hay para hacer videos con IA y cuál me conviene?", "leccion": "mk-contenido-10"},
+  {"pregunta": "¿Necesito un servidor propio para usar n8n con WhatsApp?", "leccion": "bot-wpp-09"},
+  {"pregunta": "¿Cómo hago una factura electrónica en el SAT?", "leccion": null},
+  {"pregunta": "¿Cómo quito el fondo de una foto en Photoshop?", "leccion": null},
+  {"pregunta": "¿Cómo abro mi tienda en Shopify?", "leccion": null}
+ ]
+}
