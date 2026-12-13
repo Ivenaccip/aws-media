@@ -2,14 +2,15 @@
 
 Para cada camino de media/library/aula/caminos.json busca el tema de cada una de sus 4 semanas
 SOLO en los cursos de ese camino, y enseña las lecciones que salen en el orden del Aula. Eso es
-lo que vería un miembro con la «recuperación por cursos».
+lo que vería un miembro con la «recuperación por cursos». Una semana con «fijas» no busca: enseña
+esas lecciones. Una con «busqueda» busca ese texto en lugar del tema (13 dic 2026, provisional).
 
     python tools/prueba_caminos.py                        # los 4 caminos
     python tools/prueba_caminos.py --camino mi-negocio    # solo uno
         [--corte 0.3] [--rerank 8] [--k 20]
 
 La corre el dueño en su máquina: la clave de Pinecone está en su .env (hoy, el proyecto de dev).
-No escribe nada. Cada semana es una búsqueda (16 con los 4 caminos). Pinecone va en la capa
+No escribe nada. Cada semana sin «fijas» es una búsqueda (13 con los 4 caminos). Pinecone va en la capa
 gratuita (tools/pricing.json, planes_del_dueno): no cobra por uso, pero gasta de esa capa.
 """
 from __future__ import annotations
@@ -36,16 +37,26 @@ def probar(caminos: list[dict], lecciones: list, familias: list = (), *, motor,
            k: int = 20, rerank: int | None = 8, corte: float = buscador.CORTE) -> list[dict]:
     """Por camino y semana, las lecciones que pasan el corte, en el orden del Aula.
 
-    [{"id", "nombre", "cursos", "semanas": [{"tema", "ruta": [(leccion_id, puntaje), ...]}]}]"""
+    [{"id", "nombre", "cursos", "semanas": [{"tema", "busca", "ruta": [(leccion_id, puntaje), ...]}]}]
+
+    En una semana fija, `busca` es None y el puntaje de cada lección también: no hubo búsqueda."""
     orden = aula_catalogo.orden_de_lecciones(lecciones, familias)
     resultado = []
     for c in caminos:
         ids = aula_catalogo.ids_buscables(lecciones, list(c["cursos"]))
+        fijas, busqueda = c.get("fijas", {}), c.get("busqueda", {})
         semanas = []
-        for tema in c["semanas"]:
-            hallazgos = buscador.buscar(tema, lecciones=ids, k=k, rerank=rerank, motor=motor)
+        for n, tema in enumerate(c["semanas"], 1):
+            if str(n) in fijas:
+                dentro = [i for i in fijas[str(n)] if i in orden.llaves]
+                ruta_fija = sorted(dentro, key=lambda i: orden.llaves[i])
+                semanas.append({"tema": tema, "busca": None, "ruta": [(i, None) for i in ruta_fija]})
+                continue
+            consulta = busqueda.get(str(n), tema)
+            hallazgos = buscador.buscar(consulta, lecciones=ids, k=k, rerank=rerank, motor=motor)
             ruta = buscador.ruta_por_curso(hallazgos, orden.llaves, libres=orden.libres, corte=corte)
-            semanas.append({"tema": tema, "ruta": [(p.leccion_id, p.puntaje) for p in ruta]})
+            semanas.append({"tema": tema, "busca": consulta,
+                            "ruta": [(p.leccion_id, p.puntaje) for p in ruta]})
         resultado.append({"id": c["id"], "nombre": c["nombre"], "cursos": list(c["cursos"]),
                           "semanas": semanas})
     return resultado
@@ -58,12 +69,17 @@ def imprimir(resultado: list[dict], lecciones: list, *, corte: float) -> None:
         vistas: dict[str, int] = {}
         for n, s in enumerate(c["semanas"], 1):
             print(f"\n   Semana {n} · {s['tema']}")
-            if not s["ruta"]:
+            if s["busca"] is None:
+                print("     (fija: no busca)")
+            elif s["busca"] != s["tema"]:
+                print(f"     (busca: «{s['busca']}»)")
+            if s["busca"] is not None and not s["ruta"]:
                 print(f"     (ninguna lección pasó el corte de {corte:.2f})")
             for leccion_id, puntaje in s["ruta"]:
                 l = catalogo[leccion_id]
                 vistas[leccion_id] = vistas.get(leccion_id, 0) + 1
-                print(f"     · [{puntaje:.3f}] {l.curso} · Lección {l.orden}: {l.titulo}")
+                marca = "fija" if puntaje is None else f"{puntaje:.3f}"
+                print(f"     · [{marca}] {l.curso} · Lección {l.orden}: {l.titulo}")
         repetidas = sum(1 for v in vistas.values() if v > 1)
         salieron = {catalogo[i].curso for i in vistas}
         faltan = [x for x in c["cursos"] if x not in salieron]

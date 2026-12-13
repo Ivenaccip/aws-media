@@ -194,7 +194,14 @@ lecciones familia → curso → lección.
 - **Sin temporada por ahora** (13 dic 2026, lo dijo el dueño): solo «recuperación por cursos»; después se
   verá si se mejora. Para probarla: `python tools/prueba_caminos.py [--camino <id>] [--corte 0.3]`. Busca el
   tema de cada semana SOLO en los cursos del camino y enseña las lecciones en el orden del Aula. No escribe
-  nada; son 16 búsquedas en Pinecone, que va en la capa gratuita.
+  nada; son 13 búsquedas en Pinecone, que va en la capa gratuita.
+  - Primera corrida (13 dic, rerank 8, corte 0.3): «Empezar desde cero» salió completo. En los otros tres
+    la semana 1 no traía Fundamentos, y tres temas abstractos salieron casi vacíos.
+  - Lo que decidió el dueño ese día, **provisional** («recuperaremos información de usuarios reales y ahí
+    mejoraremos el RAG»): en `caminos.json`, `fijas` pone la semana 1 de mi-negocio, vender-ia y
+    audiencia con 5 clases de Fundamentos, sin búsqueda: Prompting 2 y 3, y Flash Básico 2, 4 y 5.
+    `busqueda` da el texto que se busca en la semana 4 de esos tres; el tema sigue siendo lo que ve la
+    persona. El rerank se queda en 8 trozos.
 - **Planes del dueño en `tools/pricing.json`** (13 dic 2026, OS·36): sección `planes_del_dueno`.
   Pinecone va en la capa gratuita; StickyHive y Zapier, con suscripción. Ninguno cobra por uso
   (`usd_por_uso: 0`) y no hay montos de suscripción. Nadie la lee todavía: el costo de Grabaciones
