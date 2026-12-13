@@ -258,7 +258,7 @@ conectes nada.
 | Tarjeta | Estado | id |
 |---|---|---|
 | OS·69 Clases en el OS (R6) | Por hacer | 6b1848939609039a4d1f7825 |
-| OS·69.1 Grabaciones | UI tuya; espera los estados de «Fase 1 y RAG» | 6b18489431ffcd1d5552769f |
+| OS·69.1 Grabaciones | UI y worker en dev (E2 a E4; el dueño probó la lección 17 el 9 dic). Falta verla con una subida completa que llegue al Aula de Skool | 6b18489431ffcd1d5552769f |
 | OS·62 Miembros (admin) | R2 hecho; faltan estados e historia (back de Fase 1) | 6b11077008786063adeab8a8 |
 | OS·63 Mensajes (7 reglas) | Por hacer | 6b110771620a3942b22fa04e |
 | OS·66 Primer día + vista de coach | Espera D-H4 | 6b110773cb25f9a9b2c70d08 |
