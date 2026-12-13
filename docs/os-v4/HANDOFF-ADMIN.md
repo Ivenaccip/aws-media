@@ -191,6 +191,10 @@ lecciones familia → curso → lección.
     `caminos.json` ya no le cambia el camino a nadie. `caminoDe(id)` lo busca (un id que ya no existe
     cae en el primero) e `idCamino()` traduce el número que guardaba el navegador hasta el 12 dic, con
     el orden de entonces fijo en el código. OS·44 (Fase 1) debe guardar ese mismo `id` en el back.
+- **Sin temporada por ahora** (13 dic 2026, lo dijo el dueño): solo «recuperación por cursos»; después se
+  verá si se mejora. Para probarla: `python tools/prueba_caminos.py [--camino <id>] [--corte 0.3]`. Busca el
+  tema de cada semana SOLO en los cursos del camino y enseña las lecciones en el orden del Aula. No escribe
+  nada; son 16 búsquedas en Pinecone, que va en la capa gratuita.
 - **Planes del dueño en `tools/pricing.json`** (13 dic 2026, OS·36): sección `planes_del_dueno`.
   Pinecone va en la capa gratuita; StickyHive y Zapier, con suscripción. Ninguno cobra por uso
   (`usd_por_uso: 0`) y no hay montos de suscripción. Nadie la lee todavía: el costo de Grabaciones
