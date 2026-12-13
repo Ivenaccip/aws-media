@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 
 import { Llama } from '../components/Llama';
 import { Boton, Logo, Tip } from '../components/ui';
-import { CAMINOS, ETAPAS, ORDEN_PIEZAS, SEMF, VOZ } from '../data/contenido';
+import { caminoDe, ETAPAS, ORDEN_PIEZAS, SEMF, VOZ } from '../data/contenido';
 import { ALTO, ANCHO, NX, NY, PH, PW, pieza, trazo } from '../lib/mapa';
 import { ve } from '../lib/router';
 import { useOS } from '../state/store';
@@ -99,7 +99,7 @@ export function Rompecabezas() {
   const tope = sinIA ? 3 : ETAPAS_TOTAL;
   const [ob, setOb] = useState(0);
   const [vez, setVez] = useState(0);
-  const k = CAMINOS[e.camino] ?? CAMINOS[0]!;
+  const k = caminoDe(e.camino);
   const listo = ob >= ETAPAS_TOTAL;
   const cortado = sinIA && ob >= tope;
 

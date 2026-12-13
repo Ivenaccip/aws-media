@@ -187,8 +187,16 @@ lecciones familia → curso → lección.
   - **En pantalla:** `CAMINOS` (`os/src/data/contenido.ts`) toma de ahí el nombre, los cursos y las
     semanas. Lo demás (perfil, para quién, la entrega) sigue escrito en `contenido.ts`. Los pasos de
     cada semana siguen siendo de muestra hasta R6.
-  - **Ojo:** el estado guarda el camino por su posición (0 a 3). No cambies el orden de
-    `caminos.json` sin migrar eso; OS·44 debería guardar el `id`.
+  - **El estado guarda el `id` del camino** (13 dic 2026), no su lugar en la lista: reordenar
+    `caminos.json` ya no le cambia el camino a nadie. `caminoDe(id)` lo busca (un id que ya no existe
+    cae en el primero) e `idCamino()` traduce el número que guardaba el navegador hasta el 12 dic, con
+    el orden de entonces fijo en el código. OS·44 (Fase 1) debe guardar ese mismo `id` en el back.
+- **Planes del dueño en `tools/pricing.json`** (13 dic 2026, OS·36): sección `planes_del_dueno`.
+  Pinecone va en la capa gratuita; StickyHive y Zapier, con suscripción. Ninguno cobra por uso
+  (`usd_por_uso: 0`) y no hay montos de suscripción. Nadie la lee todavía: el costo de Grabaciones
+  (`pipeline/grabaciones.py`, `SIN_PRECIO`) y el de «Pregúntale» (`server/os_pregunta_api.py`) son de
+  Fase 1. Cuando los conecten, esas partidas dejan de decir «sin precio confirmado» y el front de
+  Grabaciones tiene que mostrar el plan.
 
 ---
 

@@ -12,7 +12,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { Regalo } from '../components/Regalo';
 import { Ayuda, Boton, Err, Insignia, Logo } from '../components/ui';
-import { CAMINOS, MIN_TEMPORADA } from '../data/contenido';
+import { CAMINO_INICIAL, CAMINOS, MIN_TEMPORADA } from '../data/contenido';
 import { EJEMPLOS, LLAVES, OPC_BUSCA, OPC_NIVEL, OPC_PARA, afinidad, lee } from '../lib/ficha';
 import { ve, type Ruta } from '../lib/router';
 import { desdeTexto, HORAS_MAX, ritmoTxt, useOS } from '../state/store';
@@ -20,7 +20,7 @@ import { desdeTexto, HORAS_MAX, ritmoTxt, useOS } from '../state/store';
 type PasoFicha = Extract<Ruta, 'cuentanos' | 'entendimos' | 'camino'>;
 const N: Record<PasoFicha, 0 | 1 | 2> = { cuentanos: 0, entendimos: 1, camino: 2 };
 const PASOS3: readonly (readonly [string, string])[] = [['1', 'Cuéntanos'], ['2', 'Esto entendimos'], ['3', 'Camino y ritmo']];
-export const ICONO_CAMINO: readonly LucideIcon[] = [Sprout, Store, Handshake, Megaphone];
+export const ICONO_CAMINO: Readonly<Record<string, LucideIcon>> = { 'desde-cero': Sprout, 'mi-negocio': Store, 'vender-ia': Handshake, audiencia: Megaphone };
 
 export function Ficha({ ruta }: { ruta: PasoFicha }) {
   const n = N[ruta];
@@ -184,7 +184,7 @@ function Entendimos() {
         <Boton
           v="inverse" tam="lg" icoDer={ArrowRight} disabled={faltan > 0}
           onClick={() => {
-            set({ camino: afinidad(e).rec });
+            set({ camino: CAMINOS[afinidad(e).rec]?.id ?? CAMINO_INICIAL });
             ve('camino');
           }}
         >
@@ -224,11 +224,11 @@ function CaminoYRitmo() {
       <p className="eb" style={{ margin: '4px 0 12px' }}>Los cuatro caminos</p>
       <div className="gr4" role="radiogroup" aria-label="Caminos">
         {CAMINOS.map((c, i) => {
-          const I = ICONO_CAMINO[i] ?? Sprout;
-          const sel = i === e.camino;
+          const I = ICONO_CAMINO[c.id] ?? Sprout;
+          const sel = c.id === e.camino;
           const rec = i === af.rec;
           return (
-            <button key={c.nm} type="button" className={`cam${sel ? ' sel' : ''}${rec ? ' rec' : ''}`} role="radio" aria-checked={sel} onClick={() => set({ camino: i })}>
+            <button key={c.nm} type="button" className={`cam${sel ? ' sel' : ''}${rec ? ' rec' : ''}`} role="radio" aria-checked={sel} onClick={() => set({ camino: c.id })}>
               <span className="ill" aria-hidden>
                 <svg className="ill-t" viewBox="0 0 240 120" preserveAspectRatio="none">
                   <path d="M-10 92 C 40 40, 90 40, 120 70 S 200 110, 250 40" fill="none" stroke="currentColor" strokeWidth="3" strokeDasharray="2 10" strokeLinecap="round" />

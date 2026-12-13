@@ -12,7 +12,7 @@ import { useId, useState } from 'react';
 import { Llama } from '../components/Llama';
 import { FormaMedalla, nivelTxt } from '../components/Medalla';
 import { Avatar, Barra, Boton } from '../components/ui';
-import { CAL, CAMINOS, MIEMBROS, OFERTA, PASOS, PREGUNTAS, SKOOL, type TipoObra } from '../data/contenido';
+import { CAL, caminoDe, MIEMBROS, OFERTA, PASOS, PREGUNTAS, SKOOL, type TipoObra } from '../data/contenido';
 import { min } from '../lib/ficha';
 import { medallas } from '../lib/medallas';
 import { cuando, HORA, proximas } from '../lib/sesiones';
@@ -65,7 +65,7 @@ export function Inicio() {
   const termino = arm && h >= 16;
   const enfria = arm && !termino && e.caso === 'enfria';
   const SP = PASOS[Math.min(h, 15)]!;
-  const k = CAMINOS[e.camino] ?? CAMINOS[0]!;
+  const k = caminoDe(e.camino);
   const ms = misiones(e, avisa);
   const listas = ms.filter((m) => m.ok).length;
   const pend = ms.filter((m) => !m.ok);
