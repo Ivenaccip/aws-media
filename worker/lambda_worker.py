@@ -75,10 +75,35 @@ def _sync_costes(dias: int) -> None:
     log.info("sync_costes: %d trazas nuevas (%d días)", nuevas, dias)
 
 
+# OS·76: los trabajos de la app vieja (edición, shorts, publicar, MIX) y los
+# eventos que solo existen por ella. Con APP_VIEJA=apagada se descartan sin tocar
+# Aurora (server/app_vieja.py).
+TIPOS_APP_VIEJA = frozenset({"preparar", "shorts_analizar", "shorts_importar",
+                             "publicar", "mix_dia", "mix_ejemplo", "smoke"})
+EVENTOS_APP_VIEJA = frozenset({"sync_costes", "mix_reloj"})
+# OS·45: los trabajos que cobran del monedero. Con CREDITOS=apagados se descartan igual,
+# sin cobrar, sin devolver y sin tocar Aurora.
+TIPOS_CREDITOS = frozenset({"imagen", "estilo_analizar", "competencia", "clip"})
+
+
+def _app_vieja_apagada() -> bool:
+    return os.getenv("APP_VIEJA", "").strip().lower() == "apagada"
+
+
+def _creditos_apagados() -> bool:
+    return os.getenv("CREDITOS", "").strip().lower() == "apagados"
+
+
 def handler(event, context):  # noqa: ANN001 — firma de Lambda
     # cada trabajo arranca sin las claves del usuario del trabajo anterior
     # (preparar vuelve a cargar las del suyo); M23 C
     restaurar_env_base()
+    if _app_vieja_apagada() and (
+            event.get("tipo") in EVENTOS_APP_VIEJA
+            or event.get("detail-type") == "Step Functions Execution Status Change"):
+        log.warning("evento ignorado: la app vieja está apagada (%s)",
+                    event.get("tipo") or event.get("detail-type"))
+        return {"ok": True, "ignorado": "app_vieja_apagada"}
     # M6: el evento programado de EventBridge llega directo, sin Records de SQS
     if event.get("tipo") == "sync_costes":
         _sync_costes(int(event.get("dias") or 3))
@@ -100,6 +125,13 @@ def handler(event, context):  # noqa: ANN001 — firma de Lambda
     for rec in event.get("Records", []):
         j = json.loads(rec["body"])
         log.info("trabajo: %s", j.get("tipo"))
+        if _app_vieja_apagada() and j.get("tipo") in TIPOS_APP_VIEJA:
+            # sin relanzar: reintentarlo no lo vuelve válido y la DLQ alarmaría
+            log.warning("trabajo ignorado: la app vieja está apagada (%s)", j.get("tipo"))
+            continue
+        if _creditos_apagados() and j.get("tipo") in TIPOS_CREDITOS:
+            log.warning("trabajo ignorado: los créditos están apagados (%s)", j.get("tipo"))
+            continue
         restaurar_env_base()
         if j["tipo"] == "preparar":
             _preparar(j["user_id"], j["proyecto_id"])

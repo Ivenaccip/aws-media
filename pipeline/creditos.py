@@ -167,6 +167,13 @@ def activo() -> bool:
     return backend() == "postgres"
 
 
+def apagados() -> bool:
+    """OS·45: ¿el entorno retiró los créditos? (`creditos=False` en infra/entornos.py pone
+    CREDITOS=apagados). Distinto de `activo()`: «off» es también el dev local de siempre, y ahí
+    `tools/usuarios.py` sigue abonando la cortesía en la base que apunte el .env."""
+    return os.getenv("CREDITOS", "").strip().lower() == "apagados"
+
+
 # ---------------------------------------------------------------------------
 # tarifa (créditos por acción)
 

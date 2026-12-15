@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "nota": "Caminos del OS → cursos del Aula y temas de sus 4 semanas. Decisión del dueño del 12 dic 2026 (paso 5 del plan del RAG). Fundamentos va siempre en la semana 1; después los cursos del camino, en este orden. Los nombres de curso son EXACTOS a «curso» en catalogo.json. Los temas de semana son también la consulta de la temporada (R6). Copia idéntica en os/src/data/caminos.json (la etapa del build de os/ solo ve os/); tests/test_caminos.py las compara. «fijas» (opcional): lecciones fijas por número de semana, sin búsqueda; la semana 1 de mi-negocio, vender-ia y audiencia es Fundamentos (decisión del dueño del 13 dic 2026). «busqueda» (opcional): por número de semana, el texto que se busca en lugar del tema; el tema sigue siendo lo que ve la persona. PROVISIONAL: lo dijo el dueño el 13 dic 2026, se mejora con datos de usuarios reales.",
+  "caminos": [
+    {
+      "id": "desde-cero",
+      "nombre": "Empezar desde cero",
+      "cursos": [
+        "Prompting",
+        "Flash Básico",
+        "Claude 101"
+      ],
+      "semanas": [
+        "Entiende cómo piensa la IA",
+        "Escribe mejores prompts",
+        "Dale contexto a Claude",
+        "Crea tu primera skill"
+      ]
+    },
+    {
+      "id": "mi-negocio",
+      "nombre": "IA en mi negocio",
+      "cursos": [
+        "Prompting",
+        "Flash Básico",
+        "Claude Cowork",
+        "Claude Chrome",
+        "Vende 24/7 en WhatsApp"
+      ],
+      "semanas": [
+        "Las bases y qué se repite en tu negocio",
+        "Pon a Claude a trabajar por ti",
+        "Programa tus tareas",
+        "Atiende por WhatsApp 24/7"
+      ],
+      "fijas": {
+        "1": [
+          "prompting-02",
+          "prompting-03",
+          "flash-02",
+          "flash-04",
+          "flash-05"
+        ]
+      },
+      "busqueda": {
+        "4": "conectar un bot de WhatsApp que conteste a tus clientes"
+      }
+    },
+    {
+      "id": "vender-ia",
+      "nombre": "Vender IA a clientes",
+      "cursos": [
+        "Prompting",
+        "Flash Básico",
+        "Claude 101",
+        "Claude Chrome",
+        "Claude Cowork",
+        "Vende 24/7 en WhatsApp"
+      ],
+      "semanas": [
+        "Las bases para venderle a otros",
+        "Lo que Claude hace por tus clientes",
+        "Arma un bot de WhatsApp",
+        "Instálalo y entrégalo"
+      ],
+      "fijas": {
+        "1": [
+          "prompting-02",
+          "prompting-03",
+          "flash-02",
+          "flash-04",
+          "flash-05"
+        ]
+      },
+      "busqueda": {
+        "4": "subir el bot a un servidor con DigitalOcean y conectarlo con n8n"
+      }
+    },
+    {
+      "id": "audiencia",
+      "nombre": "Crear audiencia con IA",
+      "cursos": [
+        "Prompting",
+        "Flash Básico",
+        "Marketing y Creación de Contenido con IA",
+        "Blotato"
+      ],
+      "semanas": [
+        "Las bases de la IA",
+        "Crea imágenes con tu estilo",
+        "Haz tus primeros videos",
+        "Publica con constancia"
+      ],
+      "fijas": {
+        "1": [
+          "prompting-02",
+          "prompting-03",
+          "flash-02",
+          "flash-04",
+          "flash-05"
+        ]
+      },
+      "busqueda": {
+        "4": "publicar en tus redes con Blotato, automatizar y medir métricas"
+      }
+    }
+  ]
+}

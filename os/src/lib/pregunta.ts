@@ -1,0 +1,237 @@
+// «Pregúntale a la clase» (R4 · OS·43.2): el cliente de /api/os/pregunta.
+//
+// El contrato lo arma pipeline/aula_pregunta.py y lo sirve server/os_pregunta_api.py:
+//   GET  /api/os/pregunta/estado → {tope, usos, quedan, renueva_en_s, se_renueva, encendida}
+//   POST /api/os/pregunta {texto} → {cobertura, mejor, otras, ruta, antes, tope, usos, quedan, …}
+// Errores: {detail: {codigo, texto, …}}; el `texto` ya viene listo para mostrarse.
+//
+// Reglas de la pantalla:
+//   · Sin IA: lo que se ve es lo que se dijo en la clase (el fragmento sale del trozo).
+//   · Con cobertura «ninguna» no se presenta ninguna lección como respuesta.
+//   · Una liga que no es http(s), o que sigue siendo la de relleno «POR-LLENAR», no se vuelve enlace.
+//   · La respuesta de muestra sale SOLO cuando no hay API detrás (Vite solo o un servidor estático),
+//     como en el panel: un error del API nunca se tapa con la muestra.
+
+export const BASE = '/api/os/pregunta';
+export const MIN_TEXTO = 10;
+export const MAX_TEXTO = 500;
+
+export type Cobertura = 'alta' | 'parcial' | 'ninguna';
+
+export interface Cuenta {
+  tope: number;
+  usos: number;
+  quedan: number;
+  renueva_en_s?: number;
+  se_renueva?: string;
+}
+
+export interface EstadoPregunta extends Cuenta {
+  /** false: faltan los umbrales (se calibran en R7) o la clave de Pinecone. */
+  encendida: boolean;
+}
+
+export interface Mejor {
+  leccion_id: string;
+  titulo: string;
+  url: string;
+  inicio_s: number | null;
+  fragmento: string;
+}
+
+export interface Otra {
+  leccion_id: string;
+  titulo: string;
+  url: string;
+  inicio_s: number | null;
+}
+
+export interface Tramo {
+  inicio_s: number | null;
+  fin_s: number | null;
+  fragmento: string;
+}
+
+export interface Parada {
+  leccion_id: string;
+  familia: string | null;
+  curso: string;
+  orden: number;
+  titulo: string;
+  url: string;
+  tramos: Tramo[];
+}
+
+export interface Antes {
+  leccion_id: string;
+  orden: number;
+  titulo: string;
+  url: string;
+}
+
+export interface Respuesta extends Cuenta {
+  cobertura: Cobertura;
+  mejor: Mejor | null;
+  otras: Otra[];
+  ruta: Parada[];
+  antes: Antes | null;
+}
+
+/** Lo que pasó con una llamada. Puro: se arma con `interpretar` a partir del estado HTTP y el cuerpo. */
+export type Resultado<T> =
+  | { tipo: 'ok'; datos: T }
+  /** No hay API detrás: la pantalla enseña la muestra y lo dice. */
+  | { tipo: 'sin_api' }
+  /** 401: no hay sesión de Cognito (la cookie `token`). */
+  | { tipo: 'sin_sesion'; texto: string }
+  | { tipo: 'error'; codigo: string; texto: string; cuenta?: Cuenta };
+
+export const SIN_SESION = 'Entra con tu cuenta de Irremplazables para preguntarle a la clase.';
+export const SIN_CONEXION = 'No hay conexión. Revisa tu internet e inténtalo de nuevo.';
+
+function detalle(cuerpo: unknown): Record<string, unknown> {
+  if (cuerpo && typeof cuerpo === 'object' && 'detail' in cuerpo) {
+    const d = (cuerpo as { detail: unknown }).detail;
+    if (d && typeof d === 'object') return d as Record<string, unknown>;
+    if (typeof d === 'string') return { texto: d };
+  }
+  return {};
+}
+
+function cuentaDe(d: Record<string, unknown>): Cuenta | undefined {
+  const { tope, usos, quedan } = d;
+  if (typeof tope === 'number' && typeof usos === 'number' && typeof quedan === 'number') return { tope, usos, quedan };
+  return undefined;
+}
+
+/**
+ * Qué hacer con una respuesta del servidor:
+ *   200 → ok · 401 → entrar con su cuenta · 404 sin código → no hay API (la muestra)
+ *   lo demás → error con el `{codigo, texto}` del servidor (y la cuenta del día, si la trae).
+ * `esJson` = la respuesta dice ser JSON; un 200 en HTML es el index.html de un servidor estático.
+ */
+export function interpretar<T>(estado: number, cuerpo: unknown, esJson = true): Resultado<T> {
+  if (!esJson) return { tipo: 'sin_api' };
+  if (estado === 200) return { tipo: 'ok', datos: cuerpo as T };
+  const d = detalle(cuerpo);
+  const codigo = typeof d.codigo === 'string' ? d.codigo : '';
+  const texto = typeof d.texto === 'string' && d.texto.trim() ? d.texto : '';
+  if (estado === 401) return { tipo: 'sin_sesion', texto: texto || SIN_SESION };
+  if (estado === 404 && !codigo) return { tipo: 'sin_api' };
+  const r: Resultado<T> = {
+    tipo: 'error',
+    codigo: codigo || `http_${estado}`,
+    texto: texto || `Algo salió mal (HTTP ${estado}). Inténtalo en unos minutos.`,
+  };
+  const c = cuentaDe(d);
+  if (c) r.cuenta = c;
+  return r;
+}
+
+async function llamar<T>(ruta: string, init: RequestInit): Promise<Resultado<T>> {
+  let r: Response;
+  try {
+    r = await fetch(ruta, { credentials: 'same-origin', ...init, headers: { Accept: 'application/json', ...(init.headers ?? {}) } });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    // sin red, o el OS corre solo con Vite y nadie contesta
+    return navigator.onLine === false ? { tipo: 'error', codigo: 'sin_conexion', texto: SIN_CONEXION } : { tipo: 'sin_api' };
+  }
+  const esJson = (r.headers.get('content-type') ?? '').includes('application/json');
+  let cuerpo: unknown = null;
+  if (esJson) {
+    try {
+      cuerpo = await r.json();
+    } catch {
+      cuerpo = null;
+    }
+  }
+  return interpretar<T>(r.status, cuerpo, esJson);
+}
+
+export const pedirEstado = (senal?: AbortSignal) =>
+  llamar<EstadoPregunta>(`${BASE}/estado`, senal ? { signal: senal } : {});
+
+export const preguntar = (texto: string, senal?: AbortSignal) =>
+  llamar<Respuesta>(BASE, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ texto }),
+    ...(senal ? { signal: senal } : {}),
+  });
+
+/** El texto como lo cuenta el servidor: los espacios seguidos valen uno y las orillas no cuentan. */
+export const limpio = (t: string): string => t.split(/\s+/).filter(Boolean).join(' ');
+
+/** Caracteres como los cuenta Python (`len`): un emoji vale uno, no dos. */
+export const largo = (t: string): number => Array.from(limpio(t)).length;
+
+/** El aviso si el texto no se puede mandar todavía; null si ya se puede. */
+export function faltaTexto(t: string): string | null {
+  const n = largo(t);
+  if (n === 0) return 'Escribe tu pregunta.';
+  if (n < MIN_TEXTO) return `Escribe un poco más: mínimo ${MIN_TEXTO} caracteres.`;
+  if (n > MAX_TEXTO) return `Tu pregunta pasa de ${MAX_TEXTO} caracteres: acórtala.`;
+  return null;
+}
+
+/** 760 → «12:40» · 3725 → «1:02:05». null o negativo → null (texto de la lección, sin minuto). */
+export function minuto(s: number | null | undefined): string | null {
+  if (typeof s !== 'number' || !Number.isFinite(s) || s < 0) return null;
+  const t = Math.floor(s);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const ss = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/** «12:40–18:10», «12:40» si no hay fin (o es el mismo minuto), null si no hay inicio. */
+export function tramo(t: Pick<Tramo, 'inicio_s' | 'fin_s'>): string | null {
+  const a = minuto(t.inicio_s);
+  if (!a) return null;
+  const b = minuto(t.fin_s);
+  return b && b !== a ? `${a}–${b}` : a;
+}
+
+const DE_RELLENO = /POR-LLENAR/i;
+
+/** La liga si se puede abrir (http/https y no de relleno); si no, null y la pantalla no la vuelve enlace. */
+export function ligaSegura(url: string | null | undefined): string | null {
+  if (!url || DE_RELLENO.test(url)) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface GrupoRuta {
+  curso: string;
+  familia: string | null;
+  paradas: Parada[];
+}
+
+/** La ruta agrupada por curso, sin cambiar el orden del Aula que ya trae el servidor. */
+export function agruparRuta(ruta: readonly Parada[]): GrupoRuta[] {
+  const grupos: GrupoRuta[] = [];
+  for (const p of ruta) {
+    const ultimo = grupos[grupos.length - 1];
+    if (ultimo && ultimo.curso === p.curso) ultimo.paradas.push(p);
+    else grupos.push({ curso: p.curso, familia: p.familia, paradas: [p] });
+  }
+  return grupos;
+}
+
+/** Las lecciones que se listan bajo la respuesta: la ruta si la hay (trae minutos y tramos); si no, «otras». */
+export function hayMas(r: Respuesta): 'ruta' | 'otras' | null {
+  if (r.ruta.some((p) => p.leccion_id !== r.mejor?.leccion_id)) return 'ruta';
+  if (r.otras.length) return 'otras';
+  return null;
+}
+
+/** «Te quedan 18 de 20 preguntas hoy.» */
+export function textoCuenta(c: Cuenta): string {
+  if (c.quedan <= 0) return `Ya usaste tus ${c.tope} preguntas de hoy. Se renuevan a la medianoche, hora de México.`;
+  return c.quedan === 1 ? `Te queda 1 pregunta de ${c.tope} hoy.` : `Te quedan ${c.quedan} de ${c.tope} preguntas hoy.`;
+}

@@ -53,6 +53,8 @@ tzdata==2026.4          # M23 · D: la base de zonas horarias. NO es opcional �
                         # sin esto ZoneInfo revienta y MIX trata todas las horas
                         # como UTC: alguien en América a las 7 de la tarde elige
                         # «hoy» en el calendario y recibe «esa fecha ya pasó»
+pinecone==10.3.0        # RAG del Aula (docs/os-v4/HANDOFF-RAG.md): índice con embedding
+                        # integrado. Solo lo importa pipeline/buscador_pinecone.py
 boto3==1.43.86          # Data API de Aurora (C2) — las imágenes de contenedor
                         # Lambda NO traen boto3 incluido, a diferencia de los
                         # runtimes administrados

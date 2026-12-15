@@ -142,6 +142,41 @@ class Entorno:
     # en DynamoDB. Va en False hasta que la copia de Aurora (tools/aurora_a_dynamo.py)
     # esté hecha y comparada: encenderlo antes deja a todos con el estado vacío.
     os_dynamo: bool = False
+    # OS·75/76: la app vieja (edición, MIX, pagos, el admin viejo y /automatiza),
+    # que sigue en Aurora. Con False el CDK pone APP_VIEJA=apagada en la Lambda del
+    # API y en los workers: sus rutas dan 410 sin tocar Aurora y los workers
+    # descartan sus trabajos (server/app_vieja.py). No borra código ni recursos.
+    # Prod la conserva encendida (regla del 9 dic: solo se despliega en dev).
+    app_vieja: bool = True
+    # OS·45: el monedero de créditos (Imagen, la Copiadora, competencia y clip cobran de él, y
+    # el alta abona la cortesía). Con False el CDK pone CREDITOS_BACKEND=off y CREDITOS=apagados
+    # en el API, los workers y el invitador: esas rutas dan 410 sin tocar Aurora, los workers
+    # descartan sus trabajos y `tools/usuarios.py alta` deja el sub en `miembros` (DynamoDB) sin
+    # abonar nada (server/app_vieja.py). Va después del índice de Imagen en S3 (OS·74). Prod lo
+    # conserva (regla del 9 dic: solo se despliega en dev).
+    creditos: bool = True
+    # G3 · Grabaciones (docs/AULA-GRABACIONES.md): cola y worker propios que transcriben una clase,
+    # la suben al RAG y a Loom y redactan su post. Con False no se crea nada y el API no recibe
+    # GRABACIONES_COLA_URL: «procesar» responde 503 `procesar_apagado`. Necesita el OS en DynamoDB
+    # (`tablas_os` y `os_dynamo`). Prod en False (regla del 9 dic: solo se despliega en dev).
+    grabaciones: bool = False
+    # OS·81 (M6): ¿el entorno todavía tiene Aurora? Con False el API, los jobs y el invitador no
+    # reciben la base: sin DB_CLUSTER_ARN/DB_SECRET_ARN, sin STATE_BACKEND=postgres y sin permiso de
+    # Data API, y la app de entorno no crea el stack de la base. Solo vale con la app vieja y los
+    # créditos apagados y el OS en DynamoDB, que es todo lo que leía Aurora (lo fija `__post_init__`).
+    # Prod la conserva (regla del 9 dic: solo se despliega en dev).
+    aurora: bool = True
+    # OS·48 (pedido del dueño, 11 dic 2026): el OS (os/dist) es la página principal. Con True el
+    # CDK pone OS_PRINCIPAL=1 en la Lambda del API: «/» sirve el OS, y /os/ y /estudio/ llevan ahí
+    # (server/os_web.py). La portada y las pantallas de adentro del Estudio no se borran. Prod en
+    # False hasta OS·72 y el aviso de privacidad (regla del 9 dic: solo se despliega en dev).
+    os_principal: bool = False
+
+    def __post_init__(self) -> None:
+        if not self.aurora and (self.app_vieja or self.creditos or not self.os_dynamo):
+            raise ValueError(
+                f"{self.nombre}: sin Aurora (aurora=False) hace falta app_vieja=False, "
+                "creditos=False y os_dynamo=True; si no, algo vivo seguiría leyendo la base")
 
     @property
     def es_prod(self) -> bool:
@@ -209,4 +244,13 @@ DEV = Entorno(
     # deploy de aws-media-api-dev, DESPUÉS de `tools/aurora_a_dynamo.py --entorno dev
     # --ejecutar` y con una imagen que ya traiga pipeline/dynamo/.
     os_dynamo=True,
+    app_vieja=False,
+    # OS·45 (9 dic 2026): el índice de Imagen en S3 (OS·74) ya se corrió en dev.
+    creditos=False,
+    grabaciones=True,
+    # OS·48 (11 dic 2026): el OS es la principal en dev; «/» deja de ser la portada del Estudio.
+    os_principal=True,
+    # OS·81 (E3b, 10 dic 2026): respaldo de las 26 tablas en S3 VERIFICADO el 9 dic. En dev no hay
+    # espera (OS·80 va solo con prod: el dueño es el único usuario de dev).
+    aurora=False,
 )

@@ -115,3 +115,39 @@ def test_el_deploy_dice_en_voz_alta_que_imagen_pone():
     """El digest es ilegible y el tag no sale en el diff de CDK: si no se
     imprime, nadie puede comprobar que desplegó lo que quería."""
     assert 'print(f"imagen: {IMAGE_TAG} -> {digest}"' in APP
+
+
+# ---------------------------------------------------------------------------
+# El margen de prod (9-dic): cuántas imágenes nuevas aguanta la que corre prod.
+# Con «una entrega = una imagen» (concurrency del CI), es el número de entregas
+# a dev que faltan para que la política la expire.
+
+def _margen():
+    import importlib.util
+    import pytest
+    pytest.importorskip("boto3")
+    spec = importlib.util.spec_from_file_location("ecr_preview", RAIZ / "tools" / "ecr_preview.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.margen
+
+
+def _imgs(n):
+    """n imágenes, la i-ésima subida en el minuto i (la última es la más nueva)."""
+    return [{"imageDigest": f"sha256:{i:02d}", "imagePushedAt": i} for i in range(n)]
+
+
+def test_margen_de_la_mas_nueva():
+    """Con 31 imágenes y la viva como la más nueva, aguanta 29 más: la 30.ª la saca."""
+    assert _margen()(_imgs(31), "sha256:30", 30) == 29
+
+
+def test_margen_cuando_ya_cuelga_de_un_hilo():
+    """La viva es la 30.ª más reciente: la siguiente imagen la expira."""
+    imgs = _imgs(31)
+    assert _margen()(imgs, "sha256:01", 30) == 0
+    assert _margen()(imgs, "sha256:00", 30) == -1, "ya fuera de las 30: negativo"
+
+
+def test_margen_de_un_digest_que_no_esta():
+    assert _margen()(_imgs(3), "sha256:99", 30) is None

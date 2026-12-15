@@ -53,7 +53,7 @@ FUENTE = (RAIZ / "tools" / "env_local.py").read_text(encoding="utf-8")
 CONFIG = (RAIZ / "pipeline" / "config.py").read_text(encoding="utf-8")
 EJEMPLO = (RAIZ / ".env.example").read_text(encoding="utf-8")
 STACKS = {k: (RAIZ / "infra" / "stacks" / f"{k}.py").read_text(encoding="utf-8")
-          for k in ("api", "db", "media")}
+          for k in ("api", "db", "media", "aurora")}
 
 
 def escritas() -> set[str]:
@@ -156,8 +156,26 @@ def test_los_outputs_que_lee_existen_en_su_stack(var, stack, clave):
 def test_los_literales_igualan_a_api_py(var):
     """Si api.py mueve CREDITOS_BACKEND a otro valor, el 8011 entraría con login
     real a un monedero de mentira. Mismo par literal en los dos lados."""
-    assert f'"{var}": "{env_local.LITERALES[var]}"' in STACKS["api"], (
-        f"{var} no vale {env_local.LITERALES[var]!r} en infra/stacks/api.py.")
+    # OS·81: las de la base viven en stacks/aurora.py (`variables()`), que api.py usa
+    par = f'"{var}": "{env_local.LITERALES[var]}"'
+    assert par in STACKS["api"] or par in STACKS["aurora"], (
+        f"{var} no vale {env_local.LITERALES[var]!r} en infra/stacks/api.py ni en aurora.py.")
+
+
+def test_os81_dev_sin_aurora_no_lee_la_base_y_usa_el_os_en_dynamo():
+    """Dev ya no tiene base (OS·81): el 8011 no busca `aws-media-db-dev`, no escribe
+    DB_* ni STATE_BACKEND=postgres, apaga el monedero y deja el OS en DynamoDB."""
+    from infra.entornos import DEV, PROD
+    assert "db" not in env_local.stacks_de(DEV)
+    assert env_local.stacks_de(PROD)["db"] == "aws-media-db"
+    dev = env_local.literales(DEV)
+    assert "STATE_BACKEND" not in dev and "DB_NAME" not in dev
+    assert dev["CREDITOS_BACKEND"] == "off" and dev["CREDITOS"] == "apagados"
+    assert dev["OS_TABLAS"] == DEV.tablas_os and dev["OS_BACKEND"] == "dynamo"
+    # prod igual que antes; el prefijo de las tablas del OS lo pone el CDK también ahí
+    assert env_local.literales(PROD) == {**env_local.LITERALES, "OS_TABLAS": PROD.tablas_os}
+    with pytest.raises(SystemExit):
+        env_local.cluster_del_entorno(DEV)
 
 
 def test_dev_no_lee_ningun_stack_de_prod():

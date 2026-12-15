@@ -11,7 +11,7 @@ import { Llama } from '../components/Llama';
 import { Regalo } from '../components/Regalo';
 import { Shell } from '../components/Shell';
 import { Boton, Insignia, Logo } from '../components/ui';
-import { CAMINOS, LLAMA } from '../data/contenido';
+import { caminoDe, LLAMA } from '../data/contenido';
 import { ve } from '../lib/router';
 import { pila, useOS } from '../state/store';
 import { Inicio } from './Inicio';
@@ -55,7 +55,7 @@ const DICE_PREMIO = [
  *  página inicial (Inicio); de aquí sigue el recorrido por cada sección. */
 export function Premio() {
   const { e, set } = useOS();
-  const cam = CAMINOS[e.camino] ?? CAMINOS[0]!;
+  const cam = caminoDe(e.camino);
   const caja = useRef<HTMLDivElement>(null);
   const armado = e.armado;
 

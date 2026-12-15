@@ -25,7 +25,6 @@ from aws_cdk import (
     aws_lambda as lambda_,
     aws_lambda_event_sources as event_sources,
     aws_logs as logs,
-    aws_rds as rds,
     aws_s3 as s3,
     aws_sqs as sqs,
     aws_stepfunctions as sfn,
@@ -34,11 +33,13 @@ from aws_cdk import (
 from constructs import Construct
 
 from entornos import PROD, Entorno
+from stacks.aurora import Aurora, dar_acceso, exigir_coherencia, variables
+from stacks.estado_os import ACCIONES_OS, arns_de_tablas
 
 
 class JobsStack(Stack):
     def __init__(self, scope: Construct, id_: str, *,
-                 cluster_db: rds.DatabaseCluster, media_bucket: s3.Bucket,
+                 cluster_db: Aurora | None, media_bucket: s3.Bucket,
                  cdn_domain: str, image_ref: str = "latest",
                  entorno: Entorno = PROD, **kwargs) -> None:
         super().__init__(scope, id_, **kwargs)
@@ -48,12 +49,13 @@ class JobsStack(Stack):
         ssm_env = entorno.ssm_env
         ssm_usuarios = entorno.ssm_usuarios
 
+        # OS·77: `cluster_db` es el clúster (prod) o sus dos ARN como texto (stacks/aurora.py),
+        # para que este stack no importe nada de la base. OS·81: `None` donde el entorno ya no
+        # tiene Aurora (`aurora=False`): ningún worker recibe la base ni su permiso.
+        exigir_coherencia(cluster_db, not entorno.aurora, "JobsStack")
         repo = ecr.Repository.from_repository_name(self, "Repo", "aws-media")
         env_comun = {
-            "STATE_BACKEND": "postgres",
-            "DB_CLUSTER_ARN": cluster_db.cluster_arn,
-            "DB_SECRET_ARN": cluster_db.secret.secret_arn,
-            "DB_NAME": "media",
+            **variables(cluster_db),         # nada sin Aurora (OS·81)
             "MEDIA_BUCKET": media_bucket.bucket_name,
             "CDN_BASE": f"https://{cdn_domain}",
             "SSM_ENV_PREFIX": ssm_env,
@@ -65,9 +67,16 @@ class JobsStack(Stack):
             "PYTHONIOENCODING": "utf-8",
             "LANGFUSE_PROMPTS": "1",   # M10: prompts desde Langfuse + fallback
         }
+        # OS·75/76: con la app vieja apagada el worker y Fargate descartan sus
+        # trabajos (worker/lambda_worker.py). Solo donde `app_vieja` es False.
+        if not entorno.app_vieja:
+            env_comun["APP_VIEJA"] = "apagada"
+        # OS·45: sin monedero, el worker descarta Imagen, estilo, competencia y clip.
+        if not entorno.creditos:
+            env_comun.update(CREDITOS_BACKEND="off", CREDITOS="apagados")
 
         def dar_permisos(role: iam.IRole) -> None:
-            cluster_db.grant_data_api_access(role)
+            dar_acceso(cluster_db, role)
             media_bucket.grant_put(role)    # sin delete: las versiones no se borran
             media_bucket.grant_read(role)
             role.add_to_principal_policy(iam.PolicyStatement(
@@ -225,8 +234,74 @@ class JobsStack(Stack):
                 repo, image_ref, cluster_db, media_bucket, cdn_domain, ssm_env,
                 entorno)
 
+        # G3 · Grabaciones: su propia cola y su worker (solo donde `entorno.grabaciones`, hoy dev).
+        self.cola_grabaciones = None
+        if entorno.grabaciones:
+            self.cola_grabaciones = self._grabaciones(repo, image_ref, media_bucket, entorno)
+
         cdk.CfnOutput(self, "QueueUrl", value=self.queue.queue_url)
         cdk.CfnOutput(self, "StateMachineArn", value=self.state_machine.state_machine_arn)
+
+    def _grabaciones(self, repo, image_ref: str, media_bucket, entorno: Entorno) -> sqs.Queue:
+        """Cola + worker de Grabaciones (docs/AULA-GRABACIONES.md, C5; pipeline/aula_grabaciones.py).
+
+        Es del OS: lee y escribe la tabla `clases` (DynamoDB), no toca Aurora ni la app vieja (sin
+        APP_VIEJA), y en S3 solo `clases/*` (lee el video que subió el admin y guarda junto a él la
+        transcripción y el resumen). Carga las claves de plataforma de /env (AssemblyAI, OpenAI,
+        Pinecone; Atlassian y StickyHive para Loom y el post). Un mensaje es el id de UNA clase: el
+        worker corre sus pasos y, para esperar a AssemblyAI, la vuelve a encolar con retraso (por eso
+        puede mandar a su propia cola). Cuesta ≈ $0 en reposo."""
+        if not (entorno.tablas_os and entorno.os_dynamo):
+            raise ValueError(f"{entorno.nombre}: `grabaciones` necesita el OS en DynamoDB "
+                             "(`tablas_os` y `os_dynamo` en infra/entornos.py).")
+        # Tiempos: el worker corta a los 15 min (suelta a los 10 y se vuelve a encolar) y la cola no
+        # reentrega antes de 16. Un mensaje que falla 3 veces (no pudo ni volver a encolarse) va a
+        # su DLQ; la operación sigue en la clase y «Reintentar» la retoma.
+        dlq = sqs.Queue(self, "GrabacionesDlq", retention_period=Duration.days(14))
+        cola = sqs.Queue(
+            self, "Grabaciones",
+            visibility_timeout=Duration.minutes(16),
+            retention_period=Duration.days(4),
+            dead_letter_queue=sqs.DeadLetterQueue(max_receive_count=3, queue=dlq),
+        )
+        worker = lambda_.DockerImageFunction(
+            self, "WorkerGrabaciones",
+            code=lambda_.DockerImageCode.from_ecr(
+                repo, tag_or_digest=image_ref,
+                entrypoint=["/usr/local/bin/python", "-m", "awslambdaric"],
+                cmd=["worker.grabaciones.handler"],
+            ),
+            memory_size=3008,
+            timeout=Duration.minutes(15),
+            # Loom (G3b) baja el video a /tmp antes de mandarlo: hasta 4 GB por clase
+            ephemeral_storage_size=cdk.Size.gibibytes(10),
+            environment={
+                "OS_TABLAS": entorno.tablas_os,
+                "OS_BACKEND": "dynamo",
+                "MEDIA_BUCKET": media_bucket.bucket_name,
+                "SSM_ENV_PREFIX": entorno.ssm_env,
+                "GRABACIONES_COLA_URL": cola.queue_url,
+                "HOME": "/tmp",
+                "PYTHONIOENCODING": "utf-8",
+            },
+            log_retention=logs.RetentionDays.ONE_WEEK,
+        )
+        # Dos clases a la vez como mucho: cada una ya es larga y paga proveedores.
+        worker.add_event_source(event_sources.SqsEventSource(
+            cola, batch_size=1, max_concurrency=2))
+        cola.grant_send_messages(worker)
+        media_bucket.grant_read(worker, "clases/*")
+        media_bucket.grant_put(worker, "clases/*")
+        worker.add_to_role_policy(iam.PolicyStatement(
+            actions=ACCIONES_OS,
+            resources=arns_de_tablas(self.region, self.account, entorno.tablas_os)))
+        worker.add_to_role_policy(iam.PolicyStatement(
+            actions=["ssm:GetParametersByPath"],
+            resources=[
+                f"arn:aws:ssm:{self.region}:{self.account}:parameter{entorno.ssm_env}",
+                f"arn:aws:ssm:{self.region}:{self.account}:parameter{entorno.ssm_env}/*"]))
+        cdk.CfnOutput(self, "ColaGrabacionesUrl", value=cola.queue_url)
+        return cola
 
     def _tuberia_publica(self, repo, image_ref: str, cluster_db, media_bucket,
                          cdn_domain: str, ssm_env: str,
@@ -264,16 +339,15 @@ class JobsStack(Stack):
             memory_size=1024,
             timeout=Duration.minutes(5),
             environment={
-                "STATE_BACKEND": "postgres",
-                "DB_CLUSTER_ARN": cluster_db.cluster_arn,
-                "DB_SECRET_ARN": cluster_db.secret.secret_arn,
-                "DB_NAME": "media",
+                **variables(cluster_db),     # nada sin Aurora (OS·81)
                 "MEDIA_BUCKET": media_bucket.bucket_name,
                 "CDN_BASE": f"https://{cdn_domain}",
                 # SOLO sus claves (capa 1): nunca el prefijo de plataforma
                 "SSM_ENV_PREFIX": entorno.ssm_publico,
                 "HOME": "/tmp",
                 "PYTHONIOENCODING": "utf-8",
+                # OS·76: /automatiza apagada con la app vieja (worker/publico.py)
+                **({} if entorno.app_vieja else {"APP_VIEJA": "apagada"}),
             },
             log_retention=logs.RetentionDays.ONE_WEEK,
         )
@@ -283,7 +357,7 @@ class JobsStack(Stack):
         # tope diario ya decidido, sabiendo cuánto cuesta cada hueco.
         worker.add_event_source(event_sources.SqsEventSource(
             cola, batch_size=1, max_concurrency=2))
-        cluster_db.grant_data_api_access(worker)
+        dar_acceso(cluster_db, worker)
         media_bucket.grant_put(worker, "automatiza/*")
         media_bucket.grant_read(worker, "automatiza/*")
         # El camino exacto (GetParametersByPath se autoriza contra él) y lo que

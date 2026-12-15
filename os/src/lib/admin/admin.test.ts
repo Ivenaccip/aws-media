@@ -38,6 +38,7 @@ describe('formato', () => {
   it('el nombre de cada herramienta en el selector', () => {
     expect(nombreHerramienta('coi')).toBe('COI');
     expect(nombreHerramienta('biblioteca')).toBe('Biblioteca de prompts');
+    expect(nombreHerramienta('pregunta')).toBe('Pregunta al Aula');
     expect(nombreHerramienta('imagen')).toBe('Imagen');
     expect(nombreHerramienta('copia_estilos')).toBe('Copia estilos');
   });
@@ -207,7 +208,7 @@ describe('la muestra', () => {
   it('trae las herramientas del selector y filtra como el servidor', () => {
     const todas = muestra.costos('2026-11', HOY);
     expect(todas.herramienta).toBeNull();
-    expect(todas.opciones).toEqual(['coi', 'biblioteca']);
+    expect(todas.opciones).toEqual(['coi', 'biblioteca', 'pregunta']);
     // la muestra solo tiene COI: filtrar por COI es lo mismo, y por otra son ceros
     expect({ ...muestra.costos('2026-11', HOY, 'coi'), herramienta: null }).toEqual(todas);
     const otra = muestra.costos('2026-11', HOY, 'biblioteca');
@@ -215,7 +216,7 @@ describe('la muestra', () => {
     expect(otra.total).toEqual({ usd: 0, llamadas: 0, sin_precio: 0, miembros: 0 });
     expect(otra.por_persona).toEqual([]);
     expect(otra.dias).toHaveLength(30);
-    expect(otra.opciones).toEqual(['coi', 'biblioteca']);
+    expect(otra.opciones).toEqual(['coi', 'biblioteca', 'pregunta']);
   });
 
   it('es la misma cada vez que se abre el mes', () => {

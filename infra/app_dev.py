@@ -7,8 +7,7 @@ habría cambiado el pool de Cognito al stack VIVO. Aquí no hay forma de que eso
 pase: este archivo no toca ningún nombre de producción y `app.py` no importa
 este módulo.
 
-CINCO STACKS, NO OCHO
-  aws-media-db-dev    Aurora con suelo 0 y auto-pausa (ver stacks/db.py).
+CUATRO STACKS, NO OCHO
   aws-media-os-dev    las 5 tablas del OS en DynamoDB (migración, M1).
                       Se despliega antes que el api, que las usa por nombre.
   aws-media-media-dev bucket y CDN propios, con la misma lista blanca de
@@ -42,7 +41,7 @@ SIEMPRE, en cada comando, también en el `diff` y en el `destroy`:
 Olvidarlo NO despliega prod por error. Comprobado con el comando en la mano:
 `app.py` no declara ningún stack que acabe en `-dev`, así que
 
-    npx cdk deploy aws-media-db-dev     ->  exit 1
+    npx cdk deploy aws-media-api-dev    ->  exit 1
                                             "No stacks match the name(s) ..."
 
 y lo mismo el `diff`. La excepción es `cdk ls`, que ahí no falla: imprime nada
@@ -50,16 +49,35 @@ y sale con 0, así que una lista vacía significa «te falta el --app», no «no
 stacks». La ÚNICA forma de hacer daño con un despiste es un `--all` sin
 `--app`: eso sí despliega los cinco de producción.
 
-Y DESPUÉS DEL PRIMER DEPLOY, la base nace vacía:
+Y DESPUÉS DEL PRIMER DEPLOY (sin base desde OS·81: el alta es solo Cognito y
+`miembros`, con `CREDITOS=apagados` y `OS_BACKEND=dynamo` en la ventana):
 
-    python tools/db_migrate.py        # con las envs de dev, no las de prod
     python tools/ssm_env.py --prefijo /media-ivenaccip-dev/env
-    python tools/usuarios.py alta <correo> --pool <el de dev> --cluster-arn <el de dev>
+    python tools/usuarios.py alta <correo> --pool <el de dev>
     python tools/vectores.py crear --confirmar   # RAG·17: el índice del RAG (no es del CDK)
 
 El alta manda un correo de invitación con el asunto `[dev]` y una liga a su
 propio execute-api (api.py:140). Dev tiene UN usuario, el dueño, y el grupo
 `admin` lo crea el CDK: no hay nada que hacer en la consola.
+
+SIN AURORA (OS·81, M6 en dev)
+
+Dev ya no tiene base: `DEV.aurora` es False (infra/entornos.py). Esta app no
+crea `aws-media-db-dev` y el API y los jobs no reciben la base (`None`): ni
+DB_CLUSTER_ARN/DB_SECRET_ARN, ni STATE_BACKEND=postgres, ni permiso de Data API.
+Lo que leía Aurora en dev está apagado (app vieja y créditos) o vive en DynamoDB
+(el OS). Las 26 tablas quedaron en S3 (`tools/aurora_exportar.py`, respaldo
+VERIFICADO el 9 dic 2026).
+
+Orden para borrar la base: primero `deploy --all` con esta app (el API y los
+jobs sueltan la base), después `tools/aurora_exportar.py --entorno dev
+--verificar`, y al final borrar el stack. Como esta app ya no lo declara, el
+borrado es con CloudFormation, no con `cdk destroy`:
+
+    aws cloudformation delete-stack --stack-name aws-media-db-dev
+
+Antes (OS·77) el API y los jobs recibían los dos ARN como texto, leídos de los
+outputs de la base al sintetizar, justo para que este borrado no se trabara.
 """
 import os
 import sys
@@ -73,7 +91,6 @@ import aws_cdk as cdk
 from app import ENV, _avisar_si_no_es_la_mas_nueva, _digest_de
 from entornos import DEV
 from stacks.api import ApiStack
-from stacks.db import DbStack
 from stacks.estado_os import EstadoOsStack
 from stacks.jobs import JobsStack
 from stacks.media import MediaStack
@@ -84,27 +101,29 @@ from stacks.media import MediaStack
 #   IMAGE_TAG=<sha> npx cdk --app "python app_dev.py" deploy --all
 IMAGE_TAG = os.getenv("IMAGE_TAG", "latest")
 
-
 def construir(app: cdk.App, image_ref: str) -> None:
-    """Los cinco stacks de dev.
+    """Los cuatro stacks de dev.
 
     Todos reciben `entorno=DEV` explícitamente, incluido `MediaStack`: de ahí
     sale el CORS de su bucket, y con el default (PROD) el bucket de dev diría
     que acepta subidas desde irremplazables.xyz. No es hipotético — lo cazó
     `test_nada_de_dev_apunta_a_produccion` la primera vez que `MediaStack`
-    recibió el parámetro."""
-    db = DbStack(app, "aws-media-db-dev", env=ENV, entorno=DEV)
+    recibió el parámetro.
+
+    Sin base (OS·81): el API y los jobs reciben `None` y lo cotejan contra
+    `DEV.aurora`, que es False (stacks/aurora.py `exigir_coherencia`)."""
     EstadoOsStack(app, "aws-media-os-dev", env=ENV, entorno=DEV)
     media = MediaStack(app, "aws-media-media-dev", env=ENV, entorno=DEV)
-    jobs = JobsStack(app, "aws-media-jobs-dev", env=ENV, cluster_db=db.cluster,
+    jobs = JobsStack(app, "aws-media-jobs-dev", env=ENV, cluster_db=None,
                      media_bucket=media.bucket,
                      cdn_domain=media.cdn.distribution_domain_name,
                      image_ref=image_ref, entorno=DEV)
-    ApiStack(app, "aws-media-api-dev", env=ENV, cluster=db.cluster,
+    ApiStack(app, "aws-media-api-dev", env=ENV, cluster=None,
              media_bucket=media.bucket,
              cdn_domain=media.cdn.distribution_domain_name,
              jobs_queue=jobs.queue, producir_sm=jobs.state_machine,
              cola_publica=jobs.cola_publica,
+             cola_grabaciones=jobs.cola_grabaciones,
              image_ref=image_ref, entorno=DEV)
 
 
@@ -114,5 +133,6 @@ if __name__ == "__main__":
     print(f"imagen: {IMAGE_TAG} -> {digest}  [ENTORNO DEV]", file=sys.stderr)
     if IMAGE_TAG != "latest":
         _avisar_si_no_es_la_mas_nueva(IMAGE_TAG, digest)
+    print("aurora: ninguna, dev ya no tiene base (OS·81)", file=sys.stderr)
     construir(app, digest)
     app.synth()

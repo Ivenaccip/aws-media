@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "_nota": "G4 (docs/AULA-GRABACIONES.md): a qué curso y sección del Aula de Skool va cada curso del OS. Ids de StickyHive (get_course), leídos el 9-dic-2026; aprobado por el dueño ese día. `seccion` null = la raíz del curso. `opciones`: la carpeta se elige al subir (sin elegir = la raíz).",
+  "comunidad": "https://www.skool.com/irremplazables",
+  "cursos": {
+    "Vende 24/7 en WhatsApp": {
+      "curso_id": "e4cddd9a105b4178846a6085d7c4ad74", "curso_nombre": "709901d6",
+      "titulo": "💰 Vende 24/7 en Whatsapp", "seccion": null,
+      "opciones": [
+        {"id": "e3d3bd748b0c4886a6c3ab59da74237e", "titulo": "Ventas WA - empresas chicas"},
+        {"id": "650eb980ba13410e89373724c887ec50", "titulo": "Ventas WA - empresas grandes"},
+        {"id": "1df7b83907c44e01861959133e5e4067", "titulo": "Ventas WA - uso personal"}
+      ]
+    },
+    "Blotato": {
+      "curso_id": "c7a488310d254151a4b4b97a9067b85c", "curso_nombre": "d0806466",
+      "titulo": "Curso de Blotato", "seccion": null
+    },
+    "Claude 101": {
+      "curso_id": "3460e26fd33c4f65ad2b7ffb57411cef", "curso_nombre": "9f81bd1b",
+      "titulo": "❋ Claude Code | Elige tu IA",
+      "seccion": {"id": "dc77ae587668496f8d534152c8174b3b", "titulo": "¿Qué es Claude?"}
+    },
+    "Claude Chrome": {
+      "curso_id": "3460e26fd33c4f65ad2b7ffb57411cef", "curso_nombre": "9f81bd1b",
+      "titulo": "❋ Claude Code | Elige tu IA",
+      "seccion": {"id": "236cf8830e6a46a49f156bc36839c55a", "titulo": "Tu nuevo asistente web, Claude in Chrome"}
+    },
+    "Claude Cowork": {
+      "curso_id": "3460e26fd33c4f65ad2b7ffb57411cef", "curso_nombre": "9f81bd1b",
+      "titulo": "❋ Claude Code | Elige tu IA",
+      "seccion": {"id": "1f0cd4dedb43413e8afb95d105df52f5", "titulo": "Tu nuevo asistente de trabajo! Claude Cowork"}
+    },
+    "Prompting": {
+      "curso_id": "04dbf9e6a11a428582da2a6a10602122", "curso_nombre": "00fb9fa3",
+      "titulo": "2. 📚 Academia Fundamentos",
+      "seccion": {"id": "d52ba240175e4a9e92f34dc56ef96e05", "titulo": "2. Prompting Básico"}
+    },
+    "Flash Básico": {
+      "curso_id": "04dbf9e6a11a428582da2a6a10602122", "curso_nombre": "00fb9fa3",
+      "titulo": "2. 📚 Academia Fundamentos",
+      "seccion": {"id": "ec1e88b71bcd4f32a9fad604faeff773", "titulo": "3. Entiende como Funciona los LLM's"}
+    },
+    "Marketing y Creación de Contenido con IA": {
+      "curso_id": "f4a556df06ee4db0894a98eaba4adf95", "curso_nombre": "f4b5ebfd",
+      "titulo": "🎨 Imágenes, Videos y Edición IA",
+      "seccion": {"id": "718d3ab54ed243908297293db798aa0f", "titulo": "Creación de imagenes con IA"}
+    }
+  }
+}

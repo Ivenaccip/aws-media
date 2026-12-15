@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "lecciones": [
+    {
+      "id": "demo-sjc-01",
+      "curso": "Sácale el Jugo a Claude",
+      "modulo": "Bases",
+      "orden": 1,
+      "titulo": "DEMO · Claude 101: Instrucciones, Projects y Skills",
+      "url": "https://www.skool.com/irremplazables/classroom/DEMO-1",
+      "archivo": "Clase 01 - Claude 101.mp4",
+      "texto": "",
+      "nivel": "cero",
+      "visible": true
+    },
+    {
+      "id": "demo-sjc-02",
+      "curso": "Sácale el Jugo a Claude",
+      "modulo": "Bases",
+      "orden": 2,
+      "titulo": "DEMO · Cómo darle contexto a Claude",
+      "url": "https://www.loom.com/share/DEMO2",
+      "archivo": "Clase 02 - Contexto.mp4",
+      "visible": true
+    },
+    {
+      "id": "demo-ind-01",
+      "curso": "Industrial y Autónoma",
+      "orden": 1,
+      "titulo": "DEMO · Lección solo de texto",
+      "url": "https://www.skool.com/irremplazables/classroom/DEMO-3",
+      "texto": "Esta lección no tiene video: se indexa el texto escrito de Skool, partido por párrafos.",
+      "visible": false
+    }
+  ]
+}

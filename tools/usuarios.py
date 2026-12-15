@@ -43,6 +43,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pipeline.config  # noqa: E402,F401 — carga el .env (DB_CLUSTER_ARN/DB_SECRET_ARN)
+from pipeline import creditos  # noqa: E402 — OS·45: `creditos.apagados()`
 
 # La consola de Windows es cp1252 y no sabe encodear «→»: sin esto, `slots` y
 # el informe de las tandas mueren con UnicodeEncodeError en vez de imprimir.
@@ -51,6 +52,15 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 POOL_DEFAULT = os.getenv("COGNITO_POOL_ID", "us-east-1_WyPvxnj1V")
+
+# OS·45: lo que solo existe por la app vieja y sus créditos (en Aurora) no corre donde se apagaron.
+SIN_CREDITOS = ("Los créditos se apagaron en este entorno (CREDITOS=apagados, OS·45): "
+                "{} era de la app vieja y escribe en Aurora.")
+
+
+def _exigir_creditos(que: str) -> None:
+    if creditos.apagados():
+        raise SystemExit(SIN_CREDITOS.format(que))
 
 
 def cortesia(plan: str) -> int:
@@ -97,6 +107,8 @@ def alta(pool: str, correo: str, plan: str, reenviar: bool = False) -> str:
         return _sub(c.admin_get_user(UserPoolId=pool, Username=correo))
     r = c.admin_create_user(**kwargs)
     sub = _sub(r["User"])
+    if creditos.apagados():
+        return _alta_sin_creditos(correo, sub)
     db.ejecutar("""INSERT INTO usuarios (id, email) VALUES (:i, :e)
                    ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email""",
                 {"i": sub, "e": correo})
@@ -112,6 +124,32 @@ def alta(pool: str, correo: str, plan: str, reenviar: bool = False) -> str:
     return sub
 
 
+def _alta_sin_creditos(correo: str, sub: str) -> str:
+    """OS·45: sin créditos (CREDITOS=apagados) el alta es solo la cuenta de Cognito. No escribe
+    `usuarios` en Aurora, no abona cortesía y no fija slots (eran de la app vieja). El sub se anota
+    en la fila del miembro (`miembros`, DynamoDB) para que el panel lo cuente con cuenta desde ya;
+    si eso falla, lo anota su primer login (OS·78), así que el alta no se da por fallida: la
+    cuenta ya existe y el correo con la provisional ya salió."""
+    try:
+        from pipeline.dynamo import cuentas
+        cuentas.guardar_sub(correo, sub)
+        donde = "sub anotado en miembros"
+    except Exception as e:                            # noqa: BLE001 — se dice y se sigue
+        donde = f"el sub se anota en su primer login ({_codigo(e)})"
+    print(f"{correo}: alta OK (id {sub}) — sin créditos en este entorno; {donde}")
+    print("Cognito le envió la contraseña provisional por email; el primer login fuerza el cambio.")
+    return sub
+
+
+def _bitacora_disponible() -> bool:
+    """¿Hay dónde anotar el envío manual? Con OS_BACKEND=dynamo va a DynamoDB
+    (`invitaciones_anotar_manual` es del OS) y no hace falta Aurora; sin eso, solo
+    si el .env trae la base (OS·73: cuando Aurora ya no exista, la bitácora sigue)."""
+    if os.getenv("OS_BACKEND") == "dynamo":
+        return True
+    return bool(os.getenv("DB_CLUSTER_ARN") and os.getenv("DB_SECRET_ARN"))
+
+
 def anotar_envio_manual(correo: str, reenviar: bool) -> None:
     """Fase 2: deja constancia para el invitador de lo que el dueño mandó a mano
     (invitaciones_envios, origen 'manual'). Sin eso el bot no sabría que esa
@@ -123,7 +161,7 @@ def anotar_envio_manual(correo: str, reenviar: bool) -> None:
     si no hay base, la tabla aún no existe (antes del db_migrate) o el registro
     falla, se avisa y se sigue — el correo ya salió y el loop diario del dueño no
     se puede caer por una bitácora."""
-    if not (os.getenv("DB_CLUSTER_ARN") and os.getenv("DB_SECRET_ARN")):
+    if not _bitacora_disponible():
         return
     try:
         from pipeline import db
@@ -379,6 +417,7 @@ def reactivar(pool: str, correo: str) -> None:
 def adoptar(pool: str, correo: str, de: str) -> None:
     """Migra TODO lo del id viejo (p. ej. el 'piloto' de antes del login) al
     usuario real: proyectos, versiones, costes, movimientos y saldo."""
+    _exigir_creditos("adoptar")
     from pipeline import db
     sub = _sub(_cognito(pool).admin_get_user(UserPoolId=pool, Username=correo))
     db.ejecutar("INSERT INTO usuarios (id, email) VALUES (:i, :e) ON CONFLICT (id) DO NOTHING",
@@ -408,6 +447,7 @@ def admin(pool: str, correo: str) -> None:
 
 def slots(pool: str, correo: str, valor: str) -> None:
     """M12: cambia el tope de proyectos activos (`ilimitado` o un número)."""
+    _exigir_creditos("slots")
     from pipeline import db
     sub = _sub(_cognito(pool).admin_get_user(UserPoolId=pool, Username=correo))
     n = None if valor == "ilimitado" else int(valor)
@@ -416,7 +456,9 @@ def slots(pool: str, correo: str, valor: str) -> None:
 
 
 def lista(pool: str) -> None:
-    con_db = bool(os.getenv("DB_CLUSTER_ARN") and os.getenv("DB_SECRET_ARN"))
+    # OS·73: sin créditos no hay saldo que mostrar ni base a la que preguntarlo.
+    con_db = (bool(os.getenv("DB_CLUSTER_ARN") and os.getenv("DB_SECRET_ARN"))
+              and not creditos.apagados())
     if con_db:
         from pipeline import db
     pag = _cognito(pool).get_paginator("list_users")
@@ -473,7 +515,9 @@ def main() -> None:
     # El ensayo de una tanda no consulta la base: se puede revisar una lista
     # desde cualquier máquina, sin credenciales y sin .env.
     ensayo = bool(args.desde) and not args.ejecutar
-    if args.accion in ("alta", "adoptar", "slots") and not ensayo:
+    # OS·73: con los créditos apagados el alta es solo Cognito (+ `miembros` en
+    # DynamoDB) y adoptar/slots se niegan solos: ninguno necesita Aurora.
+    if args.accion in ("alta", "adoptar", "slots") and not ensayo and not creditos.apagados():
         if not args.cluster_arn or not args.secret_arn:
             ap.error("faltan --cluster-arn/--secret-arn (o DB_CLUSTER_ARN/DB_SECRET_ARN)")
         os.environ["DB_CLUSTER_ARN"] = args.cluster_arn

@@ -2,6 +2,7 @@
 // lógica, cada `set` de aquí se cambia por su llamada real.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { CAMINO_INICIAL, idCamino } from '../data/contenido';
 import { lee } from '../lib/ficha';
 
 export type Plan = 'mensual' | 'anual' | 'visitante';
@@ -20,7 +21,8 @@ export interface Estado {
   para: string[];
   nivel: string;
   busca: string;
-  camino: number;
+  /** Id del camino (`caminos.json`), no su lugar en la lista. */
+  camino: string;
   /** Horas a la semana (1..HORAS_MAX). */
   horas: number;
   /** El roadmap ya está armado. */
@@ -49,7 +51,7 @@ export const INICIAL: Estado = {
   para: [],
   nivel: '',
   busca: '',
-  camino: 0,
+  camino: CAMINO_INICIAL,
   horas: 3,
   armado: false,
   sencillo: false,
@@ -61,7 +63,11 @@ export const INICIAL: Estado = {
 function cargar(): Estado {
   try {
     const crudo = window.localStorage.getItem(CLAVE);
-    if (crudo) return { ...INICIAL, ...(JSON.parse(crudo) as Partial<Estado>) };
+    if (crudo) {
+      const e = { ...INICIAL, ...(JSON.parse(crudo) as Partial<Estado>) };
+      // hasta el 12 dic 2026 se guardaba el número del camino
+      return { ...e, camino: idCamino(e.camino) };
+    }
   } catch {
     /* localStorage bloqueado: seguimos con el inicial */
   }

@@ -93,6 +93,14 @@ prod, protección contra borrado.
 y una persona existe antes de tener cuenta en Cognito. El sub se agrega a la fila
 cuando entra por primera vez.
 
+**Cómo llega el sub (OS·78).** Con `OS_BACKEND=dynamo`, el middleware de login
+(`server/auth.py`) llama a `pipeline/dynamo/cuentas.guardar_sub(correo, sub)` la primera
+vez que ve a una persona en cada contenedor, solo si el id_token trae el correo
+verificado. Escribe solo `sub` (y `correo` si la fila es nueva: una cortesía o el dueño,
+que no vienen en el export); si otra fila tenía ese sub, se lo quita. Si DynamoDB falla,
+el login sigue y el log no lleva ni el correo ni el sub. La copia desde Aurora (M3/M5)
+sigue llenando el sub de quien ya tenía cuenta; el login cubre las cuentas nuevas.
+
 ---
 
 ## 3. Los candados: lo que Postgres garantizaba y cómo se hace en DynamoDB
@@ -190,6 +198,46 @@ Desde la raíz del repo, en la máquina del dueño. Cada paso se puede repetir.
 `invitaciones_solicitudes` (dura un día) y la columna `usuarios.slots` (el cupo de
 proyectos de la app de edición). Las tres van en la exportación de M6.
 
+**La exportación de M6 (OS·79).** `tools/aurora_exportar.py` exporta **todas** las tablas
+de la base (las 26 de `pipeline/db.py`, y avisa si hay más o menos):
+
+```bash
+venv/Scripts/python tools/aurora_exportar.py --entorno dev
+```
+
+```bash
+venv/Scripts/python tools/aurora_exportar.py --entorno dev --ejecutar
+```
+
+- Solo hace SELECT. Cada fila sale como `to_jsonb(fila)::text`, el JSON que arma Postgres,
+  en el orden de la llave primaria. Una fila de más de 1 MB (el corte del Data API) se lee
+  en trozos.
+- Primero lee todo y cuenta cada tabla antes y después. Si algo cambió mientras leía, no
+  escribe nada: en S3 nada se borra y una carpeta a medias se quedaría.
+- Escribe `respaldos/aurora/<fecha>/<tabla>.jsonl`, un archivo por tabla (también las vacías),
+  y al final `manifiesto.json` con filas, bytes, sha256, llave y columnas. Sin manifiesto, la
+  carpeta no está completa. Nada se pisa (`IfNoneMatch`) y `respaldos/` está cerrado al CDN.
+- En pantalla solo salen conteos. Con prod solo ensaya (regla del 9 dic: solo dev).
+- En dev ya se corrió: `respaldos/aurora/2026-12-09T155234Z/`, 26 tablas y 126 filas.
+
+**Verificar el respaldo antes de borrar Aurora (OS·79b).** Solo lee. Sin fecha, toma el más
+reciente:
+
+```bash
+venv/Scripts/python tools/aurora_exportar.py --entorno dev --verificar
+```
+
+1. Contra su manifiesto: baja cada archivo y revisa bytes, sha256, número de filas y que cada
+   línea sea un objeto JSON. Tampoco puede faltar ni sobrar ningún archivo.
+2. Contra Aurora de hoy: la vuelve a leer como al exportar y compara el sha256 de cada tabla.
+   Si algo cambió desde el respaldo, dice qué tabla y pide respaldar otra vez antes de
+   borrarla. Con `--solo-s3` se salta este paso (sirve cuando Aurora ya no existe).
+
+Termina en «VERIFICADO» y código 0 solo si todo cuadra. Es requisito de OS·81.
+
+Corrido en dev el 9 dic 2026 sobre `2026-12-09T155234Z`: 26 tablas y 126 filas cuadran, y
+salió «VERIFICADO» contra Aurora de hoy.
+
 **Diferencias a propósito con Aurora** (las pruebas de paridad las conocen):
 
 - El correo del miembro queda en minúsculas.
@@ -205,12 +253,12 @@ del dueño (7 dic 2026):
 
 | Qué sigue en Aurora | Qué se hace |
 |---|---|
-| **Altas** (`tools/usuarios.py alta`: `usuarios`, créditos y `slots`) y la **cortesía del invitador** (`invitaciones_cortesia_abonada`) | Se resuelven con la conexión de Zapier (§8), que por ahora no se conecta: la invitación oficial va en prod. En dev no hay altas. Los créditos se apagan (OS·45) |
+| **Altas** (`tools/usuarios.py alta`: `usuarios`, créditos y `slots`) y la **cortesía del invitador** (`invitaciones_cortesia_abonada`) | Se resuelven con la conexión de Zapier (§8), que por ahora no se conecta: la invitación oficial va en prod. En dev no hay altas. **Hecho en código (OS·45):** con `creditos=False` en `DEV` (`CREDITOS=apagados` en el API, los workers y el invitador), `alta` es solo Cognito y deja el sub en `miembros` (`cuentas.guardar_sub`), sin `usuarios`, sin cortesía y sin slots; `adoptar` y `slots` se niegan; `_cortesia` del invitador ya no consulta `monedero_movimientos`. **OS·73:** sin créditos, `tools/usuarios.py alta` ya no pide los ARN de Aurora, el envío manual se anota en DynamoDB con `OS_BACKEND=dynamo` aunque no haya base, y `lista` no pide saldos |
 | **Panel de admin actual** (`server/admin_api.py`: saldos, usuarios, costos) | `monedero`, `monedero_movimientos` y `usuarios` van a S3. El panel nuevo lo define el dueño después |
 | **Registro de costos** (tabla `costes`) | Ver «Los costos de IA sin Aurora», abajo |
 | **Imagen** (cobra créditos) | Se apaga con los créditos (D-M3). Antes, lo creado queda respaldado en S3 con su miembro e identificador: ver «Lo que se creó con Imagen», abajo |
-| **Edición, MIX y `/automatiza`** | Se van apagando en dev |
-| **Infraestructura**: `aws-media-api-dev` y `aws-media-jobs-dev` reciben el clúster del stack de la base | Soltarlos en el CDK y desplegar antes de borrar `aws-media-db-dev`: CloudFormation no borra un stack que otro usa |
+| **Edición, MIX y `/automatiza`** | Se van apagando en dev. **Hecho en código (OS·75/76):** `app_vieja=False` en `DEV` (`infra/entornos.py`) pone `APP_VIEJA=apagada` en el API, el worker, Fargate y el worker público. Las rutas de la app vieja (editor, proyectos, ediciones, shorts, media, pagos, MIX, trabajos y el admin viejo `/api/admin/{resumen,usuarios,costes}`) dan 410 con `{"codigo","texto"}` antes de auth y de Aurora (`server/app_vieja.py`); `/automatiza` deja de servirse (`pipeline/publico.py`); los workers descartan sus trabajos. **Créditos, Imagen y Copiadora (OS·45):** `creditos=False` en `DEV` pone `CREDITOS=apagados` y `CREDITOS_BACKEND=off`; `/api/creditos`, `/api/imagenes`, `/api/estilos`, `/api/moderar`, `/api/estilo`, `/api/competencia`, `/api/clip` y las páginas de Imagen dan 410 `creditos_apagados`, y el worker descarta los trabajos `imagen`, `estilo_analizar`, `competencia` y `clip`. Prod sigue igual |
+| **Infraestructura**: `aws-media-api-dev` y `aws-media-jobs-dev` reciben el clúster del stack de la base | Soltarlos en el CDK y desplegar antes de borrar `aws-media-db-dev`: CloudFormation no borra un stack que otro usa. **Hecho en código (OS·77):** en dev reciben los dos ARN como texto (`infra/stacks/aurora.py`), leídos al sintetizar de los outputs de la base; la base conserva sus dos exports para que el `deploy --all` no se trabe. Prod sigue igual. **OS·81 en dev (E3b):** `aurora=False` en `DEV`: `app_dev.py` ya no declara `aws-media-db-dev` y el API, los jobs y el invitador no reciben la base (sin `DB_*`, sin `STATE_BACKEND=postgres`, sin permiso de Data API). Orden: deploy de dev → `--verificar` → `aws cloudformation delete-stack --stack-name aws-media-db-dev` |
 
 Dev es el ensayo de M6: se apaga primero ahí.
 
@@ -230,8 +278,12 @@ stack no borra los archivos, y un borrado por error se puede deshacer. Lo que un
 con la persona (su correo) está en Cognito, en `miembros` (DynamoDB) y en la tabla `usuarios`,
 que va a S3 en la exportación de M6.
 
-**Antes de apagar, falta:** un inventario en S3 (miembro, correo, tipo, archivo, fecha y
-tamaño) para que cualquiera encuentre lo de una persona sin cruzar tablas.
+**El inventario (OS·74):** `tools/indice_imagen.py --entorno dev` cuenta (ensayo) y con
+`--ejecutar` escribe `indices/imagen/<fecha>.json` y `.csv` en el bucket de media: sub,
+correo, tipo (`imagen`, `clip`, `clip_datos`, `pedido`, `estilo`), clave, fecha y bytes. Los
+perfiles de la Copiadora (`usuarios/<sub>/estilos/`) también entran. El correo sale de
+Cognito y, si la cuenta ya no está, de la fila del miembro. `indices/` está cerrado al CDN
+y nada se pisa (`IfNoneMatch`). Con prod solo lee (regla del 9 dic: solo dev).
 
 ### Los costos de IA sin Aurora (D-M4)
 

@@ -90,6 +90,10 @@ def publicado() -> bool:
     Encender RAG·30 enciende también esto, sin otro cambio. En local
     (JOBS_BACKEND distinto de aws) siempre: es donde se escribe y se prueba."""
     from pipeline import jobs
+    # OS·76: donde la app vieja está apagada (APP_VIEJA=apagada, server/app_vieja.py)
+    # /automatiza tampoco se sirve: sus tablas son de Aurora y se van con ella.
+    if os.getenv("APP_VIEJA", "").strip().lower() == "apagada":
+        return False
     return jobs.backend() != "aws" or bool(os.getenv("PUBLICO_QUEUE_URL"))
 
 

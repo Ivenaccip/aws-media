@@ -17,7 +17,6 @@ from aws_cdk import (
     aws_lambda as lambda_,
     aws_lambda_destinations as destinos,
     aws_logs as logs,
-    aws_rds as rds,
     aws_s3 as s3,
     aws_sns as sns,
     aws_sqs as sqs,
@@ -26,6 +25,7 @@ from aws_cdk import (
 from constructs import Construct
 
 from entornos import PROD, Entorno
+from stacks.aurora import Aurora, dar_acceso, exigir_coherencia, variables
 from stacks.estado_os import ACCIONES_OS, arns_de_tablas
 
 # El nombre público del producto. Vive en una constante y no cableado en tres
@@ -51,10 +51,11 @@ TOPICO_ALERTAS = "aws-media-alertas"
 
 class ApiStack(Stack):
     def __init__(self, scope: Construct, id_: str, *,
-                 cluster: rds.DatabaseCluster, media_bucket: s3.Bucket,
+                 cluster: Aurora | None, media_bucket: s3.Bucket,
                  cdn_domain: str, jobs_queue: sqs.Queue,
                  producir_sm: sfn.StateMachine, image_ref: str = "latest",
                  entorno: Entorno = PROD, cola_publica: sqs.IQueue | None = None,
+                 cola_grabaciones: sqs.IQueue | None = None,
                  **kwargs) -> None:
         super().__init__(scope, id_, **kwargs)
         # Todos los nombres físicos salen de `entorno`. El default es PROD y
@@ -63,6 +64,10 @@ class ApiStack(Stack):
         # infra/entornos.py y tests/test_entornos.py.
         e = entorno
 
+        # OS·77: `cluster` es el clúster (prod) o sus dos ARN como texto (stacks/aurora.py),
+        # para que este stack no importe nada de la base. OS·81: `None` donde el entorno ya
+        # no tiene Aurora (`aurora=False`): ninguna Lambda recibe la base ni su permiso.
+        exigir_coherencia(cluster, not e.aurora, "ApiStack")
         repo = ecr.Repository.from_repository_name(self, "Repo", "aws-media")
         fn = lambda_.DockerImageFunction(
             self, "Api",
@@ -81,13 +86,11 @@ class ApiStack(Stack):
                 "MEDIA_ROOT": "/data",       # horneado vacío en la imagen (C3 lo lleva a S3)
                 "PYTHONIOENCODING": "utf-8",
                 "HOME": "/tmp",              # único directorio escribible en Lambda
-                # C2: la verdad de los proyectos vive en Aurora vía Data API;
-                # el workdir cae en /tmp (artefactos efímeros hasta C3/S3).
-                "STATE_BACKEND": "postgres",
+                # C2: la verdad de los proyectos vive en Aurora vía Data API
+                # (STATE_BACKEND, DB_*; nada sin Aurora, OS·81); el workdir cae en
+                # /tmp (artefactos efímeros hasta C3/S3).
+                **variables(cluster),
                 "WORK_DIR": "/tmp/work",
-                "DB_CLUSTER_ARN": cluster.cluster_arn,
-                "DB_SECRET_ARN": cluster.secret.secret_arn,
-                "DB_NAME": "media",
                 # C3: subidas prefirmadas a S3, servidas por CloudFront
                 "MEDIA_BUCKET": media_bucket.bucket_name,
                 "CDN_BASE": f"https://{cdn_domain}",
@@ -110,12 +113,17 @@ class ApiStack(Stack):
             # En C1 no hay estado que proteger: FS de solo lectura y sin datos.
         )
 
-        cluster.grant_data_api_access(fn)   # rds-data + leer el secreto del clúster
+        dar_acceso(cluster, fn)   # rds-data + leer el secreto del clúster
         self._estado_os(fn, e)              # las 5 tablas del OS en DynamoDB
         # presign PUT + head_object; SIN delete a propósito (las versiones no se borran)
         media_bucket.grant_put(fn)
         media_bucket.grant_read(fn)
         jobs_queue.grant_send_messages(fn)
+        # G3 · Grabaciones: con la cola, «procesar», «aprobar» y «retirar» le avisan al worker. Sin
+        # ella (prod) procesar responde 503 procesar_apagado. Solo enviar.
+        if cola_grabaciones is not None:
+            fn.add_environment("GRABACIONES_COLA_URL", cola_grabaciones.queue_url)
+            cola_grabaciones.grant_send_messages(fn)
         # RAG·4: /api/publico/* encola en SU cola, nunca en la de pago. Solo
         # enviar: quien consume es el worker público.
         if cola_publica is not None:
@@ -314,6 +322,16 @@ class ApiStack(Stack):
         # el código). Solo fuera de prod: el template de prod no cambia.
         if not e.es_prod:
             fn.add_environment("UI_ETAPA_MINIMA", "todos")
+        # OS·75/76: la app vieja apagada en este entorno (server/app_vieja.py).
+        if not e.app_vieja:
+            fn.add_environment("APP_VIEJA", "apagada")
+        # OS·48: el OS es la página principal en este entorno (server/os_web.py).
+        if e.os_principal:
+            fn.add_environment("OS_PRINCIPAL", "1")
+        # OS·45: el monedero apagado (server/app_vieja.py, rutas de créditos en 410).
+        if not e.creditos:
+            fn.add_environment("CREDITOS_BACKEND", "off")
+            fn.add_environment("CREDITOS", "apagados")
 
         invitador = self._invitador(repo, image_ref, cluster, pool, e)
 
@@ -343,7 +361,7 @@ class ApiStack(Stack):
             actions=ACCIONES_OS,
             resources=arns_de_tablas(self.region, self.account, e.tablas_os)))
 
-    def _invitador(self, repo, image_ref: str, cluster: rds.DatabaseCluster,
+    def _invitador(self, repo, image_ref: str, cluster: Aurora | None,
                    pool: cognito.UserPool, e: Entorno) -> lambda_.DockerImageFunction:
         """Fase 2 — el bot de invitaciones y recordatorios (worker/invitador.py).
 
@@ -376,10 +394,7 @@ class ApiStack(Stack):
                 self, "AlertasInvitador", self._topico_alertas())),
             log_retention=logs.RetentionDays.ONE_WEEK,
             environment={
-                "STATE_BACKEND": "postgres",
-                "DB_CLUSTER_ARN": cluster.cluster_arn,
-                "DB_SECRET_ARN": cluster.secret.secret_arn,
-                "DB_NAME": "media",
+                **variables(cluster),        # nada sin Aurora (OS·81)
                 "HOME": "/tmp",
                 "PYTHONIOENCODING": "utf-8",
                 "COGNITO_POOL_ID": pool.user_pool_id,
@@ -389,8 +404,11 @@ class ApiStack(Stack):
                 "INVITADOR_PERMITIDOS": "" if e.es_prod else ",".join(e.invitador_permitidos),
             },
         )
-        cluster.grant_data_api_access(fn)
+        dar_acceso(cluster, fn)
         self._estado_os(fn, e)
+        # OS·45: el alta ya no abona cortesía ni escribe `usuarios` (tools/usuarios.py).
+        if not e.creditos:
+            fn.add_environment("CREDITOS", "apagados")
         fn.add_to_role_policy(iam.PolicyStatement(
             actions=["cognito-idp:AdminCreateUser", "cognito-idp:AdminGetUser",
                      "cognito-idp:ListUsers"],

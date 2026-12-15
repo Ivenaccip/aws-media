@@ -89,6 +89,31 @@ def test_dev_publica_despues_de_validar():
 
 
 # ---------------------------------------------------------------------------
+# una imagen que Lambda acepte
+
+def test_el_build_no_le_cuelga_atestaciones_a_la_imagen():
+    """Con ubuntu-26.04 BuildKit le agrega a la imagen una atestación de origen y
+    a ECR llega un índice (manifest list) en vez de un manifiesto. Lambda lo
+    rechaza a medio deploy: «The image manifest, config or layer media type ...
+    is not supported» (aws-media-jobs-dev, 8 dic 2026, con rollback)."""
+    build = _paso("Build de la imagen")
+    assert "--provenance=false" in build, "sin esto, BuildKit arma un índice"
+    assert "--sbom=false" in build, "un SBOM también se cuelga como atestación"
+
+
+@pytest.mark.parametrize("paso", ["Push a ECR (latest + sha)", "Push a ECR solo dev-<sha>"])
+def test_el_push_comprueba_que_ecr_no_recibio_un_indice(paso):
+    """Si otra actualización del runner vuelve a armar un índice, que se caiga
+    la CI, y no el deploy de alguien después."""
+    push = _paso(paso)
+    assert "imagetools inspect --raw" in push
+    assert push.index("imagetools inspect") > push.index("docker push")
+    for tipo in ("manifest.list", "image.index"):
+        assert tipo in push, f"la comprobación no reconoce un {tipo}"
+    assert "exit 1" in push
+
+
+# ---------------------------------------------------------------------------
 # pero dev y los PRs sí se validan
 
 def test_dev_y_los_prs_corren_la_suite():
@@ -133,3 +158,31 @@ def test_las_reglas_del_repo_corren_fuera_del_contenedor():
         "sin --noconftest el runner tendría que instalar todas las deps del "
         "proyecto: tests/conftest.py importa pipeline.config")
     assert GUARDA not in paso, "las reglas del repo también valen en dev y en los PRs"
+
+
+# ---------------------------------------------------------------------------
+# una entrega = una imagen
+
+def _concurrency() -> str:
+    i = WF.index("\nconcurrency:")
+    j = WF.index("\njobs:", i)
+    return WF[i:j]
+
+
+def test_los_push_a_dev_de_un_lote_dejan_una_sola_imagen():
+    """El dueño fusiona juntos los PRs de una entrega. Sin este grupo cada fusión
+    publica su propia imagen de ~1.7 GB en el repo de ECR que comparte con
+    prod, y la imagen de prod caduca cuando hay 30 más nuevas."""
+    bloque = _concurrency()
+    assert "cancel-in-progress: true" in bloque
+    grupo = bloque.split("group:", 1)[1].splitlines()[0]
+    assert "github.event_name == 'push'" in grupo
+    assert "github.ref_name == 'dev'" in grupo
+
+
+def test_main_y_los_prs_nunca_se_cancelan():
+    """Todo lo que no sea un push a dev cae en un grupo propio por corrida: un
+    push a main (la imagen de prod) jamás se cancela por otro."""
+    grupo = _concurrency().split("group:", 1)[1].splitlines()[0]
+    assert grupo.rstrip().endswith("|| github.run_id }}"), grupo
+    assert "main" not in grupo

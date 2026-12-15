@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 
 from worker.env_ssm import cargar_env_ssm
@@ -207,6 +208,11 @@ def _para_traza(corrida: dict) -> dict:
 
 
 def handler(event, context):  # noqa: ANN001 — firma de Lambda
+    if os.getenv("APP_VIEJA", "").strip().lower() == "apagada":
+        # OS·76: /automatiza se apagó con la app vieja; sus corridas viven en Aurora
+        log.warning("%d mensajes ignorados: /automatiza está apagada",
+                    len(event.get("Records", [])))
+        return {"ok": True, "ignorado": "app_vieja_apagada"}
     for rec in event.get("Records", []):
         try:
             j = json.loads(rec["body"])

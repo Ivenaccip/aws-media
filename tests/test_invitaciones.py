@@ -1012,6 +1012,22 @@ def test_el_alta_a_medias_dice_si_la_cortesia_entro(bot, monkeypatch, cortesia, 
     assert fila["resultado"] == "enviado" and frase in fila["detalle"]
 
 
+
+def test_sin_creditos_el_alta_a_medias_no_mira_la_cortesia(bot, monkeypatch):
+    """OS·45: con CREDITOS=apagados el alta no abona nada; no se consulta monedero_movimientos
+    (Aurora) ni se pide abonar a mano."""
+    monkeypatch.setenv("CREDITOS", "apagados")
+    arma, cap = bot
+    base = BaseFalsa(miembros=[miembro("n@x.com")], cortesia=False)
+    invitador = arma(base, errores={"n@x.com": _error("StatementTimeoutException")},
+                     existen={"n@x.com"})
+    monkeypatch.setattr(db, "invitaciones_cortesia_abonada",
+                        lambda *a: pytest.fail("consultó la cortesía en Aurora"))
+    invitador.correr(AHORA)
+    cuerpo = cap["publicado"][0][1]
+    assert "sin créditos en este entorno" in cuerpo
+    assert "abónala a mano" not in cuerpo and "slots n@x.com" not in cuerpo
+
 def test_tres_altas_a_medias_seguidas_abortan(bot):
     """Una base que falla después de Cognito en serie no puede dejar cuarenta
     cuentas sin cortesía: las altas a medias cuentan para los tres seguidos."""
@@ -1109,6 +1125,17 @@ def test_un_atorado_de_invitacion_con_cuenta_pide_revisar_la_cortesia(bot):
     arma(base, [usuario("a@x.com", 1)]).correr(AHORA)
     assert "TIENE cuenta: verifica su fila en usuarios y la cortesía" in cap["publicado"][0][1]
 
+
+
+def test_sin_creditos_un_atorado_con_cuenta_ya_esta_completo(bot, monkeypatch):
+    monkeypatch.setenv("CREDITOS", "apagados")
+    arma, cap = bot
+    atorado = {**envio("a@x.com", 0, 1), "resultado": "enviando"}
+    base = BaseFalsa(modo="ensayo", miembros=[miembro("a@x.com")], envios=[atorado])
+    arma(base, [usuario("a@x.com", 1)]).correr(AHORA)
+    cuerpo = cap["publicado"][0][1]
+    assert "TIENE cuenta: su alta ya está completa" in cuerpo
+    assert "monedero_movimientos" not in cuerpo
 
 def test_historial_no_anota_un_reenvio_que_cognito_dice_que_no_salio(
         herramienta, tmp_path, monkeypatch, capsys):

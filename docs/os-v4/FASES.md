@@ -230,9 +230,10 @@ copiar mi enlace» ([recompensa por definir]).
 3. Pie: «Mientras más usas cada herramienta, más sube su medalla» + «Ir a
    Herramientas».
 
-> **Las medallas son de muestra** (COI, Prompts, Imagen, En vivo, Constancia,
-> Certificado Fundamentos IA). Ya pedidas por el dueño: Imagen con umbrales
-> 1 · 10 · 30 · 50 y Certificado Fundamentos IA en lugar de Buena mano (cuenta
+> **Las medallas son de muestra** (COI, Prompts, En vivo, Constancia,
+> Certificado Fundamentos IA). La de Imagen (1 · 10 · 30 · 50) salió el 8 dic
+> 2026: Imagen y la Copiadora de estilos se apagan con los créditos (OS·29);
+> si regresan lo decide D·8. Ya pedida por el dueño: Certificado Fundamentos IA en lugar de Buena mano (cuenta
 > lecciones del curso: 1 · 5 · 10 · 20, diamante = terminarlo; el total de
 > lecciones es de muestra). El dueño dará las reales: se cambian solo en `MEDALLAS`
 > (`os/src/data/contenido.ts`), con sus 4 umbrales cada una. Los números de

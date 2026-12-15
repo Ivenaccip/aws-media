@@ -110,6 +110,16 @@ def cabecera(key: str) -> dict | None:
             "etag": r.get("ETag")}
 
 
+def leer_rango(key: str, inicio: int, n: int) -> bytes:
+    """Hasta `n` bytes de `key` desde `inicio` (un GET con Range): para leer el índice de un video
+    sin bajarlo entero (`pipeline/mp4_duracion.py`). Sin bucket, vacío. Los errores se propagan."""
+    bucket = _bucket()
+    if not bucket or n <= 0:
+        return b""
+    r = _s3().get_object(Bucket=bucket, Key=key, Range=f"bytes={inicio}-{inicio + n - 1}")
+    return r["Body"].read()
+
+
 # Los campos donde los ejecutores dejaban una URL absoluta del CDN dentro del
 # documento del editor. `cdn` es el de producir_task; `url` el de render,
 # subtítulos y shorts.

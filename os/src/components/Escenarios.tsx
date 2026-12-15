@@ -4,6 +4,7 @@
 import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
 
+import { CAMINO_INICIAL } from '../data/contenido';
 import { deduce, EJ } from '../lib/ficha';
 import { PUERTA, RUTAS, ve, type Ruta } from '../lib/router';
 import { desdeTexto, useOS, type Caso, type Plan } from '../state/store';
@@ -19,7 +20,7 @@ export function Escenarios({ ruta }: { ruta: Ruta }) {
   const conDatos = () => {
     if (e.texto && e.nivel) return {};
     const d = deduce(EJ);
-    return { ...desdeTexto(EJ), para: d.para, nivel: d.nivel, busca: d.busca, camino: 0 };
+    return { ...desdeTexto(EJ), para: d.para, nivel: d.nivel, busca: d.busca, camino: CAMINO_INICIAL };
   };
   const avance = (n: number | null) => set(n === null ? { armado: false, hechos: 0 } : { ...conDatos(), armado: true, hechos: n });
   const grupos = [...new Set(RUTAS.map((r) => r.grupo))];

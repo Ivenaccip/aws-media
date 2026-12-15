@@ -11,6 +11,7 @@ Aurora necesitan los ARNs (sección «Base de datos»).
 |---|---|
 | **Producto (API + web)** | https://irremplazables.xyz — el endpoint viejo sigue vivo: https://2ecset5i94.execute-api.us-east-1.amazonaws.com |
 | **Dashboard admin** | https://irremplazables.xyz/admin.html (la nueva, en prueba: `/estudio/admin/`) |
+| **Dev (API + web)** | https://illyp2jbff.execute-api.us-east-1.amazonaws.com — sin dominio propio; es el output `ApiUrl` de `aws-media-api-dev`. Su login usa el pool de dev (`us-east-1_XChDzHHjw`), no el de prod. Para probar: `/estudio/central/distrito/coi/`, `/estudio/central/distrito/biblioteca/` y `/estudio/admin/` (Clases) |
 | **Login (Hosted UI Cognito)** | https://media-ivenaccip.auth.us-east-1.amazoncognito.com — la misma pantalla cubre el cambio de contraseña del primer login; el branding se retoca en el editor visual de la consola Cognito (vive FUERA de CloudFormation) |
 | **CDN de media** | https://d8bfm82hs0s6a.cloudfront.net |
 | **Langfuse (trazas y prompts)** | https://us.cloud.langfuse.com |
@@ -742,6 +743,16 @@ set "PATH=D:\aws-project\venv\Scripts;C:\Program Files\nodejs;%PATH%" && set "IM
 Sin `--app` no pasa nada malo (esos nombres no existen en `app.py`). Ojo: las
 imágenes de dev cuentan para las 30 que conserva la regla del ECR.
 
+**«The image manifest, config or layer media type … is not supported».** Lambda
+solo acepta una imagen con un manifiesto. Si el deploy se cae con ese mensaje y
+CloudFormation hace rollback, la imagen es un índice (manifest list). La armó un
+CI sin `--provenance=false --sbom=false` en «Build de la imagen». Pasó el 8 dic
+2026 con `dev-b962dc2…`, la primera imagen construida en ubuntu-26.04. Volver a
+desplegar la misma imagen no lo arregla: hace falta la de un commit posterior a
+ese arreglo. Desde el arreglo, `app.py` y `app_dev.py` se paran antes de llegar a
+CloudFormation con un `ERROR` que lo explica, y la CI se cae si ECR recibe un
+índice.
+
 **En dev se navega por las pantallas nuevas.** La Lambda de `aws-media-api-dev`
 lleva `UI_ETAPA_MINIMA=todos`: cada URL vieja (`/clip.html`, `/crear.html`,
 `/index.html`…) responde 302 a su pantalla nueva (`/estudio/<p>/`; la del inicio,
@@ -762,6 +773,27 @@ prod) puede terminar con `DatabaseResumingException` (en el traceback, también
 migración: espera 1–2 min y vuelve a correrla, las veces que haga falta; es
 idempotente. La primera llamada de la app tras la pausa también tarda: la API
 contesta 503 con `Retry-After` y la pantalla reintenta sola.
+
+### Entregas a dev: una imagen por entrega
+
+Desde el 9 dic 2026 tres sesiones trabajan sobre `dev` (Fase 1 y RAG, el panel
+del admin, Fase 3 y Aurora) y no despliegan cada una por su lado. El trabajo va
+en **entregas** (E1, E2…): cada sesión abre su PR a `dev` cuando su parte está
+lista, con la CI en verde y al día con `dev`, y una sola sesión (Fase 1) arma la
+lista. Cuando el dueño dice «ventana»:
+
+1. `venv\Scripts\python tools\ecr_preview.py`. Imprime cuántas imágenes nuevas
+   aguanta la imagen de prod. Si quedan menos de 5, antes de fusionar se sube
+   `countNumber` en `infra/ecr-lifecycle.json` (o se despliega prod).
+2. El dueño fusiona juntos los PRs de la entrega. La CI tiene un grupo de
+   `concurrency` solo para los push a `dev`: cada fusión cancela la corrida de
+   `dev` que siga en curso, así que sale **una** imagen `dev-<sha>`, la del
+   último merge, que ya trae todo.
+3. Un solo `cdk diff` y un solo `cdk deploy` con ese `IMAGE_TAG` (arriba).
+
+Lo que no esté listo pasa a la siguiente entrega. Excepción: lo «urgente»
+(algo roto en dev) va solo, y se dice por qué. Un push a `main`, un PR o un
+`workflow_dispatch` nunca se cancelan: cada uno va en su propio grupo.
 
 ## Deploy (checklist)
 
@@ -2432,7 +2464,7 @@ empieza con `CREATE TABLE IF NOT EXISTS <nombre>`) y termina con error si tras c
 | `PATCH /api/admin/clases/{id}` | cambia `numero`, `titulo`, `resumen`, `grabada_en` o `liga`; `null` borra resumen y fecha |
 | `POST …/{id}/subida` | `{archivo, content_type, bytes}` → `{url, content_type, expira_s, token}`. Pasa a `subiendo`. **La clave de S3 la decide el servidor** (`clases/<id>/video.<ext>`); la URL vale 15 min. El `token` (32 hex) identifica ESTA subida. El nombre del archivo acepta los espacios Unicode (el U+202F de las grabaciones de pantalla de macOS) y se guarda con un espacio normal; los controles, las barras y los invisibles se rechazan |
 | `POST …/{id}/confirmar` | cuerpo opcional `{nombre?, token?}`. HEAD a S3: que exista, que no esté vacío, que sea de un tipo permitido y que pese lo declarado. Pasa a `subido`. Con `token` que no es el de la subida vigente: 409 `subida_cambio`, sin mirar S3 |
-| `POST …/{id}/medir` | ffprobe sobre una URL firmada (8 s, un reintento) → `duracion_s`. Con `-protocol_whitelist https,tls,tcp,crypto -f mov,mp4` (ver «Lo que NO hace S1») |
+| `POST …/{id}/medir` | Primero lee SOLO el índice del MP4/MOV (la caja `moov`) con unas pocas lecturas por rango a S3 (`pipeline/mp4_duracion.py`, E3: un video de 678.8 MB con el índice al final no terminaba en ffprobe). Si eso no da (MP4 fragmentado, otro formato), ffprobe sobre una URL firmada (8 s, un reintento) → `duracion_s`, con `-protocol_whitelist https,tls,tcp,crypto -f mov,mp4` (ver «Lo que NO hace S1») |
 | `POST …/{id}/cancelar` | cuerpo opcional `{token?}`. `subiendo` → `borrador`. Con `token` que no es el vigente: 409 `subida_cambio` y no se toca la clase |
 | `GET …/{id}/video` | `{url, expira_s}`: vista previa del dueño, URL firmada de 2 h (nunca la del CDN) |
 | `DELETE …/{id}` | **archiva** (borrado suave: pone `archivada_en`). No toca S3 ni cambia el estado |

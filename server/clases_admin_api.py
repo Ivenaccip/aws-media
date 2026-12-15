@@ -15,6 +15,17 @@ ni OpenAI): procesar, el costo, el trabajo, el texto, publicar y las palabras cl
     DELETE /api/admin/clases/{id}             ARCHIVA (borrado suave); no toca S3
     POST   /api/admin/clases/{id}/restaurar   deshace el archivado
 
+Grabaciones (contrato v1 de docs/AULA-GRABACIONES.md; solo con OS_BACKEND=dynamo). Una clase con `curso`
+es una lección del Aula; su `numero` es el lugar dentro del curso:
+
+    GET    /api/admin/clases/{id}             la clase + su historial
+    POST   /api/admin/clases/{id}/procesar    {"confirmar": false} → el costo; {"confirmar": true,
+                                              "costo_visto_usd"} → subido|error → procesando (lo
+                                              avanza el worker de Grabaciones)
+    POST   /api/admin/clases/{id}/aprobar     {"texto"} publica el post · {"omitir": true} sin post
+    POST   /api/admin/clases/{id}/sustituir   una clase nueva en borrador que ocupará el lugar de esta
+    POST   /api/admin/clases/{id}/retirar     {"titulo"} confirmación fuerte: deja de servirse YA
+
 Reglas que no se negocian:
 
   - **Solo el grupo `admin`, por el ROUTER.** `_exigir_admin` es una dependencia del router: una ruta
@@ -47,9 +58,9 @@ from typing import Any, Callable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictFloat, StrictInt, StrictStr
 
-from pipeline import clases, db, media_sync
+from pipeline import aula_skool, clases, db, grabaciones, media_sync, mp4_duracion
 from server import auth, edicion_api
 
 log = logging.getLogger("clases_admin")
@@ -88,7 +99,30 @@ ERRORES: dict[str, tuple[int, str]] = {
     "s3_fallo": (502, "No pudimos hablar con S3 ahora. Inténtalo de nuevo en unos minutos."),
     "medir_fallo": (502, "No pudimos leer la duración del video. Inténtalo otra vez; si sigue, "
                          "revisa que el archivo sea un video que abra."),
+    # Grabaciones
+    "curso_invalido": (422, "Ese curso no está en la lista de familias del Aula."),
+    "seccion_invalida": (422, "Esa carpeta del Aula de Skool no es una de las de este curso."),
+    "curso_sin_aula": (409, "Este curso todavía no tiene lugar en el Aula de Skool: pide que lo "
+                            "agreguen al mapa antes de procesar (así no se paga de más)."),
+    "no_es_leccion": (409, "Esta clase no es una lección del Aula (no tiene curso)."),
+    "sin_duracion": (409, "Primero mide el video: sin su duración no podemos calcular el costo."),
+    "video_grande": (409, "El video pasa de 4 GB, el máximo que acepta Loom. Súbelo más ligero."),
+    "costo_cambio": (409, "El costo cambió desde que lo viste. Revísalo y confirma otra vez."),
+    "procesar_apagado": (503, "El procesamiento de grabaciones todavía no está encendido en este "
+                              "entorno."),
+    "post_no_pendiente": (409, "Este post no está esperando aprobación."),
+    "texto_invalido": (422, f"El texto del post va de 1 a {grabaciones.POST_MAX} caracteres."),
+    "usa_retirar": (409, "Esta clase está publicada: para quitarla usa «Retirar»."),
+    "titulo_no_coincide": (422, "El título que escribiste no es el de la clase. No se retiró nada."),
+    "no_publicada": (409, "Esta clase no está publicada: si no la quieres, archívala."),
+    "ya_se_sustituye": (409, "Ya hay una clase nueva sustituyendo a esta. Termínala o archívala."),
+    "curso_en_otra_familia": (409, "Ese curso ya está en otra familia. Para moverlo pídelo a quien "
+                                   "mantiene el catálogo: cambiaría la ruta de los alumnos."),
 }
+
+# `nombre_invalido` es el mismo código que el del nombre del archivo; en «Curso nuevo» va con este texto
+_NOMBRE_FAMILIA = (f"Escribe el nombre de la familia y el del curso, de 1 a {grabaciones.NOMBRE_MAX} "
+                   "caracteres cada uno.")
 
 # lo que se guarda en `clases.error` cuando medir falla: un texto fijo, jamás el mensaje de una excepción
 _ERROR_MEDIR = "No pudimos leer la duración del video."
@@ -189,13 +223,75 @@ def _token_de(body: "ConfirmarIn | CancelarIn | None") -> str | None:
     return _validar(clases.validar_token, body.token)
 
 
+def _dynamo():
+    """Grabaciones vive solo en DynamoDB (Aurora se va): con otro backend, 503 `no_nube`."""
+    if db.os_backend() != "dynamo":
+        raise falla("no_nube", "Las grabaciones solo funcionan con el OS en DynamoDB.")
+    from pipeline.dynamo import clases as clases_d
+    return clases_d
+
+
+def _familias() -> list[dict]:
+    if db.os_backend() != "dynamo":
+        return []
+    return _bd(_dynamo().familias_leer)
+
+
+def _encendido() -> bool:
+    """¿Hay worker de Grabaciones en este entorno? Lo dice la cola que el CDK le pasa al API."""
+    return bool(os.getenv("GRABACIONES_COLA_URL"))
+
+
+_NO_SE_ENCOLO = "No se pudo poner en la cola del worker. Reintenta."
+
+
+def _encolar(id_: str, fila: dict, *, clase_a_error: bool = False) -> dict:
+    """Le avisa al worker de Grabaciones que esta clase tiene trabajo. Si la cola no contesta, la
+    operación queda en `error` (con su paso y un texto fijo) para que Reintentar sirva, en vez de
+    quedarse «procesando» para siempre. Devuelve la clase como queda."""
+    from pipeline import jobs
+    try:
+        jobs.encolar_grabacion(id_)
+        return fila
+    except Exception as err:  # noqa: BLE001
+        log.error("clase %s: no se encoló (%s)", id_, type(err).__name__)
+    op = dict(fila.get("operacion") or {})
+    if not op:
+        return fila
+    pasos = [dict(p) for p in op.get("pasos") or []]
+    for p in pasos:
+        if p.get("estado") in (grabaciones.PENDIENTE, grabaciones.EN_CURSO):
+            p.update(estado=grabaciones.ERROR, error=_NO_SE_ENCOLO)
+            break
+    nueva_op = dict(op, pasos=pasos, estado=grabaciones.OP_ERROR,
+                    actualizada=db._creado_iso(_dynamo()._ahora()))
+    cambios = {"estado": clases.ERROR, "error": _NO_SE_ENCOLO} if clase_a_error else {}
+    try:
+        guardada = _dynamo().grabacion_guardar(id_, antes=op.get("actualizada"), operacion=nueva_op,
+                                               cambios=cambios)
+    except Exception as err:  # noqa: BLE001
+        log.error("clase %s: tampoco se marcó el error (%s)", id_, type(err).__name__)
+        guardada = None
+    return guardada or fila
+
+
+def _anotar(id_: str, accion: str, **detalle) -> None:
+    """Una línea del historial. Si falla no tumba la acción (ya se hizo): solo se registra la clase
+    del error."""
+    try:
+        _dynamo().historial_anotar(id_, {"accion": accion, "por": db.usuario_actual(), **detalle})
+    except Exception as err:  # noqa: BLE001
+        log.warning("clase %s: no se anotó el historial (%s)", id_, type(err).__name__)
+
+
 def _bucket() -> None:
     if not os.getenv("MEDIA_BUCKET"):
         raise falla("sin_s3")
 
 
-def _publica(f: dict) -> dict:
-    """La clase como la ve la web. NO lleva `video_key` (la clave de S3 es del servidor)."""
+def _publica(f: dict, familias: list[dict] | None = None) -> dict:
+    """La clase como la ve la web. NO lleva `video_key` (la clave de S3 es del servidor). Con `curso`
+    lleva además lo de Grabaciones (contrato v1)."""
     indice = None
     if f["indice_version"]:
         indice = {"version": f["indice_version"], "modelo": f["indice_modelo"],
@@ -204,9 +300,19 @@ def _publica(f: dict) -> dict:
         "id": f["id"], "numero": f["numero"], "titulo": f["titulo"], "resumen": f["resumen"],
         "grabada_en": f["grabada_en"], "origen": f["origen"],
         "nombre_original": f["nombre_original"], "liga": f["liga"], "bytes": f["bytes"],
-        "duracion_s": f["duracion_s"], "estado": f["estado"], "paso": None, "error": f["error"],
+        "duracion_s": f["duracion_s"], "estado": f["estado"],
+        "paso": grabaciones.paso_actual(f.get("operacion")), "error": f["error"],
         "publicada": f["publicada"], "indice": indice, "creado": f["creado"],
         "actualizado": f["actualizado"], "archivada_en": f["archivada_en"],
+        # Grabaciones (None en las clases de S1, que no tienen curso)
+        "leccion_id": f.get("leccion_id"), "curso": f.get("curso"),
+        "familia": grabaciones.familia_de(f.get("curso"), familias if familias is not None
+                                          else (_familias() if f.get("curso") else [])),
+        "orden": f["numero"] if f.get("curso") else None,
+        "loom": f.get("loom"), "version": f.get("version"), "sustituye": f.get("sustituye"),
+        "post": f.get("post"), "operacion": f.get("operacion"),
+        # G4: la carpeta del Aula de Skool elegida al subir (None = la fija del curso) y su página
+        "seccion": f.get("seccion"), "aula": f.get("aula"),
     }
 
 
@@ -220,7 +326,49 @@ def _clase(f: dict) -> dict:
 @router.get("")
 def listar(archivadas: bool = False):
     filas = _bd(db.clases_listar, archivadas)
-    return {"clases": [_publica(f) for f in filas], "limites": clases.limites()}
+    familias = _familias()
+    return {"clases": [_publica(f, familias) for f in filas], "familias": familias,
+            "limites": dict(clases.limites(), max_bytes_grabacion=grabaciones.MAX_BYTES),
+            "secciones_aula": _secciones_aula()}
+
+
+def _secciones_aula() -> dict[str, list[dict]]:
+    """G4: los cursos donde la carpeta del Aula de Skool se elige al subir, con sus opciones
+    ({curso: [{id, titulo}]}). Sin el mapa (no debería), ninguno: la lección va a la fija."""
+    try:
+        return aula_skool.opciones()
+    except (OSError, ValueError, KeyError) as err:
+        log.warning("clases: sin el mapa del Aula de Skool (%s)", type(err).__name__)
+        return {}
+
+
+class FamiliaIn(_Cuerpo):
+    familia: StrictStr
+    curso: StrictStr
+
+
+@router.post("/familias")
+def familia_curso(body: FamiliaIn):
+    """«Curso nuevo»: agrega `curso` a `familia` (y crea la familia, al final, si no existe). Si ya
+    estaba ahí no cambia nada. No toca Loom: la carpeta del curso nace con la primera lección."""
+    d = _dynamo()
+
+    def cambio(actuales):
+        try:
+            return grabaciones.agregar_curso(actuales, body.familia, body.curso)
+        except grabaciones.NombreInvalido:
+            raise falla("nombre_invalido", _NOMBRE_FAMILIA) from None
+        except grabaciones.CursoEnOtraFamilia as err:
+            raise falla("curso_en_otra_familia", familia=err.familia) from None
+
+    try:
+        familias = d.familias_cambiar(cambio)
+    except HTTPException:
+        raise
+    except Exception as err:  # noqa: BLE001 — como `_bd`: sin el mensaje de la excepción
+        log.warning("clases: las familias fallaron (%s)", type(err).__name__)
+        raise falla("no_disponible") from None
+    return {"familias": familias}
 
 
 class CrearIn(_Cuerpo):
@@ -231,6 +379,8 @@ class CrearIn(_Cuerpo):
     grabada_en: StrictStr | None = None
     origen: Literal["archivo", "liga"]
     liga: StrictStr | None = None
+    curso: StrictStr | None = None          # Grabaciones: una lección del Aula (numero = lugar en él)
+    seccion: StrictStr | None = None        # G4: la carpeta del Aula de Skool (solo cursos con opciones)
 
 
 @router.post("", status_code=201)
@@ -248,11 +398,24 @@ def crear(body: CrearIn):
         if body.liga is not None:
             raise falla("liga_invalida", "Una clase con archivo no lleva liga.")
         liga = None
+    crear_fn, extra = db.clases_crear, {}
+    if body.curso is not None:
+        if body.curso not in grabaciones.cursos(_familias()):
+            raise falla("curso_invalido")
+        crear_fn, extra = _dynamo().leccion_crear, {"curso": body.curso}
+        try:
+            seccion = aula_skool.validar_seccion(body.curso, body.seccion)
+        except aula_skool.SeccionInvalida:
+            raise falla("seccion_invalida") from None
+        if seccion:
+            extra["extra"] = {"seccion": seccion}
+    elif body.seccion is not None:
+        raise falla("seccion_invalida")
     for _ in range(3):
         try:
-            fila, creada = _bd(db.clases_crear, id_=clases.id_nuevo(), clave=clave, numero=numero,
+            fila, creada = _bd(crear_fn, id_=clases.id_nuevo(), clave=clave, numero=numero,
                                titulo=titulo, resumen=resumen, grabada_en=grabada_en,
-                               origen=body.origen, liga=liga, creado_por=db.usuario_actual())
+                               origen=body.origen, liga=liga, creado_por=db.usuario_actual(), **extra)
         except db.ClaseNumeroRepetido:
             raise falla("numero_repetido") from None
         except db.ClaseIdRepetido:
@@ -408,15 +571,45 @@ def confirmar(clase_id: str, body: ConfirmarIn | None = None):
     return _clase(nueva)
 
 
-def _medir(key: str) -> dict | None:
-    """ffprobe sobre una URL firmada de S3 (8 s, un reintento): el `_medir` de la edición, que ya
-    redacta la firma antes de loguear. Devuelve `{"duracion_s", …}` o None.
+def _medir(key: str, bytes_: int | None = None) -> dict | None:
+    """La duración del video de `key`. Devuelve `{"duracion_s", …}` o None.
+
+    Primero lee SOLO el índice del MP4/MOV (la caja `moov`) con unas pocas lecturas por rango a S3
+    (`pipeline/mp4_duracion.py`): no depende del tamaño del video ni de dónde quedó el índice (las
+    grabaciones de OBS o Zoom lo dejan al final, y ffprobe no terminaba a tiempo con uno de 678.8 MB,
+    9-dic-2026). Si eso no da (otro formato, un MP4 fragmentado, un índice roto), ffprobe como antes.
+
+    ffprobe va sobre una URL firmada de S3 (8 s, un reintento): el `_medir` de la edición, que ya
+    redacta la firma antes de loguear.
 
     `seguro=True`: este archivo lo subió una persona, y ffprobe elige el lector por el CONTENIDO (un
     «.mp4» que es un MPD de DASH le haría pedir URLs a la red interna desde la Lambda). Se le dice qué
     lector usar (`-f mov,mp4`, lo que frena a DASH) y qué protocolos puede abrir (`-protocol_whitelist
     https,tls,tcp,crypto`, la segunda capa); el editor, que mide otras cosas, sigue como estaba."""
+    if bytes_:
+        med = _medir_indice(key, bytes_)
+        if med:
+            return med
     return edicion_api._medir(key, seguro=True)
+
+
+def _medir_indice(key: str, bytes_: int) -> dict | None:
+    lecturas = [0]
+
+    def leer(inicio: int, n: int) -> bytes:
+        lecturas[0] += 1
+        return media_sync.leer_rango(key, inicio, n)
+    try:
+        med = mp4_duracion.medir(leer, int(bytes_))
+    except Exception as err:  # noqa: BLE001 — sin el índice, ffprobe; el mensaje puede traer la llave
+        log.warning("medir %s: no se leyó el índice (%s); sigue ffprobe", key, type(err).__name__)
+        return None
+    if med is None:
+        log.info("medir %s: el índice no dio la duración (%d lecturas); sigue ffprobe", key,
+                 lecturas[0])
+        return None
+    log.info("medir %s: %.1f s por el índice (%d lecturas)", key, med["duracion_s"], lecturas[0])
+    return med
 
 
 @router.post("/{clase_id}/medir")
@@ -428,7 +621,7 @@ def medir(clase_id: str):
         raise falla("origen_liga")
     if fila["estado"] != clases.SUBIDO or not fila["video_key"]:
         raise _estado_no_permite(fila)
-    med = _medir(fila["video_key"])
+    med = _medir(fila["video_key"], fila.get("bytes"))
     if not med or not med.get("duracion_s"):
         _bd(db.clases_medida_fallo, id_, fila["video_key"], _ERROR_MEDIR)
         log.warning("clase %s: no se pudo medir", id_)
@@ -480,6 +673,9 @@ def archivar(clase_id: str):
     """Borrado SUAVE: solo escribe `archivada_en`. No toca S3 (el rol no puede borrar) ni cambia el
     estado. Archivar una ya archivada también responde ok."""
     id_ = _id(clase_id)
+    fila = _bd(db.clases_obtener, id_)
+    if fila is not None and fila.get("curso") and fila["publicada"] and not fila["archivada_en"]:
+        raise falla("usa_retirar")
     if not _bd(db.clases_archivar, id_):
         raise falla("no_existe")
     log.info("clase %s: archivada", id_)
@@ -503,3 +699,207 @@ def restaurar(clase_id: str):
         return _clase(fila)                  # ya estaba viva: restaurar es idempotente
     raise falla("numero_repetido", "Otra clase viva ya tiene ese número. Cámbiale el número a "
                                    "la otra o archívala, y vuelve a restaurar esta.")
+
+
+# ---------------------------------------------------------------------------
+# Grabaciones (contrato v1 de docs/AULA-GRABACIONES.md). Solo DynamoDB. El API crea la operación y la
+# enseña; el worker de Grabaciones la avanza (transcribir, RAG, Loom, post). Nada de aquí llama a un
+# proveedor.
+
+def _leccion(id_: str) -> dict:
+    """La clase VIVA y con curso (una lección del Aula), o el error que toque."""
+    fila = _viva(id_)
+    if not fila.get("curso"):
+        raise falla("no_es_leccion")
+    return fila
+
+
+def _historial(id_: str) -> list[dict]:
+    """El historial de la clase con el correo de quien hizo cada cosa (en pantalla, nunca en el log)."""
+    filas = _bd(_dynamo().historial, id_)
+    from pipeline.dynamo import panel
+    try:
+        correos = panel.correos_de([f.get("por") for f in filas])
+    except Exception as err:  # noqa: BLE001 — sin correos el historial sigue sirviendo
+        log.warning("clase %s: no se leyeron los correos del historial (%s)", id_, type(err).__name__)
+        correos = {}
+    for f in filas:
+        quien = correos.get(f.get("por")) or {}
+        f["por_correo"] = quien.get("correo")
+        f["por_nombre"] = quien.get("nombre")
+    return filas
+
+
+@router.get("/{clase_id}")
+def una(clase_id: str):
+    id_ = _id(clase_id)
+    _dynamo()
+    fila = _bd(db.clases_obtener, id_)
+    if fila is None:
+        raise falla("no_existe")
+    return {"clase": _publica(fila), "historial": _historial(id_)}
+
+
+class ProcesarIn(_Cuerpo):
+    confirmar: StrictBool = False
+    costo_visto_usd: StrictFloat | StrictInt | None = None
+
+
+@router.post("/{clase_id}/procesar")
+def procesar(clase_id: str, body: ProcesarIn):
+    """Sin `confirmar`: el ENSAYO (el costo; no cambia nada). Con `confirmar` y el costo que vio el admin:
+    subido → procesando con la operación nueva, o error → procesando con la misma operación (Reintentar:
+    sigue desde el paso que falló y no vuelve a pagar lo hecho)."""
+    id_ = _id(clase_id)
+    d = _dynamo()
+    fila = _leccion(id_)
+    if fila["origen"] != "archivo":
+        raise falla("origen_liga")
+    if fila["estado"] not in (clases.SUBIDO, clases.ERROR):
+        raise _estado_no_permite(fila)
+    if not fila["duracion_s"]:
+        raise falla("sin_duracion")
+    if (fila["bytes"] or 0) > grabaciones.MAX_BYTES:
+        raise falla("video_grande")
+    tipo = grabaciones.SUSTITUIR if fila.get("sustituye") else grabaciones.NUEVA
+    reintento = fila["estado"] == clases.ERROR and fila.get("operacion")
+    con_aula = not reintento or any(p["paso"] == "subir_aula" for p in fila["operacion"]["pasos"])
+    if con_aula and not aula_skool.tiene_lugar(fila.get("curso")):
+        raise falla("curso_sin_aula")             # G4: antes de pagar transcripción, resumen y Loom
+    costo = grabaciones.costo(fila["duracion_s"], tipo=tipo)
+    if not body.confirmar:
+        return JSONResponse({"clase": _publica(fila), "costo": costo, "reintento": bool(reintento)},
+                            headers=_SIN_CACHE)
+    if body.costo_visto_usd is None or not grabaciones.mismo_costo(body.costo_visto_usd,
+                                                                   costo["estimado_usd"]):
+        raise falla("costo_cambio", costo=costo)
+    if not _encendido():
+        raise falla("procesar_apagado")
+    ahora = db._creado_iso(d._ahora())
+    if reintento:
+        op = grabaciones.reintentar(fila["operacion"], ahora=ahora)
+    else:
+        op = grabaciones.operacion_nueva(tipo, creada_por=db.usuario_actual(), ahora=ahora,
+                                         costo=dict(costo, visto_usd=body.costo_visto_usd))
+    nueva = _bd(d.clases_a_procesando, id_, op)
+    if nueva is None:
+        raise _tras_cas_fallido(id_)
+    nueva = _encolar(id_, nueva, clase_a_error=True)
+    _anotar(id_, "reintentar" if reintento else "procesar", costo_usd=costo["estimado_usd"])
+    log.info("clase %s: → procesando (%s)", id_, op["tipo"])
+    return JSONResponse(_clase(nueva), status_code=202)
+
+
+class AprobarIn(_Cuerpo):
+    texto: StrictStr | None = None
+    omitir: StrictBool = False
+
+
+@router.post("/{clase_id}/aprobar")
+def aprobar(clase_id: str, body: AprobarIn):
+    """El post que redactó el worker: el admin lo edita y lo aprueba (lo publica StickyHive), u omite
+    el post. El post no bloquea la clase: ya está en línea."""
+    id_ = _id(clase_id)
+    d = _dynamo()
+    fila = _leccion(id_)
+    post = fila.get("post") or {}
+    if post.get("estado") != grabaciones.POR_APROBAR:
+        raise falla("post_no_pendiente")
+    if body.omitir == (body.texto is not None):
+        raise falla("texto_invalido", "Manda el texto del post o «omitir», no los dos.")
+    if body.omitir:
+        nuevo = dict(post, estado=grabaciones.POST_OMITIDO)
+    else:
+        try:
+            texto = grabaciones.validar_texto_post(body.texto)
+        except grabaciones.TextoInvalido:
+            raise falla("texto_invalido") from None
+        if not _encendido():
+            raise falla("procesar_apagado")
+        nuevo = dict(post, estado=grabaciones.PUBLICANDO, texto=texto)
+    fila = _bd(d.clases_post, id_, nuevo, grabaciones.POR_APROBAR)
+    if fila is None:
+        raise falla("post_no_pendiente")
+    if _encendido():                 # publicar u omitir: el worker cierra `publicar_post`
+        fila = _encolar(id_, fila)
+    _anotar(id_, "omitir_post" if body.omitir else "aprobar_post")
+    log.info("clase %s: post %s", id_, nuevo["estado"])
+    return JSONResponse(_clase(fila), status_code=202)
+
+
+class SustituirIn(_Cuerpo):
+    clave: StrictStr
+    titulo: StrictStr | None = None
+
+
+@router.post("/{clase_id}/sustituir", status_code=201)
+def sustituir(clase_id: str, body: SustituirIn):
+    """Crea la clase NUEVA (en borrador, mismo curso y lugar) que sustituirá a esta. Sigue el flujo de
+    siempre (subida, confirmar, medir, procesar); la vieja sigue en línea hasta el paso `cambio`."""
+    id_ = _id(clase_id)
+    d = _dynamo()
+    clave = _validar(clases.validar_clave, body.clave)
+    titulo = _validar(clases.validar_titulo, body.titulo) if body.titulo is not None else None
+    vieja = _leccion(id_)
+    if not vieja["publicada"]:
+        raise falla("no_publicada", "Solo se sustituye una clase publicada.")
+    previa = _bd(d.por_clave, clave)
+    if previa is not None:                        # doble clic: la que ya se creó con esta clave
+        return _clase(previa)
+    otra = _bd(d.sustituta_de, id_)
+    if otra is not None:
+        raise falla("ya_se_sustituye", sustituta=otra["id"])
+    for _ in range(3):
+        try:
+            fila, creada = _bd(d.leccion_crear, id_=clases.id_nuevo(), clave=clave,
+                               numero=vieja["numero"], titulo=titulo or vieja["titulo"],
+                               resumen=vieja["resumen"], grabada_en=None, origen="archivo", liga=None,
+                               creado_por=db.usuario_actual(), curso=vieja["curso"],
+                               leccion_id=vieja.get("leccion_id"), sustituye=id_,
+                               extra={"version": int(vieja.get("version") or 1) + 1,
+                                      **({"seccion": vieja["seccion"]} if vieja.get("seccion")
+                                         else {})})
+        except db.ClaseIdRepetido:
+            continue
+        if creada:
+            _anotar(id_, "sustituir", nueva=fila["id"])
+            log.info("clase %s: la sustituirá %s", id_, fila["id"])
+        return _clase(fila)
+    raise falla("no_disponible")
+
+
+class RetirarIn(_Cuerpo):
+    titulo: StrictStr
+
+
+@router.post("/{clase_id}/retirar")
+def retirar(clase_id: str, body: RetirarIn):
+    """Confirmación fuerte: el título exacto. La clase deja de servirse AL MOMENTO (no publicada y
+    archivada) y queda la operación de retiro (RAG, post, Loom) para el worker. Su transcripción y su
+    resumen se quedan: volver a subirla saldría barato."""
+    id_ = _id(clase_id)
+    d = _dynamo()
+    fila = _leccion(id_)
+    if not fila["publicada"]:
+        raise falla("no_publicada")
+    if not grabaciones.mismo_titulo(body.titulo, fila["titulo"]):
+        raise falla("titulo_no_coincide")
+    post = fila.get("post") or {}
+    omitidos = tuple(p for p, falta in (("borrar_post", not post.get("liga")),
+                                        ("retirar_loom", not (fila.get("loom") or {}).get("url")),
+                                        ("retirar_aula", not (fila.get("aula") or {}).get("pagina")))
+                     if falta)
+    op = grabaciones.operacion_nueva(grabaciones.RETIRAR, creada_por=db.usuario_actual(),
+                                     ahora=db._creado_iso(d._ahora()), hechos=("ocultar",),
+                                     omitidos=omitidos)
+    nueva = _bd(d.clases_retirar, id_, op)
+    if nueva is None:
+        actual = _bd(db.clases_obtener, id_)
+        if actual is None or actual["archivada_en"]:
+            raise falla("no_existe")
+        raise falla("no_publicada")
+    if _encendido():                 # sin worker, el retiro queda anotado y se corre al encenderlo
+        nueva = _encolar(id_, nueva)
+    _anotar(id_, "retirar")
+    log.info("clase %s: retirada", id_)
+    return JSONResponse(_clase(nueva), status_code=202)

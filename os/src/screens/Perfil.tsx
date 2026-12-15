@@ -1,5 +1,5 @@
-// Mi perfil (dic 2026): algo sencillo. Tu foto, quién eres y tu vitrina de 6
-// medallas (3 × 2; 2 × 3 en el teléfono). Cada medalla tiene su forma y sube de
+// Mi perfil (dic 2026): algo sencillo. Tu foto, quién eres y tu vitrina de 5
+// medallas (3 + 2; 2 + 2 + 1 en el teléfono, la fila corta va centrada). Cada medalla tiene su forma y sube de
 // nivel con el uso: bronce → plata → oro → diamante; apagada se ve gris con lo
 // que hay que hacer para encenderla. Lo del día a día vive en Inicio.
 // Las medallas son de MUESTRA (data/contenido.ts › MEDALLAS): las define el dueño.
@@ -7,14 +7,14 @@ import { BadgeCheck, ExternalLink, LayoutGrid, Route } from 'lucide-react';
 
 import { FormaMedalla } from '../components/Medalla';
 import { Avatar, Barra, Boton, Insignia } from '../components/ui';
-import { CAMINOS, SKOOL } from '../data/contenido';
+import { caminoDe, SKOOL } from '../data/contenido';
 import { faltaTxt, medallas, NIVELES } from '../lib/medallas';
 import { ve } from '../lib/router';
 import { planTxt, ritmoTxt, useOS } from '../state/store';
 
 export function Perfil() {
   const { e } = useOS();
-  const k = CAMINOS[e.camino] ?? CAMINOS[0]!;
+  const k = caminoDe(e.camino);
   const meds = medallas(e);
   const encendidas = meds.filter((a) => a.nivel > 0).length;
 

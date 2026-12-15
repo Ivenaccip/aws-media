@@ -28,6 +28,17 @@ COPY tools/tarifas.json /repo/tools/tarifas.json
 COPY static/monedero.js /repo/static/monedero.js
 RUN npm run verificar
 
+# --- Etapa os: Irremplazables OS v4 (os/, OS·48) -----------------------------
+# Compila os/ a os/dist con el MISMO Node que la etapa web. Antes de compilar
+# corre tipos y vitest (`npm run build` ya empieza con tsc --noEmit): si algo
+# falla, falla el build. FastAPI sirve el dist en /os/ (server/os_web.py).
+FROM node:20.20.2-bookworm-slim AS os
+WORKDIR /repo/os
+COPY os/package.json os/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY os/ ./
+RUN npm test && npm run build
+
 # --- Imagen del producto ----------------------------------------------------
 FROM python:3.10-slim-bookworm
 
@@ -96,6 +107,8 @@ RUN cd remotion-longform && npm ci --no-audit --no-fund
 COPY . .
 # la UI nueva ya compilada (etapa web de arriba); sin Node en runtime
 COPY --from=web /repo/web/dist web/dist
+# el OS ya compilado (etapa os de arriba); se sirve en /os/
+COPY --from=os /repo/os/dist os/dist
 
 RUN mkdir -p /data/videos /data/work
 

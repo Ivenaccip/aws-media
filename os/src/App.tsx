@@ -13,6 +13,7 @@ import { Herramientas } from './screens/Herramientas';
 import { Inicio } from './screens/Inicio';
 import { Miembros } from './screens/Miembros';
 import { Perfil } from './screens/Perfil';
+import { Pregunta } from './screens/Pregunta';
 import { Roadmap } from './screens/Roadmap';
 import { Rompecabezas } from './screens/Rompecabezas';
 import { useOS } from './state/store';
@@ -55,6 +56,8 @@ function Pantalla() {
         return <Shell activa="roadmap"><Roadmap /></Shell>;
       case 'herramientas':
         return <Shell activa="herramientas"><Herramientas /></Shell>;
+      case 'pregunta':
+        return <Shell activa="herramientas"><Pregunta /></Shell>;
       case 'beneficios':
         return <Shell activa="beneficios"><Beneficios /></Shell>;
       case 'miembros':

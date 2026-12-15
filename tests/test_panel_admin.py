@@ -37,8 +37,15 @@ from server import auth, panel_admin_api
 
 RAIZ = Path(__file__).resolve().parent.parent
 PREFIJO = "/api/admin/panel"
-ESPERADAS = {("GET", PREFIJO + "/costos"), ("GET", PREFIJO + "/miembros"),
+# Las vistas que leen DynamoDB. Comunicación lee StickyHive (tests/test_comunicacion.py)
+DE_DYNAMO = {("GET", PREFIJO + "/costos"), ("GET", PREFIJO + "/miembros"),
              ("GET", PREFIJO + "/invitador")}
+ESPERADAS = DE_DYNAMO | {
+             ("GET", PREFIJO + "/comunicacion/mensajes"),
+             ("GET", PREFIJO + "/comunicacion/mensajes/{uid}"),
+             ("GET", PREFIJO + "/comunicacion/automatizaciones"),
+             ("GET", PREFIJO + "/comunicacion/automatizaciones/{uid}")}
+UID_DE_PRUEBA = "00000000-0000-4000-8000-000000000000"
 
 UTC = timezone.utc
 AHORA = datetime(2026, 12, 7, 18, 0, tzinfo=UTC)
@@ -97,8 +104,20 @@ def test_sin_token_o_con_token_vencido_recibe_401_en_todas_las_rutas(con_cognito
             assert r.status_code == 401, (ruta, cabeceras, r.status_code)
 
 
-def test_un_admin_pasa_la_puerta(con_cognito, os_dynamo):
+def test_un_admin_pasa_la_puerta(con_cognito, os_dynamo, monkeypatch):
+    # Comunicación lee StickyHive: aquí va un cliente falso (las pruebas de su contenido están en
+    # tests/test_comunicacion.py)
+    from pipeline import comunicacion as com
+
+    class Falso:
+        def herramienta(self, nombre, args):
+            uid = UID_DE_PRUEBA
+            return {"list_sequences": {"sequences": []}, "list_workflows": {"workflows": []},
+                    "get_sequence": {"uid": uid, "name": "s"},
+                    "get_workflow": {"uid": uid, "name": "w"}}[nombre]
+    monkeypatch.setattr(com, "cliente", lambda: Falso())
     for metodo, ruta in sorted(rutas_del_panel()):
+        ruta = ruta.replace("{uid}", UID_DE_PRUEBA)
         r = con_cognito.request(metodo, ruta, headers={"Authorization": "Bearer ADMIN"})
         assert r.status_code == 200, (ruta, r.status_code, r.text)
 
@@ -234,11 +253,11 @@ def test_costos_de_una_herramienta_y_las_opciones_del_selector(dyn, cliente):
     costos.sumar("imagen", "sub-beto", 0.02)
     todo = cliente.get(PREFIJO + "/costos?mes=2026-12").json()
     # primero las que elige el dueño, en su orden; después las del mes que no están ahí
-    assert todo["herramienta"] is None and todo["opciones"] == ["coi", "biblioteca", "imagen"]
+    assert todo["herramienta"] is None and todo["opciones"] == ["coi", "biblioteca", "pregunta", "imagen"]
     r = cliente.get(PREFIJO + "/costos", params={"mes": "2026-12", "herramienta": "imagen"})
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
     d = r.json()
-    assert d["herramienta"] == "imagen" and d["opciones"] == ["coi", "biblioteca", "imagen"]
+    assert d["herramienta"] == "imagen" and d["opciones"] == ["coi", "biblioteca", "pregunta", "imagen"]
     assert d["total"] == {"usd": 0.03, "llamadas": 2, "sin_precio": 0, "miembros": 2}
     # misma `ultima` (mismo reloj): desempata el gasto; ana solo con lo suyo de imagen
     assert [(p["usuario"], p["usd"], p["correo"]) for p in d["por_persona"]] == [
@@ -250,7 +269,7 @@ def test_costos_de_una_herramienta_y_las_opciones_del_selector(dyn, cliente):
 
 def test_un_mes_vacio_igual_ofrece_las_herramientas_que_anotan(cliente):
     d = cliente.get(PREFIJO + "/costos?mes=2026-01").json()
-    assert d["opciones"] == ["coi", "biblioteca"] == list(costos.CONOCIDAS)
+    assert d["opciones"] == ["coi", "biblioteca", "pregunta"] == list(costos.CONOCIDAS)
     d = cliente.get(PREFIJO + "/costos?mes=2026-01&herramienta=coi").json()
     assert d["herramienta"] == "coi" and d["total"]["llamadas"] == 0
 
@@ -450,7 +469,7 @@ def test_si_dynamo_falla_503_sin_el_mensaje_ni_correos(dyn, cliente, monkeypatch
     monkeypatch.setattr(panel.base, "consultar_todo", revienta)
     monkeypatch.setattr(panel.base, "recorrer_todo", revienta)
     with caplog.at_level(logging.DEBUG):
-        for _, ruta in sorted(ESPERADAS):
+        for _, ruta in sorted(DE_DYNAMO):
             r = cliente.get(ruta)
             assert r.status_code == 503, (ruta, r.status_code)
             assert r.json()["detail"]["codigo"] == "no_disponible"
@@ -468,6 +487,6 @@ def test_el_panel_no_escribe_nada(dyn, cliente):
         return {t: sorted(map(repr, dyn.base.recorrer_todo(dyn.tabla(t))))
                 for t in dyn.tablas.TABLAS}
     antes = foto()
-    for _, ruta in sorted(ESPERADAS):
+    for _, ruta in sorted(DE_DYNAMO):
         assert cliente.get(ruta).status_code == 200
     assert foto() == antes

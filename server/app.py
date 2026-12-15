@@ -34,7 +34,7 @@ from pipeline.config import settings
 from pipeline.storage import media_root, videos_root
 from pipeline import creditos, db, jobs, media_sync
 from pipeline import publico as freno
-from server import auth, aviso, imagen_cola, migracion, publico_api, web
+from server import app_vieja, auth, aviso, imagen_cola, migracion, publico_api, web
 from server.admin_api import router as admin_router
 from server.agenda_api import router as agenda_router
 from server.metricas_api import router as metricas_router
@@ -63,6 +63,8 @@ from server.automatiza_api import router as automatiza_router
 from server.biblioteca_api import router as biblioteca_router
 from server.clases_admin_api import router as clases_admin_router
 from server.panel_admin_api import router as panel_admin_router
+from server.os_pregunta_api import router as os_pregunta_router
+from server import os_web
 
 
 def _configurar_logging() -> None:
@@ -92,6 +94,8 @@ LENTA_MS = 10_000
 
 app = FastAPI(title="edicion_y_generacion")
 app.middleware("http")(auth.middleware)   # M2: exige el JWT en /api/* y /editor/*
+# OS·75/76: con APP_VIEJA=apagada, 410 en la app vieja antes de auth y de Aurora
+app.middleware("http")(app_vieja.middleware)
 
 
 @app.exception_handler(jobs.SinCapacidad)
@@ -167,6 +171,8 @@ app.include_router(clases_admin_router)
 # El panel de administrador del OS (HANDOFF-ADMIN R1–R3): /api/admin/panel/*, solo admin y solo
 # lectura, sobre DynamoDB. También antes del mount de static/
 app.include_router(panel_admin_router)
+# OS·43.2 «Pregúntale a la clase»: /api/os/pregunta (con sesión), Pinecone + DynamoDB. Antes de static/
+app.include_router(os_pregunta_router)
 
 
 # Aurora dormida (mín 0 ACU) puede tardar más en despertar que el presupuesto
@@ -1294,6 +1300,13 @@ def _editor_imagenes_viejo():
 # caché no se entera del deploy que cambia a dónde lleva.
 # no-cache en las páginas (_SIN_CACHE, arriba): son HTML y un cambio de portada
 # tiene que llegar solo.
+
+
+# OS·48 · Irremplazables OS v4 (os/dist), si está compilado: en /os/ o, donde el entorno lo hace
+# la principal (OS_PRINCIPAL=1, hoy dev), en «/» con /os/ y /estudio/ llevando ahí. Va AQUÍ,
+# antes de la portada, de /estudio y de web.montar: en Starlette gana la primera ruta que casa.
+# Sin os/dist o sin la bandera, la portada y el Estudio siguen como abajo.
+os_web.montar(app)
 
 
 @app.get("/", include_in_schema=False)

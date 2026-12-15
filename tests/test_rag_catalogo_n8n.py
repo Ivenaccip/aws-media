@@ -255,5 +255,15 @@ def test_el_catalogo_entra_en_la_imagen_y_el_resto_de_media_no():
     lineas = [x.strip() for x in (RAIZ / ".dockerignore").read_text("utf-8").splitlines()]
     assert "media/" in lineas
     excepciones = [x for x in lineas if x.startswith("!media")]
-    assert excepciones == ["!media/library/n8n/"]
-    assert lineas.index("!media/library/n8n/") > lineas.index("media/")
+    # n8n (RAG·18), los tres JSON del catálogo del Aula (OS·43.1), el mapa al Aula de Skool (G4)
+    # y los caminos (tarea 5 del RAG).
+    # Nada más de media/.
+    assert excepciones == [
+        "!media/library/n8n/",
+        "!media/library/aula/catalogo.json",
+        "!media/library/aula/catalogo.ejemplo.json",
+        "!media/library/aula/preguntas.json",
+        "!media/library/aula/skool.json",
+        "!media/library/aula/caminos.json",
+    ]
+    assert all(lineas.index(x) > lineas.index("media/") for x in excepciones)

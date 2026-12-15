@@ -51,7 +51,6 @@ export function cuentas(e: Estado): Record<string, number> {
   return {
     coi: h >= 1 ? 1 + Math.floor(h / 3) : 0,
     prompts: h >= 3 ? 4 * h - 4 : 0, // al cerrar la temporada (16) llega a diamante
-    imagen: h >= 7 ? h - 3 : h >= 5 ? 1 : 0,
     envivo: h >= 14 ? 3 : e.misiones.sesion || h >= 6 ? 1 : 0,
     constancia: e.caso === 'enfria' ? 0 : Math.floor(h / 4),
     fundamentos: h >= 4 ? Math.floor(h / 4) : 0,
