@@ -3,7 +3,7 @@ import { ExternalLink, Route, Search, Users } from 'lucide-react';
 
 import { Llama } from '../components/Llama';
 import { Boton } from '../components/ui';
-import { CAMINOS, SKOOL } from '../data/contenido';
+import { caminoDe, SKOOL } from '../data/contenido';
 import { ve } from '../lib/router';
 import { useOS } from '../state/store';
 
@@ -11,7 +11,7 @@ const MUESTRA = ['Camila Duarte', 'Tomás Aguirre', 'Marisol Vega'];
 
 export function Miembros() {
   const { e } = useOS();
-  const k = CAMINOS[e.camino] ?? CAMINOS[0]!;
+  const k = caminoDe(e.camino);
   return (
     <>
       <div className="cab">

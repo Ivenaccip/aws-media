@@ -93,6 +93,28 @@ export const CAMINOS: readonly Camino[] = caminosAula.caminos.map((c) => {
   return { id: c.id, nm: c.nombre, cursos: c.cursos, sem: cuatro(c.id, c.semanas), ...t };
 });
 
+// El estado guarda el ID del camino, no su lugar en la lista: si mañana se reordena
+// caminos.json, nadie cambia de camino. Lo mismo debe guardar el back (OS·44).
+export const CAMINO_INICIAL: string = CAMINOS[0]!.id;
+/** Orden de la lista hasta el 12 dic 2026, cuando el estado guardaba el número. Fijo a
+ *  propósito: traduce lo que ya está en el navegador aunque la lista cambie después. */
+const ORDEN_CON_NUMERO = ['desde-cero', 'mi-negocio', 'vender-ia', 'audiencia'] as const;
+
+/** El camino de un id. Un id que ya no existe cae en el primero. */
+export function caminoDe(id: string): Camino {
+  return CAMINOS.find((c) => c.id === id) ?? CAMINOS[0]!;
+}
+
+/** Lo que traiga el navegador, como id válido: un id que existe, o el número de antes. */
+export function idCamino(v: unknown): string {
+  if (typeof v === 'string' && CAMINOS.some((c) => c.id === v)) return v;
+  if (typeof v === 'number') {
+    const viejo = ORDEN_CON_NUMERO[v];
+    if (viejo && CAMINOS.some((c) => c.id === viejo)) return viejo;
+  }
+  return CAMINO_INICIAL;
+}
+
 export const SEMF = ['1 al 7 dic', '8 al 14 dic', '15 al 21 dic', '22 al 28 dic'] as const;
 
 // ── Los 16 pasos de la temporada (muestra: una repostería) ──

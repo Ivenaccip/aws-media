@@ -187,8 +187,27 @@ lecciones familia → curso → lección.
   - **En pantalla:** `CAMINOS` (`os/src/data/contenido.ts`) toma de ahí el nombre, los cursos y las
     semanas. Lo demás (perfil, para quién, la entrega) sigue escrito en `contenido.ts`. Los pasos de
     cada semana siguen siendo de muestra hasta R6.
-  - **Ojo:** el estado guarda el camino por su posición (0 a 3). No cambies el orden de
-    `caminos.json` sin migrar eso; OS·44 debería guardar el `id`.
+  - **El estado guarda el `id` del camino** (13 dic 2026), no su lugar en la lista: reordenar
+    `caminos.json` ya no le cambia el camino a nadie. `caminoDe(id)` lo busca (un id que ya no existe
+    cae en el primero) e `idCamino()` traduce el número que guardaba el navegador hasta el 12 dic, con
+    el orden de entonces fijo en el código. OS·44 (Fase 1) debe guardar ese mismo `id` en el back.
+- **Sin temporada por ahora** (13 dic 2026, lo dijo el dueño): solo «recuperación por cursos»; después se
+  verá si se mejora. Para probarla: `python tools/prueba_caminos.py [--camino <id>] [--corte 0.3]`. Busca el
+  tema de cada semana SOLO en los cursos del camino y enseña las lecciones en el orden del Aula. No escribe
+  nada; son 13 búsquedas en Pinecone, que va en la capa gratuita.
+  - Primera corrida (13 dic, rerank 8, corte 0.3): «Empezar desde cero» salió completo. En los otros tres
+    la semana 1 no traía Fundamentos, y tres temas abstractos salieron casi vacíos.
+  - Lo que decidió el dueño ese día, **provisional** («recuperaremos información de usuarios reales y ahí
+    mejoraremos el RAG»): en `caminos.json`, `fijas` pone la semana 1 de mi-negocio, vender-ia y
+    audiencia con 5 clases de Fundamentos, sin búsqueda: Prompting 2 y 3, y Flash Básico 2, 4 y 5.
+    `busqueda` da el texto que se busca en la semana 4 de esos tres; el tema sigue siendo lo que ve la
+    persona. El rerank se queda en 8 trozos.
+- **Planes del dueño en `tools/pricing.json`** (13 dic 2026, OS·36): sección `planes_del_dueno`.
+  Pinecone va en la capa gratuita; StickyHive y Zapier, con suscripción. Ninguno cobra por uso
+  (`usd_por_uso: 0`) y no hay montos de suscripción. Nadie la lee todavía: el costo de Grabaciones
+  (`pipeline/grabaciones.py`, `SIN_PRECIO`) y el de «Pregúntale» (`server/os_pregunta_api.py`) son de
+  Fase 1. Cuando los conecten, esas partidas dejan de decir «sin precio confirmado» y el front de
+  Grabaciones tiene que mostrar el plan.
 
 ---
 

@@ -60,3 +60,39 @@ def test_cuatro_semanas_con_tema():
     for c in _caminos():
         assert len(c["semanas"]) == 4, c["id"]
         assert all(isinstance(t, str) and t.strip() == t and 0 < len(t) <= 40 for t in c["semanas"]), c["id"]
+
+
+SEMANAS = {"1", "2", "3", "4"}
+
+
+def test_fijas_existen_y_son_de_los_cursos_del_camino():
+    lecciones, _ = aula_catalogo.cargar_con_familias()
+    curso_de = {l.id: l.curso for l in lecciones}
+    for c in _caminos():
+        fijas = c.get("fijas", {})
+        assert set(fijas) <= SEMANAS, c["id"]
+        for n, ids in fijas.items():
+            assert ids and len(set(ids)) == len(ids), (c["id"], n)
+            faltan = [i for i in ids if i not in curso_de]
+            assert not faltan, f"{c['id']} semana {n}: lecciones que no están en el catálogo: {faltan}"
+            assert {curso_de[i] for i in ids} <= set(c["cursos"]), (c["id"], n)
+
+
+def test_la_semana_1_fija_es_de_fundamentos():
+    # 13 dic 2026: el dueño pidió Fundamentos fijo al inicio. Provisional, hasta tener datos reales.
+    lecciones, familias = aula_catalogo.cargar_con_familias()
+    curso_de = {l.id: l.curso for l in lecciones}
+    fundamentos = {x for f in familias if f.primero for x in f.cursos}
+    con_fijas = [c for c in _caminos() if "1" in c.get("fijas", {})]
+    assert [c["id"] for c in con_fijas] == ["mi-negocio", "vender-ia", "audiencia"]
+    for c in con_fijas:
+        assert {curso_de[i] for i in c["fijas"]["1"]} <= fundamentos, c["id"]
+
+
+def test_busqueda_es_texto_y_no_choca_con_una_semana_fija():
+    for c in _caminos():
+        busqueda = c.get("busqueda", {})
+        assert set(busqueda) <= SEMANAS, c["id"]
+        assert not set(busqueda) & set(c.get("fijas", {})), c["id"]
+        for n, t in busqueda.items():
+            assert isinstance(t, str) and t.strip() == t and 0 < len(t) <= 120, (c["id"], n)

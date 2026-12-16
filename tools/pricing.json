@@ -290,6 +290,14 @@
     "plan_minimo": { "nombre": "Starter", "usd_por_mes": 29 },
     "source": "https://www.blotato.com/pricing y https://help.blotato.com/api/start"
   },
+  "planes_del_dueno": {
+    "comment": "OS·36 — servicios que el dueño paga con un plan fijo (o gratis), NO por uso: cada llamada desde el OS cuesta 0 dólares por uso. Nadie lo lee todavía; cuando el costo de Grabaciones (pipeline/grabaciones.py, SIN_PRECIO) y el de «Pregúntale a la clase» (server/os_pregunta_api.py) lo lean, esas partidas dejan de salir «sin precio confirmado». El monto de las suscripciones no está aquí: no se dio y no se inventa.",
+    "verified_on": "2026-12-13",
+    "fuente": "Dicho por el dueño el 2026-12-13: Pinecone en la capa gratuita; StickyHive y Zapier con suscripción, no se cobran por API.",
+    "pinecone": { "plan": "capa gratuita", "usd_por_uso": 0, "nota": "Los límites de la capa gratuita no se prometen en pantalla: «verifica tu uso en el dashboard de Pinecone»." },
+    "stickyhive": { "plan": "suscripción", "usd_por_uso": 0 },
+    "zapier": { "plan": "suscripción", "usd_por_uso": 0 }
+  },
   "rag": {
     "comment": "RAG·24 — /automatiza, y desde Ajustes 3 también el costo de COI (pipeline/coi.py: la fila del modelo de COI lleva entrada, cache_leida y salida). Dólares por MILLÓN de tokens (embedding: solo entrada). Lo lee pipeline/costos_rag.py: si a un modelo le falta un campo, la corrida queda sin costo, nunca con uno inventado. cache_escrita = escritura de 5 minutos (el cache_control ephemeral que usa pipeline/claude_rag.py); la de 1 hora no se usa y queda solo de referencia.",
     "verified_on": "2026-10-01",

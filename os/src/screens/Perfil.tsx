@@ -7,14 +7,14 @@ import { BadgeCheck, ExternalLink, LayoutGrid, Route } from 'lucide-react';
 
 import { FormaMedalla } from '../components/Medalla';
 import { Avatar, Barra, Boton, Insignia } from '../components/ui';
-import { CAMINOS, SKOOL } from '../data/contenido';
+import { caminoDe, SKOOL } from '../data/contenido';
 import { faltaTxt, medallas, NIVELES } from '../lib/medallas';
 import { ve } from '../lib/router';
 import { planTxt, ritmoTxt, useOS } from '../state/store';
 
 export function Perfil() {
   const { e } = useOS();
-  const k = CAMINOS[e.camino] ?? CAMINOS[0]!;
+  const k = caminoDe(e.camino);
   const meds = medallas(e);
   const encendidas = meds.filter((a) => a.nivel > 0).length;
 

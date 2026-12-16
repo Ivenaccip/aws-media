@@ -6,7 +6,7 @@ import { useState } from 'react';
 
 import { Llama } from '../components/Llama';
 import { Ayuda, Barra, Boton, Insignia } from '../components/ui';
-import { CAMINOS, PASOS, SEMF } from '../data/contenido';
+import { caminoDe, PASOS, SEMF } from '../data/contenido';
 import { lee } from '../lib/ficha';
 import { ALTO, ANCHO, NX, NY, semanaDe, trazo } from '../lib/mapa';
 import { ve } from '../lib/router';
@@ -30,7 +30,7 @@ export function Roadmap() {
   const h = Math.min(16, e.hechos);
   const fin = h >= 16;
   const semAct = semanaDe(h);
-  const k = CAMINOS[e.camino] ?? CAMINOS[0]!;
+  const k = caminoDe(e.camino);
   const meta = lee(e.texto).f.meta;
   const elegido = sel ?? Math.min(h, 15);
   const marcaHasta = (i: number) => {
