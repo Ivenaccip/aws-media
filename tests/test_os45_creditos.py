@@ -217,6 +217,41 @@ def test_si_no_se_anota_el_sub_el_alta_sigue(usuarios_mod, monkeypatch, capsys):
     assert "primer login" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("os_backend,anotado", [("dynamo", True), (None, False)])
+def test_m5_con_creditos_y_el_os_en_dynamo_el_alta_anota_el_sub(usuarios_mod, subs, monkeypatch,
+                                                                capsys, os_backend, anotado):
+    """M5 (prod): créditos en Aurora y el OS en DynamoDB. El alta hace lo de siempre en Aurora y,
+    además, deja el sub en `miembros` para que el panel la cuente con cuenta desde el alta."""
+    monkeypatch.delenv("CREDITOS", raising=False)
+    if os_backend:
+        monkeypatch.setenv("OS_BACKEND", os_backend)
+    else:
+        monkeypatch.delenv("OS_BACKEND", raising=False)
+    aurora = []
+    monkeypatch.setattr(db, "ejecutar", lambda sql, params=None: aurora.append("usuarios") or [])
+    monkeypatch.setattr(db, "abonar_creditos", lambda *a, **k: aurora.append("cortesia") or 30)
+    monkeypatch.setattr(db, "fijar_slots", lambda *a, **k: aurora.append("slots"))
+    assert usuarios_mod.alta(POOL, "nuevo@x.com", "anual") == "sub-nuevo"
+    assert aurora == ["usuarios", "cortesia", "slots"]
+    assert subs == ([("nuevo@x.com", "sub-nuevo")] if anotado else [])
+    assert ("sub anotado en miembros" in capsys.readouterr().out) is anotado
+
+
+def test_m5_si_no_se_anota_el_sub_el_alta_con_creditos_sigue(usuarios_mod, monkeypatch, capsys):
+    from pipeline.dynamo import cuentas
+
+    def revienta(correo, sub):
+        raise RuntimeError("sin tabla")
+    monkeypatch.setattr(cuentas, "guardar_sub", revienta)
+    monkeypatch.delenv("CREDITOS", raising=False)
+    monkeypatch.setenv("OS_BACKEND", "dynamo")
+    monkeypatch.setattr(db, "ejecutar", lambda sql, params=None: [])
+    monkeypatch.setattr(db, "abonar_creditos", lambda *a, **k: 30)
+    monkeypatch.setattr(db, "fijar_slots", lambda *a, **k: None)
+    assert usuarios_mod.alta(POOL, "nuevo@x.com", "anual") == "sub-nuevo"
+    assert "primer login" in capsys.readouterr().out
+
+
 def test_reenviar_sin_creditos_tampoco_toca_aurora(usuarios_mod, subs, monkeypatch):
     monkeypatch.setenv("CREDITOS", "apagados")
     usuarios_mod.alta(POOL, "nuevo@x.com", "mensual", reenviar=True)

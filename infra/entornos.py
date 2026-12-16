@@ -196,6 +196,13 @@ PROD = Entorno(
     pool_cuota_compartida="us-east-1_XChDzHHjw",   # el pool de dev
     throttle_acceso=(1, 3),
     tablas_os="aws-media-os",
+    # M5 (OS·72, lo pidió el dueño el 16 dic 2026). Mueve SOLO lo del OS (invitador, COI,
+    # biblioteca y clases): el editor, los créditos y MIX siguen en Aurora, que sigue prendida.
+    # Este cambio solo toca aws-media-api (OS_BACKEND=dynamo en el API y el invitador). Se
+    # despliega en la ventana, DESPUÉS de `tools/invitaciones.py modo apagado --tope 0` y de
+    # `tools/aurora_a_dynamo.py --entorno prod --ejecutar` con su «Comprobado»: desplegarlo
+    # antes deja a todos con el estado vacío. Fusionarlo no cambia prod; el deploy sí.
+    os_dynamo=True,
 )
 
 # Sin dominio público a propósito: con el de prod, el correo de invitación de
