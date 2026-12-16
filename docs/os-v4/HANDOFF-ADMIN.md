@@ -111,6 +111,103 @@ lecciones familia → curso → lección.
   - «Subir» muestra «Carpeta en el Aula de Skool» solo en los cursos de `secciones_aula` (hoy Vende 24/7);
     vacía = la raíz, manda `seccion` y `seccion_invalida` va a ese campo;
   - `curso_sin_aula` (409 al procesar) sale con el texto del servidor, como los demás errores.
+- **E4 · Comunicación, primera parte** (10 dic 2026, lo pidió el dueño). Es SOLO LECTURA de StickyHive y tiene
+  dos cuadros:
+  - **Mensajes directos a miembros:** las secuencias de StickyHive. Muestra cómo entra y sale un miembro,
+    los pasos (esperas, mensajes, correos, etiquetas, condiciones con sus ramas) y cuántos inscritos hay.
+  - **Automatizaciones:** los workflows agrupados por los disparadores que eligió el dueño, en este orden:
+    - entra, se activa, se vuelve inactivo, regresa;
+    - va a cancelar, le rechazan la tarjeta;
+    - publica su primer post, nadie contestó su primer post.
+
+    Para cada uno se ve qué hace, cuándo corrió por última vez y cuántas veces corrió.
+
+  Cómo está armado:
+  - Rutas: `GET /api/admin/panel/comunicacion/{mensajes|automatizaciones}[/{uid}]`, en `panel_admin_api.py`,
+    detrás de la misma puerta del panel.
+  - La traducción vive en `pipeline/comunicacion.py`. Usa el `ClienteMCP` del post de Grabaciones con
+    `STICKYHIVE_API_KEY`, que el API ya carga de SSM, así que no cambia nada de infraestructura.
+  - El HTML de un correo llega como texto y cada imagen en base64 queda como «[imagen]». Una sola
+    automatización pesaba 2.4 MB.
+  - No salen `reply_to` ni `sender_user_id`.
+  - El log solo guarda la clase del error.
+  - Todavía no se puede prender, apagar ni editar nada desde el panel: el dueño lo ampliará después.
+  - Antes de mandar mensajes automáticos desde el OS hay que cambiar el aviso de privacidad.
+- **OS como principal** (11 dic 2026, lo pidió el dueño mientras OS·48 y OS·72 esperan prod). Va con
+  la bandera `os_principal` de `infra/entornos.py`: dev la tiene en True y prod en False. Con ella,
+  el CDK pone `OS_PRINCIPAL=1` en la Lambda del API, y `server/os_web.py` hace esto:
+  - «/» sirve el OS y `/assets/*` sus archivos. La portada del Estudio deja de salir en «/».
+  - `/os/` lleva a «/». El navegador conserva el `#/ruta`, así que el panel queda en `/#/admin`.
+  - `/estudio/` lleva a «/». El login aterriza ahí, así que quien entra cae en el OS.
+  - Las pantallas de adentro del Estudio no cambian. D-H1 ya decidió que el OS reemplaza al Estudio;
+    lo que sigue abierto es cuándo se apagan esas pantallas viejas.
+  - Hace falta deploy de `aws-media-api-dev` con la imagen nueva, porque cambia el CDK.
+- **«Pregúntale a la clase» en el OS** (12 dic 2026, tarea 4 del RAG; es el front de R4). Es una
+  pantalla del miembro, no del panel: `#/herramientas/pregunta`, y la abre «Abrir» en Herramientas
+  (`abre` en `HERR`).
+  - **Archivos:** `os/src/screens/Pregunta.tsx` (la pantalla) y `os/src/lib/pregunta.ts` (el cliente
+    y la lógica, con pruebas en `pregunta.test.ts`).
+  - **Llamadas:** `GET /api/os/pregunta/estado` (cuántas le quedan y si está encendida) y
+    `POST /api/os/pregunta`, las dos con la cookie `token`. El contrato es el de `pipeline/aula_pregunta.py`.
+  - **Lo que enseña la respuesta:**
+    - la mejor clase con su minuto («Míralo desde el 12:40»), el fragmento tal cual se dijo y
+      «Ver la clase»;
+    - «Antes de la lección N conviene ver…», si aplica;
+    - la ruta agrupada por curso en el orden del Aula, con sus tramos;
+    - `otras`, solo si la ruta no trae nada más.
+  - **Cobertura:** con «parcial» lo dice («Lo más cercano que encontramos»). Con «ninguna» no presenta
+    ninguna lección y aclara que no cuenta para el tope.
+  - **Ligas:** una de relleno (`POR-LLENAR`) o que no es http(s) no se vuelve enlace.
+  - **Estados:**
+    - 401: «Entra con tu cuenta» → `/entrar?volver=/os/#/herramientas/pregunta`. `/entrar` no acepta «/»; `/os/` lleva al OS en los dos modos.
+    - Apagada (`encendida: false` o `no_disponible`): «Todavía no está lista».
+    - Tope: la cuenta del día lo dice y el botón se apaga.
+    - `rechazado`: el texto del servidor.
+    - `texto_invalido`: el aviso va bajo el campo.
+  - **Muestra:** sale solo sin API detrás (Vite solo), como en el panel, con lecciones reales y
+    minutos de relleno, y la pantalla lo dice.
+  - **Falta:** «También vive en cada paso de tu roadmap» espera a R6. El texto de la pregunta viaja
+    a Pinecone y a la moderación, y eso tiene que ir en el aviso de privacidad antes de prod
+    (HANDOFF-RAG §8).
+- **Los caminos ya son los del Aula** (12 dic 2026, tarea 5 del RAG; lo decidió el dueño).
+  - **Fuente:** `media/library/aula/caminos.json`: por camino, su `id`, `nombre`, los cursos del Aula
+    que entran y el tema de cada una de las 4 semanas. Lo leen el OS y la temporada del RAG (R6, Fase 1).
+  - **Copia:** el build de `os/` solo ve `os/`, así que el OS lee `os/src/data/caminos.json`, que es
+    copia exacta. `tests/test_caminos.py` falla si las dos no son iguales byte a byte, si un curso no
+    está en el catálogo o si Fundamentos no va primero. Al cambiar un camino, se cambian las dos.
+  - **Mapeo:**
+
+    | Camino | Cursos (en orden) |
+    |---|---|
+    | Empezar desde cero | Prompting, Flash Básico, Claude 101 |
+    | IA en mi negocio | Prompting, Flash Básico, Claude Cowork, Claude Chrome, Vende 24/7 en WhatsApp |
+    | Vender IA a clientes | Prompting, Flash Básico, Claude 101, Claude Chrome, Claude Cowork, Vende 24/7 en WhatsApp |
+    | Crear audiencia con IA | Prompting, Flash Básico, Marketing y Creación de Contenido con IA, Blotato |
+
+  - **En pantalla:** `CAMINOS` (`os/src/data/contenido.ts`) toma de ahí el nombre, los cursos y las
+    semanas. Lo demás (perfil, para quién, la entrega) sigue escrito en `contenido.ts`. Los pasos de
+    cada semana siguen siendo de muestra hasta R6.
+  - **El estado guarda el `id` del camino** (13 dic 2026), no su lugar en la lista: reordenar
+    `caminos.json` ya no le cambia el camino a nadie. `caminoDe(id)` lo busca (un id que ya no existe
+    cae en el primero) e `idCamino()` traduce el número que guardaba el navegador hasta el 12 dic, con
+    el orden de entonces fijo en el código. OS·44 (Fase 1) debe guardar ese mismo `id` en el back.
+- **Sin temporada por ahora** (13 dic 2026, lo dijo el dueño): solo «recuperación por cursos»; después se
+  verá si se mejora. Para probarla: `python tools/prueba_caminos.py [--camino <id>] [--corte 0.3]`. Busca el
+  tema de cada semana SOLO en los cursos del camino y enseña las lecciones en el orden del Aula. No escribe
+  nada; son 13 búsquedas en Pinecone, que va en la capa gratuita.
+  - Primera corrida (13 dic, rerank 8, corte 0.3): «Empezar desde cero» salió completo. En los otros tres
+    la semana 1 no traía Fundamentos, y tres temas abstractos salieron casi vacíos.
+  - Lo que decidió el dueño ese día, **provisional** («recuperaremos información de usuarios reales y ahí
+    mejoraremos el RAG»): en `caminos.json`, `fijas` pone la semana 1 de mi-negocio, vender-ia y
+    audiencia con 5 clases de Fundamentos, sin búsqueda: Prompting 2 y 3, y Flash Básico 2, 4 y 5.
+    `busqueda` da el texto que se busca en la semana 4 de esos tres; el tema sigue siendo lo que ve la
+    persona. El rerank se queda en 8 trozos.
+- **Planes del dueño en `tools/pricing.json`** (13 dic 2026, OS·36): sección `planes_del_dueno`.
+  Pinecone va en la capa gratuita; StickyHive y Zapier, con suscripción. Ninguno cobra por uso
+  (`usd_por_uso: 0`) y no hay montos de suscripción. Nadie la lee todavía: el costo de Grabaciones
+  (`pipeline/grabaciones.py`, `SIN_PRECIO`) y el de «Pregúntale» (`server/os_pregunta_api.py`) son de
+  Fase 1. Cuando los conecten, esas partidas dejan de decir «sin precio confirmado» y el front de
+  Grabaciones tiene que mostrar el plan.
 
 ---
 

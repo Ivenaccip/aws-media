@@ -15,6 +15,7 @@ import { GraficaDias } from '../components/GraficaDias';
 import { Ayuda, Barra, Boton, Err, Insignia, Logo, Pestanas, Tarjeta } from '../components/ui';
 import { muestra } from '../data/muestraAdmin';
 import { pedir, type FiltroCostos, type Resultado } from '../lib/admin/api';
+import { Comunicacion } from './admin/Comunicacion';
 import { Grabaciones } from './admin/Grabaciones';
 import {
   dia, dolares, enPeriodo, estadoMiembro, fechaHora, FILTROS, filtrar, mesesRecientes, METRICAS, modo, nombreHerramienta, nombreMes,
@@ -22,7 +23,7 @@ import {
 } from '../lib/admin/formato';
 import type { Costos, Datos, Envio, Invitador, Miembros, Persona, Vista } from '../lib/admin/tipos';
 
-/** Las secciones del panel: las tres que leen el API, Comunicación (StickyHive, por definir) y Grabaciones. */
+/** Las secciones del panel: las tres que leen DynamoDB, Comunicación (StickyHive, solo lectura) y Grabaciones. */
 type Seccion = Vista | 'comunicacion' | 'grabaciones';
 
 const PESTANAS: readonly (readonly [Seccion, string])[] = [
@@ -471,15 +472,6 @@ const ICONO: Record<Seccion, typeof Coins> = {
   costos: Coins, miembros: Users, invitador: Inbox, comunicacion: MessagesSquare, grabaciones: Clapperboard,
 };
 
-/** Una sección que ya está en la barra pero cuyo contenido falta definir: sin datos inventados. */
-function PorDefinir({ titulo }: { titulo: string }) {
-  return (
-    <Tarjeta className="adm-t" titulo={titulo}>
-      <p className="sub">Todavía no hay nada aquí: se arma cuando se defina qué va en esta sección.</p>
-    </Tarjeta>
-  );
-}
-
 const volver = () => {
   window.location.hash = '#/inicio';
 };
@@ -525,7 +517,7 @@ export function Admin() {
           <div className="wrap-c">
             <div className="cab">
               <h1 className="h1">Panel</h1>
-              <p className="sub">El gasto en IA, los miembros del export de Skool, el invitador y las grabaciones del Aula. Se calcula cada vez que lo abres.</p>
+              <p className="sub">El gasto en IA, los miembros del export de Skool, el invitador, la comunicación con la comunidad y las grabaciones del Aula. Se calcula cada vez que lo abres.</p>
             </div>
             <div className="adm-secciones">
               <Pestanas items={PESTANAS} valor={vista} cambia={elegir} etiqueta="Secciones del panel" />
@@ -533,7 +525,7 @@ export function Admin() {
             {vista === 'costos' && <VistaCostos />}
             {vista === 'miembros' && <VistaMiembros />}
             {vista === 'invitador' && <VistaInvitador />}
-            {vista === 'comunicacion' && <PorDefinir titulo="Comunicación" />}
+            {vista === 'comunicacion' && <Comunicacion />}
             {grabacionesAbierta && (
               <div hidden={vista !== 'grabaciones'}>
                 <Grabaciones />

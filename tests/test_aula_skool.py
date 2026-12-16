@@ -171,3 +171,17 @@ def test_desde_entorno_pide_la_clave(monkeypatch):
     monkeypatch.setenv("STICKYHIVE_API_KEY", "clave-x")
     monkeypatch.delenv("STICKYHIVE_ESPACIO", raising=False)
     assert isinstance(sk.desde_entorno(), sk.Aula), "el Aula no necesita el espacio de los posts"
+
+
+def test_de_url_lee_la_pagina_de_una_liga_de_leccion():
+    md = "57cc147141b84110904a3419e83541b2"
+    r = sk.de_url(f"https://www.skool.com/irremplazables/classroom/d0806466?md={md}")
+    assert r == {"curso_nombre": "d0806466", "pagina": md, "curso_id": "c7a488310d254151a4b4b97a9067b85c",
+                 "url": f"https://www.skool.com/irremplazables/classroom/d0806466?md={md}"}
+    con_utm = sk.de_url(f"https://www.skool.com/irremplazables/classroom/d0806466?md={md}&utm=x")
+    assert con_utm["url"] == r["url"], "sin lo que venga detrás"
+    for no in ("https://www.skool.com/POR-LLENAR-blotato-01", "https://www.loom.com/share/x", None,
+               f"https://www.skool.com/otra/classroom/d0806466?md={md}",
+               "https://www.skool.com/irremplazables/classroom/d0806466",
+               f"https://www.skool.com/irremplazables/classroom/d0806466?md={md}x"):
+        assert sk.de_url(no) is None, no

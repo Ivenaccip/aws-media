@@ -678,6 +678,19 @@ def test_os45_los_creditos_solo_se_apagan_en_dev(dev, prod):
     for k, v in todas.items():
         assert v.get("CREDITOS_BACKEND") in (None, "off"), (k, v.get("CREDITOS_BACKEND"))
 
+def test_os48_el_os_es_la_principal_solo_en_dev(dev, prod):
+    """OS·48 (11 dic 2026): OS_PRINCIPAL=1 solo en la Lambda del API de dev, que es la que sirve
+    las páginas. Prod no la lleva en ningún lado (regla del 9 dic: solo se despliega en dev)."""
+    assert DEV.os_principal is True and PROD.os_principal is False
+    for nombre in ("aws-media-api", "aws-media-jobs"):
+        for k, v in _variables(prod[nombre]).items():
+            assert "OS_PRINCIPAL" not in v, (nombre, k)
+    con = {(n, k) for n in ("aws-media-api-dev", "aws-media-jobs-dev")
+           for k, v in _variables(dev[n]).items() if "OS_PRINCIPAL" in v}
+    assert con and all(n == "aws-media-api-dev" and k.startswith("Api") for n, k in con), con
+    assert all(_variables(dev[n])[k]["OS_PRINCIPAL"] == "1" for n, k in con)
+
+
 def _relojes(template):
     return {k: r["Properties"].get("ScheduleExpression")
             for k, r in template["Resources"].items()

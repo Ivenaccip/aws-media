@@ -1,4 +1,5 @@
-"""OS·48 — el OS (os/dist) servido en /os/ por `server/os_web.py`, y su etapa en el Dockerfile."""
+"""OS·48 — el OS (os/dist) servido en /os/ (o en «/» como principal) por `server/os_web.py`, y su
+etapa en el Dockerfile."""
 from __future__ import annotations
 
 import re
@@ -22,9 +23,9 @@ def dist_falso(tmp_path):
     return tmp_path
 
 
-def _cliente(dist):
+def _cliente(dist, principal=False):
     app = FastAPI()
-    montadas = os_web.montar(app, dist)
+    montadas = os_web.montar(app, dist, principal=principal)
     return TestClient(app, follow_redirects=False), montadas
 
 
@@ -85,3 +86,82 @@ def test_la_etapa_os_del_dockerfile_prueba_compila_y_entra_a_la_imagen():
     assert "COPY --from=os /repo/os/dist os/dist" in codigo
     assert codigo.index("COPY . .") < codigo.index("COPY --from=os")
     assert "os/dist/" in (RAIZ / ".dockerignore").read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# El OS como principal (OS_PRINCIPAL=1; pedido del dueño, 11 dic 2026)
+
+def test_la_bandera_sale_del_entorno(monkeypatch):
+    monkeypatch.delenv("OS_PRINCIPAL", raising=False)
+    assert not os_web.es_principal()
+    monkeypatch.setenv("OS_PRINCIPAL", "0")
+    assert not os_web.es_principal()
+    monkeypatch.setenv("OS_PRINCIPAL", "1")
+    assert os_web.es_principal()
+
+
+def test_sin_bandera_la_raiz_no_es_del_os(dist_falso):
+    c, _ = _cliente(dist_falso)
+    assert c.get("/").status_code == 404
+    assert c.get("/estudio/").status_code == 404
+
+
+def test_sin_dist_la_bandera_no_monta_nada(tmp_path):
+    assert _cliente(tmp_path, principal=True)[1] == []
+
+
+def test_principal_sirve_el_os_en_la_raiz(dist_falso):
+    c, montadas = _cliente(dist_falso, principal=True)
+    assert montadas == ["/", "/assets", "/os/assets"]
+    for url in ("/", "/?utm_source=skool"):
+        r = c.get(url)
+        assert r.status_code == 200 and "index-abc.js" in r.text, url
+        assert r.headers["cache-control"] == "no-cache"
+    assert c.head("/").status_code == 200
+
+
+def test_principal_los_assets_van_en_la_raiz_y_siguen_en_os(dist_falso):
+    c, _ = _cliente(dist_falso, principal=True)
+    for url in ("/assets/index-abc.js", "/os/assets/index-abc.js"):
+        r = c.get(url)
+        assert r.status_code == 200 and "immutable" in r.headers["cache-control"], url
+    assert c.get("/assets/no-existe.js").status_code == 404
+
+
+@pytest.mark.parametrize("url,destino", [
+    ("/os", "/"), ("/os/", "/"), ("/os/?x=1", "/?x=1"),
+    ("/estudio", "/"), ("/estudio/", "/"), ("/estudio/?blotato=conectar", "/?blotato=conectar"),
+])
+def test_principal_os_y_estudio_llevan_a_la_raiz(dist_falso, url, destino):
+    c, _ = _cliente(dist_falso, principal=True)
+    r = c.get(url)
+    assert r.status_code == 302 and r.headers["location"] == destino
+    assert r.headers["cache-control"] == "no-store"
+
+
+def test_principal_le_gana_a_lo_que_se_registra_despues(dist_falso):
+    """En la app real la portada («/»), /estudio/ (server/web.py) y static/ («/») se registran
+    después de os_web.montar: con la bandera, gana el OS; sin ella, siguen ellos."""
+    from fastapi.responses import PlainTextResponse
+
+    def app_como_la_real(principal):
+        app = FastAPI()
+        os_web.montar(app, dist_falso, principal=principal)
+        app.add_api_route("/", lambda: PlainTextResponse("portada"), methods=["GET"])
+        app.add_api_route("/estudio/", lambda: PlainTextResponse("estudio"), methods=["GET"])
+        return TestClient(app, follow_redirects=False)
+
+    c = app_como_la_real(True)
+    assert "index-abc.js" in c.get("/").text
+    assert c.get("/estudio/").headers["location"] == "/"
+    c = app_como_la_real(False)
+    assert c.get("/").text == "portada"
+    assert c.get("/estudio/").text == "estudio"
+
+
+def test_en_la_app_real_os_va_antes_que_la_portada_y_el_estudio():
+    fuente = (RAIZ / "server" / "app.py").read_text(encoding="utf-8")
+    i = fuente.index("os_web.montar(app)")
+    assert i < fuente.index("def _portada(") < fuente.index('app.mount("/"')
+    assert i < fuente.index("def _estudio_sin_barra(")
+    assert i < fuente.index("web.montar(app)")

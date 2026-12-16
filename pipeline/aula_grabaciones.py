@@ -287,9 +287,16 @@ def _liga_loom(c: _Ctx) -> str | None:
     return (c.trabajo.get("loom") or {}).get("url") or (c.fila.get("loom") or {}).get("url")
 
 
+def _liga_alumno(c: _Ctx) -> str | None:
+    """La liga de la clase (OS·43.4): la de su lección en el Aula de Skool, que es lo que ve el alumno;
+    sin página, la de Loom; sin Loom, la que ya tenía."""
+    pagina = (c.cambios.get("aula") or {}).get("url") or (c.trabajo.get("aula") or {}).get("url")
+    return pagina or _liga_loom(c) or c.fila.get("liga")
+
+
 def p_publicar(c: _Ctx) -> None:
     _publicar_aula(c)
-    liga = _liga_loom(c) or c.fila.get("liga")
+    liga = _liga_alumno(c)
     c.cambios.update({"estado": "lista", "publicada": True, "error": None})
     if liga:
         c.cambios["liga"] = liga
@@ -306,7 +313,7 @@ def p_cambio(c: _Ctx) -> None:
     c.srv.tabla.grabacion_ocultar(vieja)
     _subir_trozos(c)
     cambios = {"estado": "lista", "error": None, **c.cambios}
-    liga = _liga_loom(c) or c.fila.get("liga")
+    liga = _liga_alumno(c)
     if liga:
         cambios["liga"] = liga
     try:
@@ -623,6 +630,8 @@ def _en_skool(aula, t: dict, que: str, hacer: Callable[[], object]) -> tuple[obj
 def _registro(t: dict, estado: str, **extra) -> dict:
     """La columna `aula` de la clase: dónde quedó su página y en qué estado."""
     reg = {k: t.get(k) for k in ("pagina", "curso_id", "seccion", "url")}
+    if t.get("importada"):
+        reg["importada"] = True          # la escribió el dueño a mano: al sustituir solo cambia el video
     return {**reg, "estado": estado, **extra}
 
 
@@ -641,8 +650,10 @@ def _pagina_de_la_vieja(c: _Ctx) -> dict | None:
 def p_subir_aula(c: _Ctx) -> None:
     """La lección en el Aula de Skool, en BORRADOR, con el video de Loom, su duración y el resumen.
     Va al curso y la sección del mapa (o a la carpeta que se eligió al subir). Al sustituir, a la
-    MISMA página de la vieja se le cambia el video (conserva su liga y sus comentarios). La página
-    queda en `trabajo["aula"]`: un reintento no crea otra."""
+    MISMA página de la vieja se le cambia el video (conserva su liga y sus comentarios). Si esa página
+    es de las importadas del catálogo (OS·43.4, la escribió el dueño a mano), solo se le cambia el
+    video y la duración: su título y su texto se quedan. La página queda en `trabajo["aula"]`: un
+    reintento no crea otra."""
     t = c.trabajo.setdefault("aula", {})
     fila = c.fila
     aula = _aula(c)
@@ -651,7 +662,8 @@ def p_subir_aula(c: _Ctx) -> None:
         if previa:
             t.update(pagina=previa["pagina"], curso_id=previa.get("curso_id"),
                      seccion=previa.get("seccion"), url=previa.get("url"),
-                     publicada=previa.get("estado") == AULA_PUBLICADA, de_la_vieja=True)
+                     publicada=previa.get("estado") == AULA_PUBLICADA, de_la_vieja=True,
+                     importada=bool(previa.get("importada")))
         else:
             dest = aula_skool.destino(fila["curso"], fila.get("seccion"))
             datos, de_job = _en_skool(aula, t, "crear", lambda: aula.crear(
@@ -660,10 +672,14 @@ def p_subir_aula(c: _Ctx) -> None:
             t.update(pagina=pagina, curso_id=dest["curso_id"], seccion=dest["seccion"],
                      url=aula_skool.url(dest["curso_nombre"], pagina), publicada=False)
     if not t.get("puesta"):
-        resumen = c.srv.leer_json(llave(c.id, "resumen"))
         duracion = fila.get("duracion_s")
+        if t.get("importada"):
+            titulo_, texto = None, None
+        else:
+            titulo_ = fila["titulo"]
+            texto = aula_skool.contenido(c.srv.leer_json(llave(c.id, "resumen")))
         _en_skool(aula, t, "actualizar", lambda: aula.actualizar(
-            t["pagina"], titulo_=fila["titulo"], texto=aula_skool.contenido(resumen),
+            t["pagina"], titulo_=titulo_, texto=texto,
             video=_liga_loom(c), video_ms=int(duracion * 1000) if duracion else None))
         t["puesta"] = True
     c.cambios["aula"] = _registro(t, AULA_PUBLICADA if t.get("publicada") else AULA_BORRADOR)

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from functools import lru_cache
 from pathlib import Path
@@ -36,7 +37,7 @@ from pipeline.aula_stickyhive import ClienteMCP, ErrorPost, FaltaConfig, SinAcce
 
 __all__ = ["Aula", "ErrorPost", "FaltaConfig", "SinAcceso", "Pendiente", "SinCurso",
            "SeccionInvalida", "mapa", "destino", "opciones", "tiene_lugar", "validar_seccion",
-           "url", "titulo", "contenido", "desde_entorno"]
+           "url", "de_url", "titulo", "contenido", "desde_entorno"]
 
 MAPA = Path(__file__).resolve().parent.parent / "media" / "library" / "aula" / "skool.json"
 TITULO_MAX = 50                # Skool: título de una página del Aula
@@ -120,6 +121,27 @@ def destino(curso: str, seccion: str | None = None, datos: dict | None = None) -
 def url(curso_nombre: str, pagina: str, datos: dict | None = None) -> str:
     datos = mapa() if datos is None else datos
     return f"{datos['comunidad'].rstrip('/')}/classroom/{curso_nombre}?md={pagina}"
+
+
+_LIGA = re.compile(r"/classroom/([0-9a-f]{8})\?md=([0-9a-f]{32})(?:&|$)")
+
+
+def de_url(liga: str | None, datos: dict | None = None) -> dict | None:
+    """OS·43.4: la liga de una lección de NUESTRA comunidad (la forma que da `url`) → {curso_nombre,
+    pagina, curso_id, url}. `curso_id` sale del mapa (None si ese curso de Skool no está en él).
+    None si no es una liga de lección (otra comunidad, «POR-LLENAR», Loom…)."""
+    datos = mapa() if datos is None else datos
+    base = datos["comunidad"].rstrip("/")
+    if not isinstance(liga, str) or not liga.startswith(base + "/classroom/"):
+        return None
+    m = _LIGA.search(liga[len(base):])
+    if not m:
+        return None
+    curso_nombre, pagina = m.groups()
+    curso_id = next((d["curso_id"] for d in datos["cursos"].values()
+                     if d.get("curso_nombre") == curso_nombre), None)
+    return {"curso_nombre": curso_nombre, "pagina": pagina, "curso_id": curso_id,
+            "url": url(curso_nombre, pagina, datos)}
 
 
 def titulo(texto: str) -> str:

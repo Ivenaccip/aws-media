@@ -1302,6 +1302,13 @@ def _editor_imagenes_viejo():
 # tiene que llegar solo.
 
 
+# OS·48 · Irremplazables OS v4 (os/dist), si está compilado: en /os/ o, donde el entorno lo hace
+# la principal (OS_PRINCIPAL=1, hoy dev), en «/» con /os/ y /estudio/ llevando ahí. Va AQUÍ,
+# antes de la portada, de /estudio y de web.montar: en Starlette gana la primera ruta que casa.
+# Sin os/dist o sin la bandera, la portada y el Estudio siguen como abajo.
+os_web.montar(app)
+
+
 @app.get("/", include_in_schema=False)
 def _portada(request: Request):
     if request.url.query:
@@ -1552,7 +1559,5 @@ def _plantilla_cruda(request: Request):
 # UI·7 · y las URLs viejas de las pantallas que se migran: server/migracion.py
 # decide si sirven la vieja o redirigen a la nueva.
 migracion.montar(app, web.montar(app), ROOT / "static")
-# OS·48 · Irremplazables OS v4 (os/dist) en /os/, si está compilado. También antes de «/»
-os_web.montar(app)
 
 app.mount("/", _StaticCacheado(directory=ROOT / "static", html=True), name="static")
