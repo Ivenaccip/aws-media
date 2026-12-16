@@ -493,6 +493,34 @@ def _publicar_sin_romper(asunto: str, cuerpo: str) -> None:
         log.error("invitador: no se pudo publicar el resumen: %s: %s", type(e).__name__, e)
 
 
+# M5 (prod, 16 dic 2026). Con el OS en DynamoDB, lo PRIMERO que toca Aurora en una corrida es el
+# INSERT de `usuarios` dentro de `alta()`, y eso pasa DESPUÉS de que Cognito creó la cuenta y mandó
+# el correo. Prod tiene Aurora con mínimo 0 y auto-pausa: si el despertar pasa de la espera de
+# `db.ejecutar` (24 s, pensada para un request de API Gateway), el alta queda a medias, sin
+# `usuarios`, sin cortesía y sin slots. Antes de M5 las lecturas del invitador iban a Aurora y la
+# despertaban antes de mandar nada. Ahora se despierta a propósito, con la paciencia que da el
+# timeout de esta Lambda (5 min), y si no despierta no se manda nada.
+_DESPERTAR_INTENTOS = 4                             # hasta ~96 s
+
+
+def _despertar_aurora(foto: Foto) -> None:
+    """Antes de las altas, solo donde Aurora las necesita: modo activo, créditos prendidos, base
+    postgres y al menos un alta nueva (paso 0). Un recordatorio es solo el RESEND de Cognito.
+    Si no despierta, levanta `DespertandoError` y la corrida se aborta sin mandar nada."""
+    from pipeline import db
+    if foto.modo != "activo" or _sin_creditos() or db.backend() != "postgres":
+        return
+    if not any(e.paso == 0 for e in foto.elegidos):
+        return
+    for intento in range(_DESPERTAR_INTENTOS):
+        try:
+            db.ejecutar("SELECT 1")
+            return
+        except db.DespertandoError:
+            if intento == _DESPERTAR_INTENTOS - 1:
+                raise
+
+
 def _limpiar_solicitudes(ahora: datetime | None) -> None:
     """Los hashes de IP de días pasados se van aunque la página no reciba más
     solicitudes. Va antes de mirar el modo y la frecuencia: con el bot apagado o en
@@ -529,6 +557,7 @@ def correr(ahora: datetime | None = None) -> dict:
         # un «apagado» del dueño llegaría a medias
         foto = tomar_foto(pool, os.getenv("INVITADOR_POOL_HERMANO") or None, ahora,
                           interruptor=fila, envios=envios)
+        _despertar_aurora(foto)
     except Exception as e:                          # noqa: BLE001 — se dice y se relanza
         _publicar_sin_romper(f"[{entorno}] Invitador - ABORTADO antes de empezar",
                              f"Invitador · {entorno} · modo {fila.get('modo')}: no se pudo "

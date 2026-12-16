@@ -1297,18 +1297,33 @@ def test_la_api_y_el_invitador_alcanzan_solo_las_tablas_de_su_entorno(prod, dev,
         assert f"table/{ajeno.tablas_os}-" not in texto.replace(f"table/{propio.tablas_os}-", "")
 
 
-def test_el_cambio_a_dynamo_esta_encendido_en_dev_y_apagado_en_prod(prod, dev):
-    """M4 (dev) y M5 (prod) son cambiar `os_dynamo` a True con su deploy. Dev ya cambió
-    (la copia de dev cuadró el 7 dic 2026); prod espera a M5: encenderlo antes de su copia
-    deja a todos con el estado vacío."""
+def test_el_cambio_a_dynamo_esta_encendido_en_dev_y_en_prod(prod, dev):
+    """M4 (dev) y M5 (prod) son cambiar `os_dynamo` a True con su deploy. Dev cambió el 7 dic
+    2026 (su copia cuadró); prod el 16 dic (M5, OS·72). El deploy de prod va DESPUÉS de su
+    copia: encenderlo antes deja a todos con el estado vacío. Cada entorno, sus tablas."""
     assert DEV.os_dynamo is True
-    assert PROD.os_dynamo is False
-    for _, fn in (_la_api(dev["aws-media-api-dev"]), _invitador(dev["aws-media-api-dev"])):
-        variables = fn["Properties"]["Environment"]["Variables"]
-        assert variables["OS_BACKEND"] == "dynamo"
-        assert variables["OS_TABLAS"] == "aws-media-os-dev"
+    assert PROD.os_dynamo is True
+    for template, prefijo in ((dev["aws-media-api-dev"], "aws-media-os-dev"),
+                              (prod["aws-media-api"], "aws-media-os")):
+        for _, fn in (_la_api(template), _invitador(template)):
+            variables = fn["Properties"]["Environment"]["Variables"]
+            assert variables["OS_BACKEND"] == "dynamo"
+            assert variables["OS_TABLAS"] == prefijo
+
+
+def test_m5_en_prod_solo_mueve_el_os(prod):
+    """M5 mueve lo del OS y nada más: en prod el editor, los créditos y MIX siguen en Aurora.
+    El API y el invitador conservan la base (STATE_BACKEND=postgres, sus ARN) y los créditos
+    (CREDITOS_BACKEND=postgres), y ninguna Lambda de jobs recibe OS_BACKEND (el worker de
+    Grabaciones, el único que lo lleva, no existe en prod)."""
+    assert PROD.aurora and PROD.app_vieja and PROD.creditos and not PROD.grabaciones
     for _, fn in (_la_api(prod["aws-media-api"]), _invitador(prod["aws-media-api"])):
-        assert "OS_BACKEND" not in fn["Properties"]["Environment"]["Variables"]
+        variables = fn["Properties"]["Environment"]["Variables"]
+        assert variables["STATE_BACKEND"] == "postgres"
+        assert "DB_CLUSTER_ARN" in variables and "DB_SECRET_ARN" in variables
+        assert variables.get("APP_VIEJA") != "apagada" and variables.get("CREDITOS") != "apagados"
+    for k, v in _variables(prod["aws-media-jobs"]).items():
+        assert "OS_BACKEND" not in v, k
 
 
 # --- G3 · Grabaciones: cola y worker propios, solo en dev ---------------------

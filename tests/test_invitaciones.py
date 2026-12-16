@@ -557,6 +557,70 @@ def test_un_alta_a_medias_se_reporta_y_no_se_reabona(bot):
     assert "Altas a medias" in cap["publicado"][0][1]
 
 
+# --- M5: con el OS en DynamoDB, Aurora se despierta ANTES de las altas -------------------------
+
+@pytest.fixture
+def aurora(monkeypatch):
+    """Prod tras M5: la base postgres (créditos prendidos) y `db.ejecutar` anotado en el orden."""
+    monkeypatch.setenv("STATE_BACKEND", "postgres")
+    monkeypatch.delenv("CREDITOS", raising=False)
+    orden = []
+
+    def ejecutar(sql, params=None):
+        orden.append(("aurora", sql))
+        return [{"?column?": 1}]
+    monkeypatch.setattr(db, "ejecutar", ejecutar)
+    return orden
+
+
+def test_m5_despierta_aurora_antes_del_primer_alta(bot, aurora, monkeypatch):
+    """El primer SQL de Aurora en una corrida es el INSERT de `usuarios`, DESPUÉS de que Cognito
+    mandó el correo: si la base tarda en despertar, el alta queda a medias. Se despierta antes."""
+    arma, cap = bot
+    base = BaseFalsa(miembros=[miembro("n@x.com")])
+    invitador = arma(base)
+    from tools import usuarios as usuarios_mod
+    alta_falsa = usuarios_mod.alta
+
+    def alta(pool, correo, plan, reenviar=False):
+        aurora.append(("alta", correo))
+        return alta_falsa(pool, correo, plan, reenviar)
+    monkeypatch.setattr(usuarios_mod, "alta", alta)
+    r = invitador.correr(AHORA)
+    assert aurora == [("aurora", "SELECT 1"), ("alta", "n@x.com")]
+    assert r["enviados"] == 1
+
+
+def test_m5_si_aurora_no_despierta_no_se_manda_nada(bot, aurora, monkeypatch):
+    arma, cap = bot
+    base = BaseFalsa(miembros=[miembro("n@x.com")])
+    invitador = arma(base)
+    intentos = []
+
+    def dormida(sql, params=None):
+        intentos.append(sql)
+        raise db.DespertandoError("la base de datos sigue despertando")
+    monkeypatch.setattr(db, "ejecutar", dormida)
+    with pytest.raises(db.DespertandoError):
+        invitador.correr(AHORA)
+    assert len(intentos) == invitador._DESPERTAR_INTENTOS
+    assert cap["altas"] == [] and base.filas(correo="n@x.com") == []
+    (asunto, cuerpo), = cap["publicado"]
+    assert "ABORTADO antes de empezar" in asunto and "No se mandó nada" in cuerpo
+
+
+def test_m5_sin_altas_nuevas_o_sin_creditos_no_despierta_aurora(bot, aurora, monkeypatch):
+    """Un recordatorio es solo el RESEND de Cognito, y sin créditos el alta no toca Aurora."""
+    arma, cap = bot
+    invitador = arma(BaseFalsa(miembros=[miembro("r@x.com")]), [usuario("r@x.com", 4)])
+    assert invitador.correr(AHORA)["enviados"] == 1
+    assert aurora == [] and cap["altas"] == [("r@x.com", None, True)]
+    monkeypatch.setenv("CREDITOS", "apagados")
+    invitador = arma(BaseFalsa(miembros=[miembro("n@x.com")]))
+    assert invitador.correr(AHORA)["enviados"] == 1
+    assert aurora == []
+
+
 def test_fuera_de_prod_solo_escribe_a_la_lista_blanca(bot, monkeypatch):
     arma, cap = bot
     monkeypatch.setenv("INVITADOR_ES_PROD", "0")
