@@ -38,7 +38,8 @@ function ingresoHace(ahora: Date, dias: number): string {
 }
 
 /** Lo que avisó StickyHive en la muestra, en horas atrás (acceso_termina: horas ADELANTE). */
-const SKOOL: Readonly<Record<string, { se_fue?: number; cancela?: number; acceso_termina?: number; regreso?: number; tarjeta?: number; suspendido?: number }>> = {
+const SKOOL: Readonly<Record<string, { entro?: number; se_fue?: number; cancela?: number; acceso_termina?: number; regreso?: number; tarjeta?: number; suspendido?: number }>> = {
+  lucia: { entro: 1 },                                 // el alta llegó por StickyHive, el CSV aún no la trae
   camila: { se_fue: 2 * 24 },                          // se fue y sigue entrando: baja por revisar
   marisol: { se_fue: 6 * 24, suspendido: 24 },         // ya la suspendieron: se puede reactivar
   tomas: { tarjeta: 20 },
@@ -50,7 +51,7 @@ function avisos(ahora: Date, u: string): Pick<Miembro, 'skool' | 'suspendido_en'
   const h = (n: number | undefined) => (n === undefined ? null : antes(ahora, n));
   return {
     skool: {
-      se_fue: h(k.se_fue), cancela: h(k.cancela), regreso: h(k.regreso), tarjeta: h(k.tarjeta),
+      entro: h(k.entro), se_fue: h(k.se_fue), cancela: h(k.cancela), regreso: h(k.regreso), tarjeta: h(k.tarjeta),
       acceso_termina: k.acceso_termina === undefined ? null : antes(ahora, -k.acceso_termina),
     },
     suspendido_en: h(k.suspendido),
@@ -63,7 +64,8 @@ function esBaja(m: Omit<Miembro, 'baja'>, vigente: string): boolean {
   const salidas = [m.skool.se_fue, m.estado !== null && !m.en_export ? vigente : null].filter((x): x is string => !!x);
   if (salidas.length === 0) return false;
   const salida = salidas.sort().at(-1)!;
-  return !(m.skool.regreso && m.skool.regreso > salida);
+  const regreso = [m.skool.regreso, m.skool.entro].filter((x): x is string => !!x).sort().at(-1);
+  return !(regreso && regreso > salida);
 }
 
 function lista(ahora: Date): Miembro[] {

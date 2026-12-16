@@ -125,15 +125,18 @@ export function estadoMiembro(m: Pick<Miembro, 'estado' | 'en_export'>): { texto
 /**
  * Lo último que avisó StickyHive de su suscripción a Skool (gana el aviso más nuevo: quien
  * cancela y luego se va, «se fue»; quien se fue y regresó, «regresó»). Sin avisos: null.
+ * «Entró por StickyHive» solo se dice mientras la carga del CSV vigente sea de antes del alta
+ * (`vigente`): después, el export ya la trae y la columna lo dice.
  */
-export function estadoSkool(s: Miembro['skool']): { texto: string; tono: Tono } | null {
+export function estadoSkool(s: Miembro['skool'], vigente: string | null = null): { texto: string; tono: Tono } | null {
   const avisos: [keyof Miembro['skool'], string][] = [];
-  for (const k of ['se_fue', 'cancela', 'regreso', 'tarjeta'] as const) {
+  for (const k of ['entro', 'se_fue', 'cancela', 'regreso', 'tarjeta'] as const) {
     const v = s[k];
     if (v && deUtc(v)) avisos.push([k, v]);
   }
   if (avisos.length === 0) return null;
   const [cual, cuando] = avisos.reduce((a, b) => (b[1] > a[1] ? b : a));
+  if (cual === 'entro') return vigente && vigente > cuando ? null : { texto: `Entró por StickyHive · ${diaDe(cuando)}`, tono: 'soft' };
   if (cual === 'se_fue') return { texto: `Se fue de Skool · ${diaDe(cuando)}`, tono: 'warning' };
   if (cual === 'regreso') return { texto: `Regresó · ${diaDe(cuando)}`, tono: 'success' };
   if (cual === 'tarjeta') return { texto: `Tarjeta rechazada · ${diaDe(cuando)}`, tono: 'warning' };

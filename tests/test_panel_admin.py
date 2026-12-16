@@ -365,7 +365,7 @@ def test_miembros_cada_quien_con_su_cuenta_y_su_ultima_invitacion(dyn, cliente):
     assert "sub" not in a, "el panel dice si tiene cuenta, no su sub"
     # sin avisos de StickyHive: los campos de bajas vienen vacíos (tests/test_skool_bajas.py)
     assert (a["skool"], a["suspendido_en"], a["baja"]) == (
-        {"se_fue": None, "cancela": None, "acceso_termina": None, "regreso": None,
+        {"entro": None, "se_fue": None, "cancela": None, "acceso_termina": None, "regreso": None,
          "tarjeta": None}, None, False)
     assert d["resumen"] == {"total": 6, "en_export": 4, "con_cuenta": 2, "sin_cuenta": 3,
                             "revisar": 1, "excluidos": 1, "nunca_invitados": 2, "bajas": 0}

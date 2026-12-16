@@ -5,7 +5,7 @@ import { diaDe, estadoCuenta, estadoSkool, filtrar, FILTROS } from './formato';
 import { accionDe, cambiarCuenta, CONFIRMA } from './miembros';
 import type { AvisosSkool } from './tipos';
 
-const NADA: AvisosSkool = { se_fue: null, cancela: null, acceso_termina: null, regreso: null, tarjeta: null };
+const NADA: AvisosSkool = { entro: null, se_fue: null, cancela: null, acceso_termina: null, regreso: null, tarjeta: null };
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -31,6 +31,15 @@ describe('lo que avisó Skool', () => {
     expect(estadoSkool({ ...NADA, cancela: '2026-12-10 18:00:00.000000' })).toEqual({ texto: 'Canceló · 10 dic 2026', tono: 'soft' });
     expect(estadoSkool({ ...NADA, cancela: '2026-12-10 18:00:00.000000', acceso_termina: '2027-01-10 18:00:00.000000' }))
       .toEqual({ texto: 'Canceló · acceso hasta 10 ene 2027', tono: 'soft' });
+  });
+
+  it('«entró por StickyHive» solo mientras el CSV vigente sea de antes del alta', () => {
+    const entro = { ...NADA, entro: '2026-12-16 18:00:00.000000' };
+    expect(estadoSkool(entro)).toEqual({ texto: 'Entró por StickyHive · 16 dic 2026', tono: 'soft' });
+    expect(estadoSkool(entro, '2026-12-14 10:00:00.000000')?.texto).toBe('Entró por StickyHive · 16 dic 2026');
+    expect(estadoSkool(entro, '2026-12-17 10:00:00.000000')).toBeNull();
+    // se fue antes y volvió a entrar: gana la entrada
+    expect(estadoSkool({ ...entro, se_fue: '2026-12-10 18:00:00.000000' })?.texto).toBe('Entró por StickyHive · 16 dic 2026');
   });
 
   it('gana el aviso más nuevo', () => {
@@ -67,6 +76,12 @@ describe('«Bajas por revisar»', () => {
   it('es un filtro del panel', () => {
     expect(FILTROS.map(([f]) => f)).toContain('bajas');
     expect(FILTROS.find(([f]) => f === 'bajas')?.[1]).toBe('Bajas por revisar');
+  });
+
+  it('la muestra trae un alta de StickyHive que el CSV todavía no trae', () => {
+    const { miembros, vigente_desde } = muestra.miembros(new Date('2026-12-07T18:00:00Z'));
+    const lucia = miembros.find((m) => m.correo === 'lucia@ejemplo.com')!;
+    expect(estadoSkool(lucia.skool, vigente_desde)?.texto).toBe('Entró por StickyHive · 7 dic 2026');
   });
 
   it('la muestra trae una baja por revisar y una suspendida', () => {

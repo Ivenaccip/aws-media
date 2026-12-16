@@ -110,6 +110,8 @@ export interface Miembro {
 }
 
 export interface AvisosSkool {
+  /** Entró a la comunidad (el alta llegó por StickyHive). */
+  entro: string | null;
   /** Su acceso a Skool terminó. */
   se_fue: string | null;
   /** Pidió cancelar; conserva el acceso hasta `acceso_termina`. */

@@ -305,7 +305,7 @@ function ListaMiembros({ d, periodo, otraVez }: { d: Miembros; periodo: Periodo;
               <tbody>
                 {lista.slice(0, cuantos).map((m) => {
                   const e = estadoMiembro(m);
-                  const sk = estadoSkool(m.skool);
+                  const sk = estadoSkool(m.skool, d.vigente_desde);
                   const c = estadoCuenta(m);
                   const accion = accionDe(m);
                   const abierta = confirma?.correo === m.correo;

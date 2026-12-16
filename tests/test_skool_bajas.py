@@ -121,6 +121,82 @@ def test_suspender_y_reactivar_dejan_su_marca(dyn):
 
 
 # ===========================================================================
+# el alta (member_joined): crea la fila o la completa; lo del CSV gana
+
+def test_el_alta_crea_la_fila_con_el_formato_de_la_carga(dyn):
+    assert sk.alta(" Ana@X.com", t("2026-12-16T17:55:00"), nombre="  Ana   Pérez ",
+                   skool_id="u1") == sk.NUEVO
+    f = _leer(dyn, "ana@x.com")
+    assert {k: v for k, v in f.items()} == {
+        "pk": "ana@x.com", "sk": "MIEMBRO", "correo": "ana@x.com", "nombre": "Ana Pérez",
+        "estado": "ok", "visto_en": "2026-12-16 18:00:00.000000",
+        "creado": "2026-12-16 18:00:00.000000", "ingreso": "2026-12-16 17:55:00.000000",
+        "skool_entro": "2026-12-16 17:55:00.000000", "skool_id": "u1"}
+    assert "sub" not in f and "plan" not in f, "sin cuenta ni plan: el CSV llena el plan"
+
+
+def test_un_alta_repetida_no_cambia_nada(dyn):
+    sk.alta("ana@x.com", t("2026-12-16T17:55:00"), nombre="Ana")
+    antes = _leer(dyn, "ana@x.com")
+    dyn.reloj("2026-12-16 18:10:00+00")
+    assert sk.alta("ana@x.com", t("2026-12-16T18:06:00"), nombre="Otra") == sk.REPETIDO
+    assert _leer(dyn, "ana@x.com") == antes
+
+
+def test_lo_del_csv_gana_y_el_csv_llena_el_plan_despues(dyn):
+    db.invitaciones_guardar_miembros([_fila("ana@x.com", nombre="Ana del CSV", estado="excluido",
+                                            ingreso="2026-10-01T00:00:00+00:00")], V1)
+    assert sk.alta("ana@x.com", t("2026-12-16T17:55:00"), nombre="Ana de Skool") == sk.ANOTADO
+    f = _leer(dyn, "ana@x.com")
+    assert (f["nombre"], f["estado"], f["ingreso"], f["plan"]) == (
+        "Ana del CSV", "excluido", "2026-10-01 00:00:00.000000", "anual")
+    assert f["visto_en"] == "2026-12-16 18:00:00.000000", "entra al export vigente"
+    # un alta nueva y luego la carga: el plan llega con el CSV y la entrada se queda
+    sk.alta("beto@x.com", t("2026-12-16T17:55:00"), nombre="Beto")
+    db.invitaciones_guardar_miembros([_fila("beto@x.com", plan="mensual", categoria="mensual",
+                                            ingreso="2026-12-16T00:00:00+00:00")], V2)
+    b = _leer(dyn, "beto@x.com")
+    assert (b["plan"], b["ingreso"], b["skool_entro"]) == (
+        "mensual", "2026-12-16 00:00:00.000000", "2026-12-16 17:55:00.000000")
+
+
+def test_el_alta_no_toca_la_cuenta(dyn):
+    dyn.tabla("miembros").put_item(Item={"pk": "ana@x.com", "sk": "MIEMBRO", "correo": "ana@x.com",
+                                         "sub": "sub-ana"})
+    assert sk.alta("ana@x.com", t("2026-12-16T17:55:00")) == sk.ANOTADO
+    assert _leer(dyn, "ana@x.com")["sub"] == "sub-ana"
+
+
+def test_un_correo_sospechoso_entra_por_revisar(dyn):
+    sk.alta("ana@gmial.com", t("2026-12-16T17:55:00"), estado="revisar")
+    assert _leer(dyn, "ana@gmial.com")["estado"] == "revisar"
+    with pytest.raises(ValueError):
+        sk.alta("ana@x.com", t("2026-12-16T17:55:00"), estado="vip")
+
+
+def test_quien_se_fue_y_vuelve_a_entrar_deja_de_ser_baja(dyn):
+    _miembro(dyn, "ana@x.com", "sub-ana")
+    sk.alta("ana@x.com", t("2026-11-01T10:00:00"))
+    sk.anotar("ana@x.com", "member_churned", t("2026-12-01T10:00:00"))
+    assert panel.miembros()["resumen"]["bajas"] == 1
+    # un alta vieja que llega tarde no la regresa
+    assert sk.alta("ana@x.com", t("2026-11-20T10:00:00")) == sk.REPETIDO
+    assert panel.miembros()["resumen"]["bajas"] == 1
+    assert sk.alta("ana@x.com", t("2026-12-15T10:00:00")) == sk.ANOTADO
+    assert panel.miembros()["resumen"]["bajas"] == 0
+
+
+def test_el_alta_entra_al_export_vigente_del_invitador(dyn):
+    db.invitaciones_guardar_miembros([_fila("viejo@x.com")], V2)
+    sk.alta("nueva@x.com", t("2026-12-16T17:55:00"), nombre="Nueva")
+    vigentes = {f["correo"]: f for f in db.invitaciones_miembros_vigentes()}
+    assert set(vigentes) == {"viejo@x.com", "nueva@x.com"}
+    m = {x["correo"]: x for x in panel.miembros()["miembros"]}["nueva@x.com"]
+    assert (m["en_export"], m["plan"], m["skool"]["entro"]) == (
+        True, None, "2026-12-16 17:55:00.000000")
+
+
+# ===========================================================================
 # es_baja y el panel
 
 VIG = "2026-12-05 10:00:00.000000"
@@ -165,7 +241,7 @@ def test_el_panel_cuenta_las_bajas_y_trae_lo_de_skool(dyn):
     assert por["ana@x.com"]["skool"]["se_fue"] == "2026-12-10 10:00:00.000000"
     assert por["beto@x.com"]["suspendido_en"] == "2026-12-16 18:00:00.000000"
     assert por["caro@x.com"]["skool"] == {
-        "se_fue": None, "cancela": "2026-12-10 10:00:00.000000",
+        "entro": None, "se_fue": None, "cancela": "2026-12-10 10:00:00.000000",
         "acceso_termina": "2027-01-10 00:00:00.000000", "regreso": None, "tarjeta": None}
     assert "skool_id" not in por["ana@x.com"]
 
@@ -305,6 +381,40 @@ def test_el_secreto_sube_a_ssm_en_los_dos_entornos():
     from tools import ssm_env
     assert skool_eventos_api.VAR_SECRETO in ssm_env.CLAVES
     assert skool_eventos_api.VAR_SECRETO not in ssm_env.SOLO_PROD   # dev prueba con el botón de StickyHive
+
+
+def test_el_alta_propia_crea_la_fila(dyn, api):
+    r = api.post(RUTA, json=_aviso(evento="member_joined", cuando=None, correo="Ana@X.com",
+                                   nombre="Ana Pérez"))
+    assert r.status_code == 200 and r.json() == {"resultado": "nuevo"}
+    f = _leer(dyn, "ana@x.com")
+    assert (f["nombre"], f["estado"], f["skool_id"], f["skool_entro"]) == (
+        "Ana Pérez", "ok", "abc123", "2026-12-16 18:00:00.000000"), "sin fecha: la de llegada"
+    assert api.post(RUTA, json=_aviso(evento="member_joined", correo="ana@x.com")).json() == {
+        "resultado": "repetido"}
+
+
+def test_el_alta_de_stickyhive_toma_el_nombre_del_miembro_y_no_el_de_la_comunidad(dyn, api):
+    cuerpo = {"event_name": "member.joined",
+              "data": {"secreto": SECRETO, "community": {"name": "Irremplazables"},
+                       "member": {"email": "beto@x.com", "first_name": "Beto",
+                                  "last_name": "Ruiz", "id": "u9"}}}
+    assert api.post(RUTA, json=cuerpo).json() == {"resultado": "nuevo"}
+    f = _leer(dyn, "beto@x.com")
+    assert (f["nombre"], f["skool_id"]) == ("Beto Ruiz", "u9")
+
+
+def test_el_alta_con_variables_sin_llenar_no_guarda_basura(dyn, api):
+    r = api.post(RUTA, json=_aviso(evento="member_joined", nombre="{{member.name}}",
+                                   skool_id="{{member.id}}"))
+    assert r.json() == {"resultado": "nuevo"}
+    f = _leer(dyn, "ana@x.com")
+    assert "nombre" not in f and "skool_id" not in f
+
+
+def test_el_alta_de_un_dominio_sospechoso_entra_por_revisar(dyn, api):
+    api.post(RUTA, json=_aviso(evento="member_joined", correo="ana@gmial.com"))
+    assert _leer(dyn, "ana@gmial.com")["estado"] == "revisar"
 
 
 def test_la_ruta_es_publica_solo_para_cognito():

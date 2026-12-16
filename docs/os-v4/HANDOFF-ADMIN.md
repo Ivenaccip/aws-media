@@ -209,10 +209,11 @@ lecciones familia → curso → lección.
   Fase 1. Cuando los conecten, esas partidas dejan de decir «sin precio confirmado» y el front de
   Grabaciones tiene que mostrar el plan.
 
-**Bajas de Skool (16 dic 2026, misma rama, «Va plan de bajas»):** StickyHive avisa quién se fue, canceló o
+**Altas y bajas de Skool (16 dic 2026, misma rama, «Va plan de bajas» y el «va» de las altas):** StickyHive avisa quién se fue, canceló o
 regresó y la plataforma lo anota en la fila del miembro. Miembros trae la cifra y el filtro **«Bajas por
 revisar»**, lo que avisó Skool en cada fila y los botones **Suspender…** y **Reactivar…** con confirmación.
-Nadie se suspende solo. Cómo se configura StickyHive, el secreto y el orden para dev: **§9**.
+Nadie se suspende solo. Las altas también llegan por StickyHive (Zapier sale): crean o completan la fila
+del miembro. Cómo se configura StickyHive, el secreto y el orden para dev: **§9**.
 
 ---
 
@@ -584,17 +585,34 @@ ese entorno (R4).
 - **API Gateway corta a los 30 s y la Lambda a los 29 s.** Si una vista se acerca a ese corte, pasa al
   cálculo por diferencia al abrir (D-H5). Nada de tareas programadas.
 
-## 9. Bajas de Skool (16 dic 2026)
+## 9. Altas y bajas de Skool (16 dic 2026)
 
-**Qué es.** StickyHive ve la comunidad de Skool y avisa a la plataforma cuando alguien se va, cancela o
-regresa. La plataforma **solo lo anota** en la fila del miembro. El panel junta esos avisos con el export
+**Qué es.** StickyHive ve la comunidad de Skool y avisa a la plataforma cuando alguien entra, se va,
+cancela o regresa. **Zapier sale del todo** (decisión del dueño, 16 dic: «quitaremos zapier y vamos a
+dejar a sticky hive»). En las bajas, la plataforma **solo lo anota** en la fila del miembro. El panel junta esos avisos con el export
 del CSV y enseña **«Bajas por revisar»**. Suspender es a mano, con un botón y una confirmación: así lo
 dice el aviso de privacidad («revisamos a mano quién sigue en la comunidad»). **Nadie se suspende solo.**
 
 **Quién va en «Bajas por revisar»** (`pipeline/dynamo/skool_eventos.py`, `es_baja`): tiene cuenta, no
 está suspendida y salió de Skool sin regresar después. «Salió» es que StickyHive avisó `member_churned`,
-o que el export vigente ya no la trae. Quien solo canceló conserva el acceso hasta su fecha y todavía no
-cuenta.
+o que el export vigente ya no la trae. «Regresar» es volver a pagar (`member_renewed`) o volver a entrar
+(`member_joined`). Quien solo canceló conserva el acceso hasta su fecha y todavía no cuenta.
+
+**El alta** (`member_joined`, `skool_eventos.alta`) crea la fila si no existe, o la completa, con el
+formato de la carga del CSV:
+- pk = correo en minúsculas, sk = `MIEMBRO`; `visto_en` = la hora del aviso, así entra al export
+  vigente hasta la siguiente carga.
+- **Lo del CSV gana:** `estado`, `creado`, `nombre` e `ingreso` solo se escriben si la fila no los tiene.
+- Sin plan ni categoría: StickyHive no los trae y la siguiente carga los llena. **El bot no invita a
+  quien no tiene plan** (`pipeline/invitaciones.py`): mientras tanto, la persona entra por `/acceso`.
+- `ingreso` es la hora en que llega el aviso: el disparador no trae la fecha de entrada (StickyHive
+  revisa Skool cada ~11 min). El CSV la corrige.
+- Un correo con dominio sospechoso («gmial.com») entra en `revisar`, como en la carga del CSV.
+- Nunca escribe `sub` ni crea la cuenta en Cognito.
+- Un alta repetida no cambia nada. Cuenta como nueva solo si la fila nunca tuvo `skool_entro`, o si
+  se fue después de su última entrada y esta llega después de esa salida.
+
+En el panel, la columna Export dice «Entró por StickyHive · fecha» hasta que llega una carga del CSV.
 
 **Las piezas**
 
@@ -607,13 +625,14 @@ cuenta.
 | La pantalla | `os/src/screens/Admin.tsx`, `os/src/lib/admin/miembros.ts` |
 | Pruebas | `tests/test_skool_bajas.py`, `os/src/lib/admin/miembros.test.ts` |
 
-Campos nuevos en la fila de `miembros` (texto UTC, como `visto_en`): `skool_se_fue`, `skool_cancela`,
+Campos nuevos en la fila de `miembros` (texto UTC, como `visto_en`): `skool_entro`, `skool_se_fue`, `skool_cancela`,
 `skool_acceso_termina`, `skool_regreso`, `skool_tarjeta`, `skool_id`, `suspendido_en` y `reactivado_en`.
-La carga del CSV no los toca y ellos no tocan lo del CSV. Un aviso de un correo que no tiene fila no
-crea la fila: responde `sin_miembro`.
+La carga del CSV no los toca y ellos no tocan lo del CSV. Un aviso de baja de un correo que no tiene
+fila no crea la fila: responde `sin_miembro`. Solo el alta crea filas.
 
 **Lo que manda StickyHive.** Una automatización por evento, con la acción **«Send Custom Webhook»**
-(`webhook_custom`). Solo viajan el correo, la fecha y el id de Skool, más el secreto:
+(`webhook_custom`). Solo viajan el correo, la fecha y el id de Skool, más el secreto (en el alta,
+también el nombre):
 
 ```json
 {"secreto": "<SKOOL_EVENTOS_SECRETO de ese entorno>", "evento": "member_churned",
@@ -622,6 +641,7 @@ crea la fila: responde `sin_miembro`.
 
 | Disparador | `evento` | `cuando` | extra |
 |---|---|---|---|
+| Member Joined | `member_joined` | (no lleva) | `"nombre": "{{member.name}}"` |
 | Member Churned | `member_churned` | `{{member.churned_at}}` | — |
 | Member Cancelling | `member_cancelling` | (no lleva) | `"acceso_termina": "{{member.access_ends_at}}"` |
 | Member Renewed | `member_renewed` | `{{member.reactivated_at}}` | — |
@@ -653,10 +673,14 @@ sube todas las claves de la lista blanca que encuentre en el archivo que le des.
    secreto puede ir ahí y no en el JSON.
 4. Probar **solo con el botón de prueba de StickyHive** contra la URL de dev. Las automatizaciones de
    verdad apuntan solo a producción.
-5. En el panel de dev, ver que la persona de prueba aparece en «Bajas por revisar».
+5. En el panel de dev, ver que la persona de prueba aparece en «Bajas por revisar» (bajas) o con
+   «Entró por StickyHive» (alta).
 
 Producción la lleva «Prod MAIN» (otro secreto, el de prod). Las automatizaciones se crean **apagadas**
 y el dueño las prende.
+
+**Sin verificar:** si «Member Joined» también avisa de los miembros de $0 (FAI; el CSV del 16 dic trae
+139). Se ve con la prueba en dev. Si no avisa, esos siguen llegando solo por el CSV.
 
 **Privacidad.** Los avisos de StickyHive son datos nuevos sobre los miembros. El texto del aviso de
 privacidad que lo menciona es del dueño (`static/privacidad.html`).
@@ -677,7 +701,7 @@ privacidad que lo menciona es del dueño (`static/privacidad.html`).
 | Contador de costos | `pipeline/dynamo/costos.py`, `tools/costos_os.py`, `tests/test_dynamo_costos.py` |
 | Panel nuevo (R1–R3) | `server/panel_admin_api.py`, `pipeline/dynamo/panel.py`, `tests/test_panel_admin.py`, `os/src/screens/Admin.tsx`, `os/src/lib/admin/`, `os/src/data/muestraAdmin.ts` |
 | Invitador | `tools/invitaciones.py`, `pipeline/invitaciones.py`, `worker/invitador.py` |
-| Bajas de Skool (§9) | `server/skool_eventos_api.py`, `pipeline/dynamo/skool_eventos.py`, `server/miembros_admin_api.py`, `tests/test_skool_bajas.py` |
+| Altas y bajas de Skool (§9) | `server/skool_eventos_api.py`, `pipeline/dynamo/skool_eventos.py`, `server/miembros_admin_api.py`, `tests/test_skool_bajas.py` |
 | Permisos de las Lambdas sobre las tablas | `infra/stacks/estado_os.py` (`ACCIONES_OS`), `infra/stacks/api.py` (`_estado_os`) |
 | Entornos (prefijos, `os_dynamo`) | `infra/entornos.py` |
 | Front del miembro | `os/` (`src/data/contenido.ts`, `src/lib/ficha.ts`, `src/state/store.tsx`) |

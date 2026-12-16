@@ -1,4 +1,4 @@
-"""Las bajas de Skool que avisa StickyHive, anotadas en la fila del miembro (plan de bajas, 16 dic 2026).
+"""Las altas y bajas de Skool que avisa StickyHive, anotadas en la fila del miembro (16 dic 2026).
 
 StickyHive ve la comunidad de Skool y, con una automatización por evento, llama a
 `POST /api/skool/eventos` (`server/skool_eventos_api.py`). Aquí solo se ANOTA en la fila de `miembros`
@@ -11,14 +11,23 @@ Cada evento tiene su campo, con el instante en que pasó (texto UTC, como `visto
     member_cancelling     → skool_cancela     pidió cancelar; conserva el acceso hasta skool_acceso_termina
     member_renewed        → skool_regreso     volvió a pagar (o cambió de plan)
     member_card_declined  → skool_tarjeta     le rechazaron la tarjeta
+    member_joined         → skool_entro       entró a la comunidad (el ALTA: ver `alta`)
+
+**Las altas** (decisión del dueño, 16 dic 2026: Zapier sale y las altas llegan por StickyHive) sí
+crean la fila si no existe, con el formato de la carga del CSV: pk = correo en minúsculas, sk = MIEMBRO,
+`visto_en` = ahora (así entra al export vigente hasta la siguiente carga), y `estado`, `creado`, `nombre`
+e `ingreso` solo si la fila no los tiene: **lo del CSV gana**. StickyHive no trae el plan: la fila entra
+sin plan ni categoría y la siguiente carga los llena. Nunca escribe `sub`.
 
 Lo que se cuida:
   - **No pisa lo del export.** Es un `update_item` que solo toca estos campos: la carga del CSV
     (`invitaciones_guardar_miembros`) tampoco los toca, así que conviven.
   - **Repetido o atrasado no cambia nada.** Un campo solo se escribe si su instante es más nuevo que
     el que ya tiene: el mismo aviso dos veces, o uno viejo que llega tarde, deja la fila igual.
-  - **No inventa miembros.** Si el correo no tiene fila (nunca vino en un export ni tiene cuenta), no
-    se crea: responde `sin_miembro` y el CSV lo cubre.
+  - **Solo el alta crea miembros.** Un aviso de baja de un correo sin fila no la crea: responde
+    `sin_miembro` y el CSV lo cubre.
+  - **Un alta repetida no cambia nada.** Cuenta como nueva si la fila nunca tuvo `skool_entro`, o si se
+    fue (`skool_se_fue`) después de su última entrada y esta llega después de esa salida.
 
 `suspender` y `reactivar` anotan lo que hizo el admin desde el panel (`server/miembros_admin_api.py`,
 que primero lo hace en Cognito).
@@ -37,12 +46,15 @@ CAMPOS: dict[str, str] = {
     "member_renewed": "skool_regreso",
     "member_card_declined": "skool_tarjeta",
 }
-EVENTOS = tuple(CAMPOS)
+ALTA = "member_joined"
+EVENTOS = (*CAMPOS, ALTA)
+CAMPO_ENTRO = "skool_entro"
 CAMPO_ACCESO = "skool_acceso_termina"
 CAMPO_ID = "skool_id"
 LARGO_ID = 64
+LARGO_NOMBRE = 200
 
-ANOTADO, REPETIDO, SIN_MIEMBRO = "anotado", "repetido", "sin_miembro"
+ANOTADO, REPETIDO, SIN_MIEMBRO, NUEVO = "anotado", "repetido", "sin_miembro", "nuevo"
 
 
 def _llave(correo: str) -> dict:
@@ -80,6 +92,46 @@ def anotar(correo: str, evento: str, cuando: datetime, *, acceso_termina: dateti
     return ANOTADO
 
 
+def alta(correo: str, cuando: datetime, *, nombre: str | None = None, skool_id: str | None = None,
+         estado: str = "ok") -> str:
+    """Entró a la comunidad: crea la fila o la completa. Devuelve NUEVO (no había fila), ANOTADO (ya
+    había fila: un miembro del CSV o alguien que se fue y volvió) o REPETIDO (no cambió nada).
+
+    `estado` solo vale si la fila no tiene uno ('revisar' para un dominio sospechoso, como la carga
+    del CSV): lo que el dueño aprobó o excluyó no se toca."""
+    if estado not in dyn_inv.ESTADOS:
+        raise ValueError(f"estado desconocido: {estado!r}")
+    ahora = base.texto_utc(base.ahora())
+    t = base.texto_utc(cuando)
+    nombres = {"#correo": "correo", "#visto": "visto_en", "#estado": "estado",
+               "#creado": "creado", "#ingreso": "ingreso", "#entro": CAMPO_ENTRO,
+               "#fue": CAMPOS["member_churned"]}
+    valores = {":correo": correo.strip().lower(), ":ahora": ahora, ":estado": estado, ":t": t}
+    sets = ["#correo = :correo", "#visto = :ahora", "#estado = if_not_exists(#estado, :estado)",
+            "#creado = if_not_exists(#creado, :ahora)", "#ingreso = if_not_exists(#ingreso, :t)",
+            "#entro = :t"]
+    nombre = " ".join((nombre or "").split())[:LARGO_NOMBRE]
+    if nombre:
+        nombres["#nombre"] = "nombre"
+        valores[":nombre"] = nombre
+        sets.append("#nombre = if_not_exists(#nombre, :nombre)")
+    if skool_id:
+        nombres["#id"] = CAMPO_ID
+        valores[":id"] = skool_id[:LARGO_ID]
+        sets.append("#id = :id")
+    try:
+        r = base.tabla("miembros").update_item(
+            Key=_llave(correo), UpdateExpression="SET " + ", ".join(sets),
+            ConditionExpression="attribute_not_exists(#entro) OR (#fue > #entro AND #fue < :t)",
+            ExpressionAttributeNames=nombres, ExpressionAttributeValues=valores,
+            ReturnValues="ALL_OLD")       # vacío si la fila no existía
+    except Exception as err:  # noqa: BLE001
+        if not base.condicion_fallida(err):
+            raise
+        return REPETIDO
+    return ANOTADO if r.get("Attributes") else NUEVO
+
+
 def suspender(correo: str) -> bool:
     """Anota que el admin la suspendió. False si no hay fila de ese correo."""
     try:
@@ -112,7 +164,8 @@ def reactivar(correo: str) -> bool:
 
 def es_baja(fila: dict, vigente: str | None, en_export: bool) -> bool:
     """¿Va en «Bajas por revisar»? Tiene cuenta, no está suspendida y salió de Skool (StickyHive avisó
-    que se fue, o ya no está en el export vigente) sin haber regresado después."""
+    que se fue, o ya no está en el export vigente) sin haber regresado después (volvió a pagar o
+    volvió a entrar)."""
     if not fila.get("sub") or fila.get("suspendido_en"):
         return False
     salidas = [fila.get("skool_se_fue")]
@@ -121,5 +174,5 @@ def es_baja(fila: dict, vigente: str | None, en_export: bool) -> bool:
     salida = max((s for s in salidas if s), default=None)
     if not salida:
         return False
-    regreso = fila.get("skool_regreso")
+    regreso = max((r for r in (fila.get("skool_regreso"), fila.get(CAMPO_ENTRO)) if r), default=None)
     return not (regreso and regreso > salida)

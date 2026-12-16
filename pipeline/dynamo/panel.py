@@ -156,8 +156,8 @@ def miembros() -> dict:
          "miembros": [{correo, nombre, plan, categoria, precio, ingreso, estado, en_export,
                        tiene_cuenta, creado, enviados, ultima, skool, suspendido_en, baja}, …]}
 
-    `skool` trae lo que avisó StickyHive (se_fue, cancela, acceso_termina, regreso, tarjeta; cada
-    uno su instante o None) y `baja` dice si va en «Bajas por revisar» (`skool_eventos.es_baja`):
+    `skool` trae lo que avisó StickyHive (entro, se_fue, cancela, acceso_termina, regreso, tarjeta;
+    cada uno su instante o None) y `baja` dice si va en «Bajas por revisar» (`skool_eventos.es_baja`):
     tiene cuenta, no está suspendida y salió de Skool sin regresar. `bajas` en el resumen las cuenta
     a todas, estén o no en el export vigente.
 
@@ -189,7 +189,8 @@ def miembros() -> dict:
             "ultima": _envio_publico(u) if u else None,
             # bajas de Skool (pipeline/dynamo/skool_eventos.py): lo que avisó StickyHive y lo que
             # hizo el admin
-            "skool": {"se_fue": f.get("skool_se_fue"), "cancela": f.get("skool_cancela"),
+            "skool": {"entro": f.get(skool.CAMPO_ENTRO),
+                      "se_fue": f.get("skool_se_fue"), "cancela": f.get("skool_cancela"),
                       "acceso_termina": f.get("skool_acceso_termina"),
                       "regreso": f.get("skool_regreso"), "tarjeta": f.get("skool_tarjeta")},
             "suspendido_en": f.get("suspendido_en"),

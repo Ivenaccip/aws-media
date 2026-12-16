@@ -163,7 +163,7 @@ describe('filtros de miembros', () => {
     const m = (correo: string, nombre: string): Miembro => ({
       correo, nombre, plan: null, categoria: null, precio: null, ingreso: null, estado: 'ok', en_export: true,
       tiene_cuenta: false, creado: null, enviados: 0, ultima: null,
-      skool: { se_fue: null, cancela: null, acceso_termina: null, regreso: null, tarjeta: null }, suspendido_en: null, baja: false,
+      skool: { entro: null, se_fue: null, cancela: null, acceso_termina: null, regreso: null, tarjeta: null }, suspendido_en: null, baja: false,
     });
     const gente = [m('maria@ejemplo.com', 'María Pérez'), m('beto@ejemplo.com', 'Beto')];
     expect(filtrar(gente, 'todos', 'PÉREZ').map((x) => x.correo)).toEqual(['maria@ejemplo.com']);
