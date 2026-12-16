@@ -118,8 +118,12 @@ def alta(pool: str, correo: str, plan: str, reenviar: bool = False) -> str:
     if plan == "anual":
         db.fijar_slots(sub, None)
     tope = "ilimitados" if plan == "anual" else "6"
+    # M5 (prod, 16 dic 2026): con el OS en DynamoDB y los créditos todavía en Aurora, el panel
+    # cuenta la cuenta por el sub en `miembros`, igual que sin créditos. Va al final, cuando lo de
+    # Aurora ya quedó, y nunca truena (lo dice y sigue).
+    donde = f"; {_anotar_sub(correo, sub)}" if os.getenv("OS_BACKEND") == "dynamo" else ""
     print(f"{correo}: alta OK (id {sub}) — {cortesia(plan)} créditos de cortesía, "
-          f"saldo {saldo}, slots de proyectos: {tope}")
+          f"saldo {saldo}, slots de proyectos: {tope}{donde}")
     print("Cognito le envió la contraseña provisional por email; el primer login fuerza el cambio.")
     return sub
 
@@ -130,15 +134,20 @@ def _alta_sin_creditos(correo: str, sub: str) -> str:
     en la fila del miembro (`miembros`, DynamoDB) para que el panel lo cuente con cuenta desde ya;
     si eso falla, lo anota su primer login (OS·78), así que el alta no se da por fallida: la
     cuenta ya existe y el correo con la provisional ya salió."""
+    print(f"{correo}: alta OK (id {sub}) — sin créditos en este entorno; {_anotar_sub(correo, sub)}")
+    print("Cognito le envió la contraseña provisional por email; el primer login fuerza el cambio.")
+    return sub
+
+
+def _anotar_sub(correo: str, sub: str) -> str:
+    """El sub en la fila del miembro (`miembros`, DynamoDB). Nunca truena: si falla, lo anota el
+    primer login (OS·78). Devuelve qué pasó, para la línea del alta."""
     try:
         from pipeline.dynamo import cuentas
         cuentas.guardar_sub(correo, sub)
-        donde = "sub anotado en miembros"
+        return "sub anotado en miembros"
     except Exception as e:                            # noqa: BLE001 — se dice y se sigue
-        donde = f"el sub se anota en su primer login ({_codigo(e)})"
-    print(f"{correo}: alta OK (id {sub}) — sin créditos en este entorno; {donde}")
-    print("Cognito le envió la contraseña provisional por email; el primer login fuerza el cambio.")
-    return sub
+        return f"el sub se anota en su primer login ({_codigo(e)})"
 
 
 def _bitacora_disponible() -> bool:
