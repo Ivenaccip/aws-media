@@ -146,14 +146,14 @@ class Entorno:
     # que sigue en Aurora. Con False el CDK pone APP_VIEJA=apagada en la Lambda del
     # API y en los workers: sus rutas dan 410 sin tocar Aurora y los workers
     # descartan sus trabajos (server/app_vieja.py). No borra código ni recursos.
-    # Prod la conserva encendida (regla del 9 dic: solo se despliega en dev).
+    # Prod también la apaga desde el 16 dic 2026 (decisión del dueño, después de M5).
     app_vieja: bool = True
     # OS·45: el monedero de créditos (Imagen, la Copiadora, competencia y clip cobran de él, y
     # el alta abona la cortesía). Con False el CDK pone CREDITOS_BACKEND=off y CREDITOS=apagados
     # en el API, los workers y el invitador: esas rutas dan 410 sin tocar Aurora, los workers
     # descartan sus trabajos y `tools/usuarios.py alta` deja el sub en `miembros` (DynamoDB) sin
-    # abonar nada (server/app_vieja.py). Va después del índice de Imagen en S3 (OS·74). Prod lo
-    # conserva (regla del 9 dic: solo se despliega en dev).
+    # abonar nada (server/app_vieja.py). Va después del índice de Imagen en S3 (OS·74). Prod los
+    # apaga desde el 16 dic 2026 (decisión del dueño, después de M5).
     creditos: bool = True
     # G3 · Grabaciones (docs/AULA-GRABACIONES.md): cola y worker propios que transcriben una clase,
     # la suben al RAG y a Loom y redactan su post. Con False no se crea nada y el API no recibe
@@ -203,6 +203,14 @@ PROD = Entorno(
     # `tools/aurora_a_dynamo.py --entorno prod --ejecutar` con su «Comprobado»: desplegarlo
     # antes deja a todos con el estado vacío. Fusionarlo no cambia prod; el deploy sí.
     os_dynamo=True,
+    # OS·76 y OS·45 en prod (lo decidió el dueño el 16 dic 2026, después de M5): se apagan la app
+    # vieja (editor, MIX, pagos, admin viejo, /automatiza) y los créditos (saldo, Imagen, la
+    # Copiadora, competencia y clip). Sus rutas dan 410 sin tocar Aurora y los workers descartan
+    # sus trabajos (server/app_vieja.py). Aurora sigue viva y dormida a 0 ACU: aurora=False (OS·81)
+    # va aparte, con la exportación a S3 y dos confirmaciones del dueño. Más adelante se verá si
+    # vuelven; para eso basta regresar estas dos líneas a True y desplegar.
+    app_vieja=False,
+    creditos=False,
 )
 
 # Sin dominio público a propósito: con el de prod, el correo de invitación de

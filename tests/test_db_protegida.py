@@ -93,13 +93,12 @@ def test_el_techo_de_acu_sigue_siendo_el_freno_de_gasto():
     assert cfg.get("MaxCapacity") == 2, (
         f"techo en {cfg.get('MaxCapacity')} ACU: subirlo es una decisión de "
         "gasto sin medir, y este tope es el único freno duro que existe")
-    assert cfg.get("MinCapacity") == 0.5, (
-        "min 0 reactiva la auto-pausa: la primera petición tras ~5 min sin "
-        "tráfico paga ~25 s de despertar, o un 503 dentro del muro de 29 s")
-    assert "SecondsUntilAutoPause" not in cfg, (
-        "producción no se pausa. Desde el paso 8 del entorno dev el suelo y la "
-        "auto-pausa salen de `entorno.es_prod` (infra/stacks/db.py), o sea que "
-        "un descuido ahí dormiría la base de los usuarios, no la de pruebas")
+    # El suelo, en cambio, sí bajó: desde el 16 dic 2026 nada vivo lee esta base (el OS está en
+    # DynamoDB y el editor y los créditos, apagados; infra/entornos.py), y el dueño la dejó
+    # dormida hasta OS·81. Si el editor o los créditos vuelven, el suelo vuelve a 0.5 con ellos:
+    # con 0, la primera petición tras ~5 min sin tráfico paga ~25 s de despertar.
+    assert cfg.get("MinCapacity") == 0
+    assert cfg.get("SecondsUntilAutoPause") == 300
 
 
 def test_el_data_api_sigue_encendido():

@@ -307,10 +307,19 @@ Las seis están por hacer. Lee la descripción de cada tarjeta antes de decidir 
      Ojo para otro deploy de dev: sin `IMAGE_TAG=dev-<sha>` `app_dev.py` toma `latest` (la de prod) y
      falla con «es un índice»; y hay que `git pull` antes, o despliega la infra vieja.
 7. **Fase 3:** OS·69 (R6), la UI de Grabaciones, y luego OS·60–66 según lo que defina el dueño.
-8. **OS·80** (esperar) y **OS·81** (M6) en prod, cuando se toque `main`. Decisión del dueño (10 dic):
-   antes de borrar, la Aurora de prod se deja dormida a 0 ACU unos días. Hoy prod tiene mínimo 0.5 ACU y
-   sin auto-pausa (`infra/stacks/db.py`): hace falta un cambio de CDK. M6 no se puede deshacer: confirma
-   dos veces con el dueño.
+8. **OS·80** (esperar) y **OS·81** (M6) en prod. Estado al 16 dic 2026:
+   - M5 (OS·72) ya está en prod: el OS vive en DynamoDB (sesión «Prod MAIN»).
+   - El dueño decidió apagar en prod el editor (app vieja) y los créditos «de momento»; luego verá si
+     vuelven. Código: `PROD.app_vieja=False` y `PROD.creditos=False` en `infra/entornos.py`, y los relojes
+     SyncCostes y MixReloj solo existen con la app vieja prendida (`infra/stacks/jobs.py`).
+   - La Aurora de prod queda dormida: mínimo 0 y auto-pausa a los 5 min, igual que dev antes
+     (`infra/stacks/db.py`). En AWS ya estaba así desde el 12 dic (cambio a mano); el código ahora lo dice.
+   - **Ojo antes de M6:** la copia a DynamoDB (`tools/aurora_a_dynamo.py`) lleva solo las 5 tablas del OS.
+     Usuarios, saldos y movimientos de créditos, proyectos del editor y MIX viven SOLO en Aurora. Si algún
+     día vuelven el editor o los créditos, esos datos salen de ahí o de la exportación a S3 de OS·79.
+     Por eso, antes de borrar: `tools/aurora_exportar.py --entorno prod --ejecutar` (hoy se niega con
+     prod: hay que habilitarlo) y `--verificar` en VERIFICADO.
+   - M6 no se puede deshacer: confirma dos veces con el dueño.
 
 ---
 

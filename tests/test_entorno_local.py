@@ -172,10 +172,11 @@ def test_os81_dev_sin_aurora_no_lee_la_base_y_usa_el_os_en_dynamo():
     assert "STATE_BACKEND" not in dev and "DB_NAME" not in dev
     assert dev["CREDITOS_BACKEND"] == "off" and dev["CREDITOS"] == "apagados"
     assert dev["OS_TABLAS"] == DEV.tablas_os and dev["OS_BACKEND"] == "dynamo"
-    # prod conserva la base y los créditos; desde M5 (16 dic 2026) el OS va en DynamoDB,
-    # igual que se lo pone el CDK a su Lambda del API
+    # prod conserva la base (dormida hasta OS·81); desde M5 (16 dic 2026) el OS va en DynamoDB
+    # y los créditos están apagados, igual que se lo pone el CDK a su Lambda del API
     assert env_local.literales(PROD) == {**env_local.LITERALES, "OS_TABLAS": PROD.tablas_os,
-                                         "OS_BACKEND": "dynamo"}
+                                         "OS_BACKEND": "dynamo", "CREDITOS_BACKEND": "off",
+                                         "CREDITOS": "apagados"}
     with pytest.raises(SystemExit):
         env_local.cluster_del_entorno(DEV)
 

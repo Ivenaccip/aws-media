@@ -46,36 +46,27 @@ class DbStack(Stack):
                 # al CDK si esta versión admite la auto-pausa, y sin él un
                 # `serverless_v2_min_capacity=0` no pasa la validación del
                 # synth. 16.14 la admite (Aurora PostgreSQL la trae desde la
-                # 16.3). Va detrás de `es_prod` para que la composición de
-                # producción siga siendo la misma llamada de antes.
-                version=rds.AuroraPostgresEngineVersion.of("16.14", "16")
-                if e.es_prod else rds.AuroraPostgresEngineVersion.of(
+                # 16.3). Cambiarlo no toca el clúster.
+                version=rds.AuroraPostgresEngineVersion.of(
                     "16.14", "16", serverless_v2_auto_pause_supported=True)),
             writer=rds.ClusterInstance.serverless_v2("writer"),
-            # min 0.5 y NO 0: con 0 el clúster se auto-pausa a los ~5 min y la
-            # siguiente petición paga el despertar —medido: ~25 s, o un 503 si
-            # cae dentro de los 29 s de API Gateway. Con tráfico de 7 personas
-            # eso pasaba a diario en la pantalla de inicio. 0.5 ACU permanentes
-            # cuestan ~$0.06/hora (~$44/mes) y compran que /api/creditos no
-            # empiece por un arranque. Volver a 0 es una línea y no pierde datos.
-            serverless_v2_min_capacity=0.5 if e.es_prod else 0,
-            # …y en dev justo lo contrario, por decisión del dueño (27-sep):
-            # min 0 + auto-pausa. Dormido no paga cómputo, que es lo que vuelve
-            # a dev casi gratis frente a los $43.80 dólares al mes del suelo de
-            # producción. Se paga con ~25 s de despertar en el primer acceso.
+            # Min 0 + auto-pausa a los 5 min en los dos entornos. Dormido no
+            # paga cómputo; el primer acceso paga ~25 s de despertar.
             #
-            # La ventana son los 5 min del default, decidido por el dueño el
-            # 28-sep: «solo lo usaré pocas veces para ver los cambios». Se
-            # consideró una hora para que el despertar no cayera en medio de la
-            # sesión, y se descartó justamente por eso — no hay sesiones largas
-            # que proteger, hay vistazos sueltos, y entre vistazo y vistazo una
-            # hora de suelo es suelo que se paga sin que nadie esté mirando.
+            # Dev lo tiene así desde el 27-sep (decisión del dueño). Prod tuvo
+            # 0.5 ACU fijos (~$1.44 dólares al día) mientras la gente usaba el
+            # editor y /api/creditos, para no empezar cada visita con un
+            # despertar. Desde el 16 dic 2026 el OS de prod vive en DynamoDB (M5)
+            # y el editor y los créditos están apagados (entornos.py), así que
+            # nada vivo la lee: el dueño la dejó en 0 ACU, primero a mano el
+            # 12 dic y luego aquí, para que el código diga lo mismo que AWS.
+            # Queda dormida hasta OS·81 (M6), que la borra.
             #
-            # Va escrito y no omitido aunque coincida con el default: así el
-            # `cdk diff` lo enseña, y el test de abajo lo fija. Un default que
-            # cambie en una versión del CDK no puede moverlo en silencio.
-            serverless_v2_auto_pause_duration=(
-                None if e.es_prod else cdk.Duration.minutes(5)),
+            # La auto-pausa va escrita aunque coincida con el default: así el
+            # `cdk diff` la enseña y el test la fija. Un default que cambie en
+            # una versión del CDK no puede moverla en silencio.
+            serverless_v2_min_capacity=0,
+            serverless_v2_auto_pause_duration=cdk.Duration.minutes(5),
             # 1 -> 2 el 2026-09-21: con 7 usuarios el clúster ya pegaba en el
             # techo a diario (CPU con máximos de 432-497%, ACUUtilization contra
             # el 100%) y /api/creditos daba p95 de 17.9 s. A 2 y NO a 4: este

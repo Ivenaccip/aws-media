@@ -130,7 +130,9 @@ class JobsStack(Stack):
         # todos los días a las 06:00 UTC contra una base sin costes que
         # sincronizar: ruido diario en los logs de un entorno donde nadie mira
         # los logs, que es exactamente cómo se aprende a ignorarlos.
-        if entorno.es_prod:
+        # Con la app vieja apagada (prod desde el 16 dic 2026) el worker descarta
+        # `sync_costes` sin tocar Aurora (server/app_vieja.py): el reloj sobra.
+        if entorno.es_prod and entorno.app_vieja:
             events.Rule(
                 self, "SyncCostes",
                 schedule=events.Schedule.cron(minute="0", hour="6"),   # 06:00 UTC diario
@@ -153,7 +155,11 @@ class JobsStack(Stack):
         # nadie estuviera usando dev. Para probar MIX en dev se dispara a mano:
         #   aws lambda invoke --function-name <worker de dev>
         #       --payload '{"tipo":"mix_reloj"}' --cli-binary-format raw-in-base64-out salida.json
-        if entorno.es_prod:
+        #
+        # Con la app vieja apagada tampoco: MIX es parte de ella y el worker
+        # descarta `mix_reloj`. En prod el dueño ya lo había deshabilitado a mano
+        # el 14 dic, porque despertaba a Aurora cada hora sin campañas.
+        if entorno.es_prod and entorno.app_vieja:
             events.Rule(
                 self, "MixReloj",
                 schedule=events.Schedule.cron(minute="0"),   # :00 de cada hora

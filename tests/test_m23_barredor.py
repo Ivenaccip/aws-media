@@ -391,9 +391,12 @@ def test_el_sync_diario_sigue_en_pie(reglas):
     Se busca por expresión y no por conteo a propósito. Este test se escribió
     contando las reglas de cron y se rompió en cuanto MIX añadió la suya, que
     es justo lo que NO queremos: que añadir un cron nuevo obligue a tocar la
-    comprobación del viejo. Lo que importa es que el sync diario siga ahí."""
+    comprobación del viejo. Lo que importa es que el sync diario siga ahí…
+    mientras viva la app vieja: prod la apagó el 16 dic 2026 (decisión del dueño) y el
+    worker descarta `sync_costes` sin tocar Aurora, así que su reloj se va con ella."""
+    from entornos import PROD
     cron = {r["ScheduleExpression"] for r in reglas if "ScheduleExpression" in r}
-    assert "cron(0 6 * * ? *)" in cron
+    assert ("cron(0 6 * * ? *)" in cron) is PROD.app_vieja
 
 
 # ---------------------------------------------------------------------------

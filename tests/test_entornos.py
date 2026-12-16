@@ -523,13 +523,16 @@ def _cluster(template):
     return cs[0]
 
 
-def test_la_aurora_de_prod_no_se_pausa_y_no_se_puede_tirar(prod):
-    """Prod conserva su base tal cual (regla del 9 dic: solo se despliega en dev).
-    Suelo de 0.5 ACU (un despertar es un 503 dentro del muro de 29 s), protección
-    contra borrado y snapshot final. Dev ya no tiene base (OS·81)."""
+def test_la_aurora_de_prod_duerme_y_no_se_puede_tirar(prod):
+    """Prod conserva su base hasta OS·81, pero dormida (dueño, 16 dic 2026: el OS ya está en
+    DynamoDB y el editor y los créditos, apagados): suelo 0 y auto-pausa a los 5 min, lo mismo
+    que ya tenía en AWS desde el 12 dic. Sigue con protección contra borrado y snapshot final.
+    Dev ya no tiene base (OS·81)."""
     p_ = _cluster(prod["aws-media-db"])
-    assert p_["Properties"]["ServerlessV2ScalingConfiguration"]["MinCapacity"] == 0.5
-    assert "SecondsUntilAutoPause" not in p_["Properties"]["ServerlessV2ScalingConfiguration"]
+    escala = p_["Properties"]["ServerlessV2ScalingConfiguration"]
+    assert escala["MinCapacity"] == 0
+    assert escala["SecondsUntilAutoPause"] == 300
+    assert escala["MaxCapacity"] == 2
     assert p_["Properties"].get("DeletionProtection") is True
     assert p_.get("DeletionPolicy") == "Snapshot"
 
@@ -643,40 +646,39 @@ def _variables(template):
     return out
 
 
-def test_os75_76_la_app_vieja_solo_se_apaga_en_dev(dev, prod):
+def test_os75_76_la_app_vieja_se_apaga_en_los_dos(dev, prod):
     """OS·75/76: APP_VIEJA=apagada en el API, el worker, Fargate y el worker
-    público de dev. El invitador es del OS y no la lleva. Prod no la lleva en
-    ningún lado (regla del 9 dic: solo se despliega en dev)."""
-    assert DEV.app_vieja is False and PROD.app_vieja is True
-    for nombre in ("aws-media-api", "aws-media-jobs"):
-        for k, v in _variables(prod[nombre]).items():
-            assert "APP_VIEJA" not in v, (nombre, k)
-    api = _variables(dev["aws-media-api-dev"])
-    jobs = _variables(dev["aws-media-jobs-dev"])
-    apagadas = {k for d in (api, jobs) for k, v in d.items() if v.get("APP_VIEJA") == "apagada"}
-    for prefijo in ("Api", "Worker", "ProducirTd", "WorkerPublico"):
-        assert any(k.startswith(prefijo) for k in apagadas), prefijo
-    assert not any(k.startswith("Invitador") for k in apagadas)
+    público. El invitador es del OS y no la lleva. Dev desde E1; prod desde el
+    16 dic 2026 (decisión del dueño, después de M5)."""
+    assert DEV.app_vieja is False and PROD.app_vieja is False
+    # El worker público solo existe donde el entorno es público (dev).
+    for api_, jobs_, prefijos in (
+            (dev["aws-media-api-dev"], dev["aws-media-jobs-dev"],
+             ("Api", "Worker", "ProducirTd", "WorkerPublico")),
+            (prod["aws-media-api"], prod["aws-media-jobs"], ("Api", "Worker", "ProducirTd"))):
+        api = _variables(api_)
+        jobs = _variables(jobs_)
+        apagadas = {k for d in (api, jobs) for k, v in d.items()
+                    if v.get("APP_VIEJA") == "apagada"}
+        for prefijo in prefijos:
+            assert any(k.startswith(prefijo) for k in apagadas), prefijo
+        assert not any(k.startswith("Invitador") for k in apagadas)
 
 
 
-def test_os45_los_creditos_solo_se_apagan_en_dev(dev, prod):
-    """OS·45: CREDITOS=apagados y el monedero en "off" en el API, el worker y Fargate de dev, y
-    CREDITOS=apagados en el invitador (el alta ya no abona cortesía). Nadie en dev queda con el
-    monedero en Postgres. Prod no cambia en ningún lado (regla del 9 dic)."""
-    assert DEV.creditos is False and PROD.creditos is True
-    for nombre in ("aws-media-api", "aws-media-jobs"):
-        for k, v in _variables(prod[nombre]).items():
-            assert "CREDITOS" not in v, (nombre, k)
-            assert v.get("CREDITOS_BACKEND") in (None, "postgres"), (nombre, k)
-    api = _variables(dev["aws-media-api-dev"])
-    jobs = _variables(dev["aws-media-jobs-dev"])
-    todas = {**api, **jobs}
-    apagadas = {k for k, v in todas.items() if v.get("CREDITOS") == "apagados"}
-    for prefijo in ("Api", "Worker", "ProducirTd", "Invitador"):
-        assert any(k.startswith(prefijo) for k in apagadas), prefijo
-    for k, v in todas.items():
-        assert v.get("CREDITOS_BACKEND") in (None, "off"), (k, v.get("CREDITOS_BACKEND"))
+def test_os45_los_creditos_se_apagan_en_los_dos(dev, prod):
+    """OS·45: CREDITOS=apagados y el monedero en "off" en el API, el worker y Fargate, y
+    CREDITOS=apagados en el invitador (el alta ya no abona cortesía). Nadie queda con el
+    monedero en Postgres. Dev desde E2; prod desde el 16 dic 2026 (decisión del dueño)."""
+    assert DEV.creditos is False and PROD.creditos is False
+    for api_, jobs_ in ((dev["aws-media-api-dev"], dev["aws-media-jobs-dev"]),
+                        (prod["aws-media-api"], prod["aws-media-jobs"])):
+        todas = {**_variables(api_), **_variables(jobs_)}
+        apagadas = {k for k, v in todas.items() if v.get("CREDITOS") == "apagados"}
+        for prefijo in ("Api", "Worker", "ProducirTd", "Invitador"):
+            assert any(k.startswith(prefijo) for k in apagadas), prefijo
+        for k, v in todas.items():
+            assert v.get("CREDITOS_BACKEND") in (None, "off"), (k, v.get("CREDITOS_BACKEND"))
 
 def test_os48_el_os_es_la_principal_solo_en_dev(dev, prod):
     """OS·48 (11 dic 2026): OS_PRINCIPAL=1 solo en la Lambda del API de dev, que es la que sirve
@@ -710,11 +712,10 @@ def test_dev_no_hereda_ningun_reloj(dev, prod):
     assert not any(k.startswith("MixReloj") for k in d), (
         "el reloj de MIX despierta cada hora el Aurora de dev")
 
+    # Prod tampoco desde el 16 dic 2026: con la app vieja apagada el worker descarta los dos
+    # eventos sin tocar Aurora (server/app_vieja.py), así que solo serían ruido.
     p_ = _relojes(prod["aws-media-jobs"])
-    assert any(k.startswith("SyncCostes") for k in p_), (
-        "prod SÍ lo necesita: es la base del dashboard admin")
-    assert any(k.startswith("MixReloj") for k in p_), (
-        "prod SÍ lo necesita: publica las campañas de MIX")
+    assert not any(k.startswith(("SyncCostes", "MixReloj")) for k in p_), p_
 
 
 # ---------------------------------------------------------------------------
@@ -1312,16 +1313,16 @@ def test_el_cambio_a_dynamo_esta_encendido_en_dev_y_en_prod(prod, dev):
 
 
 def test_m5_en_prod_solo_mueve_el_os(prod):
-    """M5 mueve lo del OS y nada más: en prod el editor, los créditos y MIX siguen en Aurora.
-    El API y el invitador conservan la base (STATE_BACKEND=postgres, sus ARN) y los créditos
-    (CREDITOS_BACKEND=postgres), y ninguna Lambda de jobs recibe OS_BACKEND (el worker de
-    Grabaciones, el único que lo lleva, no existe en prod)."""
-    assert PROD.aurora and PROD.app_vieja and PROD.creditos and not PROD.grabaciones
+    """M5 mueve lo del OS y nada más. El editor, los créditos y MIX se apagaron aparte
+    (16 dic 2026) y Aurora sigue viva, dormida, hasta OS·81: el API y el invitador conservan
+    la base (STATE_BACKEND=postgres, sus ARN), y ninguna Lambda de jobs recibe OS_BACKEND (el
+    worker de Grabaciones, el único que lo lleva, no existe en prod)."""
+    assert PROD.aurora and not PROD.app_vieja and not PROD.creditos and not PROD.grabaciones
     for _, fn in (_la_api(prod["aws-media-api"]), _invitador(prod["aws-media-api"])):
         variables = fn["Properties"]["Environment"]["Variables"]
         assert variables["STATE_BACKEND"] == "postgres"
         assert "DB_CLUSTER_ARN" in variables and "DB_SECRET_ARN" in variables
-        assert variables.get("APP_VIEJA") != "apagada" and variables.get("CREDITOS") != "apagados"
+        assert variables.get("CREDITOS") == "apagados"
     for k, v in _variables(prod["aws-media-jobs"]).items():
         assert "OS_BACKEND" not in v, k
 

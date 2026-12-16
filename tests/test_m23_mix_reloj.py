@@ -24,6 +24,7 @@ alguien reclama. Lo que no puede pasar:
   * **que un fallo relance el trabajo.** SQS reintentaría, y un reintento no es
     otra oportunidad: es una segunda publicación en la cuenta de un cliente.
 """
+import dataclasses
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -614,7 +615,10 @@ def test_el_worker_atiende_el_reloj_y_el_dia(monkeypatch):
     assert llamadas == ["reloj", ("u", "m", "2026-09-21")]
 
 
-def _plantilla_jobs() -> dict:
+def _plantilla_jobs(app_vieja: bool | None = None) -> dict:
+    """El template de jobs de prod. Con `app_vieja` se fuerza ese interruptor: prod la apagó
+    el 16 dic 2026 y con ella el reloj de MIX, pero la regla tiene que seguir bien armada
+    para el día que vuelva."""
     pytest.importorskip("aws_cdk", reason="aws_cdk vive en infra/requirements.txt")
     import aws_cdk as cdk
     if str(RAIZ / "infra") not in sys.path:
@@ -626,9 +630,12 @@ def _plantilla_jobs() -> dict:
     app = cdk.App()
     base = DbStack(app, "aws-media-db", env=env)
     media = MediaStack(app, "aws-media-media", env=env)
+    from entornos import PROD
+    entorno = PROD if app_vieja is None else dataclasses.replace(PROD, app_vieja=app_vieja)
     JobsStack(app, "aws-media-jobs", env=env, cluster_db=base.cluster,
               media_bucket=media.bucket,
-              cdn_domain=media.cdn.distribution_domain_name, image_ref="latest")
+              cdn_domain=media.cdn.distribution_domain_name, image_ref="latest",
+              entorno=entorno)
     return app.synth().get_stack_by_name("aws-media-jobs").template
 
 
@@ -637,15 +644,27 @@ def plantilla() -> dict:
     return _plantilla_jobs()
 
 
-def test_hay_una_regla_horaria_que_despierta_al_reloj(plantilla):
-    """Con la forma nativa de un evento programado el handler no reconocería
-    nada y la Lambda devolvería ok sin trabajar. Por eso el Input literal."""
-    reglas = [r["Properties"] for r in plantilla["Resources"].values()
+def _horarias(template: dict) -> list[dict]:
+    reglas = [r["Properties"] for r in template["Resources"].values()
               if r["Type"] == "AWS::Events::Rule"]
-    horaria = [r for r in reglas
-               if r.get("ScheduleExpression") == "cron(0 * * * ? *)"]
+    return [r for r in reglas if r.get("ScheduleExpression") == "cron(0 * * * ? *)"]
+
+
+def test_hay_una_regla_horaria_que_despierta_al_reloj():
+    """Con la forma nativa de un evento programado el handler no reconocería
+    nada y la Lambda devolvería ok sin trabajar. Por eso el Input literal.
+    Se mira con la app vieja prendida: es la única forma en que la regla existe."""
+    horaria = _horarias(_plantilla_jobs(app_vieja=True))
     assert len(horaria) == 1
     assert horaria[0]["Targets"][0]["Input"] == '{"tipo":"mix_reloj"}'
+
+
+def test_sin_la_app_vieja_no_hay_reloj(plantilla):
+    """Prod apagó la app vieja el 16 dic 2026 (decisión del dueño): el worker descarta
+    `mix_reloj` sin tocar Aurora, así que el reloj solo despertaría la Lambda para nada."""
+    from entornos import PROD
+    assert PROD.app_vieja is False
+    assert _horarias(plantilla) == []
 
 
 def test_el_worker_puede_encolarse_a_si_mismo(plantilla):
