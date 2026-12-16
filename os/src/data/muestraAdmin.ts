@@ -37,6 +37,35 @@ function ingresoHace(ahora: Date, dias: number): string {
   return `${diaCentro(new Date(ahora.getTime() - dias * 86_400_000))} 00:00:00.000000`;
 }
 
+/** Lo que avisó StickyHive en la muestra, en horas atrás (acceso_termina: horas ADELANTE). */
+const SKOOL: Readonly<Record<string, { se_fue?: number; cancela?: number; acceso_termina?: number; regreso?: number; tarjeta?: number; suspendido?: number }>> = {
+  camila: { se_fue: 2 * 24 },                          // se fue y sigue entrando: baja por revisar
+  marisol: { se_fue: 6 * 24, suspendido: 24 },         // ya la suspendieron: se puede reactivar
+  tomas: { tarjeta: 20 },
+  valeria: { cancela: 3 * 24, acceso_termina: 20 * 24 },
+};
+
+function avisos(ahora: Date, u: string): Pick<Miembro, 'skool' | 'suspendido_en'> {
+  const k = SKOOL[u] ?? {};
+  const h = (n: number | undefined) => (n === undefined ? null : antes(ahora, n));
+  return {
+    skool: {
+      se_fue: h(k.se_fue), cancela: h(k.cancela), regreso: h(k.regreso), tarjeta: h(k.tarjeta),
+      acceso_termina: k.acceso_termina === undefined ? null : antes(ahora, -k.acceso_termina),
+    },
+    suspendido_en: h(k.suspendido),
+  };
+}
+
+/** La misma regla que el servidor (pipeline/dynamo/skool_eventos.py `es_baja`), con el export vigente de la muestra. */
+function esBaja(m: Omit<Miembro, 'baja'>, vigente: string): boolean {
+  if (!m.tiene_cuenta || m.suspendido_en) return false;
+  const salidas = [m.skool.se_fue, m.estado !== null && !m.en_export ? vigente : null].filter((x): x is string => !!x);
+  if (salidas.length === 0) return false;
+  const salida = salidas.sort().at(-1)!;
+  return !(m.skool.regreso && m.skool.regreso > salida);
+}
+
 function lista(ahora: Date): Miembro[] {
   // [tiene cuenta, estado, en el export, envíos que salieron, días desde el ingreso
   //  (null: nunca vino en un export), [paso, origen, resultado, horas atrás] del último envío]
@@ -55,21 +84,28 @@ function lista(ahora: Date): Miembro[] {
   return GENTE.map(([u, nombre, plan], i) => {
     const [cuenta, estado, enExport, enviados, dias, ult] = casos[i]!;
     const correo = u + DOM;
-    return {
+    const m: Omit<Miembro, 'baja'> = {
       correo, nombre, plan, categoria: plan, precio: plan === 'fai' ? '$0' : plan === 'anual' ? '$197' : '$29',
       ingreso: dias === null ? null : ingresoHace(ahora, dias),
       estado, en_export: enExport, tiene_cuenta: cuenta,
       creado: dias === null ? null : antes(ahora, Math.max(0, dias - 1) * 24 + 2),
       enviados, ultima: ult ? envio(100 + i, correo, ult[0], ult[1], ult[2], antes(ahora, ult[3])) : null,
+      ...avisos(ahora, u),
     };
+    return { ...m, baja: esBaja(m, vigenteDesde(ahora)) };
   }).sort((a, b) => a.correo.localeCompare(b.correo));
+}
+
+/** La última carga completa del CSV en la muestra: hace dos días. */
+function vigenteDesde(ahora: Date): string {
+  return antes(ahora, 2 * 24);
 }
 
 function miembros(ahora: Date = new Date()): Miembros {
   const todos = lista(ahora);
   const del = todos.filter((m) => m.en_export);
   return {
-    vigente_desde: antes(ahora, 2 * 24),
+    vigente_desde: vigenteDesde(ahora),
     resumen: {
       total: todos.length,
       en_export: del.length,
@@ -78,6 +114,7 @@ function miembros(ahora: Date = new Date()): Miembros {
       revisar: del.filter((m) => m.estado === 'revisar').length,
       excluidos: del.filter((m) => m.estado === 'excluido').length,
       nunca_invitados: del.filter((m) => !m.tiene_cuenta && m.enviados === 0 && m.estado !== 'excluido').length,
+      bajas: todos.filter((m) => m.baja).length,
     },
     miembros: todos,
   };

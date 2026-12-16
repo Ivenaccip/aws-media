@@ -39,6 +39,14 @@ export function fechaHora(texto: string | null | undefined): string {
   return `${Number(p.day)} ${MESES[Number(p.month) - 1]} ${p.year}, ${p.hour}:${p.minute}`;
 }
 
+/** «7 dic 2026»: el día de un instante (texto UTC) en hora centro. Sin fecha: «—». */
+export function diaDe(texto: string | null | undefined): string {
+  const d = deUtc(texto);
+  if (!d) return '—';
+  const p = partes(d);
+  return `${Number(p.day)} ${MESES[Number(p.month) - 1]} ${p.year}`;
+}
+
 /**
  * «1 oct 2026»: solo el día, tal como viene (sin pasarlo a hora centro). Es para
  * fechas sin hora, como el ingreso del export de Skool: la medianoche UTC en
@@ -114,7 +122,34 @@ export function estadoMiembro(m: Pick<Miembro, 'estado' | 'en_export'>): { texto
   return { texto: 'En el export', tono: 'success' };
 }
 
-export type Filtro = 'export' | 'sin_cuenta' | 'nunca' | 'revisar' | 'fuera' | 'todos';
+/**
+ * Lo último que avisó StickyHive de su suscripción a Skool (gana el aviso más nuevo: quien
+ * cancela y luego se va, «se fue»; quien se fue y regresó, «regresó»). Sin avisos: null.
+ */
+export function estadoSkool(s: Miembro['skool']): { texto: string; tono: Tono } | null {
+  const avisos: [keyof Miembro['skool'], string][] = [];
+  for (const k of ['se_fue', 'cancela', 'regreso', 'tarjeta'] as const) {
+    const v = s[k];
+    if (v && deUtc(v)) avisos.push([k, v]);
+  }
+  if (avisos.length === 0) return null;
+  const [cual, cuando] = avisos.reduce((a, b) => (b[1] > a[1] ? b : a));
+  if (cual === 'se_fue') return { texto: `Se fue de Skool · ${diaDe(cuando)}`, tono: 'warning' };
+  if (cual === 'regreso') return { texto: `Regresó · ${diaDe(cuando)}`, tono: 'success' };
+  if (cual === 'tarjeta') return { texto: `Tarjeta rechazada · ${diaDe(cuando)}`, tono: 'warning' };
+  return s.acceso_termina
+    ? { texto: `Canceló · acceso hasta ${diaDe(s.acceso_termina)}`, tono: 'soft' }
+    : { texto: `Canceló · ${diaDe(cuando)}`, tono: 'soft' };
+}
+
+/** Su cuenta en el OS: sin conectar, activa o suspendida por un admin. */
+export function estadoCuenta(m: Pick<Miembro, 'tiene_cuenta' | 'suspendido_en'>): { texto: string; tono: Tono } {
+  if (!m.tiene_cuenta) return { texto: 'Sin conectar', tono: 'line' };
+  if (m.suspendido_en) return { texto: `Suspendida · ${diaDe(m.suspendido_en)}`, tono: 'neutral' };
+  return { texto: 'Tiene cuenta', tono: 'success' };
+}
+
+export type Filtro = 'export' | 'sin_cuenta' | 'nunca' | 'revisar' | 'bajas' | 'fuera' | 'todos';
 
 /** «Todos» primero: el panel abre con todo el mundo. */
 export const FILTROS: readonly (readonly [Filtro, string])[] = [
@@ -123,6 +158,7 @@ export const FILTROS: readonly (readonly [Filtro, string])[] = [
   ['sin_cuenta', 'Sin cuenta'],
   ['nunca', 'Nunca invitados'],
   ['revisar', 'Por revisar'],
+  ['bajas', 'Bajas por revisar'],
   ['fuera', 'Fuera del export'],
 ];
 
@@ -195,6 +231,7 @@ export function resumir(lista: readonly Miembro[]): Miembros['resumen'] {
     revisar: del.filter((m) => m.estado === 'revisar').length,
     excluidos: del.filter((m) => m.estado === 'excluido').length,
     nunca_invitados: del.filter((m) => !m.tiene_cuenta && m.enviados === 0 && m.estado !== 'excluido').length,
+    bajas: lista.filter((m) => m.baja).length,
   };
 }
 
@@ -206,7 +243,8 @@ export function normal(t: string): string {
 /**
  * Los mismos cortes que el resumen del servidor (pipeline/dynamo/panel.py):
  * «sin cuenta», «nunca invitados» y «por revisar» cuentan solo a los del export
- * vigente; «nunca invitados» deja fuera a los excluidos.
+ * vigente; «nunca invitados» deja fuera a los excluidos. «Bajas por revisar» es la
+ * marca `baja` del servidor (pipeline/dynamo/skool_eventos.py `es_baja`).
  */
 export function filtrar(lista: readonly Miembro[], filtro: Filtro, busca = ''): Miembro[] {
   const q = normal(busca);
@@ -217,6 +255,7 @@ export function filtrar(lista: readonly Miembro[], filtro: Filtro, busca = ''): 
         case 'sin_cuenta': return m.en_export && !m.tiene_cuenta;
         case 'nunca': return m.en_export && !m.tiene_cuenta && m.enviados === 0 && m.estado !== 'excluido';
         case 'revisar': return m.en_export && m.estado === 'revisar';
+        case 'bajas': return m.baja;
         case 'fuera': return !m.en_export;
         case 'todos': return true;
       }

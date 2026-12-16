@@ -156,6 +156,20 @@ def test_un_texto_largo_se_corta_y_un_paso_raro_no_truena():
     assert com.paso_de_secuencia(None)["tipo"] == "otro"
 
 
+@pytest.mark.parametrize("accion", ["webhook_custom", "webhook_send", "webhook"])
+def test_un_aviso_a_otro_sistema_no_ensena_su_configuracion(accion):
+    """Las automatizaciones de bajas de Skool (docs/os-v4/HANDOFF-ADMIN.md) llevan el secreto de
+    /api/skool/eventos en su `custom_data`: el panel dice qué hace el paso, nunca qué manda."""
+    import json
+    cfg = {"event_name": "member_churned", "include_all_data": True, "url": "https://x.example/api",
+           "custom_data": '{"secreto": "s3creto-de-prueba", "correo": "{{member.email}}"}',
+           "headers": {"Authorization": "Bearer s3creto-de-prueba"}}
+    p = com.paso_de_automatizacion({"action_type": accion, "config": cfg})
+    assert (p["nombre"], p["texto"], p["asunto"]) == ("Avisa a otro sistema", None, None)
+    crudo = json.dumps(p, ensure_ascii=False)
+    assert "s3creto" not in crudo and "example" not in crudo and "member.email" not in crudo
+
+
 def test_sin_clave_no_se_crea_el_cliente(monkeypatch):
     monkeypatch.delenv("STICKYHIVE_API_KEY", raising=False)
     with pytest.raises(com.SinClave):

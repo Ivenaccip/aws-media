@@ -209,6 +209,11 @@ lecciones familia → curso → lección.
   Fase 1. Cuando los conecten, esas partidas dejan de decir «sin precio confirmado» y el front de
   Grabaciones tiene que mostrar el plan.
 
+**Bajas de Skool (16 dic 2026, misma rama, «Va plan de bajas»):** StickyHive avisa quién se fue, canceló o
+regresó y la plataforma lo anota en la fila del miembro. Miembros trae la cifra y el filtro **«Bajas por
+revisar»**, lo que avisó Skool en cada fila y los botones **Suspender…** y **Reactivar…** con confirmación.
+Nadie se suspende solo. Cómo se configura StickyHive, el secreto y el orden para dev: **§9**.
+
 ---
 
 ## 1. Lo que YA existe (no reconstruir)
@@ -579,6 +584,83 @@ ese entorno (R4).
 - **API Gateway corta a los 30 s y la Lambda a los 29 s.** Si una vista se acerca a ese corte, pasa al
   cálculo por diferencia al abrir (D-H5). Nada de tareas programadas.
 
+## 9. Bajas de Skool (16 dic 2026)
+
+**Qué es.** StickyHive ve la comunidad de Skool y avisa a la plataforma cuando alguien se va, cancela o
+regresa. La plataforma **solo lo anota** en la fila del miembro. El panel junta esos avisos con el export
+del CSV y enseña **«Bajas por revisar»**. Suspender es a mano, con un botón y una confirmación: así lo
+dice el aviso de privacidad («revisamos a mano quién sigue en la comunidad»). **Nadie se suspende solo.**
+
+**Quién va en «Bajas por revisar»** (`pipeline/dynamo/skool_eventos.py`, `es_baja`): tiene cuenta, no
+está suspendida y salió de Skool sin regresar después. «Salió» es que StickyHive avisó `member_churned`,
+o que el export vigente ya no la trae. Quien solo canceló conserva el acceso hasta su fecha y todavía no
+cuenta.
+
+**Las piezas**
+
+| Qué | Dónde |
+|---|---|
+| Recibe los avisos (pública para Cognito; la puerta es el secreto) | `POST /api/skool/eventos`, `server/skool_eventos_api.py` |
+| Anota en `miembros` (idempotente; un aviso viejo no pisa uno nuevo) | `pipeline/dynamo/skool_eventos.py` |
+| Suspender y reactivar (solo grupo `admin`, por el router) | `POST /api/admin/miembros/suspender` y `/reactivar`, `server/miembros_admin_api.py` |
+| Permisos de Cognito de la Lambda del API | `infra/stacks/api.py` (`AdminDisableUser`, `AdminEnableUser`, `AdminUserGlobalSignOut`) |
+| La pantalla | `os/src/screens/Admin.tsx`, `os/src/lib/admin/miembros.ts` |
+| Pruebas | `tests/test_skool_bajas.py`, `os/src/lib/admin/miembros.test.ts` |
+
+Campos nuevos en la fila de `miembros` (texto UTC, como `visto_en`): `skool_se_fue`, `skool_cancela`,
+`skool_acceso_termina`, `skool_regreso`, `skool_tarjeta`, `skool_id`, `suspendido_en` y `reactivado_en`.
+La carga del CSV no los toca y ellos no tocan lo del CSV. Un aviso de un correo que no tiene fila no
+crea la fila: responde `sin_miembro`.
+
+**Lo que manda StickyHive.** Una automatización por evento, con la acción **«Send Custom Webhook»**
+(`webhook_custom`). Solo viajan el correo, la fecha y el id de Skool, más el secreto:
+
+```json
+{"secreto": "<SKOOL_EVENTOS_SECRETO de ese entorno>", "evento": "member_churned",
+ "correo": "{{member.email}}", "cuando": "{{member.churned_at}}", "skool_id": "{{member.id}}"}
+```
+
+| Disparador | `evento` | `cuando` | extra |
+|---|---|---|---|
+| Member Churned | `member_churned` | `{{member.churned_at}}` | — |
+| Member Cancelling | `member_cancelling` | (no lleva) | `"acceso_termina": "{{member.access_ends_at}}"` |
+| Member Renewed | `member_renewed` | `{{member.reactivated_at}}` | — |
+| Card Declined (opcional) | `member_card_declined` | `{{member.billing_declined_at}}` | — |
+
+`member_reactivated` **no** es de pagos (es alguien callado que vuelve a publicar): no se anota. El
+endpoint acepta el secreto también en el encabezado `Authorization: Bearer`, y busca cada campo hasta
+dos niveles adentro, por si StickyHive envuelve el JSON. Una fecha que no se puede leer, o del futuro,
+vale la hora en que llegó el aviso.
+
+**El secreto.** Uno distinto por entorno, en SSM como `SKOOL_EVENTOS_SECRETO` (`tools/ssm_env.py`). Sin
+él, el endpoint responde 503 `no_disponible`. La Lambda lo lee al arrancar, así que se sube **antes**
+del deploy. Comandos para dev, en cmd desde `D:\aws-project`, uno por uno:
+
+```
+venv\Scripts\python -c "import secrets; print('SKOOL_EVENTOS_SECRETO=' + secrets.token_urlsafe(32))" > .env.skool.local
+venv\Scripts\python tools\ssm_env.py --entorno dev --env .env.skool.local --dry
+venv\Scripts\python tools\ssm_env.py --entorno dev --env .env.skool.local
+```
+
+`.env.skool.local` ya lo ignora git (`.env.*.local`). Ese archivo lleva **solo** esa clave: `ssm_env.py`
+sube todas las claves de la lista blanca que encuentre en el archivo que le des.
+
+**Orden para dev**
+
+1. Subir el secreto de dev (arriba).
+2. Deploy de `aws-media-api-dev` (trae los permisos nuevos de Cognito). Lo corre el dueño.
+3. En StickyHive, revisar la pantalla de la integración de webhook: si deja poner un encabezado, el
+   secreto puede ir ahí y no en el JSON.
+4. Probar **solo con el botón de prueba de StickyHive** contra la URL de dev. Las automatizaciones de
+   verdad apuntan solo a producción.
+5. En el panel de dev, ver que la persona de prueba aparece en «Bajas por revisar».
+
+Producción la lleva «Prod MAIN» (otro secreto, el de prod). Las automatizaciones se crean **apagadas**
+y el dueño las prende.
+
+**Privacidad.** Los avisos de StickyHive son datos nuevos sobre los miembros. El texto del aviso de
+privacidad que lo menciona es del dueño (`static/privacidad.html`).
+
 ---
 
 ## Referencias
@@ -595,6 +677,7 @@ ese entorno (R4).
 | Contador de costos | `pipeline/dynamo/costos.py`, `tools/costos_os.py`, `tests/test_dynamo_costos.py` |
 | Panel nuevo (R1–R3) | `server/panel_admin_api.py`, `pipeline/dynamo/panel.py`, `tests/test_panel_admin.py`, `os/src/screens/Admin.tsx`, `os/src/lib/admin/`, `os/src/data/muestraAdmin.ts` |
 | Invitador | `tools/invitaciones.py`, `pipeline/invitaciones.py`, `worker/invitador.py` |
+| Bajas de Skool (§9) | `server/skool_eventos_api.py`, `pipeline/dynamo/skool_eventos.py`, `server/miembros_admin_api.py`, `tests/test_skool_bajas.py` |
 | Permisos de las Lambdas sobre las tablas | `infra/stacks/estado_os.py` (`ACCIONES_OS`), `infra/stacks/api.py` (`_estado_os`) |
 | Entornos (prefijos, `os_dynamo`) | `infra/entornos.py` |
 | Front del miembro | `os/` (`src/data/contenido.ts`, `src/lib/ficha.ts`, `src/state/store.tsx`) |

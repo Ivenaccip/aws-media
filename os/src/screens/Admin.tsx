@@ -9,16 +9,17 @@
 // correos son @ejemplo.com. Va fuera de «Tu espacio» (sin Shell): no es una sección
 // del miembro.
 import { ArrowLeft, Clapperboard, Coins, Inbox, MessagesSquare, RefreshCw, TriangleAlert, Users } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { GraficaDias } from '../components/GraficaDias';
 import { Ayuda, Barra, Boton, Err, Insignia, Logo, Pestanas, Tarjeta } from '../components/ui';
 import { muestra } from '../data/muestraAdmin';
 import { pedir, type FiltroCostos, type Resultado } from '../lib/admin/api';
+import { accionDe, cambiarCuenta, CONFIRMA, type Accion } from '../lib/admin/miembros';
 import { Comunicacion } from './admin/Comunicacion';
 import { Grabaciones } from './admin/Grabaciones';
 import {
-  dia, dolares, enPeriodo, estadoMiembro, fechaHora, FILTROS, filtrar, mesesRecientes, METRICAS, modo, nombreHerramienta, nombreMes,
+  dia, dolares, enPeriodo, estadoCuenta, estadoMiembro, estadoSkool, fechaHora, FILTROS, filtrar, mesesRecientes, METRICAS, modo, nombreHerramienta, nombreMes,
   ORIGEN, PERIODOS, porIngreso, resultado, resumir, cifraMetrica, type Filtro, type Metrica, type Periodo,
 } from '../lib/admin/formato';
 import type { Costos, Datos, Envio, Invitador, Miembros, Persona, Vista } from '../lib/admin/tipos';
@@ -237,15 +238,42 @@ function VistaMiembros() {
           {PERIODOS.map(([p, t]) => <option key={p} value={p}>{t}</option>)}
         </select>
       </Acciones>
-      <Estado r={r} cargando={cargando} otraVez={otraVez}>{(d: Miembros) => <ListaMiembros d={d} periodo={periodo} />}</Estado>
+      <Estado r={r} cargando={cargando} otraVez={otraVez}>{(d: Miembros) => <ListaMiembros d={d} periodo={periodo} otraVez={otraVez} />}</Estado>
     </>
   );
 }
 
-function ListaMiembros({ d, periodo }: { d: Miembros; periodo: Periodo }) {
+function ListaMiembros({ d, periodo, otraVez }: { d: Miembros; periodo: Periodo; otraVez: () => void }) {
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [busca, setBusca] = useState('');
   const [cuantos, setCuantos] = useState(PAGINA);
+  // suspender o reactivar: una a la vez, con su confirmación debajo de la fila
+  const [confirma, setConfirma] = useState<{ correo: string; nombre: string; accion: Accion } | null>(null);
+  const [trabajando, setTrabajando] = useState(false);
+  // lo que salió bien va arriba de la lista (la fila puede cambiar de filtro); lo que falló, en la confirmación
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [falla, setFalla] = useState<string | null>(null);
+  const abrir = (c: { correo: string; nombre: string; accion: Accion } | null) => {
+    setAviso(null);
+    setFalla(null);
+    setConfirma(c);
+  };
+  const cambiar = async () => {
+    if (!confirma) return;
+    setTrabajando(true);
+    setFalla(null);
+    try {
+      const r = await cambiarCuenta(confirma.accion, confirma.correo);
+      const texto = CONFIRMA[confirma.accion].listo(confirma.nombre);
+      setAviso(r.anotado ? texto : `${texto} No tiene fila en el export, así que la lista no lo marca.`);
+      setConfirma(null);
+      otraVez();
+    } catch (e) {
+      setFalla(e instanceof Error ? e.message : 'No se pudo. Inténtalo en unos minutos.');
+    } finally {
+      setTrabajando(false);
+    }
+  };
   // «hoy» es el de cuando llegaron los datos: «Actualizar» lo mueve
   const ahora = useMemo(() => new Date(), [d]);
   // el periodo filtra por fecha de ingreso; las cifras se cuentan sobre el periodo
@@ -256,11 +284,12 @@ function ListaMiembros({ d, periodo }: { d: Miembros; periodo: Periodo }) {
   const vistos = Math.min(cuantos, lista.length);
   return (
     <>
-      <div className="adm-cifras">
+      <div className="adm-cifras cinco">
         <Cifra eb="En el export" valor={s.en_export} nota={d.vigente_desde ? `carga del ${fechaHora(d.vigente_desde)}` : 'todavía no hay carga'} />
         <Cifra eb="Sin cuenta" valor={s.sin_cuenta} nota="del export, sin entrar al OS" />
         <Cifra eb="Nunca invitados" valor={s.nunca_invitados} nota="sin cuenta y sin ningún correo" />
         <Cifra eb="Por revisar" valor={s.revisar} nota="el bot no los toca" />
+        <Cifra eb="Bajas por revisar" valor={s.bajas} nota="salieron de Skool y aún pueden entrar" />
       </div>
       <div className="adm-filtros">
         <Pestanas items={FILTROS} valor={filtro} cambia={(f) => { setFiltro(f); setCuantos(PAGINA); }} etiqueta="Filtrar miembros" />
@@ -268,6 +297,7 @@ function ListaMiembros({ d, periodo }: { d: Miembros; periodo: Periodo }) {
           onChange={(ev) => { setBusca(ev.target.value); setCuantos(PAGINA); }} />
       </div>
       <Tarjeta className="adm-t" eb={`${lista.length} de ${s.total}`} titulo="Miembros">
+        {aviso && <p className="sm adm-aviso" role="status">{aviso}</p>}
         {lista.length === 0 ? <p className="sub">{s.total === 0 ? 'Nadie ingresó en ese periodo.' : 'Nadie con ese filtro.'}</p> : (
           <div className="adm-tabla-w">
             <table className="adm-tabla">
@@ -275,16 +305,45 @@ function ListaMiembros({ d, periodo }: { d: Miembros; periodo: Periodo }) {
               <tbody>
                 {lista.slice(0, cuantos).map((m) => {
                   const e = estadoMiembro(m);
+                  const sk = estadoSkool(m.skool);
+                  const c = estadoCuenta(m);
+                  const accion = accionDe(m);
+                  const abierta = confirma?.correo === m.correo;
                   return (
-                    <tr key={m.correo}>
-                      <td><b>{m.nombre || m.correo}</b><span className="sm sec adm-sub">{m.correo}</span></td>
-                      <td>{m.plan ?? '—'}{m.precio ? <span className="sm sec adm-sub">{m.precio}</span> : null}</td>
-                      <td className="nw">{dia(m.ingreso)}</td>
-                      <td><Insignia tono={e.tono}>{e.texto}</Insignia></td>
-                      <td>{m.tiene_cuenta ? <Insignia tono="success">Tiene cuenta</Insignia> : <Insignia tono="line">Sin conectar</Insignia>}</td>
-                      <td><UltimoEnvio e={m.ultima} /></td>
-                      <td className="num">{m.enviados}</td>
-                    </tr>
+                    <Fragment key={m.correo}>
+                      <tr className={abierta ? 'adm-fila-abierta' : undefined}>
+                        <td><b>{m.nombre || m.correo}</b><span className="sm sec adm-sub">{m.correo}</span></td>
+                        <td>{m.plan ?? '—'}{m.precio ? <span className="sm sec adm-sub">{m.precio}</span> : null}</td>
+                        <td className="nw">{dia(m.ingreso)}</td>
+                        <td>
+                          <span className="adm-insignias">
+                            <Insignia tono={e.tono}>{e.texto}</Insignia>
+                            {sk && <Insignia tono={sk.tono}>{sk.texto}</Insignia>}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="adm-insignias">
+                            <Insignia tono={c.tono}>{c.texto}</Insignia>
+                            {accion && !abierta && (
+                              <Boton tam="sm" v={accion === 'suspender' ? 'secondary' : 'ghost'} disabled={trabajando}
+                                onClick={() => abrir({ correo: m.correo, nombre: m.nombre || m.correo, accion })}>
+                                {CONFIRMA[accion].boton}…
+                              </Boton>
+                            )}
+                          </span>
+                        </td>
+                        <td><UltimoEnvio e={m.ultima} /></td>
+                        <td className="num">{m.enviados}</td>
+                      </tr>
+                      {abierta && confirma && (
+                        <tr className="adm-fila-confirma">
+                          <td colSpan={7}>
+                            <ConfirmarCuenta accion={confirma.accion} nombre={confirma.nombre} trabajando={trabajando} falla={falla}
+                              alConfirmar={() => void cambiar()} alCancelar={() => abrir(null)} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -301,10 +360,33 @@ function ListaMiembros({ d, periodo }: { d: Miembros; periodo: Periodo }) {
         )}
       </Tarjeta>
       <Ayuda>
-        «Tiene cuenta» sale de la copia desde Aurora. Pasos, ficha, medallas y estados como «Enfriándose» llegan con el back
-        del avance del miembro (Fase 1): todavía nadie los escribe.
+        «Bajas por revisar» son quienes tienen cuenta y salieron de Skool: StickyHive avisó que se fueron, o el export vigente
+        ya no los trae. Nadie se suspende solo: tú lo decides con «Suspender». Pasos, ficha, medallas y estados como
+        «Enfriándose» llegan con el back del avance del miembro (Fase 1): todavía nadie los escribe.
       </Ayuda>
     </>
+  );
+}
+
+/** «¿Suspender la cuenta de Ana?», debajo de su fila: el foco entra al botón de confirmar al abrirse. */
+function ConfirmarCuenta({ accion, nombre, trabajando, falla, alConfirmar, alCancelar }: { accion: Accion; nombre: string; trabajando: boolean; falla: string | null; alConfirmar: () => void; alCancelar: () => void }) {
+  const si = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    si.current?.focus();
+  }, []);
+  const t = CONFIRMA[accion];
+  return (
+    <div className="adm-confirma" role="alertdialog" aria-labelledby="adm-confirma-t" aria-describedby="adm-confirma-d">
+      <b id="adm-confirma-t">{t.pregunta(nombre)}</b>
+      <p id="adm-confirma-d" className="sm sec">{t.explica}</p>
+      {falla && <Err>{falla}</Err>}
+      <div className="adm-confirma-acc">
+        <button ref={si} type="button" className="btn inverse sm" disabled={trabajando} aria-busy={trabajando} onClick={alConfirmar}>
+          {trabajando ? t.enCurso : t.boton}
+        </button>
+        <button type="button" className="btn ghost sm" disabled={trabajando} onClick={alCancelar}>Cancelar</button>
+      </div>
+    </div>
   );
 }
 

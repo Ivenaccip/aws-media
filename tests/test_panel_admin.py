@@ -363,8 +363,12 @@ def test_miembros_cada_quien_con_su_cuenta_y_su_ultima_invitacion(dyn, cliente):
     t = por["t@x.com"]
     assert (t["en_export"], t["tiene_cuenta"], t["estado"]) == (False, True, None)
     assert "sub" not in a, "el panel dice si tiene cuenta, no su sub"
+    # sin avisos de StickyHive: los campos de bajas vienen vacíos (tests/test_skool_bajas.py)
+    assert (a["skool"], a["suspendido_en"], a["baja"]) == (
+        {"se_fue": None, "cancela": None, "acceso_termina": None, "regreso": None,
+         "tarjeta": None}, None, False)
     assert d["resumen"] == {"total": 6, "en_export": 4, "con_cuenta": 2, "sin_cuenta": 3,
-                            "revisar": 1, "excluidos": 1, "nunca_invitados": 2}
+                            "revisar": 1, "excluidos": 1, "nunca_invitados": 2, "bajas": 0}
 
 
 def test_miembros_cuadra_con_el_export_que_lee_el_invitador(dyn, cliente):
@@ -383,7 +387,7 @@ def test_sin_ninguna_carga_nadie_esta_en_el_export(dyn, cliente):
     d = cliente.get(PREFIJO + "/miembros").json()
     assert d["vigente_desde"] is None
     assert d["resumen"] == {"total": 1, "en_export": 0, "con_cuenta": 1, "sin_cuenta": 0,
-                            "revisar": 0, "excluidos": 0, "nunca_invitados": 0}
+                            "revisar": 0, "excluidos": 0, "nunca_invitados": 0, "bajas": 0}
 
 
 # ===========================================================================

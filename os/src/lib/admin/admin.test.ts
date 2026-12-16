@@ -108,6 +108,7 @@ describe('filtros de miembros', () => {
     expect(filtrar(lista, 'sin_cuenta')).toHaveLength(resumen.sin_cuenta);
     expect(filtrar(lista, 'nunca')).toHaveLength(resumen.nunca_invitados);
     expect(filtrar(lista, 'revisar')).toHaveLength(resumen.revisar);
+    expect(filtrar(lista, 'bajas')).toHaveLength(resumen.bajas);
     expect(filtrar(lista, 'todos')).toHaveLength(resumen.total);
     expect(filtrar(lista, 'fuera')).toHaveLength(resumen.total - resumen.en_export);
   });
@@ -120,7 +121,7 @@ describe('filtros de miembros', () => {
   it('el resumen calculado aquí es el del servidor', () => {
     const { resumen, miembros } = muestra.miembros();
     expect(resumir(miembros)).toEqual(resumen);
-    expect(resumir([])).toEqual({ total: 0, en_export: 0, con_cuenta: 0, sin_cuenta: 0, revisar: 0, excluidos: 0, nunca_invitados: 0 });
+    expect(resumir([])).toEqual({ total: 0, en_export: 0, con_cuenta: 0, sin_cuenta: 0, revisar: 0, excluidos: 0, nunca_invitados: 0, bajas: 0 });
   });
 
   it('del ingreso más reciente al más viejo, y sin fecha al final', () => {
@@ -162,6 +163,7 @@ describe('filtros de miembros', () => {
     const m = (correo: string, nombre: string): Miembro => ({
       correo, nombre, plan: null, categoria: null, precio: null, ingreso: null, estado: 'ok', en_export: true,
       tiene_cuenta: false, creado: null, enviados: 0, ultima: null,
+      skool: { se_fue: null, cancela: null, acceso_termina: null, regreso: null, tarjeta: null }, suspendido_en: null, baja: false,
     });
     const gente = [m('maria@ejemplo.com', 'María Pérez'), m('beto@ejemplo.com', 'Beto')];
     expect(filtrar(gente, 'todos', 'PÉREZ').map((x) => x.correo)).toEqual(['maria@ejemplo.com']);
