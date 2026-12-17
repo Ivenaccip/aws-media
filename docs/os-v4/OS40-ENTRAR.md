@@ -1,8 +1,21 @@
 # OS·40 — Entrar al OS con código al correo (contrato del back)
 
-Estado: **back hecho en la rama de Fase 1, sin desplegar.** Falta: que el dueño fusione y despliegue
-dev, la prueba con un correo de la lista blanca, y la pantalla (Panel, `os/src/screens/Entrar.tsx`, que
-hoy usa datos de muestra).
+Estado: **back en dev y probado (17 dic 2026).** Entró a dev con el PR #239 (`3995068`) y se
+desplegó con `IMAGE_TAG=dev-3995068…`. La prueba de punta a punta pasó con un miembro de prueba de
+la lista blanca:
+- buscar;
+- el código llegó por Resend desde hola@;
+- `nueva-clave` creó la cuenta y devolvió tokens;
+- el `refresh_token` renovó en `/oauth2/token` (lo que hace `auth.js`);
+- `clave` entró con la contraseña.
+
+Falta la pantalla (Panel, `os/src/screens/Entrar.tsx`, que hoy usa datos de muestra). Antes de prod
+faltan además la clave de Resend de prod y anunciar en la comunidad el aviso nuevo. El aviso ya está
+aprobado y aplicado (versión 2026-12-17).
+
+**Miembro de prueba en dev:** «Prueba Cuarenta» (búscalo por ese nombre), con un alias del dueño de
+la lista blanca y su cuenta en el pool de dev. Sirve para probar la pantalla. Cuando ya no haga
+falta, se borran la fila de `aws-media-os-dev-miembros` y el usuario del pool de dev.
 
 Código: `server/os_entrar_api.py` (rutas), `pipeline/entrar.py` (reglas y Resend),
 `pipeline/dynamo/entrar.py` (DynamoDB). Pruebas: `tests/test_os_entrar.py`,
@@ -90,19 +103,24 @@ Todas: `POST`, **`Content-Type: application/json` exacto**, cuerpo ≤ 2 KB, **s
 
 ## Lo que hace el dueño
 
-1. Fusionar el PR a dev.
-2. `cdk deploy aws-media-api-dev` con `IMAGE_TAG` fijado. Cambia tres cosas:
+1. ✅ Fusionar el PR a dev (#239, 17 dic 2026).
+2. ✅ `cdk deploy aws-media-api-dev aws-media-jobs-dev` con `IMAGE_TAG` fijado (desde la Linux, con
+   `--exclusively`). Cambió tres cosas:
    - el permiso IAM (`AdminInitiateAuth`, `AdminSetUserPassword`);
-   - los flujos del cliente `web` (agrega `ALLOW_ADMIN_USER_PASSWORD_AUTH`; el cliente es el mismo
-     y su id no cambia);
+   - los flujos del cliente `web` (agregó `ALLOW_ADMIN_USER_PASSWORD_AUTH`; el cliente es el mismo
+     y su id no cambió);
    - la variable `ENTRAR_PERMITIDOS`.
-3. Probar con un correo de la lista blanca (`ivenaccip+algo@…`): buscar, pedir el código, crear la
-   contraseña y entrar.
-4. **Verificar en dev** que el `refresh_token` de `AdminInitiateAuth` renueva en `/oauth2/token`
-   (lo que hace `auth.js`). Si no, el front renueva con `InitiateAuth REFRESH_TOKEN_AUTH`.
+3. ✅ Probar con un correo de la lista blanca: buscar, pedir el código, crear la contraseña y
+   entrar.
+4. ✅ El `refresh_token` de `AdminInitiateAuth` renueva en `/oauth2/token`: el front no necesita
+   otro camino para renovar.
 5. **Antes de prod:**
-   - **Aviso de privacidad.** Hoy dice que Cognito manda los únicos correos, y el código sale por
-     Resend. Además está la búsqueda por nombre o correo
-     (`docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md` §3, §5 y §8).
-   - **Plan de Resend.** 100 al día contra los 153 sin cuenta que esperan: con el plan gratis
-     llegan en dos días.
+   - **Clave de Resend de prod** en `/media-ivenaccip/env/RESEND_API_KEY`. Es otra clave, distinta
+     de la de dev. Sin ella el código responde 503.
+   - **Aviso de privacidad:** aprobado por el dueño (17 dic 2026) y aplicado en las dos copias
+     como versión 2026-12-17 (`docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md`, bloque «Aplicado»).
+     Faltan dos cosas:
+     - anunciarlo en la comunidad antes del deploy de prod (sección 12 del aviso);
+     - el renglón de StickyHive, que redacta Panel.
+   - **Plan de Resend:** se queda el gratis (decisión del dueño, 17 dic 2026). Los 153 sin cuenta
+     no entran de golpe, y el tope de 90 códigos al día cuida el cupo de 100.

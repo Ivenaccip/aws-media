@@ -149,6 +149,9 @@ def test_las_paginas_reales_caben_en_la_csp(nombre):
 HUELLAS_AVISO = {
     "2026-09-29-borrador": "7c6700fa06e34f0b8f8db0c6e16c494b399981168fba858974303cd4e17f6827",
     "2026-10-04": "bd841e9f4bce94fe2587c2bf068db23913133bc9a116c3d626fc17f9b313dbab",
+    # los cambios del OS que aprobó el dueño el 17-dic-2026 (OS·40, ficha y avance, Pinecone,
+    # Resend, copias de 35 días): docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md
+    "2026-12-17": "54242d27edf70536eb9fd6d15349f98ae02828584b598ac366fd5513037ac729",
 }
 
 

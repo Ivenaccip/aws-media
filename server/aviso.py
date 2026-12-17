@@ -38,7 +38,10 @@ from pipeline import publico as freno
 #
 # 2026-10-04: la bajada de main (PR #174). El texto del Estudio es el de main,
 # versión 2026-10-03; esta versión le suma la sección 14 de /automatiza.
-AVISO_VERSION = "2026-10-04"
+# 2026-12-17: los cambios del OS que aprobó el dueño (OS·40 entrar con código
+# por Resend, ficha y avance, Pinecone, copias de 35 días…), en las secciones 1
+# a 13 de las dos copias (docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md).
+AVISO_VERSION = "2026-12-17"
 RECONTACTO_TEXTO = ("Quiero recibir por correo nuevas automatizaciones y "
                     "tutoriales de Irremplazables.")
 
@@ -67,7 +70,7 @@ DATOS = {
                          "correo, pero aún no lo entrega a ningún servicio de envío. "
                          "Cuando lo haya, lo nombraremos aquí y publicaremos una versión "
                          "nueva de este aviso."),
-    "fecha_aviso": "4 de octubre de 2026",
+    "fecha_aviso": "17 de diciembre de 2026",
     "aviso_version": AVISO_VERSION,
     "recontacto_texto": RECONTACTO_TEXTO,
     # los topes de largo salen del freno (RAG·7): la página y el servidor no
@@ -96,11 +99,13 @@ ESTATICOS = Path(__file__).resolve().parent.parent / "static"
 
 # Decisión del dueño (14-oct-2026): donde /automatiza no se sirve (hoy
 # producción; pipeline/publico.py `publicado`), /privacidad, /terminos y
-# /robots.txt son ESTAS copias: lo que producción publica desde el 3-oct-2026
-# (versión 2026-10-03, PR 174), byte por byte lo de main, sin sección 14 ni
-# nada de /automatiza. Así el dev→main no cambia el texto legal de producción,
-# que promete anunciar cualquier cambio en la comunidad antes de que valga, y
-# las legales siguen fuera de los buscadores como hasta hoy.
+# /robots.txt son ESTAS copias: lo que producción publica, sin sección 14 ni
+# nada de /automatiza, y las legales siguen fuera de los buscadores como hasta
+# hoy. Hasta el 17-dic-2026 eran byte por byte lo de main del 3-oct-2026
+# (versión 2026-10-03, PR 174). Ese día el dueño aprobó los cambios del OS
+# (versión 2026-12-17) y la copia de privacidad cambió con la plantilla: el
+# dev→main que la lleve cambia el texto legal de producción, y el aviso promete
+# anunciarlo en la comunidad antes de que valga (sección 12).
 #
 # Llevan el responsable y el domicilio ya escritos (no son plantilla): si
 # cambia un dato de DATOS que vive aquí, o una sección de la 1 a la 13,
