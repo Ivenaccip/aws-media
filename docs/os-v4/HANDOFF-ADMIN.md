@@ -604,7 +604,9 @@ formato de la carga del CSV:
   vigente hasta la siguiente carga.
 - **Lo del CSV gana:** `estado`, `creado`, `nombre` e `ingreso` solo se escriben si la fila no los tiene.
 - Sin plan ni categoría: StickyHive no los trae y la siguiente carga los llena. **El bot no invita a
-  quien no tiene plan** (`pipeline/invitaciones.py`): mientras tanto, la persona entra por `/acceso`.
+  quien no tiene plan** (`pipeline/invitaciones.py`), y `/acceso` tampoco le sirve: solo manda clave
+  nueva a quien ya tiene cuenta en Cognito. Hasta la siguiente carga del CSV la persona no tiene cómo
+  entrar; el login con código (OS·40, de Fase 1) es lo que cerraría ese hueco.
 - `ingreso` es la hora en que llega el aviso: el disparador no trae la fecha de entrada (StickyHive
   revisa Skool cada ~11 min). El CSV la corrige.
 - Un correo con dominio sospechoso («gmial.com») entra en `revisar`, como en la carga del CSV.

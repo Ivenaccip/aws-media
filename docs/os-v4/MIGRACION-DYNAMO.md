@@ -413,7 +413,8 @@ vamos a dejar a sticky hive». Las altas y las bajas llegan por StickyHive, con 
 Webhook», a `POST /api/skool/eventos` (`server/skool_eventos_api.py`), con un secreto por
 entorno en SSM. El alta (`member_joined`) crea o completa la fila de `miembros`: lo del CSV
 gana, entra sin plan (lo llena la siguiente carga) y **no crea la cuenta en Cognito**: la
-invitación sigue saliendo con el bot o la persona entra por `/acceso`. Las bajas solo se
+invitación sale con el bot cuando la carga del CSV trae el plan (`/acceso` no sirve sin cuenta).
+Las bajas solo se
 anotan; suspender es a mano desde el panel (el dueño aprobó el plan así el 16 dic; el aviso
 de privacidad dice «revisamos a mano»). Configuración y orden de pasos:
 `docs/os-v4/HANDOFF-ADMIN.md` §9. Lo de abajo queda como historia del diseño con Zapier.
