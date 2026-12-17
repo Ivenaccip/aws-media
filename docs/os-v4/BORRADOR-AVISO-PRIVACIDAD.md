@@ -62,7 +62,7 @@ Marcas:
 | 5 | 4 | El código para entrar sale por Resend; correos y avisos automáticos de seguimiento | [SI OS·40] y [SI se encienden] |
 | 6 | 5 | Copias de seguridad: de 7 a 35 días | [YA] |
 | 7 | 5 | Si dejas la comunidad: suspensión automática | [SI se enciende] |
-| 8 | 6 | Proveedores nuevos: Pinecone; OpenAI recibe más cosas; Resend, Zapier y StickyHive | [YA] y [SI…] |
+| 8 | 6 | Proveedores nuevos: Pinecone; OpenAI recibe más cosas; Resend y StickyHive (Zapier ya no) | [YA] y [SI…] |
 | 9 | 10 | Tu avance se queda en el navegador aunque cierres sesión | [YA] |
 | 10 | — | Cómo se aplica (versión, fecha, prueba) | — |
 
@@ -212,7 +212,9 @@ dejamos tu cuenta suspendida… No es un proceso automático: depende de esa rev
 tardar.»
 
 Esta frase **tiene que cambiar antes** de encender la suspensión automática (regla de
-`HANDOFF-FASE1.md` §11). Diría:
+`HANDOFF-FASE1.md` §11). **No se encendió:** con el #238 el panel enseña «Bajas por revisar» y
+suspender es a mano, con botón y confirmación. La frase publicada sigue siendo cierta. Si algún día
+se enciende, diría:
 
 > Cuando Skool nos avisa que ya no eres miembro de la comunidad, tu cuenta se suspende sola: no
 > puedes entrar, pero tus proyectos, tu avance y tu saldo se conservan por si vuelves. Suspender no
@@ -223,7 +225,8 @@ Esta frase **tiene que cambiar antes** de encender la suspensión automática (r
 
 **[DECIDE TÚ]:**
 
-- Cómo se entera: por Zapier (OS·49) o por la carga del export de Skool.
+- Cómo se entera: Zapier salió el 16 dic 2026. Las bajas llegan por StickyHive
+  (`POST /api/skool/eventos`, `server/skool_eventos_api.py`) o por la carga del export de Skool.
 - Si los 90 días siguen y si la cancelación también pasa sola.
 
 ## 8. Proveedores (sección 6)
@@ -261,21 +264,29 @@ con él.
 asunto y el cuerpo con el código. Los 30 días son del plan gratis (captura del dueño, 14 dic 2026;
 `tools/pricing.json` → `resend`). **[DECIDE TÚ]:** la región de Resend, que se ve en su dashboard.
 
-**Zapier [SI OS·49]:**
+**Zapier: ya no aplica.** Salió el 16 dic 2026 (decisión del dueño). Las altas y bajas llegan por
+StickyHive.
 
-> **Zapier.** Nos avisa cuando alguien entra o sale de la comunidad en Skool. Recibe de Skool tu
-> correo, tu nombre y tu plan, y nos los pasa.
+**StickyHive [ANTES de prod, va con OS·40]:**
 
-**StickyHive [SI los mensajes salen por ahí]:**
+Lo que era «hoy no entra» deja de ser cierto con el deploy de altas y bajas. StickyHive ve la
+comunidad de Skool y, en cada alta o baja, llama a `POST /api/skool/eventos` con tu correo, tu
+nombre (en el alta), tu id de Skool y la fecha del evento (`server/skool_eventos_api.py`,
+`pipeline/dynamo/skool_eventos.py`). Solo se anota en tu fila de miembro; nadie se suspende solo.
+**El texto lo redacta Panel y lo decide el dueño.** Toca dos lugares:
+
+- §6, un renglón de StickyHive como proveedor: qué recibe de Skool y qué nos pasa. El párrafo de
+  arriba de la sección y el renglón de Skool dicen que Skool es «de donde sale la lista de miembros».
+- §3, «Tu correo es el de tu membresía…»: hoy dice que lo tomamos de la lista de miembros. Con
+  StickyHive también llega en el aviso de alta, con tu nombre y tu id de Skool.
+
+El renglón anterior, por si los mensajes de seguimiento salen por StickyHive, sigue en [SI…]:
 
 > **StickyHive.** Es la herramienta con la que administramos la comunidad en Skool. Si te mandamos
 > un mensaje de seguimiento, recibe tu nombre en la comunidad y el texto del mensaje.
 
-Hoy el OS solo **lee** de StickyHive las secuencias de mensajes (pantalla Comunicación) y publica las
-clases nuevas en el Aula. Ninguna de las dos le manda datos de miembros. Por eso hoy no entra.
-
-**Skool:** «Nuestra plataforma no le envía tus datos» sigue siendo cierto mientras no se encienda
-StickyHive para mensajes.
+**Skool:** «Nuestra plataforma no le envía tus datos» sigue siendo cierto: StickyHive nos manda
+datos a nosotros, no al revés.
 
 **[DECIDE TÚ], clases grabadas:** si una clase grabada incluye a miembros hablando o en cámara (por
 ejemplo, una sesión en vivo), su voz y su imagen pasan por AssemblyAI (transcripción), OpenAI
