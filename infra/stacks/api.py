@@ -309,6 +309,12 @@ class ApiStack(Stack):
         fn.add_to_role_policy(iam.PolicyStatement(
             actions=["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser"],
             resources=[pool.user_pool_arn]))
+        # Bajas de Skool: «Suspender» y «Reactivar» del panel (server/miembros_admin_api.py, solo
+        # admin). Lo mismo que `tools/usuarios.py suspender|reactivar`, en ESTE pool.
+        fn.add_to_role_policy(iam.PolicyStatement(
+            actions=["cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser",
+                     "cognito-idp:AdminUserGlobalSignOut"],
+            resources=[pool.user_pool_arn]))
         # Cadena armada y no el recurso del dominio (así era antes y así se
         # queda: cambiarlo movería el template de prod). Sale del MISMO campo
         # que el domain_prefix de arriba: si solo se parametrizara aquel, dev

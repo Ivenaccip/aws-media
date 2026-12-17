@@ -253,7 +253,7 @@ del dueño (7 dic 2026):
 
 | Qué sigue en Aurora | Qué se hace |
 |---|---|
-| **Altas** (`tools/usuarios.py alta`: `usuarios`, créditos y `slots`) y la **cortesía del invitador** (`invitaciones_cortesia_abonada`) | Se resuelven con la conexión de Zapier (§8), que por ahora no se conecta: la invitación oficial va en prod. En dev no hay altas. **Hecho en código (OS·45):** con `creditos=False` en `DEV` (`CREDITOS=apagados` en el API, los workers y el invitador), `alta` es solo Cognito y deja el sub en `miembros` (`cuentas.guardar_sub`), sin `usuarios`, sin cortesía y sin slots; `adoptar` y `slots` se niegan; `_cortesia` del invitador ya no consulta `monedero_movimientos`. **OS·73:** sin créditos, `tools/usuarios.py alta` ya no pide los ARN de Aurora, el envío manual se anota en DynamoDB con `OS_BACKEND=dynamo` aunque no haya base, y `lista` no pide saldos |
+| **Altas** (`tools/usuarios.py alta`: `usuarios`, créditos y `slots`) y la **cortesía del invitador** (`invitaciones_cortesia_abonada`) | Se resolvían con la conexión de Zapier (§8), que nunca se conectó; desde el 16 dic 2026 las altas llegan por StickyHive y solo crean o completan la fila de `miembros` (§8, `HANDOFF-ADMIN.md` §9): la invitación oficial va en prod. En dev no hay altas. **Hecho en código (OS·45):** con `creditos=False` en `DEV` (`CREDITOS=apagados` en el API, los workers y el invitador), `alta` es solo Cognito y deja el sub en `miembros` (`cuentas.guardar_sub`), sin `usuarios`, sin cortesía y sin slots; `adoptar` y `slots` se niegan; `_cortesia` del invitador ya no consulta `monedero_movimientos`. **OS·73:** sin créditos, `tools/usuarios.py alta` ya no pide los ARN de Aurora, el envío manual se anota en DynamoDB con `OS_BACKEND=dynamo` aunque no haya base, y `lista` no pide saldos |
 | **Panel de admin actual** (`server/admin_api.py`: saldos, usuarios, costos) | `monedero`, `monedero_movimientos` y `usuarios` van a S3. El panel nuevo lo define el dueño después |
 | **Registro de costos** (tabla `costes`) | Ver «Los costos de IA sin Aurora», abajo |
 | **Imagen** (cobra créditos) | Se apaga con los créditos (D-M3). Antes, lo creado queda respaldado en S3 con su miembro e identificador: ver «Lo que se creó con Imagen», abajo |
@@ -406,7 +406,18 @@ que ya corre cada hora.
 
 ---
 
-## 8. Altas automáticas: Skool → Zapier → API → DynamoDB → Cognito
+## 8. Altas automáticas: Skool → StickyHive → API → DynamoDB (antes Zapier)
+
+**Cambio (16 dic 2026): Zapier sale del todo.** Palabras del dueño: «quitaremos zapier y
+vamos a dejar a sticky hive». Las altas y las bajas llegan por StickyHive, con «Send Custom
+Webhook», a `POST /api/skool/eventos` (`server/skool_eventos_api.py`), con un secreto por
+entorno en SSM. El alta (`member_joined`) crea o completa la fila de `miembros`: lo del CSV
+gana, entra sin plan (lo llena la siguiente carga) y **no crea la cuenta en Cognito**: la
+invitación sale con el bot cuando la carga del CSV trae el plan (`/acceso` no sirve sin cuenta).
+Las bajas solo se
+anotan; suspender es a mano desde el panel (el dueño aprobó el plan así el 16 dic; el aviso
+de privacidad dice «revisamos a mano»). Configuración y orden de pasos:
+`docs/os-v4/HANDOFF-ADMIN.md` §9. Lo de abajo queda como historia del diseño con Zapier.
 
 Hoy las altas van por el **export CSV** de Skool: el dueño lo baja, lo carga con
 `tools/invitaciones.py cargar` y el bot diario (`worker/invitador.py`) crea la
