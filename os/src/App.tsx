@@ -33,6 +33,7 @@ function Pantalla() {
     switch (r) {
       case 'entrar':
       case 'eres':
+      case 'clave':
       case 'codigo':
       case 'registro':
         return <Entrar ruta={r} />;
