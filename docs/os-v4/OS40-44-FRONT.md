@@ -3,14 +3,29 @@
 Lo que hace `os/` con el back de Fase 1. Los contratos del back son `OS40-ENTRAR.md` (entrar) y
 `server/os_avance_api.py` (avance). Este doc solo cuenta el lado del navegador.
 
-## Real o muestra
+## Real, muestra o caído
 
-`os/src/screens/Entrar.tsx` pregunta `/api/auth/config`:
-- `activo: true` (el OS servido junto al API, con Cognito) → **lo real** (OS·40);
-- sin API (Vite solo) o sin Cognito → **la muestra** de siempre (`MIEMBROS` de `data/contenido.ts`,
-  cualquier código entra). Así el prototipo sigue funcionando sin back.
+`os/src/lib/sesion.ts` (`modo()`) lo decide con `/api/auth/config` y el host:
+- `activo: true` (el OS servido junto al API, con Cognito) → **lo real** (OS·40), en cualquier host;
+- en local (`localhost`, `127.0.0.1`, `::1`) sin Cognito o con Vite solo → **la muestra** de
+  siempre (`MIEMBROS` de `data/contenido.ts`, cualquier código entra);
+- **fuera de local** sin respuesta de `/api/auth/config` → **caído**: «Ahorita no se puede
+  entrar» con «Intentar otra vez». Nunca la muestra: daría nombres falsos y dejaría entrar con
+  cualquier código.
 
-En lo real no hay «Crear cuenta»: la cuenta se crea con el código (`nueva-clave`).
+Ya en lo real, una respuesta que no es JSON (una página de error del gateway) se muestra como
+«Ahorita no se puede entrar. Inténtalo más tarde.»; la pantalla no cambia a la muestra.
+
+En lo real no hay «Crear cuenta»: la cuenta se crea con el código (`nueva-clave`). El pie de
+Entrar lleva la liga «Aviso de privacidad» (`/privacidad`, la sirve el API).
+
+## Escenarios (el panel de la demo)
+
+Cambia pantalla, plan, avance y caso. En lo real, lo que cambia (armado, pasos hechos) se sube al
+API como avance de quien lo usa (OS·44), así que **solo se pinta en la muestra o para el grupo
+`admin`** de Cognito (`cognito:groups` del id_token; `veEscenarios` en `sesion.ts`). Caído, no se
+pinta. El grupo del token solo decide qué se pinta: el API revisa lo suyo con el mismo token.
+`?demo=0` lo sigue ocultando.
 
 ## Entrar (OS·40)
 
@@ -64,7 +79,11 @@ Cliente: `os/src/lib/avance.ts`; sincroniza `os/src/state/store.tsx`.
 
 ## Pruebas
 
-- `os/src/lib/entrar.test.ts`, `avance.test.ts`, `sesion.test.ts` (Vitest).
+- `os/src/lib/entrar.test.ts`, `avance.test.ts`, `sesion.test.ts` (Vitest), con `modoDe`,
+  `esLocal`, `gruposDe` y `veEscenarios`.
+- En Chromium con un host que no es local: caído sin muestra ni Escenarios; «Intentar otra vez»
+  pasa a lo real; una página de error en `buscar` no cambia a la muestra; un miembro entra sin
+  Escenarios; alguien de `admin` sí lo ve. En local con Vite solo, la muestra y Escenarios.
 - Recorrido en Chromium con el API simulado: buscar, sin resultados, contraseña mala, código malo
   («Te quedan 2 intentos»), código bueno → tokens guardados → `GET` y `PUT` del avance con la
   cookie → al recargar trae lo guardado.
