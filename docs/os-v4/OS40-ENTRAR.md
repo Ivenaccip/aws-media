@@ -10,7 +10,8 @@ la lista blanca:
 - `clave` entró con la contraseña.
 
 Falta la pantalla (Panel, `os/src/screens/Entrar.tsx`, que hoy usa datos de muestra). Antes de prod
-faltan además el aviso de privacidad, la clave de Resend de prod y decidir el plan de Resend.
+faltan además la clave de Resend de prod y anunciar en la comunidad el aviso nuevo. El aviso ya está
+aprobado y aplicado (versión 2026-12-17).
 
 **Miembro de prueba en dev:** «Prueba Cuarenta» (búscalo por ese nombre), con un alias del dueño de
 la lista blanca y su cuenta en el pool de dev. Sirve para probar la pantalla. Cuando ya no haga
@@ -116,8 +117,10 @@ Todas: `POST`, **`Content-Type: application/json` exacto**, cuerpo ≤ 2 KB, **s
 5. **Antes de prod:**
    - **Clave de Resend de prod** en `/media-ivenaccip/env/RESEND_API_KEY`. Es otra clave, distinta
      de la de dev. Sin ella el código responde 503.
-   - **Aviso de privacidad.** Hoy dice que Cognito manda los únicos correos, y el código sale por
-     Resend. Además está la búsqueda por nombre o correo
-     (`docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md` §3, §5 y §8).
-   - **Plan de Resend.** 100 al día contra los 153 sin cuenta que esperan: con el plan gratis
-     llegan en dos días.
+   - **Aviso de privacidad:** aprobado por el dueño (17 dic 2026) y aplicado en las dos copias
+     como versión 2026-12-17 (`docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md`, bloque «Aplicado»).
+     Faltan dos cosas:
+     - anunciarlo en la comunidad antes del deploy de prod (sección 12 del aviso);
+     - el renglón de StickyHive, que redacta Panel.
+   - **Plan de Resend:** se queda el gratis (decisión del dueño, 17 dic 2026). Los 153 sin cuenta
+     no entran de golpe, y el tope de 90 códigos al día cuida el cupo de 100.
