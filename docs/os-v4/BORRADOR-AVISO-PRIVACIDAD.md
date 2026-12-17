@@ -40,6 +40,10 @@
 >   Skool y que «Nuestra plataforma no le envía tus datos». Panel redacta esa parte.
 > - **Anuncio en la comunidad.** La sección 12 promete anunciar el cambio antes de que valga en
 >   producción.
+> - **«Archivos de trabajo… fuera de la plataforma».** La fila «La lista de miembros y las
+>   invitaciones» (§3) dice que esas listas viven en archivos de trabajo nuestros, fuera de la
+>   plataforma. Ya no es cierto: viven en las tablas `miembros` y `actividad` de DynamoDB
+>   (`pipeline/dynamo/invitaciones.py`). Lo marcó Panel el 17 dic; el texto lo decide el dueño.
 
 Sale del aviso que ya está publicado (las 14 secciones). Solo cambia lo que el OS hace distinto.
 Cada cambio dice: **dónde va**, **qué dice hoy**, **qué diría** y **de dónde sale** (el código). Lo que
