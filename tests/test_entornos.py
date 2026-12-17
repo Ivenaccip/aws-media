@@ -1128,14 +1128,22 @@ def _la_api(template):
 
 
 @pytest.mark.parametrize("cual", ["prod", "dev"])
-def test_la_api_solo_toca_cognito_en_su_pool_y_solo_para_el_resend(prod, dev, cual):
+def test_la_api_solo_toca_cognito_en_su_pool_para_el_resend_y_suspender(prod, dev, cual):
+    """Dos permisos de Cognito y nada más: el RESEND de /acceso y, desde las bajas de
+    Skool (16 dic 2026), suspender y reactivar desde el panel (server/miembros_admin_api.py).
+    Los dos, solo sobre SU pool."""
     api = prod["aws-media-api"] if cual == "prod" else dev["aws-media-api-dev"]
     id_fn, _ = _la_api(api)
-    (st,) = [s for s in _sentencias_de(api, id_fn)
-             if any(a.startswith("cognito-idp:") for a in _acciones(s))]
-    assert sorted(_acciones(st)) == ["cognito-idp:AdminCreateUser", "cognito-idp:AdminGetUser"]
-    assert st["Resource"] == {"Fn::GetAtt": ["Users0A0EEA89", "Arn"]}, (
-        "solo SU pool; un cambio de id lógico aquí sería un reemplazo del pool")
+    sts = [s for s in _sentencias_de(api, id_fn)
+           if any(a.startswith("cognito-idp:") for a in _acciones(s))]
+    assert sorted(sorted(_acciones(s)) for s in sts) == [
+        ["cognito-idp:AdminCreateUser", "cognito-idp:AdminGetUser"],
+        ["cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser",
+         "cognito-idp:AdminUserGlobalSignOut"],
+    ]
+    for st in sts:
+        assert st["Resource"] == {"Fn::GetAtt": ["Users0A0EEA89", "Arn"]}, (
+            "solo SU pool; un cambio de id lógico aquí sería un reemplazo del pool")
 
 
 def _referencias(valor):
