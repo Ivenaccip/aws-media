@@ -28,16 +28,22 @@ from server import aviso, publico_api
 
 PID = "AbCdEfGhIjKlMn_-"
 LEGALES = ("privacidad.html", "terminos.html")
-# sha256 de server/sin_automatiza/: static/privacidad.html, static/terminos.html
-# y static/robots.txt de main en 98548db (versión 2026-10-03, PR 174), lo que
-# producción publica desde el 3-oct-2026. Cambiar la huella de una legal es
-# cambiar el texto legal de producción: se anuncia en la comunidad antes de que
-# valga (términos §11, privacidad §12) y luego se cambia aquí.
+# sha256 de server/sin_automatiza/: static/terminos.html y static/robots.txt de
+# main en 98548db (versión 2026-10-03, PR 174), lo que producción publica desde
+# el 3-oct-2026, y privacidad.html en su versión 2026-12-17 (los cambios del OS
+# que aprobó el dueño el 17-dic-2026; la 2026-10-03 era
+# 56dbde79635c7f7a6bd8d9be01bf69d2557439e2ecda5b542f94a65b092f1afc). Cambiar la
+# huella de una legal es cambiar el texto legal de producción: se anuncia en la
+# comunidad antes de que valga (términos §11, privacidad §12) y luego se cambia
+# aquí.
 HUELLAS_PRODUCCION = {
-    "privacidad.html": "56dbde79635c7f7a6bd8d9be01bf69d2557439e2ecda5b542f94a65b092f1afc",
+    "privacidad.html": "f48532a1518a0fdf07979ba86fddfcc92fb6271c462173db5bd827c7206626e7",
     "terminos.html": "1dafbb0ecf072e31f2270afaf89cbab4acde9aa24e2f51e95e8f178c1be1b736",
     "robots.txt": "e704c957708d31e9c3fe351e27165d4ccc14461e435c74f6d634863b4266847e",
 }
+# La versión que dice cada legal de producción arriba. La de privacidad es la misma que
+# AVISO_VERSION de la plantilla (2026-12-17): sus secciones 1 a 13 dicen lo mismo.
+VERSIONES_PRODUCCION = {"privacidad.html": "2026-12-17", "terminos.html": "2026-10-03"}
 
 
 def _como_produccion(monkeypatch):
@@ -173,7 +179,7 @@ def test_las_copias_son_el_texto_que_produccion_ya_publica(nombre):
     texto = datos.decode("utf-8")
     assert "automatiza" not in texto.lower()
     assert "{{" not in texto
-    assert "Versión 2026-10-03" in texto
+    assert f"Versión {VERSIONES_PRODUCCION[nombre]}" in texto
     assert "Fundamentos AI LLC" in texto
 
 
@@ -199,8 +205,11 @@ def test_en_produccion_las_legales_son_las_de_hoy(produccion, ruta, nombre):
     r = produccion.get(ruta)
     assert r.status_code == 200
     assert r.text == (aviso.SIN_AUTOMATIZA / nombre).read_text(encoding="utf-8")
+    # Desde la versión 2026-12-17 la copia de privacidad y la plantilla comparten número de
+    # versión (sus secciones 1 a 13 son iguales): lo que no puede salir aquí es lo de la
+    # sección 14, que es lo que las distingue.
     for frase in ("todavía no está fijado", "Todavía no hay un proveedor", "/automatiza",
-                  "sección 14", aviso.AVISO_VERSION):
+                  "sección 14"):
         assert frase not in r.text, (ruta, frase)
     # las mismas cabeceras que en dev: CSP estricta y sin caché. Sin
     # X-Robots-Tag, como hoy: a los buscadores los frena robots.txt

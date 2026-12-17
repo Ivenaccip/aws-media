@@ -1,9 +1,12 @@
 <!doctype html>
 <html lang="es">
 <!-- /privacidad: aviso de privacidad de Irremplazables, versión
-     2026-10-03. En main es una página estática, sin plantilla ni marcadores;
-     al bajar a dev pasa a ser plantilla. Si cambia lo que se guarda, a quién
-     se envía o cuánto dura, cambia este texto y su versión. -->
+     2026-12-17 (la 2026-10-03 más los cambios del OS que aprobó el dueño:
+     docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md). Es la copia que sirve
+     producción (server/aviso.py); las secciones 1 a 13 dicen lo mismo que
+     static/privacidad.html. Si cambia
+     lo que se guarda, a quién se envía o cuánto dura, cambia este texto y su
+     versión, y se anuncia en la comunidad antes de que valga (sección 12). -->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,7 +28,7 @@
 <main id="principal" class="legal">
   <header class="encabezado">
     <h1 id="titulo">Aviso de privacidad</h1>
-    <p class="version">Versión 2026-10-03 · última actualización 3 de octubre de 2026</p>
+    <p class="version">Versión 2026-12-17 · última actualización 17 de diciembre de 2026</p>
     <p class="resumen">Irremplazables es una plataforma cerrada de inteligencia artificial para los miembros de nuestra comunidad. Usamos tu correo para darte tu cuenta y guardamos lo que subes, escribes y generas para darte el servicio. Para eso trabajamos con proveedores que pueden estar en un país distinto del tuyo. Tus datos no se usan para publicidad y no se venden.</p>
   </header>
   <nav class="indice" aria-labelledby="indice-t">
@@ -51,16 +54,16 @@
   <article class="texto" aria-labelledby="titulo">
     <section class="parte" id="responsable" aria-labelledby="responsable-t">
       <h2 id="responsable-t">1. Quién es el responsable</h2>
-      <p>El responsable de tus datos personales es <strong>Fundamentos AI LLC</strong>, con domicilio en 2803 Philadelphia Pike, STE B &#35;1531, Claymont, DE 19703 US. En este aviso lo llamamos «nosotros». Irremplazables es el nombre de la plataforma (irremplazables.xyz) y de su comunidad. Dentro, a la plataforma la llamamos «el Estudio».</p>
+      <p>El responsable de tus datos personales es <strong>Fundamentos AI LLC</strong>, con domicilio en 2803 Philadelphia Pike, STE B &#35;1531, Claymont, DE 19703 US. En este aviso lo llamamos «nosotros». Irremplazables es el nombre de la plataforma (irremplazables.xyz) y de su comunidad. Dentro, la plataforma tiene dos partes: <strong>el OS</strong>, donde armas tu roadmap, sigues tu avance, le preguntas a la clase y usas las herramientas, y <strong>el Estudio</strong>, donde editas tus videos. Cuando este aviso dice «la plataforma» habla de las dos.</p>
       <p>Las solicitudes sobre tus datos las atendemos nosotros mismos. Para cualquier cosa sobre tus datos escríbenos a <a href="mailto:hola@irremplazables.xyz">hola@irremplazables.xyz</a>: es nuestro único correo de contacto, de privacidad y para ejercer tus derechos.</p>
     </section>
 
     <section class="parte" id="aplica" aria-labelledby="aplica-t">
       <h2 id="aplica-t">2. A quién aplica</h2>
-      <p>La plataforma es cerrada: no tiene registro público. Un administrador crea cada cuenta para una persona que ya es miembro de la comunidad de Irremplazables en Skool. Este aviso aplica a:</p>
+      <p>La plataforma es cerrada: no tiene registro público. Solo puede tener cuenta quien ya es miembro de la comunidad de Irremplazables en Skool: un administrador te invita, o tú creas tu cuenta en la pantalla para entrar al OS, con un código que mandamos a tu correo registrado (sección 3). Este aviso aplica a:</p>
       <ul>
         <li><strong>Miembros con cuenta</strong> en la plataforma.</li>
-        <li><strong>Miembros de la comunidad que todavía no tienen cuenta.</strong> De ti tratamos solo los datos de la lista de miembros, para poder invitarte.</li>
+        <li><strong>Miembros de la comunidad que todavía no tienen cuenta.</strong> De ti tratamos solo los datos de la lista de miembros, para poder invitarte o para que crees tu cuenta.</li>
         <li><strong>Quien nos escribe</strong> a hola@irremplazables.xyz.</li>
         <li><strong>Quien visita el sitio</strong> sin iniciar sesión: solo se tratan los datos técnicos de la visita (sección 10).</li>
       </ul>
@@ -75,7 +78,11 @@
 
       <h3>Qué datos son</h3>
       <dl class="filas">
-        <div><dt>Tu cuenta</dt><dd>Tu correo (es tu usuario), un identificador interno de la cuenta, la fecha de alta, tu plan y tu tope de proyectos. Tu contraseña la administra Amazon Cognito: nosotros no la vemos ni la guardamos en nuestra base de datos. Para crear la cuenta no pedimos nombre, teléfono ni domicilio.</dd></div>
+        <div><dt>Tu cuenta</dt><dd>Tu correo (es tu usuario), un identificador interno de la cuenta, la fecha de alta, tu plan y tu tope de proyectos. Tu contraseña la administra Amazon Cognito. Cuando la creas o entras desde la pantalla del OS, pasa por nuestro servidor solo para entregársela a Cognito: no la guardamos ni la escribimos en nuestros registros. Para crear la cuenta no pedimos nombre, teléfono ni domicilio.</dd></div>
+        <div><dt>Tu ficha y tu roadmap</dt><dd>Lo que escribes en «Cuéntanos», para qué quieres usar la IA, tu nivel, qué buscas, el camino que eliges, cuántas horas a la semana le dedicas y tus respuestas a las preguntas de la ficha (tu meta, quién eres y de dónde partes, tu tiempo y lo que te frena).</dd></div>
+        <div><dt>Tu avance</dt><dd>Los pasos y misiones que marcas como hechos, los avisos que ya cerraste, cuándo empezaste tu roadmap y la última vez que avanzaste. También una bitácora con la fecha de cada paso.</dd></div>
+        <div><dt>Tus preguntas a la clase</dt><dd>Cuando usas «Pregúntale a la clase», tu pregunta se usa para buscar la respuesta en las clases y <strong>no se guarda</strong>: ni en nuestra base ni en nuestros registros. Solo guardamos cuántas preguntas haces cada día, para el límite diario, y lo que costó cada búsqueda.</dd></div>
+        <div><dt>Tus herramientas</dt><dd>En COI, lo que escribes y lo que responde el modelo <strong>no se guardan</strong>; solo cuántas usas al día y lo que costó cada una. En la Biblioteca, los prompts que guardas como tuyos (título, para qué sirve, el prompt, categoría y etiquetas) y los que fijas.</dd></div>
         <div><dt>La lista de miembros y las invitaciones</dt><dd>Correo, plan, la fecha de ingreso que figura en la lista y el nombre con el que apareces en la comunidad. También una bitácora de las invitaciones: fecha, correo, plan y resultado. Estas listas viven en archivos de trabajo nuestros, fuera de la plataforma.</dd></div>
         <div><dt>Créditos y pagos</dt><dd>Tu saldo y cada movimiento del monedero: cuántos créditos, de qué tipo (cortesía, cargo, devolución, compra o ajuste hecho por un administrador), a qué corresponde y la fecha. Los pagos con tarjeta, cuando los hay, se hacen en la página de Stripe: los datos de tu tarjeta los captura Stripe y a nosotros no nos llegan. De un pago guardamos su referencia y los créditos abonados.</dd></div>
         <div><dt>Lo que subes</dt><dd>Tus videos (con tu imagen y tu voz), su audio, imágenes, fotos de referencia y la foto de producto de una campaña.</dd></div>
@@ -87,6 +94,9 @@
         <div><dt>Datos técnicos</dt><dd>Los registros del servidor: la ruta que pediste, el resultado y cuánto tardó; algunas líneas llevan el identificador de tu cuenta o el nombre del proyecto. Cuando tu navegador descarga un archivo de nuestra red de entrega (un video o una imagen), quedan registrados tu dirección IP, tu navegador, el archivo pedido y la hora. Además, lo que se guarda en tu navegador (sección 10).</dd></div>
         <div><dt>Lo que nos escribes</dt><dd>Los correos que mandas a hola@irremplazables.xyz: tu dirección, el nombre con el que escribes, el contenido del mensaje y lo que adjuntes, como una identificación si te la pedimos (sección 8).</dd></div>
       </dl>
+
+      <h3>Al buscarte para entrar</h3>
+      <p>Para entrar al OS te buscas por tu nombre o por tu correo. Antes de que inicies sesión, cualquiera que escriba al menos 3 letras de tu nombre, o tu correo completo, puede ver tu nombre, la inicial de tu apellido y el mes en que entraste a la comunidad. <strong>Nunca ve tu correo.</strong> Para crear o cambiar tu contraseña te mandamos un código <strong>a tu correo registrado</strong>, nunca a uno que alguien escriba. Si no quieres aparecer en esa búsqueda, escríbenos a hola@irremplazables.xyz.</p>
 
       <h3>Datos sensibles</h3>
       <p>No te pedimos datos sensibles (por ejemplo, sobre tu salud, origen étnico, creencias, opiniones políticas o preferencia sexual). Pero tú decides qué subes y qué escribes, y tus videos, imágenes y textos pueden contenerlos. Lo que subas se procesa solo para hacer lo que pides. Te recomendamos no subir datos sensibles, tuyos o de otras personas, si no hace falta.</p>
@@ -110,7 +120,7 @@
       <ul>
         <li>Invitarte a la plataforma si eres miembro de la comunidad.</li>
         <li>Crear y administrar tu cuenta, y dejarte iniciar sesión.</li>
-        <li>Mandarte los correos de tu cuenta: la invitación con tu contraseña provisional, el de restablecer contraseña y los códigos de verificación. Los envía Amazon Cognito y son los únicos correos que manda la plataforma. Aparte, te contestamos por correo cuando nos escribes y, si pasara algo importante con tu cuenta o con tus datos, te escribiríamos a mano desde hola@irremplazables.xyz. No es publicidad.</li>
+        <li>Mandarte los correos de tu cuenta: la invitación con tu contraseña provisional, el de restablecer contraseña, los códigos de verificación y el código para entrar al OS o cambiar tu contraseña. Los envían Amazon Cognito y Resend, y son los únicos correos que manda la plataforma. Aparte, te contestamos por correo cuando nos escribes y, si pasara algo importante con tu cuenta o con tus datos, te escribiríamos a mano desde hola@irremplazables.xyz. No es publicidad.</li>
         <li>Darte las funciones que usas: transcribir y editar tus videos, generar imágenes, clips, videos y narraciones, y analizar las cuentas que indiques.</li>
         <li>Llevar tu monedero: abonar, cobrar y devolver créditos, y registrar los pagos, cuando los hay.</li>
         <li>Publicar en tus redes cuando tú lo indiques, incluidas las campañas MIX que enciendas (sección 7).</li>
@@ -124,7 +134,7 @@
       <p>No hay. No usamos tus datos para publicidad y no te mandamos correos de novedades ni promociones. Tus datos no se venden, no se rentan y no se prestan. Si algún día quisiéramos usarlos para algo distinto, te pediremos tu consentimiento antes.</p>
 
       <h3>Quién puede ver tu información de nuestro lado</h3>
-      <p>Nuestro personal autorizado puede ver, de cada cuenta: el correo y el identificador, el saldo y los movimientos, la idea que escribes para cada proyecto, el costo de cada operación y los registros de uso (las trazas), que incluyen lo que se envió a los modelos de inteligencia artificial y lo que respondieron. Lo hace para darte soporte, controlar los costos y mejorar el servicio. Al atender un problema también puede abrir los archivos del proyecto afectado.</p>
+      <p>Nuestro personal autorizado puede ver, de cada cuenta: el correo y el identificador, el saldo y los movimientos, la idea que escribes para cada proyecto, el costo de cada operación y los registros de uso (las trazas), que incluyen lo que se envió a los modelos de inteligencia artificial y lo que respondieron. Lo hace para darte soporte, controlar los costos y mejorar el servicio. Al atender un problema también puede abrir los archivos del proyecto afectado. En el OS también puede ver tu nombre en la comunidad, tu ficha, tu avance (qué pasos llevas, cuándo empezaste y la última vez que avanzaste) y lo que costaron tus preguntas y tus herramientas. Lo usa para saber quién necesita ayuda para arrancar o lleva días sin avanzar, y para escribirte si hace falta.</p>
 
       <h3>Revisión automática</h3>
       <p>Al crear un video o una imagen, un modelo de inteligencia artificial revisa tu texto antes de generar y puede pedirte que lo cambies si detecta contenido que no se permite. No interviene una persona. Si crees que se equivocó, escríbenos a <a href="mailto:hola@irremplazables.xyz">hola@irremplazables.xyz</a> y una persona lo revisa.</p>
@@ -140,7 +150,7 @@
         <div><dt>Otras claves que aportes</dt><dd>Hasta que nos pidas quitarlas.</dd></div>
         <div><dt>Uso, costos y trazas</dt><dd>El registro de costos, mientras tu cuenta exista. Las trazas se guardan en Langfuse y hoy no tienen un plazo de borrado fijado por nosotros.</dd></div>
         <div><dt>Registros técnicos</dt><dd>Los del servidor, una semana. Los de la red de entrega de archivos, que incluyen tu dirección IP, 30 días. Si una tarea tuya falla (por ejemplo, generar un video), sus datos técnicos pueden quedar guardados hasta 14 días. El historial de cada generación de video lo conserva AWS por el plazo que fija ese servicio.</dd></div>
-        <div><dt>Copias de seguridad</dt><dd>Las de la base de datos, 7 días. De los archivos se guardan versiones anteriores, que no tienen un plazo automático de borrado.</dd></div>
+        <div><dt>Copias de seguridad</dt><dd>Las de la base de datos, hasta 35 días. De los archivos se guardan versiones anteriores, que no tienen un plazo automático de borrado.</dd></div>
         <div><dt>Lista de miembros e invitaciones</dt><dd>Mientras seas miembro de la comunidad o tu cuenta exista.</dd></div>
         <div><dt>Lo que nos escribes</dt><dd>El tiempo necesario para atenderte y tener constancia de tu solicitud. Una identificación que nos mandes se usa solo para comprobar que eres tú y se conserva solo ese mismo tiempo.</dd></div>
         <div><dt>Lo que está en tu navegador</dt><dd>Depende de cada cosa: tus credenciales se borran al cerrar sesión y el resto dura lo que dice la sección 10, o hasta que lo borres.</dd></div>
@@ -149,7 +159,7 @@
       <h3>Si pides que cancelemos tus datos</h3>
       <p>Nos lo pides por correo (sección 8) y lo hacemos a mano, dentro de los plazos de esa sección. Cubre tu cuenta, tu contenido y tus datos en nuestros sistemas. Con honestidad, esto es lo que no desaparece de inmediato:</p>
       <ul>
-        <li><strong>Copias de seguridad</strong> de la base de datos: siguen existiendo hasta que cumplen sus 7 días.</li>
+        <li><strong>Copias de seguridad</strong> de la base de datos: siguen existiendo hasta que cumplen sus 35 días.</li>
         <li><strong>Versiones anteriores de tus archivos:</strong> hay que eliminarlas aparte; lo hacemos dentro de los mismos plazos de la sección 8, incluida su ampliación.</li>
         <li><strong>Trazas:</strong> están en Langfuse, en un espacio que administramos nosotros. No se borran solas: las eliminamos a mano, dentro de esos mismos plazos.</li>
         <li><strong>Registros técnicos:</strong> se borran solos al cumplir su plazo.</li>
@@ -171,12 +181,14 @@
         <div><dt>Amazon Web Services (AWS)</dt><dd>Es la infraestructura donde vive todo: las cuentas y el inicio de sesión (Amazon Cognito), la base de datos, los archivos, los servidores, la red de entrega de archivos y los correos de tu cuenta. Los datos se guardan en Estados Unidos (región us-east-1, Norte de Virginia); la red de entrega sirve los archivos desde el punto más cercano a ti.</dd></div>
         <div><dt>Cloudflare</dt><dd>Está delante del sitio: entrega las páginas y lo protege de ataques. Por él pasa el tráfico del sitio y de la plataforma (las páginas y lo que envías y recibes de ella), así que ve tu dirección IP y ese contenido. Los archivos de video e imagen y la pantalla de contraseña los sirve AWS directamente. También reenvía a nuestro buzón los correos que llegan a hola@irremplazables.xyz.</dd></div>
         <div><dt>Google (Gmail)</dt><dd>Es el buzón donde leemos hola@irremplazables.xyz. Recibe los correos que nos escribes.</dd></div>
-        <div><dt>OpenAI</dt><dd>Recibe textos (la idea de tu proyecto, guiones, transcripciones, textos de publicaciones y lo que revisa el filtro automático) y algunas imágenes (tus fotos de referencia y cuadros de video), para escribir, analizar y revisar.</dd></div>
+        <div><dt>OpenAI</dt><dd>Recibe textos (la idea de tu proyecto, guiones, transcripciones, textos de publicaciones y lo que revisa el filtro automático) y algunas imágenes (tus fotos de referencia y cuadros de video), para escribir, analizar y revisar. También recibe tus preguntas a la clase, para el filtro automático, y lo que escribes en COI, para responderte.</dd></div>
         <div><dt>Anthropic</dt><dd>Atiende el chat del editor. Recibe la transcripción del proyecto y los mensajes recientes de ese chat.</dd></div>
         <div><dt>fal</dt><dd>Genera imágenes, clips, video y voz. Recibe las instrucciones de generación, el texto de la narración y las imágenes que subes como base. fal da acceso a modelos de otras empresas, que procesan lo necesario para generar el resultado.</dd></div>
         <div><dt>AssemblyAI</dt><dd>Recibe el audio de tus videos para transcribirlo.</dd></div>
         <div><dt>Apify</dt><dd>Recibe los enlaces y los nombres de cuentas públicas que tú indicas, para traer el video o las publicaciones públicas.</dd></div>
         <div><dt>Langfuse</dt><dd>Guarda las trazas de las llamadas a los modelos de inteligencia artificial: el identificador de tu cuenta, el nombre del proyecto, lo que se envió y lo que respondió el modelo. Sirve para revisar errores y costos.</dd></div>
+        <div><dt>Pinecone</dt><dd>Guarda el texto de las clases de la comunidad para poder buscar en ellas. Cuando usas «Pregúntale a la clase», recibe el texto de tu pregunta para buscar la respuesta. No le enviamos tu correo, tu nombre ni tu ficha.</dd></div>
+        <div><dt>Resend</dt><dd>Manda el código para entrar al OS o cambiar tu contraseña. Recibe tu correo y el código. Guarda el registro de cada envío 30 días.</dd></div>
       </dl>
 
       <h3>Blotato, Stripe y Skool</h3>
@@ -261,9 +273,9 @@
       <dl class="filas">
         <div><dt>Cookie «token»</dt><dd>Es tu sesión: una credencial que lleva tu correo y el identificador de tu cuenta. Dura mientras tu navegador siga abierto y se borra al cerrar sesión.</dd></div>
         <div><dt>Cookie «ui»</dt><dd>Solo si eliges usar la versión anterior de una pantalla. Recuerda esa preferencia durante 7 días.</dd></div>
-        <div><dt>Almacenamiento local</dt><dd>Tus credenciales de sesión, incluida una que renueva la sesión hasta por 30 días sin volver a pedirte la contraseña; se borran al cerrar sesión. También la lista de trabajos que ya viste o cerraste y las notas que escribes en el editor de cortes antes de enviarlas: se quedan en ese navegador, aunque cierres sesión, hasta que las envías o las borras.</dd></div>
+        <div><dt>Almacenamiento local</dt><dd>Tus credenciales de sesión, incluida una que renueva la sesión hasta por 30 días sin volver a pedirte la contraseña; se borran al cerrar sesión. También la lista de trabajos que ya viste o cerraste y las notas que escribes en el editor de cortes antes de enviarlas: se quedan en ese navegador, aunque cierres sesión, hasta que las envías o las borras. En el OS, tu ficha y tu avance también se guardan en tu navegador para que no pierdas lo que llevas. <strong>Se quedan ahí aunque cierres sesión.</strong> En un equipo que no es tuyo, bórralos desde la configuración del navegador.</dd></div>
         <div><dt>Almacenamiento de la pestaña</dt><dd>Datos temporales del inicio de sesión, tu último saldo y lo que estabas enviando o tenías sin guardar si la sesión se venció a medias. Se borra al cerrar la pestaña.</dd></div>
-        <div><dt>Inicio de sesión</dt><dd>La pantalla donde escribes tu contraseña es de Amazon Cognito y puede usar sus propias cookies para ese paso.</dd></div>
+        <div><dt>Inicio de sesión</dt><dd>Si entras por la pantalla de Amazon Cognito, esa pantalla puede usar sus propias cookies para ese paso.</dd></div>
         <div><dt>Cloudflare</dt><dd>Protege el sitio y puede poner cookies técnicas de seguridad para distinguir personas de programas automáticos. No las controlamos nosotros.</dd></div>
       </dl>
       <p>Puedes borrarlas o bloquearlas desde la configuración de tu navegador. Sin las de sesión no podrás entrar a la plataforma.</p>

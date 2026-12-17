@@ -1,8 +1,45 @@
 # Borrador: cambios al aviso de privacidad por el OS
 
-**Borrador del panel (13 dic 2026), para que lo corrija el dueño.** No cambia nada todavía:
-`static/privacidad.html` no se toca sin tu permiso. La redacción final es tuya (responsable:
-Fundamentos AI LLC). Es un texto legal: si tienes abogado, que lo revise.
+**Borrador del panel (13 dic 2026), para que lo corrija el dueño.** La redacción final es tuya
+(responsable: Fundamentos AI LLC). Es un texto legal: si tienes abogado, que lo revise.
+
+> **Aplicado el 17 dic 2026 (versión 2026-12-17).** El dueño aprobó el borrador. Entró en las dos
+> copias del aviso:
+> - `static/privacidad.html`, la plantilla que sirve dev;
+> - `server/sin_automatiza/privacidad.html`, la copia que sirve producción.
+>
+> Las huellas están en `tests/test_rag_paginas.py` y `tests/test_rag_fuera_de_prod.py`.
+>
+> **Lo que entró:**
+> - lo marcado [YA]: §1, §2, §4, §6, §8 (Pinecone y OpenAI) y §9;
+> - lo de OS·40: §3, la parte de Resend de §5 y Resend en §8.
+>
+> **Lo que no entró:**
+> - §5 seguimiento (R1–R7 apagadas);
+> - §7 suspensión automática: la suspensión la decide el admin, así que la frase «No es un proceso
+>   automático» sigue siendo cierta;
+> - Zapier: ya no se usa;
+> - StickyHive como fuente de altas y bajas.
+>
+> **Tres frases nuevas que el borrador no traía.** OS·40 volvía falso el texto anterior; el dueño
+> las revisa en el PR:
+> 1. §2: «Un administrador crea cada cuenta…» → solo puede tener cuenta quien ya es miembro; un
+>    administrador te invita o tú la creas en la pantalla del OS con un código a tu correo
+>    registrado. El renglón de quien no tiene cuenta suma «o para que crees tu cuenta».
+> 2. §3, «Tu cuenta»: «nosotros no la vemos» → la contraseña pasa por nuestro servidor solo para
+>    entregársela a Cognito, y no se guarda ni se escribe en los registros.
+> 3. §10, «Inicio de sesión»: la pantalla de Cognito y sus cookies valen solo si entras por ella.
+>
+> **Ajuste de redacción en §5:** la frase de Resend se metió en el renglón que ya existía («Mandarte
+> los correos de tu cuenta…»). Se conserva «y son los únicos correos que manda la plataforma»,
+> porque sigue siendo cierto mientras R1–R7 estén apagadas.
+>
+> **Falta antes de prod:**
+> - **StickyHive.** Las altas y bajas por StickyHive (`/api/skool/eventos`, de Panel) van a prod en
+>   el mismo PR que OS·40, y el aviso no las menciona. Hoy dice que la lista sale del export de
+>   Skool y que «Nuestra plataforma no le envía tus datos». Panel redacta esa parte.
+> - **Anuncio en la comunidad.** La sección 12 promete anunciar el cambio antes de que valga en
+>   producción.
 
 Sale del aviso que ya está publicado (las 14 secciones). Solo cambia lo que el OS hace distinto.
 Cada cambio dice: **dónde va**, **qué dice hoy**, **qué diría** y **de dónde sale** (el código). Lo que
