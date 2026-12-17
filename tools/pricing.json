@@ -309,5 +309,17 @@
       "gpt-5-mini": { "entrada": 0.25, "cache_leida": 0.025, "salida": 2.0 }
     },
     "pendiente": "Falta cache_leida (lectura de caché) de Opus y Sonnet 5.5 y s3vectors.consultas_por_millon (precio de las consultas de S3 Vectors, no el de almacenamiento de S3 Standard). Mientras falten, el costo por corrida sale «sin precio confirmado»."
+  },
+  "resend": {
+    "comment": "OS·40 — el código para entrar al OS (server/os_entrar_api.py) sale por Resend. Plan gratis: 0 dólares por correo dentro de sus límites, y los reenvíos también cuentan. El tope de códigos al día del OS (ENTRAR_TOPE_DIA, 90 por defecto) deja margen bajo los 100.",
+    "verified_on": "2026-12-14",
+    "fuente": "Captura de la página de precios de Resend que pegó el dueño el 2026-12-14.",
+    "plan": "gratis",
+    "usd_por_correo": 0,
+    "correos_por_dia": 100,
+    "correos_por_mes": 3000,
+    "dominios": 3,
+    "dias_de_retencion": 30,
+    "nota": "El plan de pago no tiene precio aquí: el dueño no lo dio y no se inventa."
   }
 }

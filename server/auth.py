@@ -49,8 +49,12 @@ PREFIJOS_PROTEGIDOS = ("/api/", "/editor/")
 # Es esa ruta exacta: cualquier otra bajo /api/acceso/ sigue pidiendo sesión.
 # /api/skool/eventos: StickyHive no trae JWT — su puerta es el secreto compartido
 # SKOOL_EVENTOS_SECRETO (server/skool_eventos_api.py), y solo anota, nunca suspende.
+# /api/os/entrar/*: OS·40, quien entra todavía no tiene sesión (server/os_entrar_api.py). Son las
+# cuatro rutas exactas, con límite por IP; cualquier otra bajo /api/os/ sigue pidiendo sesión.
 RUTAS_PUBLICAS = {"/api/auth/config", "/api/pagos/stripe", "/api/acceso/nueva-clave",
-                  "/api/skool/eventos"}
+                  "/api/skool/eventos",
+                  "/api/os/entrar/buscar", "/api/os/entrar/codigo", "/api/os/entrar/clave",
+                  "/api/os/entrar/nueva-clave"}
 # RAG·2 — secciones públicas enteras (/automatiza). Una ruta exacta no alcanza:
 # /api/publico/corrida/{id} lleva parámetro. Todo lo que cae aquí corre SIN
 # token y dentro del candado de identidad (db.camino_publico): usuario_actual()

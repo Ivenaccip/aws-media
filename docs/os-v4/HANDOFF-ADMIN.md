@@ -442,8 +442,17 @@ Planeado en `MIGRACION-DYNAMO.md` §1.D:
 - **El último resultado del panel** (para calcular por diferencia al abrir, D-H5) va en `sistema`. No hay
   cálculo cada hora.
 
-Nada de eso tiene escritor todavía: lo escribe el back de la Fase 1 («Fase 1 · Lógica / back» en
-`FASES.md`). **No inventes filas que nadie escribe.** Una pantalla de Fase 3 se puede maquetar con datos
+**El avance ya tiene escritor (OS·44, 13 dic 2026):** `PUT /api/os/avance` (`server/os_avance_api.py`)
+lo guarda en la fila del miembro, campos `os` (texto, para, nivel, busca, camino por id, horas,
+armado, sencillo, hechos, misiones, cerrados y las 4 llaves de la ficha), `os_version`,
+`os_actualizado`, `os_empezo` y `os_avanzo` (la última vez que subió `hechos`: con eso se calcula
+«enfriándose»). Cada vez que `hechos` sube deja en `actividad` una fila `<instante>#PASO#<nn>`,
+`tipo=PASO`, con `de` y `a`. Las medallas y el estado del panel no se guardan: se calculan de
+esos campos. El detalle está en el encabezado de `pipeline/dynamo/avance.py`.
+
+Lo demás (los mensajes R1 a R7 y el último resultado del panel) no tiene
+escritor todavía: lo escribe el back de la Fase 1 («Fase 1 · Lógica / back» en `FASES.md`).
+**No inventes filas que nadie escribe.** Una pantalla de Fase 3 se puede maquetar con datos
 de muestra, pero se conecta cuando exista quien escriba esas filas.
 
 ### 2.3 Estado de los entornos (7 dic 2026)

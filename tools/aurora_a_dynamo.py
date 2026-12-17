@@ -237,9 +237,13 @@ def de_la_copia(tabla: str, fila: dict) -> bool:
 
 def de_la_app(tabla: str, fila: dict) -> bool:
     """Filas que SOLO escribe la app ya funcionando sobre DynamoDB: si hay, el cambio ya ocurrió.
-    Son el estado de COI, el límite por IP y el contador de costos (`pipeline/dynamo/costos.py`)."""
+    Son el estado de COI, el límite por IP, el contador de costos (`pipeline/dynamo/costos.py`) y
+    el avance del OS que guardó una persona (OS·44, `pipeline/dynamo/avance.py`): la copia escribe
+    la fila del miembro entera y lo borraría."""
     return ((tabla == "herramientas" and fila["sk"] == "COI")
-            or (tabla == "sistema" and str(fila["pk"]).startswith(("IP#", "COSTO#"))))
+            or (tabla == "sistema" and str(fila["pk"]).startswith(("IP#", "COSTO#")))
+            or (tabla == "miembros" and "os_version" in fila)
+            or (tabla == "actividad" and fila.get("tipo") == "PASO"))
 
 
 def leer_dynamo() -> dict[str, list[dict]]:
@@ -274,7 +278,8 @@ def senales_de_uso(esperado: dict[str, dict[tuple, dict]], actual: dict[str, lis
     for tabla in TABLAS:
         n = sum(1 for f in actual.get(tabla, []) if de_la_app(tabla, f))
         if n:
-            senales.append(f"{tabla}: {n} filas que solo escribe la app (COI, límite por IP o costos)")
+            senales.append(f"{tabla}: {n} filas que solo escribe la app (COI, límite por IP, costos o "
+                            "avance del OS)")
     for sk in ("invitaciones_envios", "invitaciones_interruptor"):
         llave = ("CONTADOR", sk)
         quiero = int(esperado["sistema"].get(llave, {}).get("n", 0))

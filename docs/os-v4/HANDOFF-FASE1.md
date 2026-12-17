@@ -99,8 +99,8 @@ Los comentarios «Lleva: …» en Trello esperan a que el dueño apruebe el plan
 | ✅ | OS·29 Apagar Imagen y Copiadora | hecha; falta PR de tu rama a dev | — | `6b184876c2cec1aac370b994` |
 | ✅ | OS·43.1 RAG a dev | hecha (#214) | — | `6b18487843a20fa261377110` |
 | 1 | OS·43.2 Pinecone desde la API de dev | plan en §6 | visto bueno | `6b184878a8e78703edfcd166` |
-| 2 | OS·44 Guardar ficha y avance del roadmap (API) | ficha y progreso en DynamoDB | — | `6b11074a6dff6220c7f3b3bb` |
-| 3 | OS·40 Login real con código al correo | llama a la función del `sub` de Cognito que escribe Fase 3 (OS·78) | OS·78 | `6b110748e58248a3b08d11d4` |
+| ✅ | OS·44 Guardar ficha y avance del roadmap (API) | back hecho: `GET`/`PUT /api/os/avance` (`server/os_avance_api.py`, `pipeline/dynamo/avance.py`), en la fila del miembro; falta que el front lo use (Panel) | — | `6b11074a6dff6220c7f3b3bb` |
+| ✅ | OS·40 Login real con código al correo | back hecho (17 dic 2026), sin desplegar: 4 rutas públicas `/api/os/entrar/*` (`server/os_entrar_api.py`), código por Resend desde hola@, cuenta en Cognito sin su correo, `sub` con `cuentas.guardar_sub` (OS·78). Contrato y pasos del dueño: `docs/os-v4/OS40-ENTRAR.md`. Falta: deploy de dev, la pantalla (Panel) y el aviso de privacidad antes de prod | — | `6b110748e58248a3b08d11d4` |
 | ✅ | OS·45 Quitar el sistema de créditos del back (hecho en código, E3; detalle en MIGRACION-DYNAMO.md) | contrato b) | OS·74 en dev | `6b11074b9c38080b7b357933` |
 | 5 | OS·69.1 Grabaciones: subir, sustituir o quitar una clase | tú: worker + estados; Fase 3: UI. Contrato e) | — | `6b18489431ffcd1d5552769f` |
 | 6 | OS·43.3 Catálogo: quitar los 3 cursos del tutorial | corre en la máquina del dueño | — | `6b184879fd0e1d739686896d` |
