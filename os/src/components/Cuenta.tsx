@@ -10,7 +10,7 @@ import { Avatar } from './ui';
 
 /** `activa`: estás en Mi perfil (tu nombre se marca como la sección abierta). */
 export function Cuenta({ lado, activa }: { lado: 'abajo' | 'arriba'; activa?: boolean }) {
-  const { e, set, avisa } = useOS();
+  const { e, cerrar, avisa } = useOS();
   const [abierto, setAbierto] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
@@ -52,7 +52,7 @@ export function Cuenta({ lado, activa }: { lado: 'abajo' | 'arriba'; activa?: bo
   };
   const salir = () => {
     setAbierto(false);
-    set({ sesion: false });
+    cerrar(); // borra los tokens de este navegador (OS·40); el avance ya está en el API
     ve('entrar');
     avisa('Cerraste tu sesión. Tu avance queda guardado para cuando vuelvas.');
   };
