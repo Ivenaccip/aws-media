@@ -20,12 +20,12 @@ Marcas:
 |---|---|---|---|
 | 1 | Inicio y 1 | La plataforma ahora es el OS (además del Estudio, mientras exista) | [YA] |
 | 2 | 3 | Datos nuevos: ficha, roadmap, avance, preguntas a la clase, COI, Biblioteca | [YA] |
-| 3 | 3 | Tu nombre visible al buscarte para entrar | [SI OS·40] |
+| 3 | 3 | Tu nombre visible al buscarte para entrar (por nombre o por correo) | [SI OS·40] |
 | 4 | 4 | Seguimiento desde el panel de administración | [YA] |
-| 5 | 4 | Correos y avisos automáticos de seguimiento | [SI se encienden] |
+| 5 | 4 | El código para entrar sale por Resend; correos y avisos automáticos de seguimiento | [SI OS·40] y [SI se encienden] |
 | 6 | 5 | Copias de seguridad: de 7 a 35 días | [YA] |
 | 7 | 5 | Si dejas la comunidad: suspensión automática | [SI se enciende] |
-| 8 | 6 | Proveedores nuevos: Pinecone; OpenAI recibe más cosas; Zapier y StickyHive | [YA] y [SI…] |
+| 8 | 6 | Proveedores nuevos: Pinecone; OpenAI recibe más cosas; Resend, Zapier y StickyHive | [YA] y [SI…] |
 | 9 | 10 | Tu avance se queda en el navegador aunque cierres sesión | [YA] |
 | 10 | — | Cómo se aplica (versión, fecha, prueba) | — |
 
@@ -85,13 +85,19 @@ del aviso.
 
 **Diría:**
 
-> Para entrar al OS te buscas por tu nombre. Antes de que inicies sesión, cualquiera que escriba al
-> menos 3 letras de tu nombre puede ver tu nombre, la inicial de tu apellido y el mes en que entraste
-> a la comunidad. **Nunca ve tu correo.** Si no quieres aparecer en esa búsqueda, escríbenos a
-> {{correo_privacidad}}.
+> Para entrar al OS te buscas por tu nombre o por tu correo. Antes de que inicies sesión, cualquiera
+> que escriba al menos 3 letras de tu nombre, o tu correo completo, puede ver tu nombre, la inicial
+> de tu apellido y el mes en que entraste a la comunidad. **Nunca ve tu correo.** Para crear o
+> cambiar tu contraseña te mandamos un código **a tu correo registrado**, nunca a uno que alguien
+> escriba. Si no quieres aparecer en esa búsqueda, escríbenos a {{correo_privacidad}}.
 
-**De dónde sale:** así funciona la pantalla de muestra «Encuentra tu lugar». La pantalla real es
-OS·40 (Fase 1). Este texto entra solo si OS·40 queda así.
+**De dónde sale:** OS·40 (`server/os_entrar_api.py`, `docs/os-v4/OS40-ENTRAR.md`). Se busca por
+nombre o por correo exacto (decisión del dueño). El resultado lleva el nombre con la
+inicial del apellido y el mes, nunca el correo. Quien escribe un correo completo sí puede saber si
+esa persona está en la comunidad: por eso la frase lo dice.
+
+**Ojo:** hoy no hay forma de esconder a alguien de la búsqueda. Si alguien lo pide, hay que hacerlo
+a mano (o agregar un campo); dilo así o quita la última frase.
 
 **[DECIDE TÚ]:** si quien pide no aparecer en la búsqueda entra de otra forma (por ejemplo, con su
 correo).
@@ -119,7 +125,15 @@ cada proyecto, el costo de cada operación y los registros de uso…»
 - «Los envía Amazon Cognito y son los únicos correos que manda la plataforma.»
 - «No usamos tus datos para publicidad y no te mandamos correos de novedades ni promociones.»
 
-Con eso, **ningún mensaje automático puede salir hoy**. Si se encienden las reglas del panel (R1
+Con eso, **ningún mensaje automático puede salir hoy**.
+
+**[SI OS·40, ANTES de prod]:** el código para entrar sale por **Resend**, no por Cognito. La primera
+frase deja de ser cierta en cuanto OS·40 llegue a prod. Cambia a:
+
+> Los correos de tu cuenta (la invitación y el código para entrar o cambiar tu contraseña) los
+> envían Amazon Cognito y Resend.
+
+Si además se encienden las reglas del panel (R1
 Bienvenida, R2 Sin roadmap, R3 Sin primer paso, R7 Temporada terminada), la primera frase cambia a:
 
 > Los correos de tu cuenta los envía Amazon Cognito. Además, el OS te puede mandar **correos y avisos
@@ -200,6 +214,15 @@ OpenAI, sin trazas (`pipeline/moderacion.py` y `server/os_pregunta_api.py`).
 **Anthropic [cuando se apague el Estudio]:** sin temporada, el OS no le manda tu ficha a Claude. El
 renglón de Anthropic («Atiende el chat del editor») se queda mientras exista el Estudio y se quita
 con él.
+
+**Resend [SI OS·40, ANTES de prod]:**
+
+> **Resend.** Manda el código para entrar al OS o cambiar tu contraseña. Recibe tu correo y el
+> código. Guarda el registro de cada envío 30 días.
+
+**De dónde sale:** `pipeline/entrar.py` `mandar_codigo` manda a Resend solo `to` (el correo), el
+asunto y el cuerpo con el código. Los 30 días son del plan gratis (captura del dueño, 14 dic 2026;
+`tools/pricing.json` → `resend`). **[DECIDE TÚ]:** la región de Resend, que se ve en su dashboard.
 
 **Zapier [SI OS·49]:**
 

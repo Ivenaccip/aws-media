@@ -1129,9 +1129,10 @@ def _la_api(template):
 
 @pytest.mark.parametrize("cual", ["prod", "dev"])
 def test_la_api_solo_toca_cognito_en_su_pool_para_el_resend_y_suspender(prod, dev, cual):
-    """Dos permisos de Cognito y nada más: el RESEND de /acceso y, desde las bajas de
-    Skool (16 dic 2026), suspender y reactivar desde el panel (server/miembros_admin_api.py).
-    Los dos, solo sobre SU pool."""
+    """Tres permisos de Cognito y nada más: el RESEND de /acceso; desde las bajas de Skool
+    (16 dic 2026), suspender y reactivar desde el panel (server/miembros_admin_api.py); y desde
+    OS·40 (17 dic 2026), poner la contraseña y entrar con ella (server/os_entrar_api.py). Los
+    tres, solo sobre SU pool."""
     api = prod["aws-media-api"] if cual == "prod" else dev["aws-media-api-dev"]
     id_fn, _ = _la_api(api)
     sts = [s for s in _sentencias_de(api, id_fn)
@@ -1140,10 +1141,41 @@ def test_la_api_solo_toca_cognito_en_su_pool_para_el_resend_y_suspender(prod, de
         ["cognito-idp:AdminCreateUser", "cognito-idp:AdminGetUser"],
         ["cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser",
          "cognito-idp:AdminUserGlobalSignOut"],
+        ["cognito-idp:AdminInitiateAuth", "cognito-idp:AdminSetUserPassword"],
     ]
     for st in sts:
         assert st["Resource"] == {"Fn::GetAtt": ["Users0A0EEA89", "Arn"]}, (
             "solo SU pool; un cambio de id lógico aquí sería un reemplazo del pool")
+
+
+@pytest.mark.parametrize("cual", ["prod", "dev"])
+def test_os40_el_cliente_web_entra_con_contrasena_sin_perder_el_hosted_ui(prod, dev, cual):
+    """OS·40 entra con AdminInitiateAuth (ADMIN_USER_PASSWORD_AUTH). Fijar los flujos del cliente
+    quita los de fábrica que no se nombren: SRP (el Hosted UI) y refresh se quedan. El cliente es
+    el MISMO (id lógico): cambiar sus flujos no lo reemplaza y el id que guarda el OS sigue igual."""
+    api = prod["aws-media-api"] if cual == "prod" else dev["aws-media-api-dev"]
+    clientes = _de_tipo(api, "AWS::Cognito::UserPoolClient")
+    assert list(clientes) == ["Usersweb57A99F0B"]
+    props = clientes["Usersweb57A99F0B"]["Properties"]
+    assert sorted(props["ExplicitAuthFlows"]) == [
+        "ALLOW_ADMIN_USER_PASSWORD_AUTH", "ALLOW_CUSTOM_AUTH", "ALLOW_REFRESH_TOKEN_AUTH",
+        "ALLOW_USER_SRP_AUTH"]
+    assert "ALLOW_USER_PASSWORD_AUTH" not in props["ExplicitAuthFlows"], (
+        "la contraseña solo la ve el servidor, nunca un cliente público directo a Cognito")
+    assert "GenerateSecret" not in props or props["GenerateSecret"] is False
+
+
+def test_os40_el_codigo_solo_le_llega_a_todos_en_prod(prod, dev):
+    """Fuera de prod el código de entrar solo sale a la lista blanca del invitador; sin ninguna
+    de las dos variables no sale a nadie (pipeline/entrar.py `a_quien`)."""
+    _, fn_p = _la_api(prod["aws-media-api"])
+    _, fn_d = _la_api(dev["aws-media-api-dev"])
+    env_p = fn_p["Properties"]["Environment"]["Variables"]
+    env_d = fn_d["Properties"]["Environment"]["Variables"]
+    assert env_p["ENTRAR_A_TODOS"] == "1" and "ENTRAR_PERMITIDOS" not in env_p
+    assert "ENTRAR_A_TODOS" not in env_d
+    assert env_d["ENTRAR_PERMITIDOS"] == ",".join(DEV.invitador_permitidos)
+    assert DEV.invitador_permitidos
 
 
 def _referencias(valor):

@@ -67,6 +67,7 @@ from server.miembros_admin_api import router as miembros_admin_router
 from server.skool_eventos_api import router as skool_eventos_router
 from server.os_pregunta_api import router as os_pregunta_router
 from server.os_avance_api import router as os_avance_router
+from server.os_entrar_api import router as os_entrar_router
 from server import os_web
 
 
@@ -182,6 +183,8 @@ app.include_router(miembros_admin_router)
 app.include_router(os_pregunta_router)
 # OS·44 la ficha y el avance del roadmap: /api/os/avance (con sesión), DynamoDB. Antes de static/
 app.include_router(os_avance_router)
+# OS·40 entrar al OS: /api/os/entrar/* (PÚBLICAS: buscar, código por Resend, contraseña). Antes de static/
+app.include_router(os_entrar_router)
 
 
 # Aurora dormida (mín 0 ACU) puede tardar más en despertar que el presupuesto
