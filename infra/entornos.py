@@ -168,8 +168,8 @@ class Entorno:
     aurora: bool = True
     # OS·48 (pedido del dueño, 11 dic 2026): el OS (os/dist) es la página principal. Con True el
     # CDK pone OS_PRINCIPAL=1 en la Lambda del API: «/» sirve el OS, y /os/ y /estudio/ llevan ahí
-    # (server/os_web.py). La portada y las pantallas de adentro del Estudio no se borran. Prod en
-    # False hasta OS·72 y el aviso de privacidad (regla del 9 dic: solo se despliega en dev).
+    # (server/os_web.py). La portada y las pantallas de adentro del Estudio no se borran. Dev la
+    # prendió el 11 dic; prod, el 18 dic 2026, ya con OS·72, OS·40 y el aviso de privacidad.
     os_principal: bool = False
 
     def __post_init__(self) -> None:
@@ -203,6 +203,11 @@ PROD = Entorno(
     # `tools/aurora_a_dynamo.py --entorno prod --ejecutar` con su «Comprobado»: desplegarlo
     # antes deja a todos con el estado vacío. Fusionarlo no cambia prod; el deploy sí.
     os_dynamo=True,
+    # OS·48 en prod (lo pidió el dueño el 18 dic 2026, después del deploy de OS·40 y del aviso
+    # 2026-12-17): «/» sirve el OS, y /os/ y /estudio/ llevan ahí. Solo pone OS_PRINCIPAL=1 en la
+    # Lambda del API (aws-media-api); las pantallas de adentro del Estudio siguen igual.
+    # Fusionarlo no cambia prod; el deploy sí.
+    os_principal=True,
 )
 
 # Sin dominio público a propósito: con el de prod, el correo de invitación de
