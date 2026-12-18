@@ -42,6 +42,8 @@ export interface Guardado {
   avance: Avance | null;
   version: number;
   actualizado_en: string | null;
+  /** El plan del export de Skool (solo lectura). Sin el campo (un API viejo) no se toca el plan. */
+  plan?: 'anual' | 'mensual' | null;
 }
 
 /** Los campos del store que viajan (sin la ficha, que se calcula). */
