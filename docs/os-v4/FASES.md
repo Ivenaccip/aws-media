@@ -271,9 +271,17 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
   hora (CDMX, y abajo Bogotá y Quito) y el botón «Ir al evento en Skool», que
   abre la página del evento. Se minimiza a una pastilla y se recuerda mientras
   dure la visita; en el teléfono empieza minimizado, encima de las pestañas.
-- **Ligas de cada evento:** `EVENTO_URL` en `os/src/data/contenido.ts`, una por
-  tipo (Onboarding, Creando Contigo, Masterclass). MUESTRA: hoy las tres abren
-  el calendario; faltan las ligas reales del dueño.
+- **De dónde salen (18 dic 2026, lo pidió el dueño):** del calendario REAL de
+  Skool, por StickyHive (`list_events`). `GET /api/os/sesiones`
+  (`server/os_sesiones_api.py`) lo guarda en DynamoDB (`sistema`, una fila) y lo
+  vuelve a pedir cada 3 días; un admin lo fuerza antes abriendo
+  `/api/os/sesiones?actualizar=1` (p. ej. después de cancelar en Skool las
+  sesiones de las vacaciones). Si en dos semanas no hay sesiones, busca 14 y 28
+  días después. Si StickyHive falla se enseña lo guardado; sin calendario, el
+  aviso no sale. Ya no hay calendario de muestra ni `EVENTO_URL`.
+- **Liga:** el botón abre el calendario de Skool. StickyHive no trae la liga de
+  cada evento; falta confirmar su formato con una liga real.
+- **Cuando está en vivo** dice «En vivo ahora · Empezó a las …» y «Entrar en Skool».
 - **Ya no hay tarjeta en Inicio** (se quitó con la versión C): el aviso es el único lugar.
 - **Se quitan del lateral** (el lateral queda solo para navegar).
 - El aviso «Todavía no vemos tu correo en la comunidad» mide lo mismo que la
