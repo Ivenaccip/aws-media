@@ -1315,7 +1315,7 @@ def _editor_imagenes_viejo():
 
 
 # OS·48 · Irremplazables OS v4 (os/dist), si está compilado: en /os/ o, donde el entorno lo hace
-# la principal (OS_PRINCIPAL=1, hoy dev), en «/» con /os/ y /estudio/ llevando ahí. Va AQUÍ,
+# la principal (OS_PRINCIPAL=1: dev y prod), en «/» con /os/ y /estudio/ llevando ahí. Va AQUÍ,
 # antes de la portada, de /estudio y de web.montar: en Starlette gana la primera ruta que casa.
 # Sin os/dist o sin la bandera, la portada y el Estudio siguen como abajo.
 os_web.montar(app)
