@@ -267,6 +267,11 @@ class ApiStack(Stack):
             http_api.api_endpoint, "http://localhost:8011"]
         client = pool.add_client(
             "web",
+            # OS·40: el OS entra con la contraseña desde su propia pantalla (server/os_entrar_api.py,
+            # AdminInitiateAuth). Los otros tres son los de fábrica de Cognito cuando no se fija
+            # ninguno: se dicen aquí para no quitarle nada al Hosted UI. Cambiar los flujos no
+            # reemplaza el cliente (su id sigue igual).
+            auth_flows=cognito.AuthFlow(admin_user_password=True, user_srp=True, custom=True),
             o_auth=cognito.OAuthSettings(
                 flows=cognito.OAuthFlows(authorization_code_grant=True),
                 scopes=[cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL],
@@ -305,9 +310,28 @@ class ApiStack(Stack):
         fn.add_environment("COGNITO_CLIENT_ID", client.user_pool_client_id)
         # Fase 2: la página /acceso reenvía la clave provisional (server/acceso.py).
         # Solo ESTE pool. AdminCreateUser es lo que hay para el RESEND; quien se
-        # asegura de que nunca cree una cuenta es el código y tests/test_acceso.py.
+        # asegura de que /acceso nunca cree una cuenta es el código y tests/test_acceso.py.
+        # OS·40 sí crea cuentas con él (server/os_entrar_api.py, después del código).
         fn.add_to_role_policy(iam.PolicyStatement(
             actions=["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser"],
+            resources=[pool.user_pool_arn]))
+        # OS·40: entrar al OS sin el Hosted UI (server/os_entrar_api.py). Crea la cuenta que falte
+        # con el AdminCreateUser de arriba (SUPPRESS: sin el correo de Cognito), le pone la
+        # contraseña que la persona escribió tras su código y entra con ella. Solo ESTE pool.
+        fn.add_to_role_policy(iam.PolicyStatement(
+            actions=["cognito-idp:AdminInitiateAuth", "cognito-idp:AdminSetUserPassword"],
+            resources=[pool.user_pool_arn]))
+        # A quién le puede llegar el código: en prod a todos; fuera de prod solo a la lista blanca
+        # del invitador. Sin ninguna de las dos, a nadie (pipeline/entrar.py `a_quien`).
+        if e.es_prod:
+            fn.add_environment("ENTRAR_A_TODOS", "1")
+        else:
+            fn.add_environment("ENTRAR_PERMITIDOS", ",".join(e.invitador_permitidos))
+        # Bajas de Skool: «Suspender» y «Reactivar» del panel (server/miembros_admin_api.py, solo
+        # admin). Lo mismo que `tools/usuarios.py suspender|reactivar`, en ESTE pool.
+        fn.add_to_role_policy(iam.PolicyStatement(
+            actions=["cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser",
+                     "cognito-idp:AdminUserGlobalSignOut"],
             resources=[pool.user_pool_arn]))
         # Cadena armada y no el recurso del dominio (así era antes y así se
         # queda: cambiarlo movería el template de prod). Sale del MISMO campo

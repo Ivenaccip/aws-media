@@ -101,6 +101,26 @@ export interface Miembro {
   enviados: number;
   /** El último envío, de cualquier resultado. */
   ultima: Envio | null;
+  /** Lo que avisó StickyHive de Skool: el instante (texto UTC) de cada cosa, o null. */
+  skool: AvisosSkool;
+  /** Cuándo la suspendió un admin desde el panel (null: no está suspendida). */
+  suspendido_en: string | null;
+  /** Va en «Bajas por revisar»: tiene cuenta, no está suspendida y salió de Skool sin regresar. */
+  baja: boolean;
+}
+
+export interface AvisosSkool {
+  /** Entró a la comunidad (el alta llegó por StickyHive). */
+  entro: string | null;
+  /** Su acceso a Skool terminó. */
+  se_fue: string | null;
+  /** Pidió cancelar; conserva el acceso hasta `acceso_termina`. */
+  cancela: string | null;
+  acceso_termina: string | null;
+  /** Volvió a pagar o cambió de plan. */
+  regreso: string | null;
+  /** Le rechazaron la tarjeta. */
+  tarjeta: string | null;
 }
 
 export interface Miembros {
@@ -113,6 +133,8 @@ export interface Miembros {
     revisar: number;
     excluidos: number;
     nunca_invitados: number;
+    /** Las de «Bajas por revisar», estén o no en el export vigente. */
+    bajas: number;
   };
   miembros: Miembro[];
 }

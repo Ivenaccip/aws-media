@@ -15,6 +15,8 @@ Lo que se cuida:
   - Un correo puede traer imágenes en base64 (una sola automatización pesó 2.4 MB): el HTML se
     vuelve texto, cada imagen queda como «[imagen]» y el texto se corta en TEXTO_MAX.
   - El `reply_to` de un correo y el `sender_user_id` no salen: no hacen falta para ver qué se manda.
+  - De un paso que avisa a otro sistema (webhook_send, webhook_custom) sale solo su nombre: su
+    configuración lleva la URL y el secreto de /api/skool/eventos (bajas de Skool), y no se enseña.
   - Lo que StickyHive devuelva raro no truena la pantalla: un paso desconocido sale como «otro» con
     su nombre técnico.
 """

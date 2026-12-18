@@ -1,12 +1,17 @@
 // Panel de escenarios (solo para revisar la demo): salta a cualquier pantalla
 // y cambia plan, avance y caso sin pasar por todo el flujo. Se oculta con
 // ?demo=0 en la URL.
+//
+// Solo lo ve el grupo `admin` de Cognito, o la muestra en local: con el OS real, lo que cambia
+// (armado, pasos hechos) se sube al API como avance de esa persona (OS·44), y un miembro no debe
+// poder marcarse pasos. Cuando no hay cómo saberlo (el API no responde), no se pinta.
 import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { CAMINO_INICIAL } from '../data/contenido';
 import { deduce, EJ } from '../lib/ficha';
 import { PUERTA, RUTAS, ve, type Ruta } from '../lib/router';
+import { esAdminDeSesion, modo, veEscenarios } from '../lib/sesion';
 import { desdeTexto, useOS, type Caso, type Plan } from '../state/store';
 
 const AVANCES: readonly (readonly [string, number | null])[] = [['Sin roadmap', null], ['Primer día', 0], ['3 pasos', 3], ['8 pasos', 8], ['Terminada', 16]];
@@ -14,7 +19,20 @@ const AVANCES: readonly (readonly [string, number | null])[] = [['Sin roadmap', 
 export function Escenarios({ ruta }: { ruta: Ruta }) {
   const { e, set, reinicia, avisa } = useOS();
   const [abierto, setAbierto] = useState(false);
-  if (new URLSearchParams(window.location.search).get('demo') === '0') return null;
+  const [permitido, setPermitido] = useState(false);
+
+  // se revisa al abrir o cerrar sesión: el grupo viene en el token de quien entró
+  useEffect(() => {
+    let vivo = true;
+    void modo().then((m) => {
+      if (vivo) setPermitido(veEscenarios(m, esAdminDeSesion()));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [e.sesion, e.correo]);
+
+  if (!permitido || new URLSearchParams(window.location.search).get('demo') === '0') return null;
 
   // Para saltar a inicio/roadmap con una ficha completa de ejemplo.
   const conDatos = () => {

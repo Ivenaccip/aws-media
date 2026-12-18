@@ -1,8 +1,49 @@
 # Borrador: cambios al aviso de privacidad por el OS
 
-**Borrador del panel (13 dic 2026), para que lo corrija el dueño.** No cambia nada todavía:
-`static/privacidad.html` no se toca sin tu permiso. La redacción final es tuya (responsable:
-Fundamentos AI LLC). Es un texto legal: si tienes abogado, que lo revise.
+**Borrador del panel (13 dic 2026), para que lo corrija el dueño.** La redacción final es tuya
+(responsable: Fundamentos AI LLC). Es un texto legal: si tienes abogado, que lo revise.
+
+> **Aplicado el 17 dic 2026 (versión 2026-12-17).** El dueño aprobó el borrador. Entró en las dos
+> copias del aviso:
+> - `static/privacidad.html`, la plantilla que sirve dev;
+> - `server/sin_automatiza/privacidad.html`, la copia que sirve producción.
+>
+> Las huellas están en `tests/test_rag_paginas.py` y `tests/test_rag_fuera_de_prod.py`.
+>
+> **Lo que entró:**
+> - lo marcado [YA]: §1, §2, §4, §6, §8 (Pinecone y OpenAI) y §9;
+> - lo de OS·40: §3, la parte de Resend de §5 y Resend en §8.
+>
+> **Lo que no entró:**
+> - §5 seguimiento (R1–R7 apagadas);
+> - §7 suspensión automática: la suspensión la decide el admin, así que la frase «No es un proceso
+>   automático» sigue siendo cierta;
+> - Zapier: ya no se usa;
+> - StickyHive como fuente de altas y bajas.
+>
+> **Tres frases nuevas que el borrador no traía.** OS·40 volvía falso el texto anterior; el dueño
+> las revisa en el PR:
+> 1. §2: «Un administrador crea cada cuenta…» → solo puede tener cuenta quien ya es miembro; un
+>    administrador te invita o tú la creas en la pantalla del OS con un código a tu correo
+>    registrado. El renglón de quien no tiene cuenta suma «o para que crees tu cuenta».
+> 2. §3, «Tu cuenta»: «nosotros no la vemos» → la contraseña pasa por nuestro servidor solo para
+>    entregársela a Cognito, y no se guarda ni se escribe en los registros.
+> 3. §10, «Inicio de sesión»: la pantalla de Cognito y sus cookies valen solo si entras por ella.
+>
+> **Ajuste de redacción en §5:** la frase de Resend se metió en el renglón que ya existía («Mandarte
+> los correos de tu cuenta…»). Se conserva «y son los únicos correos que manda la plataforma»,
+> porque sigue siendo cierto mientras R1–R7 estén apagadas.
+>
+> **Falta antes de prod:**
+> - **StickyHive.** Las altas y bajas por StickyHive (`/api/skool/eventos`, de Panel) van a prod en
+>   el mismo PR que OS·40, y el aviso no las menciona. Hoy dice que la lista sale del export de
+>   Skool y que «Nuestra plataforma no le envía tus datos». Panel redacta esa parte.
+> - **Anuncio en la comunidad.** La sección 12 promete anunciar el cambio antes de que valga en
+>   producción.
+> - **«Archivos de trabajo… fuera de la plataforma».** La fila «La lista de miembros y las
+>   invitaciones» (§3) dice que esas listas viven en archivos de trabajo nuestros, fuera de la
+>   plataforma. Ya no es cierto: viven en las tablas `miembros` y `actividad` de DynamoDB
+>   (`pipeline/dynamo/invitaciones.py`). Lo marcó Panel el 17 dic; el texto lo decide el dueño.
 
 Sale del aviso que ya está publicado (las 14 secciones). Solo cambia lo que el OS hace distinto.
 Cada cambio dice: **dónde va**, **qué dice hoy**, **qué diría** y **de dónde sale** (el código). Lo que
@@ -20,12 +61,12 @@ Marcas:
 |---|---|---|---|
 | 1 | Inicio y 1 | La plataforma ahora es el OS (además del Estudio, mientras exista) | [YA] |
 | 2 | 3 | Datos nuevos: ficha, roadmap, avance, preguntas a la clase, COI, Biblioteca | [YA] |
-| 3 | 3 | Tu nombre visible al buscarte para entrar | [SI OS·40] |
+| 3 | 3 | Tu nombre visible al buscarte para entrar (por nombre o por correo) | [SI OS·40] |
 | 4 | 4 | Seguimiento desde el panel de administración | [YA] |
-| 5 | 4 | Correos y avisos automáticos de seguimiento | [SI se encienden] |
+| 5 | 4 | El código para entrar sale por Resend; correos y avisos automáticos de seguimiento | [SI OS·40] y [SI se encienden] |
 | 6 | 5 | Copias de seguridad: de 7 a 35 días | [YA] |
 | 7 | 5 | Si dejas la comunidad: suspensión automática | [SI se enciende] |
-| 8 | 6 | Proveedores nuevos: Pinecone; OpenAI recibe más cosas; Zapier y StickyHive | [YA] y [SI…] |
+| 8 | 6 | Proveedores nuevos: Pinecone; OpenAI recibe más cosas; Resend y StickyHive (Zapier ya no) | [YA] y [SI…] |
 | 9 | 10 | Tu avance se queda en el navegador aunque cierres sesión | [YA] |
 | 10 | — | Cómo se aplica (versión, fecha, prueba) | — |
 
@@ -85,13 +126,19 @@ del aviso.
 
 **Diría:**
 
-> Para entrar al OS te buscas por tu nombre. Antes de que inicies sesión, cualquiera que escriba al
-> menos 3 letras de tu nombre puede ver tu nombre, la inicial de tu apellido y el mes en que entraste
-> a la comunidad. **Nunca ve tu correo.** Si no quieres aparecer en esa búsqueda, escríbenos a
-> {{correo_privacidad}}.
+> Para entrar al OS te buscas por tu nombre o por tu correo. Antes de que inicies sesión, cualquiera
+> que escriba al menos 3 letras de tu nombre, o tu correo completo, puede ver tu nombre, la inicial
+> de tu apellido y el mes en que entraste a la comunidad. **Nunca ve tu correo.** Para crear o
+> cambiar tu contraseña te mandamos un código **a tu correo registrado**, nunca a uno que alguien
+> escriba. Si no quieres aparecer en esa búsqueda, escríbenos a {{correo_privacidad}}.
 
-**De dónde sale:** así funciona la pantalla de muestra «Encuentra tu lugar». La pantalla real es
-OS·40 (Fase 1). Este texto entra solo si OS·40 queda así.
+**De dónde sale:** OS·40 (`server/os_entrar_api.py`, `docs/os-v4/OS40-ENTRAR.md`). Se busca por
+nombre o por correo exacto (decisión del dueño). El resultado lleva el nombre con la
+inicial del apellido y el mes, nunca el correo. Quien escribe un correo completo sí puede saber si
+esa persona está en la comunidad: por eso la frase lo dice.
+
+**Ojo:** hoy no hay forma de esconder a alguien de la búsqueda. Si alguien lo pide, hay que hacerlo
+a mano (o agregar un campo); dilo así o quita la última frase.
 
 **[DECIDE TÚ]:** si quien pide no aparecer en la búsqueda entra de otra forma (por ejemplo, con su
 correo).
@@ -119,7 +166,15 @@ cada proyecto, el costo de cada operación y los registros de uso…»
 - «Los envía Amazon Cognito y son los únicos correos que manda la plataforma.»
 - «No usamos tus datos para publicidad y no te mandamos correos de novedades ni promociones.»
 
-Con eso, **ningún mensaje automático puede salir hoy**. Si se encienden las reglas del panel (R1
+Con eso, **ningún mensaje automático puede salir hoy**.
+
+**[SI OS·40, ANTES de prod]:** el código para entrar sale por **Resend**, no por Cognito. La primera
+frase deja de ser cierta en cuanto OS·40 llegue a prod. Cambia a:
+
+> Los correos de tu cuenta (la invitación y el código para entrar o cambiar tu contraseña) los
+> envían Amazon Cognito y Resend.
+
+Si además se encienden las reglas del panel (R1
 Bienvenida, R2 Sin roadmap, R3 Sin primer paso, R7 Temporada terminada), la primera frase cambia a:
 
 > Los correos de tu cuenta los envía Amazon Cognito. Además, el OS te puede mandar **correos y avisos
@@ -161,7 +216,9 @@ dejamos tu cuenta suspendida… No es un proceso automático: depende de esa rev
 tardar.»
 
 Esta frase **tiene que cambiar antes** de encender la suspensión automática (regla de
-`HANDOFF-FASE1.md` §11). Diría:
+`HANDOFF-FASE1.md` §11). **No se encendió:** con el #238 el panel enseña «Bajas por revisar» y
+suspender es a mano, con botón y confirmación. La frase publicada sigue siendo cierta. Si algún día
+se enciende, diría:
 
 > Cuando Skool nos avisa que ya no eres miembro de la comunidad, tu cuenta se suspende sola: no
 > puedes entrar, pero tus proyectos, tu avance y tu saldo se conservan por si vuelves. Suspender no
@@ -172,7 +229,8 @@ Esta frase **tiene que cambiar antes** de encender la suspensión automática (r
 
 **[DECIDE TÚ]:**
 
-- Cómo se entera: por Zapier (OS·49) o por la carga del export de Skool.
+- Cómo se entera: Zapier salió el 16 dic 2026. Las bajas llegan por StickyHive
+  (`POST /api/skool/eventos`, `server/skool_eventos_api.py`) o por la carga del export de Skool.
 - Si los 90 días siguen y si la cancelación también pasa sola.
 
 ## 8. Proveedores (sección 6)
@@ -201,21 +259,38 @@ OpenAI, sin trazas (`pipeline/moderacion.py` y `server/os_pregunta_api.py`).
 renglón de Anthropic («Atiende el chat del editor») se queda mientras exista el Estudio y se quita
 con él.
 
-**Zapier [SI OS·49]:**
+**Resend [SI OS·40, ANTES de prod]:**
 
-> **Zapier.** Nos avisa cuando alguien entra o sale de la comunidad en Skool. Recibe de Skool tu
-> correo, tu nombre y tu plan, y nos los pasa.
+> **Resend.** Manda el código para entrar al OS o cambiar tu contraseña. Recibe tu correo y el
+> código. Guarda el registro de cada envío 30 días.
 
-**StickyHive [SI los mensajes salen por ahí]:**
+**De dónde sale:** `pipeline/entrar.py` `mandar_codigo` manda a Resend solo `to` (el correo), el
+asunto y el cuerpo con el código. Los 30 días son del plan gratis (captura del dueño, 14 dic 2026;
+`tools/pricing.json` → `resend`). **[DECIDE TÚ]:** la región de Resend, que se ve en su dashboard.
+
+**Zapier: ya no aplica.** Salió el 16 dic 2026 (decisión del dueño). Las altas y bajas llegan por
+StickyHive.
+
+**StickyHive [ANTES de prod, va con OS·40]:**
+
+Lo que era «hoy no entra» deja de ser cierto con el deploy de altas y bajas. StickyHive ve la
+comunidad de Skool y, en cada alta o baja, llama a `POST /api/skool/eventos` con tu correo, tu
+nombre (en el alta), tu id de Skool y la fecha del evento (`server/skool_eventos_api.py`,
+`pipeline/dynamo/skool_eventos.py`). Solo se anota en tu fila de miembro; nadie se suspende solo.
+**El texto lo redacta Panel y lo decide el dueño.** Toca dos lugares:
+
+- §6, un renglón de StickyHive como proveedor: qué recibe de Skool y qué nos pasa. El párrafo de
+  arriba de la sección y el renglón de Skool dicen que Skool es «de donde sale la lista de miembros».
+- §3, «Tu correo es el de tu membresía…»: hoy dice que lo tomamos de la lista de miembros. Con
+  StickyHive también llega en el aviso de alta, con tu nombre y tu id de Skool.
+
+El renglón anterior, por si los mensajes de seguimiento salen por StickyHive, sigue en [SI…]:
 
 > **StickyHive.** Es la herramienta con la que administramos la comunidad en Skool. Si te mandamos
 > un mensaje de seguimiento, recibe tu nombre en la comunidad y el texto del mensaje.
 
-Hoy el OS solo **lee** de StickyHive las secuencias de mensajes (pantalla Comunicación) y publica las
-clases nuevas en el Aula. Ninguna de las dos le manda datos de miembros. Por eso hoy no entra.
-
-**Skool:** «Nuestra plataforma no le envía tus datos» sigue siendo cierto mientras no se encienda
-StickyHive para mensajes.
+**Skool:** «Nuestra plataforma no le envía tus datos» sigue siendo cierto: StickyHive nos manda
+datos a nosotros, no al revés.
 
 **[DECIDE TÚ], clases grabadas:** si una clase grabada incluye a miembros hablando o en cámara (por
 ejemplo, una sesión en vivo), su voz y su imagen pasan por AssemblyAI (transcripción), OpenAI

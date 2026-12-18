@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 
 export type Ruta =
-  | 'entrar' | 'eres' | 'codigo' | 'registro'
+  | 'entrar' | 'eres' | 'clave' | 'codigo' | 'registro'
   | 'bienvenida' | 'recorrido'
   | 'cuentanos' | 'entendimos' | 'camino'
   | 'premio' | 'armando'
@@ -10,7 +10,7 @@ export type Ruta =
   | 'admin';
 
 /** Pantallas de acceso: las únicas que se ven sin sesión. */
-export const PUERTA: readonly Ruta[] = ['entrar', 'eres', 'codigo', 'registro'];
+export const PUERTA: readonly Ruta[] = ['entrar', 'eres', 'clave', 'codigo', 'registro'];
 
 /** El panel de administrador no usa la sesión de la demo: quién entra lo decide el
  *  servidor (grupo `admin` de Cognito), así que no se manda a «Entrar». */
@@ -19,6 +19,7 @@ export const SIN_SESION_DEMO: readonly Ruta[] = ['admin'];
 export const RUTAS: readonly { id: Ruta; t: string; grupo: string }[] = [
   { id: 'entrar', t: 'Encuentra tu lugar', grupo: '1 · Entrar' },
   { id: 'eres', t: '¿Eres tú?', grupo: '1 · Entrar' },
+  { id: 'clave', t: 'Tengo contraseña', grupo: '1 · Entrar' },
   { id: 'codigo', t: 'Escribe tu código', grupo: '1 · Entrar' },
   { id: 'registro', t: 'Entra con tu nombre', grupo: '1 · Entrar' },
   { id: 'bienvenida', t: 'Bienvenida', grupo: '2 · Bienvenida' },
@@ -39,7 +40,7 @@ export const RUTAS: readonly { id: Ruta; t: string; grupo: string }[] = [
 ];
 
 const RUTA: Record<string, Ruta> = {
-  '': 'entrar', entrar: 'entrar', 'entrar/eres': 'eres', 'entrar/codigo': 'codigo', 'entrar/registro': 'registro',
+  '': 'entrar', entrar: 'entrar', 'entrar/eres': 'eres', 'entrar/clave': 'clave', 'entrar/codigo': 'codigo', 'entrar/registro': 'registro',
   bienvenida: 'bienvenida', recorrido: 'recorrido',
   'ficha/cuentanos': 'cuentanos', 'ficha/entendimos': 'entendimos', 'ficha/camino': 'camino',
   premio: 'premio', armando: 'armando',

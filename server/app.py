@@ -63,7 +63,11 @@ from server.automatiza_api import router as automatiza_router
 from server.biblioteca_api import router as biblioteca_router
 from server.clases_admin_api import router as clases_admin_router
 from server.panel_admin_api import router as panel_admin_router
+from server.miembros_admin_api import router as miembros_admin_router
+from server.skool_eventos_api import router as skool_eventos_router
 from server.os_pregunta_api import router as os_pregunta_router
+from server.os_avance_api import router as os_avance_router
+from server.os_entrar_api import router as os_entrar_router
 from server import os_web
 
 
@@ -138,6 +142,7 @@ app.include_router(overlays_router)
 app.include_router(publicar_router)
 app.include_router(publico_router)   # RAG·2: /api/publico/*, sin token
 app.include_router(acceso_router)    # Fase 2: POST /api/acceso/nueva-clave, sin token
+app.include_router(skool_eventos_router)   # bajas: POST /api/skool/eventos, con secreto, sin token
 app.include_router(blotato_router)
 # antes del mount de static/ de más abajo: si no, /api/agenda cae en StaticFiles
 # y devuelve su 404 en HTML
@@ -171,8 +176,15 @@ app.include_router(clases_admin_router)
 # El panel de administrador del OS (HANDOFF-ADMIN R1–R3): /api/admin/panel/*, solo admin y solo
 # lectura, sobre DynamoDB. También antes del mount de static/
 app.include_router(panel_admin_router)
+# Bajas de Skool: suspender y reactivar desde el panel (/api/admin/miembros/*), solo admin. Escribe en
+# Cognito, por eso no cuelga del panel, que solo lee. También antes de static/
+app.include_router(miembros_admin_router)
 # OS·43.2 «Pregúntale a la clase»: /api/os/pregunta (con sesión), Pinecone + DynamoDB. Antes de static/
 app.include_router(os_pregunta_router)
+# OS·44 la ficha y el avance del roadmap: /api/os/avance (con sesión), DynamoDB. Antes de static/
+app.include_router(os_avance_router)
+# OS·40 entrar al OS: /api/os/entrar/* (PÚBLICAS: buscar, código por Resend, contraseña). Antes de static/
+app.include_router(os_entrar_router)
 
 
 # Aurora dormida (mín 0 ACU) puede tardar más en despertar que el presupuesto

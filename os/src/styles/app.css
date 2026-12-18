@@ -689,12 +689,24 @@ button.bv-pt { cursor: pointer; }
 .adm-lista { display: flex; flex-direction: column; }
 .adm-lista li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--border-subtle); }
 .adm-lista li:first-child { border-top: 0; padding-top: 0; }
+/* miembros: el export y lo que avisó Skool, la cuenta y su botón, uno bajo otro */
+.adm-insignias { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.adm-aviso { margin-bottom: 12px; padding: 10px 14px; border-radius: 12px; background: var(--ink-50); }
+.adm-tabla tr.adm-fila-abierta td { border-bottom: 0; }
+.adm-tabla tbody tr.adm-fila-confirma:hover { background: transparent; }
+.adm-confirma { padding: 16px 18px; border-radius: 16px; background: var(--ink-50); box-shadow: inset 0 0 0 1.5px var(--ink-950); }
+.adm-confirma b { display: block; font-size: 15px; }
+.adm-confirma p { margin-top: 4px; max-width: 64ch; }
+.adm-confirma-acc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* miembros lleva cinco cifras: en una fila mientras quepan */
+.adm-cifras.cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 1200px) {
+  .adm-cifras.cinco { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .adm-graf { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .adm-personas { max-height: 360px; }
 }
 @media (max-width: 900px) {
-  .adm-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adm-cifras, .adm-cifras.cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .adm-gr { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
@@ -704,7 +716,7 @@ button.bv-pt { cursor: pointer; }
 }
 @media (max-width: 560px) {
   .adm-mes { flex: 1 1 100%; }   /* en celular cada selector a todo lo ancho, «Actualizar» abajo */
-  .adm-cifras { grid-template-columns: minmax(0, 1fr); }
+  .adm-cifras, .adm-cifras.cinco { grid-template-columns: minmax(0, 1fr); }
   .adm-top .marca-n { display: none; }
 }
 

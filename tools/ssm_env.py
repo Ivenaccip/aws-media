@@ -76,6 +76,15 @@ CLAVES = [
     # (STICKYHIVE_ESPACIO = el uid del espacio donde van los anuncios; no es secreto).
     "ATLASSIAN_EMAIL", "ATLASSIAN_API_TOKEN", "LOOM_SITIO",
     "STICKYHIVE_API_KEY", "STICKYHIVE_ESPACIO",
+    # Bajas de Skool (16 dic 2026) — el secreto que StickyHive manda a /api/skool/eventos
+    # (server/skool_eventos_api.py). Uno DISTINTO por entorno, generado como la sal de IP;
+    # sin él el endpoint responde 503 no_disponible (falla cerrado).
+    "SKOOL_EVENTOS_SECRETO",
+    # OS·40 — el código para entrar al OS sale por Resend (decisión del dueño). Una
+    # clave por entorno, solo con permiso de envío y solo para irremplazables.xyz; sin ella el
+    # código no sale (503 no_disponible). ENTRAR_TOPE_DIA (no es secreto) cambia el tope de
+    # códigos al día sin desplegar: el plan gratis de Resend manda 100.
+    "RESEND_API_KEY", "ENTRAR_TOPE_DIA",
 ]
 # Los prefijos de PRODUCCIÓN siguen expuestos como constantes porque
 # tests/test_creditos_c5.py y tests/test_jobs_c4.py los importan, pero ya no son
