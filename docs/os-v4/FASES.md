@@ -282,6 +282,12 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
 - **Liga:** el botón abre el calendario de Skool. StickyHive no trae la liga de
   cada evento; falta confirmar su formato con una liga real.
 - **Cuando está en vivo** dice «En vivo ahora · Empezó a las …» y «Entrar en Skool».
+- **Campana** (19 dic 2026, la pidió el dueño): suena una vez al empezar la
+  sesión si el OS está abierto, o al abrirlo en sus primeros 10 minutos; no se
+  repite al recargar ni con dos pestañas. El botón de la campana del aviso la
+  silencia (se recuerda en el navegador). El sonido es `chime-reward` de la
+  librería SFX, copiado a `os/src/assets/sonidos/` con su procedencia. Sin un
+  primer toque en la página el navegador no deja sonar; con el OS cerrado no suena.
 - **Ya no hay tarjeta en Inicio** (se quitó con la versión C): el aviso es el único lugar.
 - **Se quitan del lateral** (el lateral queda solo para navegar).
 - El aviso «Todavía no vemos tu correo en la comunidad» mide lo mismo que la

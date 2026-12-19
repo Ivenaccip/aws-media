@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { cuando, deApi, enVivo, hora, horaCdmx, horaOtras, leerSesiones, olvidarSesiones, siguiente, ZONA_OTRAS } from './sesiones';
+import { cuando, debeSonar, deApi, enVivo, hora, horaCdmx, horaOtras, leerSesiones, marcaCampana, msAlCambio, olvidarSesiones, siguiente, ZONA_OTRAS } from './sesiones';
 
 // Como lo devuelve /api/os/sesiones (el calendario de Skool del 18 dic 2026, recortado).
 const API = {
@@ -52,6 +52,35 @@ describe('sesiones del calendario de Skool', () => {
     expect(cuando(cc!, new Date('2026-12-21T20:00:00Z'))).toBe('Mañana');
     // a las 11:30 p. m. del lunes en CDMX ya es martes en UTC: la del martes sigue siendo «Mañana»
     expect(cuando(cc!, new Date('2026-12-22T05:30:00Z'))).toBe('Mañana');
+  });
+});
+
+describe('la campana', () => {
+  const [prod] = deApi(API);
+  const p = prod!;
+
+  it('suena al empezar y en los primeros 10 minutos, no antes ni después', () => {
+    expect(debeSonar(p, new Date('2026-12-18T19:59:59Z'), null, false)).toBe(false);
+    expect(debeSonar(p, new Date('2026-12-18T20:00:00Z'), null, false)).toBe(true);
+    expect(debeSonar(p, new Date('2026-12-18T20:09:59Z'), null, false)).toBe(true);
+    expect(debeSonar(p, new Date('2026-12-18T20:10:00Z'), null, false)).toBe(false);
+    expect(debeSonar(undefined, new Date('2026-12-18T20:00:00Z'), null, false)).toBe(false);
+  });
+
+  it('no suena dos veces por la misma sesión ni si está silenciada', () => {
+    const t = new Date('2026-12-18T20:01:00Z');
+    expect(debeSonar(p, t, marcaCampana(p), false)).toBe(false);
+    expect(debeSonar(p, t, null, true)).toBe(false);
+    expect(marcaCampana(p)).toBe('producto@2026-12-18T20:00:00.000Z');
+    // la misma sesión que se repite otro día sí vuelve a sonar
+    expect(debeSonar({ ...p, inicio: new Date('2026-12-25T20:00:00Z'), fin: new Date('2026-12-25T21:00:00Z') }, new Date('2026-12-25T20:00:30Z'), marcaCampana(p), false)).toBe(true);
+  });
+
+  it('sabe cuánto falta para que la tarjeta cambie sola', () => {
+    const l = deApi(API);
+    expect(msAlCambio(l, new Date('2026-12-18T19:59:00Z'))).toBe(60_000);
+    expect(msAlCambio(l, new Date('2026-12-18T20:30:00Z'))).toBe(30 * 60_000);
+    expect(msAlCambio(l, new Date('2027-01-01T00:00:00Z'))).toBeNull();
   });
 });
 

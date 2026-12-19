@@ -81,6 +81,26 @@ export function cuando(s: Sesion, ahora: Date = new Date()): string {
   return `${DSEM[f.getUTCDay()]} ${f.getUTCDate()} ${MES[f.getUTCMonth()]}`;
 }
 
+/** La campana suena si la sesión empezó hace menos de esto (al abrir el OS tarde, ya no). */
+export const VENTANA_CAMPANA_MS = 10 * 60_000;
+
+/** Cómo se anota que ya sonó la campana de una sesión (una por fecha, aunque se repita). */
+export const marcaCampana = (s: Sesion): string => `${s.id}@${s.inicio.toISOString()}`;
+
+/** ¿Suena la campana? Solo en los primeros minutos, si no está silenciada y no sonó ya. */
+export function debeSonar(s: Sesion | undefined, ahora: Date, yaSono: string | null, silencio: boolean): boolean {
+  if (!s || silencio || !enVivo(s, ahora)) return false;
+  return ahora.getTime() - s.inicio.getTime() < VENTANA_CAMPANA_MS && yaSono !== marcaCampana(s);
+}
+
+/** Milisegundos hasta que la tarjeta cambia sola (empieza o termina la que sigue); null si no hay. */
+export function msAlCambio(lista: readonly Sesion[], ahora: Date = new Date()): number | null {
+  const s = siguiente(lista, ahora);
+  if (!s) return null;
+  const t = ahora.getTime();
+  return (s.inicio.getTime() > t ? s.inicio.getTime() : s.fin.getTime()) - t;
+}
+
 /** «6:00 p. m. CDMX». */
 export const horaCdmx = (s: Sesion): string => `${hora(s.inicio, ZONA)} CDMX`;
 /** «7:00 p. m. Bogotá y Quito». */
