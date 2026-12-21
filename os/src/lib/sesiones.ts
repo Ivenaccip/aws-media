@@ -45,6 +45,10 @@ export function siguiente(lista: readonly Sesion[], ahora: Date = new Date()): S
 export const enVivo = (s: Sesion, ahora: Date = new Date()): boolean =>
   s.inicio.getTime() <= ahora.getTime() && ahora.getTime() < s.fin.getTime();
 
+/** Un día de descanso del equipo (el título dice «Descanso», como el de fin de año): sale en el aviso,
+ *  pero no es una sesión: sin «En vivo», sin botón para entrar y sin campana. */
+export const esDescanso = (s: Sesion): boolean => /descans/i.test(s.titulo);
+
 const partesCache = new Map<string, Intl.DateTimeFormat>();
 function partes(d: Date, zona: string): Record<string, number> {
   let f = partesCache.get(zona);
@@ -89,7 +93,7 @@ export const marcaCampana = (s: Sesion): string => `${s.id}@${s.inicio.toISOStri
 
 /** ¿Suena la campana? Solo en los primeros minutos, si no está silenciada y no sonó ya. */
 export function debeSonar(s: Sesion | undefined, ahora: Date, yaSono: string | null, silencio: boolean): boolean {
-  if (!s || silencio || !enVivo(s, ahora)) return false;
+  if (!s || silencio || esDescanso(s) || !enVivo(s, ahora)) return false;
   return ahora.getTime() - s.inicio.getTime() < VENTANA_CAMPANA_MS && yaSono !== marcaCampana(s);
 }
 

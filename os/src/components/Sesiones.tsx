@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import urlCampana from '../assets/sonidos/campana.mp3';
 import { CAL } from '../data/contenido';
 import {
-  cuando, debeSonar, enVivo, horaCdmx, horaOtras, leerSesiones, marcaCampana, msAlCambio, siguiente, type Sesion,
+  cuando, debeSonar, enVivo, esDescanso, horaCdmx, horaOtras, leerSesiones, marcaCampana, msAlCambio, siguiente, type Sesion,
 } from '../lib/sesiones';
 import { Boton } from './ui';
 
@@ -134,9 +134,10 @@ export function AvisoSesion() {
     }
     setSilencio(callar);
   };
-  const vivo = enVivo(s, ahora);
   const dia = cuando(s, ahora);
   const h = horaCdmx(s);
+  if (esDescanso(s)) return <AvisoDescanso s={s} dia={dia} abierto={abierto} pon={pon} />;
+  const vivo = enVivo(s, ahora);
   const corta = vivo ? `En vivo · empezó ${h}` : `${dia} · ${h}`;
 
   if (!abierto) {
@@ -163,6 +164,30 @@ export function AvisoSesion() {
       <span className="avs-h">{vivo ? `Empezó a las ${h}` : `${dia} · ${h}`}</span>
       <span className="cap">{horaOtras(s)}</span>
       <Boton v="inverse" tam="sm" icoDer={ExternalLink} href={CAL}>{vivo ? 'Entrar en Skool' : 'Ir al evento en Skool'}</Boton>
+    </aside>
+  );
+}
+
+/** Un día de descanso del equipo: dice qué día es y nada más (ni hora, ni botón, ni campana). */
+function AvisoDescanso({ s, dia, abierto, pon }: { s: Sesion; dia: string; abierto: boolean; pon: (v: boolean) => void }) {
+  if (!abierto) {
+    return (
+      <button type="button" className="sch hoy avs-p" onClick={() => pon(true)} aria-label={`${s.titulo}, ${dia.toLowerCase()}. Ver detalles`}>
+        <span className="sch-i"><CalendarDays size={16} aria-hidden /></span>
+        <span className="sch-t">{s.titulo}</span>
+        <span className="cd">{dia}</span>
+      </button>
+    );
+  }
+  return (
+    <aside className="avs" aria-label="Descanso del equipo">
+      <div className="avs-cab">
+        <span className="avs-i"><CalendarDays size={18} aria-hidden /></span>
+        <span className="eb go sp">Descanso del equipo</span>
+        <button type="button" className="cerrar" aria-label="Minimizar el aviso" onClick={() => pon(false)}><ChevronDown size={18} aria-hidden /></button>
+      </div>
+      <b className="avs-t">{s.titulo}</b>
+      <span className="avs-h">{dia}</span>
     </aside>
   );
 }
