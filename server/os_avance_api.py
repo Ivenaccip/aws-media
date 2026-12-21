@@ -1,8 +1,12 @@
 """OS·44 — guardar la ficha y el avance del roadmap de cada persona.
 
-    GET /api/os/avance   → {"avance": {…} | null, "version": 3, "actualizado_en": "…" | null}
+    GET /api/os/avance   → {"avance": {…} | null, "version": 3, "actualizado_en": "…" | null,
+                            "plan": "anual" | "mensual" | null}
     PUT /api/os/avance   {"version": 3, "avance": {…}}
-                         → {"avance": {…}, "version": 4, "actualizado_en": "…"}
+                         → {"avance": {…}, "version": 4, "actualizado_en": "…", "plan": …}
+
+`plan` es el del export de Skool en la fila del miembro (solo lectura: el PUT no lo cambia). El OS
+lo usa para abrir los beneficios del plan anual.
 
 El `avance` lleva los campos de `pipeline/dynamo/avance.py` (CAMPOS): texto, para, nivel, busca,
 camino (id de `caminos.json`), horas, armado, sencillo, hechos, misiones, cerrados y ficha (las
@@ -69,7 +73,7 @@ async def leer():
         log.warning("avance: no se pudo leer (%s)", type(err).__name__)
         raise falla("no_disponible") from None
     if datos is None:
-        datos = {"avance": None, "version": 0, "actualizado_en": None}
+        datos = {"avance": None, "version": 0, "actualizado_en": None, "plan": None}
     return _respuesta(datos)
 
 

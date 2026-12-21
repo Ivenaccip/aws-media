@@ -266,6 +266,7 @@
 .avs-cab { display: flex; align-items: center; gap: 8px; align-self: stretch; margin-bottom: 4px; }
 .avs-i { display: flex; color: var(--gold-700); }
 .avs-cab .cerrar { margin: -6px -8px -6px 0; }
+.avs-cab .avs-son { margin: -6px 0; }
 .avs-t { font-size: 16px; line-height: 1.3; }
 .avs-h { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .avs .btn { align-self: stretch; justify-content: center; margin-top: 10px; }
