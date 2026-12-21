@@ -254,6 +254,7 @@
 .cta-i svg { flex: none; color: var(--ink-600); }
 .cta-i:hover, .cta-i:focus-visible { background: var(--ink-50); outline: none; }
 .cta-i:focus-visible { box-shadow: inset 0 0 0 2px var(--gold-600); }
+.cta-i.cta-admin, .cta-i.cta-admin svg { color: var(--gold-700); }
 .cta-s { height: 1px; margin: 6px 4px; border: 0; background: var(--ink-100); }
 @keyframes ctaIn { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .cta-m { animation: none; } }
