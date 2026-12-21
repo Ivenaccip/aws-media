@@ -971,3 +971,14 @@ def test_ruta_esperada_mal_escrita_truena(tmp_path):
                                                "ruta_esperada": "b-01"}]}), encoding="utf-8")
     with pytest.raises(SystemExit, match="ruta_esperada"):
         ingesta_aula.leer_preguntas(ruta)
+
+
+def test_el_indice_de_pinecone_sale_del_entorno(monkeypatch):
+    """Dev y prod comparten clave (21 dic 2026): sin PINECONE_INDICE va al de prod; el CDK le pone a
+    dev el suyo. Un índice dado a mano gana."""
+    from pipeline import buscador_pinecone as bp
+    monkeypatch.delenv("PINECONE_INDICE", raising=False)
+    assert bp.BuscadorPinecone("x", pc=object()).nombre == "aula-v1"
+    monkeypatch.setenv("PINECONE_INDICE", " aula-dev ")
+    assert bp.BuscadorPinecone("x", pc=object()).nombre == "aula-dev"
+    assert bp.BuscadorPinecone("x", indice="otro", pc=object()).nombre == "otro"
