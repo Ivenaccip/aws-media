@@ -6,7 +6,7 @@ import { useState } from 'react';
 
 import { Llama } from '../components/Llama';
 import { Ayuda, Barra, Boton, Insignia } from '../components/ui';
-import { caminoDe, PASOS, SEMF } from '../data/contenido';
+import { caminoDe, HERR, PASOS, SEMF } from '../data/contenido';
 import { lee } from '../lib/ficha';
 import { ALTO, ANCHO, NX, NY, semanaDe, trazo } from '../lib/mapa';
 import { ve } from '../lib/router';
@@ -150,7 +150,7 @@ export function Roadmap() {
                             </button>
                           )}
                           {p.h && (
-                            <button type="button" className="lk-c" onClick={() => ve('herramientas')}>
+                            <button type="button" className="lk-c" onClick={() => ve(HERR.find((x) => x.t === p.h)?.abre ?? 'herramientas')}>
                               {p.premio ? <Gift size={14} aria-hidden /> : null}Abrir {p.h}
                             </button>
                           )}

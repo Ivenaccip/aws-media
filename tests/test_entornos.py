@@ -305,10 +305,12 @@ def test_las_lambdas_de_prod_leen_sus_claves_de_siempre(prod):
     donde no están."""
     envs = _env_lambdas(prod["aws-media-api"]) + _env_lambdas(prod["aws-media-jobs"])
     con_ssm = [e for e in envs if "SSM_ENV_PREFIX" in e]
-    assert len(con_ssm) == 2, "se esperaban la Lambda del API y el worker"
+    assert len(con_ssm) == 3, "se esperaban la Lambda del API, el worker y el de Grabaciones"
     for e in con_ssm:
         assert e["SSM_ENV_PREFIX"] == "/media-ivenaccip/env"
-        assert e["SSM_USUARIOS_PREFIX"] == "/media-ivenaccip/usuarios"
+        # Grabaciones (21 dic 2026) es del OS: no lee las claves de cada usuario
+        if "GRABACIONES_COLA_URL" not in e or "JOBS_QUEUE_URL" in e:
+            assert e["SSM_USUARIOS_PREFIX"] == "/media-ivenaccip/usuarios"
     api = [e for e in envs if "COGNITO_DOMINIO" in e]
     assert len(api) == 1
     assert api[0]["COGNITO_DOMINIO"] == "media-ivenaccip.auth.us-east-1.amazoncognito.com"
@@ -1354,35 +1356,47 @@ def test_el_cambio_a_dynamo_esta_encendido_en_dev_y_en_prod(prod, dev):
 def test_m5_en_prod_solo_mueve_el_os(prod):
     """M5 mueve lo del OS y nada más: en prod el editor, los créditos y MIX siguen en Aurora.
     El API y el invitador conservan la base (STATE_BACKEND=postgres, sus ARN) y los créditos
-    (CREDITOS_BACKEND=postgres), y ninguna Lambda de jobs recibe OS_BACKEND (el worker de
-    Grabaciones, el único que lo lleva, no existe en prod)."""
-    assert PROD.aurora and PROD.app_vieja and PROD.creditos and not PROD.grabaciones
+    (CREDITOS_BACKEND=postgres), y en jobs solo el worker de Grabaciones (del OS, encendido en
+    prod el 21 dic 2026) recibe OS_BACKEND."""
+    assert PROD.aurora and PROD.app_vieja and PROD.creditos
     for _, fn in (_la_api(prod["aws-media-api"]), _invitador(prod["aws-media-api"])):
         variables = fn["Properties"]["Environment"]["Variables"]
         assert variables["STATE_BACKEND"] == "postgres"
         assert "DB_CLUSTER_ARN" in variables and "DB_SECRET_ARN" in variables
         assert variables.get("APP_VIEJA") != "apagada" and variables.get("CREDITOS") != "apagados"
     for k, v in _variables(prod["aws-media-jobs"]).items():
-        assert "OS_BACKEND" not in v, k
+        if not k.startswith("WorkerGrabaciones"):
+            assert "OS_BACKEND" not in v, k
 
 
-# --- G3 · Grabaciones: cola y worker propios, solo en dev ---------------------
+# --- G3 · Grabaciones: cola y worker propios (dev, y prod desde el 21 dic 2026) ---
 
 def _worker_grabaciones(template):
     return [(k, r) for k, r in _de_tipo(template, "AWS::Lambda::Function").items()
             if r["Properties"].get("ImageConfig", {}).get("Command") == ["worker.grabaciones.handler"]]
 
 
-def test_grabaciones_solo_en_dev():
-    assert PROD.grabaciones is False, "prod se enciende con su PR, no de paso (regla del 9 dic)"
+def test_grabaciones_en_dev_y_en_prod():
+    assert PROD.grabaciones is True and PROD.os_dynamo and PROD.tablas_os
     assert DEV.grabaciones is True and DEV.os_dynamo and DEV.tablas_os
 
 
-def test_prod_no_crea_nada_de_grabaciones(prod):
+def test_prod_tiene_cola_y_worker_de_grabaciones_con_lo_suyo(prod):
+    """El worker de prod lee y escribe SOLO lo de prod: sus tablas, sus claves y su índice."""
     import json
-    for nombre, template in prod.items():
-        assert not _worker_grabaciones(template), f"{nombre} tiene worker de grabaciones"
-        assert "GRABACIONES_COLA_URL" not in json.dumps(template), nombre
+    jobs = prod["aws-media-jobs"]
+    (_, worker), = _worker_grabaciones(jobs)
+    env = worker["Properties"]["Environment"]["Variables"]
+    assert env["OS_TABLAS"] == PROD.tablas_os and env["SSM_ENV_PREFIX"] == PROD.ssm_env
+    assert env["PINECONE_INDICE"] == "aula-v1"
+    assert "APP_VIEJA" not in env and "DB_CLUSTER_ARN" not in env
+    rol = worker["Properties"]["Role"]["Fn::GetAtt"][0]
+    texto = json.dumps([r for r in _de_tipo(jobs, "AWS::IAM::Policy").values()
+                        if {"Ref": rol} in r["Properties"]["Roles"]])
+    assert ":table/aws-media-os-" in texto and "aws-media-os-dev" not in texto
+    assert DEV.ssm_env not in texto and "rds-data" not in texto
+    for nombre in ("aws-media-db", "aws-media-media", "aws-media-os"):
+        assert not _worker_grabaciones(prod[nombre]), nombre
 
 
 def test_dev_tiene_cola_y_worker_de_grabaciones(dev):
@@ -1393,6 +1407,7 @@ def test_dev_tiene_cola_y_worker_de_grabaciones(dev):
     env = props["Environment"]["Variables"]
     assert env["OS_BACKEND"] == "dynamo" and env["OS_TABLAS"] == DEV.tablas_os
     assert env["SSM_ENV_PREFIX"] == DEV.ssm_env
+    assert env["PINECONE_INDICE"] == "aula-dev"
     assert "APP_VIEJA" not in env, "es del OS: no toca la app vieja"
     for ajena in ("DB_CLUSTER_ARN", "SSM_USUARIOS_PREFIX", "JOBS_QUEUE_URL", "CREDITOS_BACKEND"):
         assert ajena not in env, ajena
@@ -1419,7 +1434,17 @@ def test_worker_de_grabaciones_con_los_permisos_justos(dev):
     assert "aws-media-os-dev" in texto and ":table/aws-media-os-clases" not in texto
 
 
-def test_solo_el_api_de_dev_recibe_la_cola_de_grabaciones(dev):
-    api = _variables(dev["aws-media-api-dev"])
-    con_cola = [k for k, v in api.items() if "GRABACIONES_COLA_URL" in v]
-    assert con_cola and all(k.startswith("Api") for k in con_cola)
+def test_solo_el_api_recibe_la_cola_de_grabaciones(dev, prod):
+    for api in (_variables(dev["aws-media-api-dev"]), _variables(prod["aws-media-api"])):
+        con_cola = [k for k, v in api.items() if "GRABACIONES_COLA_URL" in v]
+        assert con_cola and all(k.startswith("Api") for k in con_cola)
+
+
+def test_dev_y_prod_usan_indices_de_pinecone_distintos(dev, prod):
+    """Misma clave de Pinecone en los dos (21 dic 2026): el índice es lo que los separa."""
+    from pipeline import buscador_pinecone as bp
+    assert PROD.pinecone_indice == bp.INDICE and DEV.pinecone_indice == bp.INDICE_DEV
+    assert bp.INDICE != bp.INDICE_DEV
+    for template, indice in ((prod["aws-media-api"], bp.INDICE), (dev["aws-media-api-dev"], bp.INDICE_DEV)):
+        apis = [v for k, v in _variables(template).items() if k.startswith("Api")]
+        assert apis and all(v["PINECONE_INDICE"] == indice for v in apis)

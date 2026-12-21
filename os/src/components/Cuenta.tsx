@@ -1,10 +1,12 @@
 // Menú de tu cuenta: se abre desde tu nombre (arriba a la derecha y al pie del
 // lateral). Ahí están «Invita y gana» (copia tu enlace) y «Cerrar sesión»: te
-// regresa a Entrar y tu avance se queda guardado para cuando vuelvas.
-import { ChevronDown, ChevronUp, CircleUser, Compass, Gift, LogOut } from 'lucide-react';
+// regresa a Entrar y tu avance se queda guardado para cuando vuelvas. Quien es
+// del grupo `admin` ve además «Admin» (en dorado), que lleva al panel (#/admin).
+import { ChevronDown, ChevronUp, CircleUser, Compass, Gift, LogOut, ShieldCheck } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { ve, type Ruta } from '../lib/router';
+import { esAdminDeSesion } from '../lib/sesion';
 import { enlaceInvita, pila, planTxt, useOS } from '../state/store';
 import { Avatar } from './ui';
 
@@ -93,6 +95,12 @@ export function Cuenta({ lado, activa }: { lado: 'abajo' | 'arriba'; activa?: bo
             <b>{e.nombre}</b>
             <span className="cap">{e.correo}</span>
           </div>
+          {/* Solo pinta la entrada: quién puede abrir el panel lo decide el API con el mismo token. */}
+          {esAdminDeSesion() && (
+            <button type="button" role="menuitem" className="cta-i cta-admin" onClick={() => ir('admin')}>
+              <ShieldCheck size={18} aria-hidden />Admin
+            </button>
+          )}
           <button type="button" role="menuitem" className="cta-i" onClick={() => ir('perfil')}>
             <CircleUser size={18} aria-hidden />Mi perfil
           </button>

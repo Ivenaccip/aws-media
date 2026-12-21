@@ -158,8 +158,14 @@ class Entorno:
     # G3 · Grabaciones (docs/AULA-GRABACIONES.md): cola y worker propios que transcriben una clase,
     # la suben al RAG y a Loom y redactan su post. Con False no se crea nada y el API no recibe
     # GRABACIONES_COLA_URL: «procesar» responde 503 `procesar_apagado`. Necesita el OS en DynamoDB
-    # (`tablas_os` y `os_dynamo`). Prod en False (regla del 9 dic: solo se despliega en dev).
+    # (`tablas_os` y `os_dynamo`). Prod lo prendió el 21 dic 2026 (pidió el dueño: «el
+    # procesamiento de grabaciones nuevas va en main»).
     grabaciones: bool = False
+    # El índice de Pinecone del Aula (pipeline/buscador_pinecone.py). Dev y prod usan la MISMA clave
+    # (el 21 dic 2026 el dueño copió la de dev a prod), así que el índice es lo que los separa: una
+    # prueba en dev no sale en las respuestas de prod y «retirar» en dev no borra de prod. Prod se
+    # queda con `aula-v1`, el que ya tiene las clases subidas con `tools/ingesta_aula.py`.
+    pinecone_indice: str = "aula-v1"
     # OS·81 (M6): ¿el entorno todavía tiene Aurora? Con False el API, los jobs y el invitador no
     # reciben la base: sin DB_CLUSTER_ARN/DB_SECRET_ARN, sin STATE_BACKEND=postgres y sin permiso de
     # Data API, y la app de entorno no crea el stack de la base. Solo vale con la app vieja y los
@@ -208,6 +214,10 @@ PROD = Entorno(
     # Lambda del API (aws-media-api); las pantallas de adentro del Estudio siguen igual.
     # Fusionarlo no cambia prod; el deploy sí.
     os_principal=True,
+    # Grabaciones en prod (lo pidió el dueño el 21 dic 2026). Crea la cola y el worker en
+    # aws-media-jobs y le pasa la cola al API. Las claves de Loom y Pinecone ya están en
+    # /media-ivenaccip/env (las copió el dueño de dev ese día).
+    grabaciones=True,
 )
 
 # Sin dominio público a propósito: con el de prod, el correo de invitación de
@@ -260,6 +270,10 @@ DEV = Entorno(
     # OS·45 (9 dic 2026): el índice de Imagen en S3 (OS·74) ya se corrió en dev.
     creditos=False,
     grabaciones=True,
+    # Su propio índice de Pinecone desde el 21 dic 2026 (prod se quedó con `aula-v1`). Hay que
+    # crearlo y llenarlo una vez: `PINECONE_INDICE=aula-dev python tools/ingesta_aula.py
+    # crear-indice --confirmar` y luego `subir --confirmar`.
+    pinecone_indice="aula-dev",
     # OS·48 (11 dic 2026): el OS es la principal en dev; «/» deja de ser la portada del Estudio.
     os_principal=True,
     # OS·81 (E3b, 10 dic 2026): respaldo de las 26 tablas en S3 VERIFICADO el 9 dic. En dev no hay

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { cuando, debeSonar, deApi, enVivo, hora, horaCdmx, horaOtras, leerSesiones, marcaCampana, msAlCambio, olvidarSesiones, siguiente, ZONA_OTRAS } from './sesiones';
+import { cuando, debeSonar, deApi, enVivo, esDescanso, hora, horaCdmx, horaOtras, leerSesiones, marcaCampana, msAlCambio, olvidarSesiones, siguiente, ZONA_OTRAS } from './sesiones';
 
 // Como lo devuelve /api/os/sesiones (el calendario de Skool del 18 dic 2026, recortado).
 const API = {
@@ -113,5 +113,24 @@ describe('leerSesiones', () => {
     vi.stubGlobal('fetch', ok);
     expect(await leerSesiones()).toHaveLength(3);
     expect(f).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('días de descanso', () => {
+  // como llegó de Skool el 21 dic 2026: un evento de todo el día que se repite
+  const [d] = deApi({ actualizado_en: '2026-12-21T18:04:20Z', sesiones: [
+    { id: 'descanso', titulo: 'Descanso - Equipo FAI', inicio: '2026-12-21T07:00:00Z', fin: '2026-12-22T07:00:00Z' },
+  ] });
+  const descanso = d!;
+
+  it('se reconocen por el título, con o sin mayúsculas', () => {
+    expect(esDescanso(descanso)).toBe(true);
+    expect(esDescanso({ ...descanso, titulo: 'Equipo FAI descansa' })).toBe(true);
+    expect(esDescanso({ ...descanso, titulo: 'Primeros Pasos (Onboarding)' })).toBe(false);
+  });
+
+  it('no suenan aunque estén «en curso»', () => {
+    expect(enVivo(descanso, new Date('2026-12-21T07:00:00Z'))).toBe(true);
+    expect(debeSonar(descanso, new Date('2026-12-21T07:00:00Z'), null, false)).toBe(false);
   });
 });

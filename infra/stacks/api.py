@@ -119,8 +119,10 @@ class ApiStack(Stack):
         media_bucket.grant_put(fn)
         media_bucket.grant_read(fn)
         jobs_queue.grant_send_messages(fn)
+        # El índice de Pinecone del entorno («Pregúntale a la clase» busca ahí).
+        fn.add_environment("PINECONE_INDICE", e.pinecone_indice)
         # G3 · Grabaciones: con la cola, «procesar», «aprobar» y «retirar» le avisan al worker. Sin
-        # ella (prod) procesar responde 503 procesar_apagado. Solo enviar.
+        # ella, procesar responde 503 procesar_apagado. Solo enviar.
         if cola_grabaciones is not None:
             fn.add_environment("GRABACIONES_COLA_URL", cola_grabaciones.queue_url)
             cola_grabaciones.grant_send_messages(fn)

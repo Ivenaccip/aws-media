@@ -16,7 +16,7 @@ import { Avatar, Barra, Boton } from '../components/ui';
 import { CAL, caminoDe, MIEMBROS, OFERTA, PASOS, PREGUNTAS, SKOOL, type TipoObra } from '../data/contenido';
 import { min } from '../lib/ficha';
 import { medallas } from '../lib/medallas';
-import { cuando, horaCdmx, type Sesion } from '../lib/sesiones';
+import { cuando, esDescanso, horaCdmx, type Sesion } from '../lib/sesiones';
 import { ve } from '../lib/router';
 import { pila, useOS, type Estado } from '../state/store';
 
@@ -34,7 +34,7 @@ function misiones(e: Estado, avisa: (m: string) => void, ses: Sesion | undefined
     { k: 'paso1', t: 'Haz tu primera tarea', n: 'tu primera tarea', d: `${PASOS[0]!.t} · ${PASOS[0]!.m} min`, cta: 'Hacerla ahora', go: () => ve('roadmap') },
     { k: 'presenta', t: 'Preséntate en Skool', n: 'tu presentación en Skool', d: 'En Presentación: quién eres y qué quieres construir.', cta: 'Presentarme', url: SKOOL },
     { k: 'whats', t: 'Únete al canal de WhatsApp', n: 'el canal de WhatsApp', d: 'Ahí avisamos de las sesiones y los retos.', cta: 'Unirme', go: () => avisa('Aquí se abrirá el canal de WhatsApp de Irremplazables.') },
-    { k: 'sesion', t: 'Entra a tu primera sesión en vivo', n: 'tu primera sesión en vivo', d: ses ? `La próxima: ${ses.titulo}, ${min(cuando(ses, ahora))} a las ${horaCdmx(ses)}.` : 'Mira el calendario en Skool.', cta: 'Ver la sesión', url: CAL },
+    { k: 'sesion', t: 'Entra a tu primera sesión en vivo', n: 'tu primera sesión en vivo', d: ses && !esDescanso(ses) ? `La próxima: ${ses.titulo}, ${min(cuando(ses, ahora))} a las ${horaCdmx(ses)}.` : 'Mira el calendario en Skool.', cta: 'Ver la sesión', url: CAL },
     { k: 'beneficio', t: 'Canjea tu primer beneficio', n: 'tu primer beneficio', d: 'Descuentos en las herramientas de tu temporada.', cta: 'Ver beneficios', go: () => ve('beneficios') },
   ];
   const auto: Record<string, boolean> = {

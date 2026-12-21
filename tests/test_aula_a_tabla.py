@@ -217,6 +217,32 @@ def test_la_herramienta_escribe_solo_en_dev_aunque_el_entorno_diga_otra_cosa(os_
     assert os_dynamo.base._recurso().Table("prueba-os-clases").scan()["Count"] == 0
 
 
+def test_en_prod_escribe_en_la_tabla_de_prod_solo_si_tecleas_prod(os_dynamo, archivos, monkeypatch,
+                                                                  capsys):
+    cat, loom, _ = archivos
+    os_dynamo.tablas.crear_todas(os_dynamo.cliente, "aws-media-os")
+    os_dynamo.tablas.crear_todas(os_dynamo.cliente, "aws-media-os-dev")
+    monkeypatch.setenv("OS_TABLAS", "aws-media-os-dev")      # lo que traería un .env de dev
+    prod = os_dynamo.base._recurso().Table("aws-media-os-clases")
+    dev = os_dynamo.base._recurso().Table("aws-media-os-dev-clases")
+    args = ["--catalogo", str(cat), "--loom", str(loom), "--entorno", "prod"]
+
+    assert aula_a_tabla.main(args) == 0                       # el ensayo no pregunta ni escribe
+    salida = capsys.readouterr().out
+    assert "aws-media-os-clases" in salida and "ENSAYO" in salida and "--entorno prod" in salida
+    assert prod.scan()["Count"] == 0
+
+    monkeypatch.setattr("builtins.input", lambda _: "prod")   # cualquier otra cosa cancela
+    assert aula_a_tabla.main(args + ["--confirmar"]) == 1
+    assert "Cancelado" in capsys.readouterr().out and prod.scan()["Count"] == 0
+
+    monkeypatch.setattr("builtins.input", lambda _: "PROD")
+    assert aula_a_tabla.main(args + ["--confirmar"]) == 0
+    assert "creadas: 3" in capsys.readouterr().out
+    assert sum(1 for i in prod.scan()["Items"] if i["sk"] == "CLASE") == 3
+    assert dev.scan()["Count"] == 0, "prod no toca dev"
+
+
 # ---------------------------------------------------------------------------
 # «Pregúntale a la clase» lee de la tabla
 

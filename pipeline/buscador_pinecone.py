@@ -17,11 +17,13 @@ La clave sale de `PINECONE_API_KEY` y decide el proyecto: una por entorno.
 """
 from __future__ import annotations
 
+import os
 from dataclasses import replace
 
 from pipeline.buscador import Hallazgo
 
-INDICE = "aula-v1"
+INDICE = "aula-v1"          # el de prod (infra/entornos.py `pinecone_indice`)
+INDICE_DEV = "aula-dev"     # el de dev, desde el 21 dic 2026: misma clave, otro índice
 NAMESPACE = "clases"
 CAMPO = "texto"
 MODELO_EMBED = "llama-text-embed-v2"
@@ -42,13 +44,18 @@ def esquema() -> dict:
     return SchemaBuilder().add_string_field(CAMPO, embed={"model": MODELO_EMBED}).build()
 
 
+def indice_del_entorno() -> str:
+    """El índice de este entorno: PINECONE_INDICE (el CDK la pone en el API y el worker) o el de prod."""
+    return (os.getenv("PINECONE_INDICE") or "").strip() or INDICE
+
+
 class BuscadorPinecone:
-    def __init__(self, clave: str, *, indice: str = INDICE, pc=None):
+    def __init__(self, clave: str, *, indice: str | None = None, pc=None):
         if pc is None:
             from pinecone import Pinecone
             pc = Pinecone(api_key=clave)
         self.pc = pc
-        self.nombre = indice
+        self.nombre = indice or indice_del_entorno()
         self._idx = None
         self.uso = {"read_units": 0, "embed_tokens": 0, "rerank_units": 0}
 

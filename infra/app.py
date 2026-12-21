@@ -196,6 +196,7 @@ def construir(app: cdk.App, image_ref: str) -> None:
              media_bucket=media.bucket,
              cdn_domain=media.cdn.distribution_domain_name,
              jobs_queue=jobs.queue, producir_sm=jobs.state_machine,
+             cola_grabaciones=jobs.cola_grabaciones,
              image_ref=image_ref)
 
 
