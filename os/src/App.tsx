@@ -6,7 +6,9 @@ import { Shell } from './components/Shell';
 import { PUERTA, SIN_SESION_DEMO, useRuta, ve } from './lib/router';
 import { Admin } from './screens/Admin';
 import { Beneficios } from './screens/Beneficios';
+import { Biblioteca } from './screens/Biblioteca';
 import { Bienvenida, Premio } from './screens/Bienvenida';
+import { Coi } from './screens/Coi';
 import { Entrar } from './screens/Entrar';
 import { Ficha } from './screens/Ficha';
 import { Herramientas } from './screens/Herramientas';
@@ -59,6 +61,10 @@ function Pantalla() {
         return <Shell activa="herramientas"><Herramientas /></Shell>;
       case 'pregunta':
         return <Shell activa="herramientas"><Pregunta /></Shell>;
+      case 'coi':
+        return <Shell activa="herramientas"><Coi /></Shell>;
+      case 'biblioteca':
+        return <Shell activa="herramientas"><Biblioteca /></Shell>;
       case 'beneficios':
         return <Shell activa="beneficios"><Beneficios /></Shell>;
       case 'miembros':

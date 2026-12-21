@@ -84,7 +84,8 @@ export type Resultado<T> =
   | { tipo: 'sin_api' }
   /** 401: no hay sesión de Cognito (la cookie `token`). */
   | { tipo: 'sin_sesion'; texto: string }
-  | { tipo: 'error'; codigo: string; texto: string; cuenta?: Cuenta };
+  /** `extra`: lo demás que trae el `detail` del servidor (p. ej. `fijados` en un 409 de la Biblioteca). */
+  | { tipo: 'error'; codigo: string; texto: string; cuenta?: Cuenta; extra?: Record<string, unknown> };
 
 export const SIN_SESION = 'Entra con tu cuenta de Irremplazables para preguntarle a la clase.';
 export const SIN_CONEXION = 'No hay conexión. Revisa tu internet e inténtalo de nuevo.';
@@ -98,6 +99,9 @@ function detalle(cuerpo: unknown): Record<string, unknown> {
   return {};
 }
 
+/** Lo del `detail` que ya tiene su lugar en el resultado; lo demás va en `extra`. */
+const CONOCIDAS = new Set(['codigo', 'texto', 'tope', 'usos', 'quedan']);
+
 function cuentaDe(d: Record<string, unknown>): Cuenta | undefined {
   const { tope, usos, quedan } = d;
   if (typeof tope === 'number' && typeof usos === 'number' && typeof quedan === 'number') return { tope, usos, quedan };
@@ -106,13 +110,14 @@ function cuentaDe(d: Record<string, unknown>): Cuenta | undefined {
 
 /**
  * Qué hacer con una respuesta del servidor:
- *   200 → ok · 401 → entrar con su cuenta · 404 sin código → no hay API (la muestra)
+ *   2xx → ok · 401 → entrar con su cuenta · 404 sin código → no hay API (la muestra)
  *   lo demás → error con el `{codigo, texto}` del servidor (y la cuenta del día, si la trae).
  * `esJson` = la respuesta dice ser JSON; un 200 en HTML es el index.html de un servidor estático.
+ * También lo usan la Biblioteca y COI (lib/biblioteca.ts, lib/coi.ts): mismo contrato de errores.
  */
 export function interpretar<T>(estado: number, cuerpo: unknown, esJson = true): Resultado<T> {
   if (!esJson) return { tipo: 'sin_api' };
-  if (estado === 200) return { tipo: 'ok', datos: cuerpo as T };
+  if (estado >= 200 && estado < 300) return { tipo: 'ok', datos: cuerpo as T };
   const d = detalle(cuerpo);
   const codigo = typeof d.codigo === 'string' ? d.codigo : '';
   const texto = typeof d.texto === 'string' && d.texto.trim() ? d.texto : '';
@@ -125,10 +130,12 @@ export function interpretar<T>(estado: number, cuerpo: unknown, esJson = true): 
   };
   const c = cuentaDe(d);
   if (c) r.cuenta = c;
+  const extra = Object.fromEntries(Object.entries(d).filter(([k]) => !CONOCIDAS.has(k)));
+  if (Object.keys(extra).length) r.extra = extra;
   return r;
 }
 
-async function llamar<T>(ruta: string, init: RequestInit): Promise<Resultado<T>> {
+export async function llamar<T>(ruta: string, init: RequestInit): Promise<Resultado<T>> {
   let r: Response;
   try {
     r = await fetch(ruta, { credentials: 'same-origin', ...init, headers: { Accept: 'application/json', ...(init.headers ?? {}) } });
