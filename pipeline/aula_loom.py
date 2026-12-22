@@ -133,9 +133,11 @@ def ficha_de_ffprobe(datos: dict, ruta: Path) -> Ficha:
 
 def leer_ficha(ruta: Path) -> Ficha:
     """Abre el video con ffprobe. Con OneDrive «a petición» esto lo descarga: se llama
-    solo al ir a subirlo, nunca en el ensayo."""
+    solo al ir a subirlo, nunca en el ensayo. ffprobe escribe UTF-8 (nombres y etiquetas con
+    acentos): sin `encoding`, Windows lee con cp1252 y truena en un byte como 0x81."""
     r = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format",
-                        "-show_streams", str(ruta)], capture_output=True, text=True)
+                        "-show_streams", str(ruta)], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise ErrorLoom(f"ffprobe no pudo leer {ruta.name}: {r.stderr.strip()[:200]}")
     return ficha_de_ffprobe(json.loads(r.stdout), ruta)
