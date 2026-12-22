@@ -1,7 +1,8 @@
 # Aviso de privacidad: Loom, StickyHive y clases grabadas
 
-Borrador de «Prod MAIN» para el dueño, 22 dic 2026. La redacción final es tuya. No se toca `static/`
-hasta que lo apruebes.
+Borrador de «Prod MAIN» para el dueño, 22 dic 2026. **El dueño lo aprobó ese mismo día («Aplica el
+aviso») y quedó como la versión 2026-12-22** de `static/privacidad.html` y de
+`server/sin_automatiza/privacidad.html`.
 
 Parte del aviso que hoy está en prod: versión 2026-12-17. Solo cambia lo que hacen el #246, que
 procesa grabaciones en prod, y los avisos de altas y bajas de StickyHive. Todo lo que dice este

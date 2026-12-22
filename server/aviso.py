@@ -41,7 +41,10 @@ from pipeline import publico as freno
 # 2026-12-17: los cambios del OS que aprobó el dueño (OS·40 entrar con código
 # por Resend, ficha y avance, Pinecone, copias de 35 días…), en las secciones 1
 # a 13 de las dos copias (docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md).
-AVISO_VERSION = "2026-12-17"
+# 2026-12-22: Loom, StickyHive (avisos de altas y bajas, lecciones y anuncios de
+# las clases grabadas) y las clases grabadas en AssemblyAI y OpenAI, que aprobó
+# el dueño (docs/os-v4/BORRADOR-AVISO-LOOM-STICKYHIVE.md).
+AVISO_VERSION = "2026-12-22"
 RECONTACTO_TEXTO = ("Quiero recibir por correo nuevas automatizaciones y "
                     "tutoriales de Irremplazables.")
 
@@ -70,7 +73,7 @@ DATOS = {
                          "correo, pero aún no lo entrega a ningún servicio de envío. "
                          "Cuando lo haya, lo nombraremos aquí y publicaremos una versión "
                          "nueva de este aviso."),
-    "fecha_aviso": "17 de diciembre de 2026",
+    "fecha_aviso": "22 de diciembre de 2026",
     "aviso_version": AVISO_VERSION,
     "recontacto_texto": RECONTACTO_TEXTO,
     # los topes de largo salen del freno (RAG·7): la página y el servidor no
