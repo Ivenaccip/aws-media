@@ -30,7 +30,7 @@ def _env(name: str, default: str | None = None) -> str:
 
 @dataclass(frozen=True)
 class Settings:
-    openai_model: str = os.getenv("OPENAI_MODEL", "gpt-5-mini")
+    openai_model: str = os.getenv("OPENAI_MODEL", "gpt-6-luna")
     ffmpeg_bin: str = os.getenv("FFMPEG_BIN", "ffmpeg")
     # F4.3: WORK_DIR explícito manda; si no, MEDIA_ROOT/work (default = ./work del repo)
     work_dir: Path = field(default_factory=work_root)

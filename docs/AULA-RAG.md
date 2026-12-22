@@ -25,7 +25,7 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
 | Borrador del catálogo desde los nombres de los videos | `pipeline/aula_borrador.py` → `media/library/aula/catalogo.borrador.json` (fuera de git) |
 | AssemblyAI para búsqueda | `pipeline/transcripcion.py` |
 | Troceo por tiempo | `pipeline/aula_trozos.py` |
-| Resumen y contexto por lección (gpt-5-mini) | `pipeline/aula_resumen.py`, `media/library/aula/resumenes/<id>.json` (fuera de git) |
+| Resumen y contexto por lección (gpt-6-luna) | `pipeline/aula_resumen.py`, `media/library/aula/resumenes/<id>.json` (fuera de git) |
 | Preguntas de prueba | `media/library/aula/preguntas.json` |
 | Interfaz `buscar()` y motor falso | `pipeline/buscador.py` |
 | Motor Pinecone (único que importa `pinecone`) | `pipeline/buscador_pinecone.py` |
@@ -56,7 +56,7 @@ Lo que cuesta (`transcribir`, `resumir`, `subir`, `crear-indice`) es ensayo sin 
    de esa lección (por prefijo `<id>#`). Pinecone borra en segundo plano; al revés, un borrado
    tardío podría alcanzar a un trozo recién subido con la misma clave.
 
-6. **Resumen y contexto con gpt-5-mini, una llamada por lección (sin Batch API).** La llamada
+6. **Resumen y contexto con gpt-6-luna (antes gpt-5-mini), una llamada por lección (sin Batch API).** La llamada
    devuelve el resumen, los temas y una línea de contexto por trozo. La línea se embebe entre el
    encabezado y lo dicho (la técnica que Anthropic llamó «Contextual Retrieval»), y el resumen
    sube como un registro más (`<id>#r#0`). Así se cubren las preguntas sobre una clase entera, que

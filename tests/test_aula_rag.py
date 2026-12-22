@@ -508,7 +508,8 @@ def test_el_catalogo_del_repo_es_valido():
 
 # ------------------------------------------------------------------ resumen y contexto (OpenAI)
 
-PRECIOS = {"rag": {"modelos": {"gpt-5-mini": {"entrada": 0.25, "cache_leida": 0.025, "salida": 2.0}}}}
+PRECIOS = {"rag": {"modelos": {"gpt-5-mini": {"entrada": 0.25, "cache_leida": 0.025, "salida": 2.0},
+                              "gpt-6-luna": {"entrada": 0.10, "cache_leida": 0.01, "salida": 0.50}}}}
 
 
 def _trozos_y_doc(n=10):
@@ -655,7 +656,7 @@ def test_resumir_sin_confirmar_da_el_costo_y_no_manda_nada(con_transcript, capsy
     assert _resumir(con_transcript, cli, confirmar=False) == 0
     salida = capsys.readouterr().out
     assert cli.llamadas == 0 and not con_transcript.resumenes.exists()
-    assert "gpt-5-mini" in salida and "dólares" in salida and "Ensayo" in salida
+    assert "gpt-6-luna" in salida and "dólares" in salida and "Ensayo" in salida
 
 
 def test_resumir_sin_precio_no_corre(con_transcript, monkeypatch, capsys):
@@ -982,3 +983,14 @@ def test_el_indice_de_pinecone_sale_del_entorno(monkeypatch):
     monkeypatch.setenv("PINECONE_INDICE", " aula-dev ")
     assert bp.BuscadorPinecone("x", pc=object()).nombre == "aula-dev"
     assert bp.BuscadorPinecone("x", indice="otro", pc=object()).nombre == "otro"
+
+
+def test_modelo_de_siempre_tiene_precio_en_pricing_json():
+    """OpenAI retiró gpt-5-mini el 2026-12-22: el modelo de siempre (resumen, COI y
+    pipeline.llm) tiene que tener fila de precio, o nada corre sin preview de costo."""
+    import re
+    modelos = json.loads((RAIZ / "tools" / "pricing.json").read_text(encoding="utf-8"))["rag"]["modelos"]
+    config = (RAIZ / "pipeline" / "config.py").read_text(encoding="utf-8")
+    de_siempre = re.search(r'os\.getenv\("OPENAI_MODEL", "([^"]+)"\)', config).group(1)
+    for m in (aula_resumen.MODELO, de_siempre):
+        assert m in modelos and {"entrada", "salida"} <= set(modelos[m]), m
