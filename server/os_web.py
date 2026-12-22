@@ -18,7 +18,7 @@ token). `/os` sin barra lleva a `/os/` con un 302 relativo al sitio, no el 307 c
 StaticFiles (armada con el Host que llegue; detrás de API Gateway no es el de afuera).
 
 OS como principal (pedido del dueño, 11 dic 2026; OS·48). Con OS_PRINCIPAL=1 en el entorno
-(`os_principal` en infra/entornos.py: dev sí, prod no) el OS deja de vivir en /os/ y pasa a «/»:
+(`os_principal` en infra/entornos.py: dev y prod) el OS deja de vivir en /os/ y pasa a «/»:
   · «/» sirve el index del OS (con cualquier query: los utm_* no lo cambian) y /assets/* sus
     archivos con hash. El index pide ./assets/…, que desde «/» es /assets/….
   · /os y /os/ llevan a «/» con un 302. El navegador conserva el #/ruta (#/admin sigue igual).

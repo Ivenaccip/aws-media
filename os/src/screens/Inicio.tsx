@@ -11,11 +11,12 @@ import { useId, useState } from 'react';
 
 import { Llama } from '../components/Llama';
 import { FormaMedalla, nivelTxt } from '../components/Medalla';
+import { useProximaSesion } from '../components/Sesiones';
 import { Avatar, Barra, Boton } from '../components/ui';
 import { CAL, caminoDe, MIEMBROS, OFERTA, PASOS, PREGUNTAS, SKOOL, type TipoObra } from '../data/contenido';
 import { min } from '../lib/ficha';
 import { medallas } from '../lib/medallas';
-import { cuando, HORA, proximas } from '../lib/sesiones';
+import { cuando, esDescanso, horaCdmx, type Sesion } from '../lib/sesiones';
 import { ve } from '../lib/router';
 import { pila, useOS, type Estado } from '../state/store';
 
@@ -24,17 +25,16 @@ const LIDERES = `${SKOOL}/-/leaderboards`;
 
 interface Mision { k: string; t: string; n: string; d: string; ok: boolean; cta: string; url?: string; go?: () => void }
 
-function misiones(e: Estado, avisa: (m: string) => void): Mision[] {
+function misiones(e: Estado, avisa: (m: string) => void, ses: Sesion | undefined, ahora: Date): Mision[] {
   const h = e.armado ? e.hechos : 0;
   const vis = e.plan === 'visitante';
-  const ses = proximas(1)[0];
   const base: Omit<Mision, 'ok'>[] = [
     { k: 'conecta', t: 'Conecta tu cuenta de Skool', n: 'tu cuenta de Skool', d: 'Así vemos tus clases, tus puntos y tu actividad.', cta: 'Conectar', url: SKOOL },
     { k: 'roadmap', t: 'Arma tu roadmap', n: 'tu roadmap', d: 'La llama arma tu mapa con tu ficha y el Aula.', cta: 'Armarlo', go: () => ve('cuentanos') },
     { k: 'paso1', t: 'Haz tu primera tarea', n: 'tu primera tarea', d: `${PASOS[0]!.t} · ${PASOS[0]!.m} min`, cta: 'Hacerla ahora', go: () => ve('roadmap') },
     { k: 'presenta', t: 'Preséntate en Skool', n: 'tu presentación en Skool', d: 'En Presentación: quién eres y qué quieres construir.', cta: 'Presentarme', url: SKOOL },
     { k: 'whats', t: 'Únete al canal de WhatsApp', n: 'el canal de WhatsApp', d: 'Ahí avisamos de las sesiones y los retos.', cta: 'Unirme', go: () => avisa('Aquí se abrirá el canal de WhatsApp de Irremplazables.') },
-    { k: 'sesion', t: 'Entra a tu primera sesión en vivo', n: 'tu primera sesión en vivo', d: ses ? `La próxima: ${ses.t}, ${min(cuando(ses))} a las ${HORA}.` : 'Mira el calendario en Skool.', cta: 'Ver la sesión', url: CAL },
+    { k: 'sesion', t: 'Entra a tu primera sesión en vivo', n: 'tu primera sesión en vivo', d: ses && !esDescanso(ses) ? `La próxima: ${ses.titulo}, ${min(cuando(ses, ahora))} a las ${horaCdmx(ses)}.` : 'Mira el calendario en Skool.', cta: 'Ver la sesión', url: CAL },
     { k: 'beneficio', t: 'Canjea tu primer beneficio', n: 'tu primer beneficio', d: 'Descuentos en las herramientas de tu temporada.', cta: 'Ver beneficios', go: () => ve('beneficios') },
   ];
   const auto: Record<string, boolean> = {
@@ -66,7 +66,8 @@ export function Inicio() {
   const enfria = arm && !termino && e.caso === 'enfria';
   const SP = PASOS[Math.min(h, 15)]!;
   const k = caminoDe(e.camino);
-  const ms = misiones(e, avisa);
+  const { s: ses, ahora } = useProximaSesion();
+  const ms = misiones(e, avisa, ses, ahora);
   const listas = ms.filter((m) => m.ok).length;
   const pend = ms.filter((m) => !m.ok);
   const marca = (m: Mision) => set({ misiones: { ...e.misiones, [m.k]: true } });

@@ -3,7 +3,7 @@
 import { ArrowRight, BadgeCheck, CalendarDays, ExternalLink, Lightbulb, Lock, Star } from 'lucide-react';
 import { useState } from 'react';
 
-import { Ayuda, Boton, Insignia, Pestanas, Tip } from '../components/ui';
+import { Boton, Insignia, Pestanas, Tip } from '../components/ui';
 import { BEN, OFERTA, SKOOL } from '../data/contenido';
 import { useOS } from '../state/store';
 
@@ -16,6 +16,16 @@ export function Beneficios() {
   const vis = e.plan === 'visitante';
   const FILTROS: readonly (readonly [Filtro, string])[] = [['todos', 'Todos'], ['tuyos', anual ? 'Abiertos para ti' : 'De tu plan'], ['anual', 'Plan anual']];
   const lista = BEN.filter((b) => f === 'todos' || (f === 'anual' ? b.tipo === 'anual' : anual || b.tipo === 'todos'));
+  const conPrecio = Boolean(OFERTA.precioAnual && OFERTA.precio12);
+  // sin portapapeles (http, permisos) el código sale en el aviso para copiarlo a mano
+  const copia = (codigo: string) => {
+    const c = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+    if (!c) return avisa(`Tu código es ${codigo}.`);
+    c.writeText(codigo).then(
+      () => avisa(`Copiaste el código ${codigo}.`),
+      () => avisa(`Tu código es ${codigo}.`),
+    );
+  };
 
   return (
     <>
@@ -31,13 +41,17 @@ export function Beneficios() {
             <p className="eb inv">Tu plan es mensual</p>
             <p className="vende-t">{OFERTA.titulo} con el plan anual</p>
             <p className="sm" style={{ color: 'var(--text-on-inverse-muted)' }}>
-              Incluye el Club Anual Irremplazable, abre Blotato y Namecheap y quita los anuncios. Garantía de 7 días.
+              Incluye el Club Anual Irremplazable y quita los anuncios. Garantía de 7 días.
             </p>
           </div>
           <div className="vende-p">
-            <p className="vende-n">{OFERTA.precioAnual}</p>
-            <p className="sm" style={{ color: 'var(--text-on-inverse-muted)', margin: '6px 0 14px' }}>al año, en lugar de {OFERTA.precio12} pagando mes a mes</p>
-            <Boton v="primary" icoDer={ArrowRight} onClick={() => avisa('Aquí se abre el pago del plan anual en Skool.')}>Ver plan anual</Boton>
+            {conPrecio && (
+              <>
+                <p className="vende-n">{OFERTA.precioAnual}</p>
+                <p className="sm" style={{ color: 'var(--text-on-inverse-muted)', margin: '6px 0 14px' }}>al año, en lugar de {OFERTA.precio12} pagando mes a mes</p>
+              </>
+            )}
+            <Boton v="primary" icoDer={ArrowRight} href={SKOOL}>Ver plan anual</Boton>
           </div>
         </section>
       )}
@@ -49,7 +63,7 @@ export function Beneficios() {
       {!e.cerrados['ben'] && !vis && (
         <div style={{ marginBottom: 16 }}>
           <Tip ico={Lightbulb} cierra={() => set({ cerrados: { ...e.cerrados, ben: true } })}>
-            <b>Cómo se usan.</b> Abre el beneficio y copia el código en el sitio del socio. «Hasta [fecha]» es el último día para usarlo.
+            <b>Cómo se usan.</b> Copia el código, abre el beneficio y pégalo en el sitio del socio.
           </Tip>
         </div>
       )}
@@ -74,25 +88,32 @@ export function Beneficios() {
               <p className="mm">{b.m}</p>
               <p className="sm sec">{b.d}</p>
               <div className="pie2">
-                <span className="cap">{b.v}</span>
+                {b.codigo && !cerrado && (
+                  <span className="cap">
+                    Código <b>{b.codigo}</b>{' '}
+                    <button type="button" className="tx" onClick={() => copia(b.codigo!)} aria-label={`Copiar el código ${b.codigo}`}>
+                      Copiar
+                    </button>
+                  </span>
+                )}
+                {cerrado && <span className="cap">Con el plan anual</span>}
                 {b.sem && e.armado && <Insignia tono="soft" ico={CalendarDays}>Lo usas en la semana {b.sem}</Insignia>}
               </div>
               <div>
                 {vis ? (
                   <Boton tam="sm" icoDer={ExternalLink} href={SKOOL}>Unirme para abrirlo</Boton>
                 ) : cerrado ? (
-                  <Boton tam="sm" icoDer={ArrowRight} onClick={() => avisa('Aquí se abre el pago del plan anual en Skool.')}>Ábrelo con el plan anual</Boton>
-                ) : (
-                  <Boton v="inverse" tam="sm" icoDer={ExternalLink} onClick={() => avisa(`El enlace de ${b.t} lo pone el equipo.`)}>
+                  <Boton tam="sm" icoDer={ArrowRight} href={SKOOL}>Ábrelo con el plan anual</Boton>
+                ) : b.url ? (
+                  <Boton v="inverse" tam="sm" icoDer={ExternalLink} href={b.url}>
                     {b.k === 'Software' ? 'Ver el catálogo' : 'Abrir beneficio'}
                   </Boton>
-                )}
+                ) : null}
               </div>
             </article>
           );
         })}
       </div>
-      <Ayuda>Descuentos, fechas y enlaces de muestra: los reales los entrega el equipo de cada socio.</Ayuda>
     </>
   );
 }

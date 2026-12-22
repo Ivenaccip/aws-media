@@ -34,12 +34,15 @@ describe('interpretar', () => {
 
   it('el tope del día trae la cuenta para la pantalla', () => {
     const r = interpretar(429, { detail: { codigo: 'tope_diario', texto: 'Ya hiciste tus 20 preguntas de hoy.', tope: 20, usos: 20, quedan: 0, renueva_en_s: 3600 } });
-    expect(r).toEqual({ tipo: 'error', codigo: 'tope_diario', texto: 'Ya hiciste tus 20 preguntas de hoy.', cuenta: { tope: 20, usos: 20, quedan: 0 } });
+    expect(r).toEqual({
+      tipo: 'error', codigo: 'tope_diario', texto: 'Ya hiciste tus 20 preguntas de hoy.', cuenta: { tope: 20, usos: 20, quedan: 0 },
+      extra: { renueva_en_s: 3600 }, // lo demás del `detail` viaja aparte
+    });
   });
 
   it('rechazado y no_disponible llegan con su texto, sin cuenta', () => {
     expect(interpretar(422, { detail: { codigo: 'rechazado', texto: 'Ajusta tu pregunta.', motivo: 'Ajusta tu pregunta.' } }))
-      .toEqual({ tipo: 'error', codigo: 'rechazado', texto: 'Ajusta tu pregunta.' });
+      .toEqual({ tipo: 'error', codigo: 'rechazado', texto: 'Ajusta tu pregunta.', extra: { motivo: 'Ajusta tu pregunta.' } });
     expect(interpretar(503, { detail: { codigo: 'no_disponible', texto: 'No disponible.' } }))
       .toEqual({ tipo: 'error', codigo: 'no_disponible', texto: 'No disponible.' });
   });

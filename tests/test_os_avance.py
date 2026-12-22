@@ -10,6 +10,8 @@ Lo que se fija aquí:
   - Sin fila de miembro → GET vacío y PUT 503 `sin_cuenta`; nunca se crea la fila.
   - Cuando `hechos` sube: `os_avanzo` y una fila PASO en `actividad`. Si baja, nada.
   - Sin DynamoDB → 503 `no_disponible`; si DynamoDB falla, el log no lleva lo que escribió.
+  - GET y PUT devuelven el `plan` del export («anual», «mensual» o null) para los beneficios del OS;
+    el PUT no lo cambia aunque lo manden.
   - La copia desde Aurora se niega si ya hay avance guardado (lo borraría).
 """
 from __future__ import annotations
@@ -74,7 +76,7 @@ def _detalle(r) -> dict:
 def test_sin_guardar_es_null_y_version_cero(api):
     r = api.c.get("/api/os/avance")
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
-    assert r.json() == {"avance": None, "version": 0, "actualizado_en": None}
+    assert r.json() == {"avance": None, "version": 0, "actualizado_en": None, "plan": "anual"}
 
 
 def test_guardar_y_leer(api):
@@ -236,7 +238,7 @@ def test_si_anotar_el_paso_falla_el_guardado_queda(api, monkeypatch, caplog):
 def test_sin_fila_de_miembro(api):
     api.usuario["sub"] = "sub-sin-fila"
     assert api.c.get("/api/os/avance").json() == {"avance": None, "version": 0,
-                                                  "actualizado_en": None}
+                                                  "actualizado_en": None, "plan": None}
     r = _guardar(api, 0, hechos=1)
     assert r.status_code == 503 and _detalle(r)["codigo"] == "sin_cuenta"
     filas = api.dyn.tabla("miembros").scan()["Items"]
@@ -292,3 +294,29 @@ def test_la_copia_desde_aurora_ve_el_avance_como_de_la_app():
     assert ad.de_la_app("actividad", {"pk": CORREO, "sk": "x#PASO#01", "tipo": "PASO"})
     assert not ad.de_la_app("actividad", {"pk": CORREO, "sk": "x#INVITACION#1",
                                           "tipo": "INVITACION"})
+
+
+# ===========================================================================
+# el plan del export (los beneficios del OS)
+
+def test_el_plan_viaja_en_get_y_put_y_el_put_no_lo_cambia(api):
+    r = _guardar(api, 0, hechos=1)
+    assert r.status_code == 200 and r.json()["plan"] == "anual"
+    # mandarlo en el avance no cuela: es un campo desconocido
+    r = api.c.put("/api/os/avance", json={"version": 1, "avance": {"hechos": 2, "plan": "mensual"}})
+    assert r.status_code == 422 and _detalle(r)["codigo"] == "avance_invalido"
+    assert api.c.get("/api/os/avance").json()["plan"] == "anual"
+    assert _fila(api)["plan"] == "anual"
+
+
+def test_el_plan_sigue_al_export(api):
+    """Si el export lo cambia (se pasó a mensual), el siguiente GET ya lo dice."""
+    db.invitaciones_guardar_miembros([{"correo": CORREO, "nombre": "Ana", "plan": "mensual",
+                                       "estado": "ok"}], "2026-12-06T10:00:00+00:00")
+    assert api.c.get("/api/os/avance").json()["plan"] == "mensual"
+
+
+@pytest.mark.parametrize("plan", [None, "fai", "", "ANUAL"])
+def test_un_plan_que_no_es_anual_ni_mensual_sale_null(plan):
+    assert dyn.plan_de({"plan": plan}) is None
+    assert dyn.plan_de({}) is None

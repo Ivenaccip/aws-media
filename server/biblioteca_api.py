@@ -10,7 +10,9 @@
 (estático, solo lectura, SU almacén: nada que ver con `prompts/` ni con
 `tools/prompts_sync.py`, que son los prompts internos del sistema). «Míos» son los que
 una persona guarda desde COI: privados, en la base. Aquí NO se edita, ni se sugiere, ni
-se vota, ni se crea a mano: no está en la v1.
+se vota, ni se crea a mano: no está en la v1. Un prompt de la casa puede traer `skill` (el
+comando, p. ej. «/feynman»): al terminar le ofrece a la persona guardarlo como skill, y el OS lo
+dice en la pantalla y no le busca huecos `[ASÍ]` para llenar.
 
 Reglas que no se negocian (contrato «Ajustes 3», §2 y §5):
 
@@ -49,7 +51,12 @@ router = APIRouter(prefix="/api/biblioteca", tags=["biblioteca"])
 log = logging.getLogger("biblioteca_api")
 
 CASA_RUTA = Path(__file__).with_name("biblioteca_casa.json")
-CATEGORIAS = [{"clave": "imagen", "nombre": "Imagen"},
+# Las tres primeras llegaron con los prompts que traen su skill (21 dic 2026, la Biblioteca del OS);
+# las cuatro de siempre siguen con su clave, porque los «míos» ya guardados la llevan.
+CATEGORIAS = [{"clave": "aprender", "nombre": "Aprender"},
+              {"clave": "web", "nombre": "Sitios web"},
+              {"clave": "seguridad", "nombre": "Seguridad"},
+              {"clave": "imagen", "nombre": "Imagen"},
               {"clave": "video", "nombre": "Video"},
               {"clave": "guion", "nombre": "Guion y texto"},
               {"clave": "investigacion", "nombre": "Investigación"}]
@@ -63,10 +70,12 @@ MAX_PARA_QUE = 160
 MAX_PROMPT = 16000        # COI limita lo que contesta el modelo a ≈ 15 000 caracteres: cabe
 MAX_ETIQUETAS = 3
 MAX_ETIQUETA = 24
+MAX_SKILL = 40            # «/sitios-web-mil-usd»: el comando con el que el prompt se ofrece como skill
 LIMITES = {"fijados": MAX_FIJADOS, "mios": MAX_MIOS, "titulo": MAX_TITULO, "prompt": MAX_PROMPT}
 
 _ID_CASA = re.compile(r"^casa-[a-z0-9]+(-[a-z0-9]+)*$")
 _ID_MIO = re.compile(r"^mio-[0-9a-f]{12}$")
+_SKILL = re.compile(r"^/[a-z0-9]+(-[a-z0-9]+)*$")
 _CLAVE = re.compile(r"^[0-9a-fA-F]{32}$")
 _SIN_CACHE = {"Cache-Control": "no-store"}
 _MAX_CUERPO = 256 * 1024          # un prompt de 16000 caracteres cabe de sobra
@@ -87,7 +96,8 @@ ERRORES: dict[str, tuple[int, str]] = {
     "titulo_vacio": (422, "Ponle un título a tu prompt."),
     "prompt_vacio": (422, "No hay nada que guardar: el prompt está vacío."),
     "muy_largo": (422, "Algo de lo que quieres guardar es demasiado largo."),
-    "categoria": (422, "Elige una categoría: Imagen, Video, Guion y texto o Investigación."),
+    "categoria": (422, "Elige una categoría: " + ", ".join(c["nombre"] for c in CATEGORIAS[:-1])
+                       + " o " + CATEGORIAS[-1]["nombre"] + "."),
     "etiquetas": (422, f"Usa hasta {MAX_ETIQUETAS} etiquetas de {MAX_ETIQUETA} caracteres como máximo."),
     # un carácter que no se puede guardar (NUL o un sustituto suelto): uno por campo, con `campo` en el detalle
     "titulo_invalido": (422, "El título trae un carácter que no se puede guardar. "
@@ -135,6 +145,7 @@ def validar_casa(doc: Any) -> tuple[list[dict], list[str]]:
         pid, titulo, para_que = p.get("id"), p.get("titulo"), p.get("para_que", "")
         prompt, categoria = p.get("prompt"), p.get("categoria")
         etiquetas, lleva_a = p.get("etiquetas", []), p.get("lleva_a")
+        skill = p.get("skill")
         if not (isinstance(pid, str) and _ID_CASA.match(pid)):
             mal("el id debe ser «casa-» y minúsculas, cifras y guiones")
         elif pid in vistos:
@@ -152,11 +163,14 @@ def validar_casa(doc: Any) -> tuple[list[dict], list[str]]:
             mal(f"hasta {MAX_ETIQUETAS} etiquetas de hasta {MAX_ETIQUETA} caracteres")
         elif lleva_a != LLEVA_A.get(categoria):
             mal(f"lleva_a debe ser {LLEVA_A.get(categoria)!r} para la categoría {categoria}")
+        elif skill is not None and not (isinstance(skill, str) and len(skill) <= MAX_SKILL
+                                        and _SKILL.match(skill)):
+            mal(f"skill debe ser «/» y minúsculas, cifras y guiones, hasta {MAX_SKILL} caracteres")
         else:
             vistos.add(pid)
             validos.append({"id": pid, "titulo": titulo.strip(), "para_que": para_que,
                             "prompt": prompt, "categoria": categoria,
-                            "etiquetas": list(etiquetas), "lleva_a": lleva_a})
+                            "etiquetas": list(etiquetas), "lleva_a": lleva_a, "skill": skill})
             continue
     return validos, problemas
 
@@ -231,7 +245,7 @@ def _mio_publico(fila: dict) -> dict:
     return {"id": fila["id"], "titulo": fila["titulo"], "para_que": fila["para_que"],
             "prompt": fila["prompt"], "categoria": fila["categoria"],
             "etiquetas": list(fila["etiquetas"]), "origen": fila["origen"],
-            "creado": fila["creado"], "lleva_a": None}
+            "creado": fila["creado"], "lleva_a": None, "skill": None}
 
 
 def _propios_de(ids: list[str], de_la_casa: set[str]) -> list[str]:

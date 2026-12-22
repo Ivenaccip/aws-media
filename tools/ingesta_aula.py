@@ -31,7 +31,8 @@ DE DÓNDE SALE CADA COSA
 - Carpeta de videos: `--videos <carpeta>` o AULA_VIDEOS_DIR en .env (la carpeta
   de OneDrive sincronizada en tu máquina).
 - Claves en .env: ASSEMBLYAI_API_KEY, PINECONE_API_KEY y OPENAI_API_KEY (solo
-  para `resumir`). La de Pinecone decide el proyecto: hoy el de dev. Nunca se imprimen.
+  para `resumir`). Nunca se imprimen. Dev y prod comparten la clave de Pinecone y se separan
+  por índice: sin nada va al de prod (`aula-v1`); para dev, antepón PINECONE_INDICE=aula-dev.
 - Modelo de `resumir`: gpt-5-mini (AULA_RESUMEN_MODELO lo cambia; tiene que tener
   precio en tools/pricing.json §rag.modelos o no corre).
 - Preguntas de `evaluar`: media/library/aula/preguntas.json (pregunta, lección
@@ -668,7 +669,7 @@ def cmd_subir(lecciones: list, *, confirmar: bool, motor=None, base: Path = TRAN
 
 def _indice() -> str:
     from pipeline import buscador_pinecone
-    return buscador_pinecone.INDICE
+    return buscador_pinecone.indice_del_entorno()
 
 
 # ------------------------------------------------------------------ Loom

@@ -13,15 +13,6 @@ export const SKOOL = 'https://www.skool.com/irremplazables';
 /** Nombre de la llama (lo define el dueño). */
 export const LLAMA = '[nombre]';
 export const CAL = 'https://www.skool.com/irremplazables/calendar';
-/**
- * Página de cada evento en Skool (la liga que abre el aviso de la esquina).
- * MUESTRA: mientras el dueño pasa las ligas reales, todas abren el calendario.
- */
-export const EVENTO_URL: Readonly<Record<'on' | 'cc' | 'mc', string>> = {
-  on: CAL, // Onboarding
-  cc: CAL, // Creando Contigo
-  mc: CAL, // Masterclass
-};
 
 /** Miembros de muestra para el buscador de «Entrar». */
 export interface Miembro { n: string; desde: string; correo: string }
@@ -180,8 +171,8 @@ export interface Herramienta {
   abre?: Ruta;
 }
 export const HERR: readonly Herramienta[] = [
-  { cat: 'Central', t: 'COI', ico: FileText, d: 'Diseña un prompt: Contexto, Objetivo e Instrucciones.', premio: true },
-  { cat: 'Central', t: 'Biblioteca de prompts', ico: Library, d: 'Prompts listos para copiar, usar y fijar.' },
+  { cat: 'Central', t: 'COI', ico: FileText, d: 'Diseña un prompt: Contexto, Objetivo e Instrucciones.', premio: true, abre: 'coi' },
+  { cat: 'Central', t: 'Biblioteca de prompts', ico: Library, d: 'Prompts listos para copiar, usar y fijar.', abre: 'biblioteca' },
   { cat: 'Central', t: 'Pregúntale a la clase', ico: MessageCircle, d: 'Pregunta algo y te responde con la clase y el minuto. También vive en cada paso de tu roadmap.', abre: 'pregunta' },
   { cat: 'Marketing', t: 'Agenda tus publicaciones', ico: CalendarClock, d: 'Programa tus posts en todas tus redes.', nota: 'Con Blotato, aparte' },
   { cat: 'Marketing', t: 'Investiga tu competencia', ico: Eye, d: 'Qué le está funcionando a quien vigilas.', nota: 'Con Blotato, aparte' },
@@ -193,28 +184,43 @@ export const HERR: readonly Herramienta[] = [
 export const ICONO_ASISTENTE = Bot;
 
 // ── Beneficios: mensual vs. anual ──
+// Los dio el dueño el 18 dic 2026: Hostinger y Blotato para todos los planes, el Club Anual solo
+// para el anual. Hostinger VPS y Namecheap salieron (Namecheap vuelve cuando haya liga y código).
+// Ojo: todo esto viaja en el JS de la página; el candado del anual es de pantalla, no un secreto.
 export interface Beneficio {
   t: string;
   k: string;
+  /** lo grande de la tarjeta: el descuento */
   m: string;
   d: string;
-  v: string;
   /** «todos» = cualquier plan; «anual» = solo plan anual */
   tipo: 'todos' | 'anual';
   /** semana de la temporada que lo usa */
   sem?: number;
   /** enlace del socio (lo entrega el dueño) */
   url?: string;
+  /** código que se pega en el sitio del socio */
+  codigo?: string;
 }
 export const BEN: readonly Beneficio[] = [
-  { t: 'Hostinger VPS', k: 'Servidor', m: '[DESCUENTO]', d: 'El servidor donde puedes encender el flujo del Constructor.', v: 'Hasta [fecha]', tipo: 'todos', sem: 4 },
-  { t: 'Hostinger', k: 'Hosting', m: '[DESCUENTO]', d: 'Para poner en línea lo que construyas.', v: 'Hasta [fecha]', tipo: 'todos' },
-  { t: 'Blotato', k: 'Publicar', m: '[DESCUENTO]', d: 'Para programar tus publicaciones en todas tus redes.', v: 'Hasta [fecha]', tipo: 'anual' },
-  { t: 'Namecheap', k: 'Dominio', m: '[DESCUENTO]', d: 'Tu nombre propio en internet.', v: 'Hasta [fecha]', tipo: 'anual' },
-  { t: 'Club Anual Irremplazable', k: 'Software', m: '[CATÁLOGO]', d: 'El catálogo de herramientas del plan anual.', v: 'Con tu plan anual', tipo: 'anual' },
+  {
+    t: 'Hostinger', k: 'Hosting', m: '10% de descuento', tipo: 'todos',
+    d: 'Crea tu cuenta con Hostinger Horizons y pon en línea lo que construyas. Con 30 días de garantía.',
+    url: 'https://www.hostinger.com/fundamentosai', codigo: 'FUNDAMENTOSAI',
+  },
+  {
+    t: 'Blotato', k: 'Publicar', m: '50% de descuento', tipo: 'todos',
+    d: 'Para programar tus publicaciones en todas tus redes.',
+    url: 'https://tolt.link/irremplazables', codigo: 'IBYFAI50',
+  },
+  {
+    t: 'Club Anual Irremplazable', k: 'Software', m: 'Catálogo completo', tipo: 'anual',
+    d: 'El catálogo de herramientas del plan anual.',
+    url: 'https://club.irremplazables.ai/es', codigo: 'IBYFAI',
+  },
 ];
-/** Textos del plan anual: los números los pone el dueño. */
-export const OFERTA = { titulo: 'Ahorra [N] meses', precioAnual: '[PRECIO ANUAL]', precio12: '[PRECIO × 12 MESES]' };
+/** Textos del plan anual. Los precios los pone el dueño: vacíos, la pantalla no los muestra. */
+export const OFERTA = { titulo: 'Ahorra 4 meses', precioAnual: '', precio12: '' };
 
 // ── Recorrido (reducido a la columna izquierda) ──
 /** Secciones de tu espacio. «Mi perfil» no va en el menú: se abre desde tu

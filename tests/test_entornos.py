@@ -305,10 +305,12 @@ def test_las_lambdas_de_prod_leen_sus_claves_de_siempre(prod):
     donde no están."""
     envs = _env_lambdas(prod["aws-media-api"]) + _env_lambdas(prod["aws-media-jobs"])
     con_ssm = [e for e in envs if "SSM_ENV_PREFIX" in e]
-    assert len(con_ssm) == 2, "se esperaban la Lambda del API y el worker"
+    assert len(con_ssm) == 3, "se esperaban la Lambda del API, el worker y el de Grabaciones"
     for e in con_ssm:
         assert e["SSM_ENV_PREFIX"] == "/media-ivenaccip/env"
-        assert e["SSM_USUARIOS_PREFIX"] == "/media-ivenaccip/usuarios"
+        # Grabaciones (21 dic 2026) es del OS: no lee las claves de cada usuario
+        if "GRABACIONES_COLA_URL" not in e or "JOBS_QUEUE_URL" in e:
+            assert e["SSM_USUARIOS_PREFIX"] == "/media-ivenaccip/usuarios"
     api = [e for e in envs if "COGNITO_DOMINIO" in e]
     assert len(api) == 1
     assert api[0]["COGNITO_DOMINIO"] == "media-ivenaccip.auth.us-east-1.amazoncognito.com"
@@ -678,17 +680,17 @@ def test_os45_los_creditos_solo_se_apagan_en_dev(dev, prod):
     for k, v in todas.items():
         assert v.get("CREDITOS_BACKEND") in (None, "off"), (k, v.get("CREDITOS_BACKEND"))
 
-def test_os48_el_os_es_la_principal_solo_en_dev(dev, prod):
-    """OS·48 (11 dic 2026): OS_PRINCIPAL=1 solo en la Lambda del API de dev, que es la que sirve
-    las páginas. Prod no la lleva en ningún lado (regla del 9 dic: solo se despliega en dev)."""
-    assert DEV.os_principal is True and PROD.os_principal is False
-    for nombre in ("aws-media-api", "aws-media-jobs"):
-        for k, v in _variables(prod[nombre]).items():
-            assert "OS_PRINCIPAL" not in v, (nombre, k)
-    con = {(n, k) for n in ("aws-media-api-dev", "aws-media-jobs-dev")
-           for k, v in _variables(dev[n]).items() if "OS_PRINCIPAL" in v}
-    assert con and all(n == "aws-media-api-dev" and k.startswith("Api") for n, k in con), con
-    assert all(_variables(dev[n])[k]["OS_PRINCIPAL"] == "1" for n, k in con)
+def test_os48_el_os_es_la_principal_en_dev_y_prod(dev, prod):
+    """OS·48: OS_PRINCIPAL=1 solo en la Lambda del API, que es la que sirve las páginas; ni el
+    invitador ni los jobs la llevan. Dev desde el 11 dic 2026; prod desde el 18 dic, cuando el dueño
+    lo pidió después del deploy de OS·40."""
+    assert DEV.os_principal is True and PROD.os_principal is True
+    for plantillas, api, jobs in ((prod, "aws-media-api", "aws-media-jobs"),
+                                  (dev, "aws-media-api-dev", "aws-media-jobs-dev")):
+        con = {(n, k) for n in (api, jobs)
+               for k, v in _variables(plantillas[n]).items() if "OS_PRINCIPAL" in v}
+        assert con and all(n == api and k.startswith("Api") for n, k in con), con
+        assert all(_variables(plantillas[n])[k]["OS_PRINCIPAL"] == "1" for n, k in con)
 
 
 def _relojes(template):
@@ -1337,37 +1339,64 @@ def test_la_api_y_el_invitador_alcanzan_solo_las_tablas_de_su_entorno(prod, dev,
         assert f"table/{ajeno.tablas_os}-" not in texto.replace(f"table/{propio.tablas_os}-", "")
 
 
-def test_el_cambio_a_dynamo_esta_encendido_en_dev_y_apagado_en_prod(prod, dev):
-    """M4 (dev) y M5 (prod) son cambiar `os_dynamo` a True con su deploy. Dev ya cambió
-    (la copia de dev cuadró el 7 dic 2026); prod espera a M5: encenderlo antes de su copia
-    deja a todos con el estado vacío."""
+def test_el_cambio_a_dynamo_esta_encendido_en_dev_y_en_prod(prod, dev):
+    """M4 (dev) y M5 (prod) son cambiar `os_dynamo` a True con su deploy. Dev cambió el 7 dic
+    2026 (su copia cuadró); prod el 16 dic (M5, OS·72). El deploy de prod va DESPUÉS de su
+    copia: encenderlo antes deja a todos con el estado vacío. Cada entorno, sus tablas."""
     assert DEV.os_dynamo is True
-    assert PROD.os_dynamo is False
-    for _, fn in (_la_api(dev["aws-media-api-dev"]), _invitador(dev["aws-media-api-dev"])):
-        variables = fn["Properties"]["Environment"]["Variables"]
-        assert variables["OS_BACKEND"] == "dynamo"
-        assert variables["OS_TABLAS"] == "aws-media-os-dev"
+    assert PROD.os_dynamo is True
+    for template, prefijo in ((dev["aws-media-api-dev"], "aws-media-os-dev"),
+                              (prod["aws-media-api"], "aws-media-os")):
+        for _, fn in (_la_api(template), _invitador(template)):
+            variables = fn["Properties"]["Environment"]["Variables"]
+            assert variables["OS_BACKEND"] == "dynamo"
+            assert variables["OS_TABLAS"] == prefijo
+
+
+def test_m5_en_prod_solo_mueve_el_os(prod):
+    """M5 mueve lo del OS y nada más: en prod el editor, los créditos y MIX siguen en Aurora.
+    El API y el invitador conservan la base (STATE_BACKEND=postgres, sus ARN) y los créditos
+    (CREDITOS_BACKEND=postgres), y en jobs solo el worker de Grabaciones (del OS, encendido en
+    prod el 21 dic 2026) recibe OS_BACKEND."""
+    assert PROD.aurora and PROD.app_vieja and PROD.creditos
     for _, fn in (_la_api(prod["aws-media-api"]), _invitador(prod["aws-media-api"])):
-        assert "OS_BACKEND" not in fn["Properties"]["Environment"]["Variables"]
+        variables = fn["Properties"]["Environment"]["Variables"]
+        assert variables["STATE_BACKEND"] == "postgres"
+        assert "DB_CLUSTER_ARN" in variables and "DB_SECRET_ARN" in variables
+        assert variables.get("APP_VIEJA") != "apagada" and variables.get("CREDITOS") != "apagados"
+    for k, v in _variables(prod["aws-media-jobs"]).items():
+        if not k.startswith("WorkerGrabaciones"):
+            assert "OS_BACKEND" not in v, k
 
 
-# --- G3 · Grabaciones: cola y worker propios, solo en dev ---------------------
+# --- G3 · Grabaciones: cola y worker propios (dev, y prod desde el 21 dic 2026) ---
 
 def _worker_grabaciones(template):
     return [(k, r) for k, r in _de_tipo(template, "AWS::Lambda::Function").items()
             if r["Properties"].get("ImageConfig", {}).get("Command") == ["worker.grabaciones.handler"]]
 
 
-def test_grabaciones_solo_en_dev():
-    assert PROD.grabaciones is False, "prod se enciende con su PR, no de paso (regla del 9 dic)"
+def test_grabaciones_en_dev_y_en_prod():
+    assert PROD.grabaciones is True and PROD.os_dynamo and PROD.tablas_os
     assert DEV.grabaciones is True and DEV.os_dynamo and DEV.tablas_os
 
 
-def test_prod_no_crea_nada_de_grabaciones(prod):
+def test_prod_tiene_cola_y_worker_de_grabaciones_con_lo_suyo(prod):
+    """El worker de prod lee y escribe SOLO lo de prod: sus tablas, sus claves y su índice."""
     import json
-    for nombre, template in prod.items():
-        assert not _worker_grabaciones(template), f"{nombre} tiene worker de grabaciones"
-        assert "GRABACIONES_COLA_URL" not in json.dumps(template), nombre
+    jobs = prod["aws-media-jobs"]
+    (_, worker), = _worker_grabaciones(jobs)
+    env = worker["Properties"]["Environment"]["Variables"]
+    assert env["OS_TABLAS"] == PROD.tablas_os and env["SSM_ENV_PREFIX"] == PROD.ssm_env
+    assert env["PINECONE_INDICE"] == "aula-v1"
+    assert "APP_VIEJA" not in env and "DB_CLUSTER_ARN" not in env
+    rol = worker["Properties"]["Role"]["Fn::GetAtt"][0]
+    texto = json.dumps([r for r in _de_tipo(jobs, "AWS::IAM::Policy").values()
+                        if {"Ref": rol} in r["Properties"]["Roles"]])
+    assert ":table/aws-media-os-" in texto and "aws-media-os-dev" not in texto
+    assert DEV.ssm_env not in texto and "rds-data" not in texto
+    for nombre in ("aws-media-db", "aws-media-media", "aws-media-os"):
+        assert not _worker_grabaciones(prod[nombre]), nombre
 
 
 def test_dev_tiene_cola_y_worker_de_grabaciones(dev):
@@ -1378,6 +1407,7 @@ def test_dev_tiene_cola_y_worker_de_grabaciones(dev):
     env = props["Environment"]["Variables"]
     assert env["OS_BACKEND"] == "dynamo" and env["OS_TABLAS"] == DEV.tablas_os
     assert env["SSM_ENV_PREFIX"] == DEV.ssm_env
+    assert env["PINECONE_INDICE"] == "aula-dev"
     assert "APP_VIEJA" not in env, "es del OS: no toca la app vieja"
     for ajena in ("DB_CLUSTER_ARN", "SSM_USUARIOS_PREFIX", "JOBS_QUEUE_URL", "CREDITOS_BACKEND"):
         assert ajena not in env, ajena
@@ -1404,7 +1434,17 @@ def test_worker_de_grabaciones_con_los_permisos_justos(dev):
     assert "aws-media-os-dev" in texto and ":table/aws-media-os-clases" not in texto
 
 
-def test_solo_el_api_de_dev_recibe_la_cola_de_grabaciones(dev):
-    api = _variables(dev["aws-media-api-dev"])
-    con_cola = [k for k, v in api.items() if "GRABACIONES_COLA_URL" in v]
-    assert con_cola and all(k.startswith("Api") for k in con_cola)
+def test_solo_el_api_recibe_la_cola_de_grabaciones(dev, prod):
+    for api in (_variables(dev["aws-media-api-dev"]), _variables(prod["aws-media-api"])):
+        con_cola = [k for k, v in api.items() if "GRABACIONES_COLA_URL" in v]
+        assert con_cola and all(k.startswith("Api") for k in con_cola)
+
+
+def test_dev_y_prod_usan_indices_de_pinecone_distintos(dev, prod):
+    """Misma clave de Pinecone en los dos (21 dic 2026): el índice es lo que los separa."""
+    from pipeline import buscador_pinecone as bp
+    assert PROD.pinecone_indice == bp.INDICE and DEV.pinecone_indice == bp.INDICE_DEV
+    assert bp.INDICE != bp.INDICE_DEV
+    for template, indice in ((prod["aws-media-api"], bp.INDICE), (dev["aws-media-api-dev"], bp.INDICE_DEV)):
+        apis = [v for k, v in _variables(template).items() if k.startswith("Api")]
+        assert apis and all(v["PINECONE_INDICE"] == indice for v in apis)

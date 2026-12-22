@@ -281,6 +281,7 @@ class JobsStack(Stack):
                 "MEDIA_BUCKET": media_bucket.bucket_name,
                 "SSM_ENV_PREFIX": entorno.ssm_env,
                 "GRABACIONES_COLA_URL": cola.queue_url,
+                "PINECONE_INDICE": entorno.pinecone_indice,
                 "HOME": "/tmp",
                 "PYTHONIOENCODING": "utf-8",
             },

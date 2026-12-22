@@ -67,6 +67,7 @@ from server.miembros_admin_api import router as miembros_admin_router
 from server.skool_eventos_api import router as skool_eventos_router
 from server.os_pregunta_api import router as os_pregunta_router
 from server.os_avance_api import router as os_avance_router
+from server.os_sesiones_api import router as os_sesiones_router
 from server.os_entrar_api import router as os_entrar_router
 from server import os_web
 
@@ -183,6 +184,9 @@ app.include_router(miembros_admin_router)
 app.include_router(os_pregunta_router)
 # OS·44 la ficha y el avance del roadmap: /api/os/avance (con sesión), DynamoDB. Antes de static/
 app.include_router(os_avance_router)
+# Las próximas sesiones en vivo: /api/os/sesiones (con sesión), el calendario de Skool por StickyHive,
+# guardado 3 días en DynamoDB. Antes de static/
+app.include_router(os_sesiones_router)
 # OS·40 entrar al OS: /api/os/entrar/* (PÚBLICAS: buscar, código por Resend, contraseña). Antes de static/
 app.include_router(os_entrar_router)
 
@@ -1315,7 +1319,7 @@ def _editor_imagenes_viejo():
 
 
 # OS·48 · Irremplazables OS v4 (os/dist), si está compilado: en /os/ o, donde el entorno lo hace
-# la principal (OS_PRINCIPAL=1, hoy dev), en «/» con /os/ y /estudio/ llevando ahí. Va AQUÍ,
+# la principal (OS_PRINCIPAL=1: dev y prod), en «/» con /os/ y /estudio/ llevando ahí. Va AQUÍ,
 # antes de la portada, de /estudio y de web.montar: en Starlette gana la primera ruta que casa.
 # Sin os/dist o sin la bandera, la portada y el Estudio siguen como abajo.
 os_web.montar(app)

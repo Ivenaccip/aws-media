@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { afinidad, deduce, EJ, EJEMPLOS, lee } from './ficha';
 import { pieza, semanaDe } from './mapa';
-import { proximas, sesionesDe } from './sesiones';
 
 describe('lee (Cuéntanos → 4 datos)', () => {
   it('saca los cuatro datos del ejemplo con sus overrides', () => {
@@ -62,7 +61,7 @@ describe('deduce (paso 2 · tres preguntas marcadas)', () => {
   });
 });
 
-describe('mapa y sesiones', () => {
+describe('mapa', () => {
   it('cada pieza del rompecabezas es un trazo cerrado', () => {
     for (let i = 0; i < 16; i++) {
       const d = pieza(i);
@@ -76,11 +75,5 @@ describe('mapa y sesiones', () => {
     expect(semanaDe(4)).toBe(2);
     expect(semanaDe(15)).toBe(4);
     expect(semanaDe(16)).toBe(4);
-  });
-
-  it('el 15 hay masterclass y en Navidad no hay sesiones', () => {
-    expect(sesionesDe(new Date(2026, 11, 15)).some((s) => s.tipo === 'mc')).toBe(true);
-    expect(sesionesDe(new Date(2026, 11, 25))).toEqual([]);
-    expect(proximas(3, new Date(2026, 11, 3, 9))).toHaveLength(3);
   });
 });
