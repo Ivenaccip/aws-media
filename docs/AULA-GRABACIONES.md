@@ -346,6 +346,11 @@ Cada llamada con costo anota `costos.sumar("grabaciones", <sub del admin>, usd)`
   - lo subido se anota en `loom.json`.
 - **Todo corre en la máquina del dueño,** porque los videos viven en su OneDrive. **Con el panel
   eso cambia:** el admin sube el archivo desde el navegador.
+- **Para ver todos los videos de un entorno** (desde el 22-dic-2026), se usa
+  `python tools/listar_videos.py --entorno prod`, que solo lee la tabla `clases`.
+  - Muestra cada clase con su estado (en línea, oculta, en proceso, error o retirada) y de
+    dónde es su liga (Skool, Loom o «por llenar»).
+  - Con `--csv` o `--md`, guarda la lista completa con las ligas en una hoja o en un documento.
 
 ## La operación: la frontera entre los dos lados (propuesta original del 8-dic; la reemplaza el «Contrato v1»)
 

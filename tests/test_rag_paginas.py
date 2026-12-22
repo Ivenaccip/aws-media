@@ -152,6 +152,9 @@ HUELLAS_AVISO = {
     # los cambios del OS que aprobó el dueño el 17-dic-2026 (OS·40, ficha y avance, Pinecone,
     # Resend, copias de 35 días): docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md
     "2026-12-17": "54242d27edf70536eb9fd6d15349f98ae02828584b598ac366fd5513037ac729",
+    # Loom, StickyHive y las clases grabadas, que aprobó el dueño el 22-dic-2026:
+    # docs/os-v4/BORRADOR-AVISO-LOOM-STICKYHIVE.md
+    "2026-12-22": "3b8155d9c73c42a3b534259c992977ecece9c1ef044b823e31929298693d970a",
 }
 
 
