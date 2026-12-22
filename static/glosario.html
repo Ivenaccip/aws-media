@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<!-- El glosario público: las palabras técnicas que salen en las clases, con un mapa
+     y una tarjeta por palabra. Sin sesión. La sirve server/app.py con la CSP de lo
+     público, así que aquí no va nada en línea. Las palabras viven en
+     glosario-datos.js y ?termino=token abre una. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glosario de IA en español · Irremplazables</title>
+<meta name="description" content="Las palabras técnicas de la inteligencia artificial y la automatización, explicadas en español sencillo y con un ejemplo cada una.">
+<meta name="theme-color" content="#eeede8">
+<link rel="canonical" href="https://irremplazables.xyz/glosario">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_MX">
+<meta property="og:site_name" content="Irremplazables">
+<meta property="og:title" content="Glosario de IA en español">
+<meta property="og:description" content="Las palabras técnicas de la inteligencia artificial y la automatización, explicadas en español sencillo.">
+<meta property="og:url" content="https://irremplazables.xyz/glosario">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/png" href="/glosario-logo.png">
+<link rel="preload" href="/fuentes/jakarta-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/glosario.css">
+</head>
+<body>
+<a class="salto" href="#tarjeta">Saltar a la palabra</a>
+<div class="ancho">
+  <header class="cabeza">
+    <a class="marca" href="/"><img src="/glosario-logo.png" alt="" width="35" height="30"><b>Irremplazables</b></a>
+    <p class="sec"><span>¿Ya eres parte? </span><a class="entrar" href="/">Entrar</a></p>
+  </header>
+  <main>
+    <noscript><p>El glosario necesita JavaScript para mostrarte las palabras. Actívalo en tu navegador y vuelve a cargar la página.</p></noscript>
+    <div class="arriba">
+      <h1>¿Qué palabra no entendiste?</h1>
+      <div class="caja" role="search">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l4.5 4.5"/></svg>
+        <input id="buscador" type="search" placeholder="Búscala: token, API, prompt…" aria-label="Busca una palabra" autocomplete="off">
+        <div id="resultados" hidden></div>
+      </div>
+    </div>
+    <div class="dos">
+      <article id="tarjeta" aria-live="polite"></article>
+      <section id="panel" aria-label="Mapa de palabras">
+        <div class="fam">
+          <label><span class="eb">Familia</span><select id="familia"></select></label>
+          <p id="cuantas"></p>
+        </div>
+        <div id="ventana"><div id="mapa"></div></div>
+      </section>
+    </div>
+  </main>
+  <footer class="pie">
+    <p>Las palabras que marcas se guardan solo en este navegador.</p>
+    <nav aria-label="Legales"><a href="/privacidad">Aviso de privacidad</a><a href="/terminos">Términos</a></nav>
+  </footer>
+</div>
+<script src="/glosario-datos.js"></script>
+<script src="/glosario.js"></script>
+</body>
+</html>

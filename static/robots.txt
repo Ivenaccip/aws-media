@@ -11,6 +11,12 @@
 User-agent: *
 Allow: /$
 Allow: /entrar$
+Allow: /glosario$
+Allow: /glosario?
+Allow: /glosario.css
+Allow: /glosario.js
+Allow: /glosario-datos.js
+Allow: /glosario-logo.png
 Allow: /automatiza$
 Allow: /automatiza?
 Allow: /privacidad$
