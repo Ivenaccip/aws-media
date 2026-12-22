@@ -2,7 +2,7 @@
 
 Cuatro rutas PÚBLICAS (sin token: quien las usa todavía no ha entrado), en `auth.RUTAS_PUBLICAS`:
 
-  POST /api/os/entrar/buscar       {texto}                 → {resultados: [{ref, nombre, desde}], mas}
+  POST /api/os/entrar/buscar       {texto}                 → {resultados: [{ref, nombre, desde, foto?}], mas}
   POST /api/os/entrar/codigo       {ref}                   → {estado: "enviado", minutos}
   POST /api/os/entrar/clave        {ref, clave}            → {estado: "listo", tokens}
   POST /api/os/entrar/nueva-clave  {ref, codigo, clave}    → {estado: "listo", tokens}
@@ -42,6 +42,7 @@ from pipeline import db
 from pipeline import entrar as en
 from pipeline import invitaciones as inv
 from pipeline import publico as freno
+from pipeline import skool_fotos
 from pipeline.dynamo import base
 from pipeline.dynamo import entrar as dyn
 from server.acceso import ip_del_visitante
@@ -234,10 +235,11 @@ def buscar(texto: str) -> dict:
         hallados = [f for f in visibles if f.get("nombre") and en.coincide(texto, f["nombre"])]
         exacto = en.normal(texto)
         hallados.sort(key=lambda f: (en.normal(f["nombre"]) != exacto, en.normal(f["nombre"])))
+    hallados_5 = hallados[:en.MAX_RESULTADOS]
     resultados = [{"ref": en.ref_de(f.get("correo") or f["pk"], sal),
                    "nombre": en.nombre_corto(f.get("nombre")) or "Miembro de la comunidad",
-                   "desde": en.mes_de(f)}
-                  for f in hallados[:en.MAX_RESULTADOS]]
+                   "desde": en.mes_de(f), **({"foto": foto} if foto else {})}
+                  for f, foto in zip(hallados_5, skool_fotos.para_buscador(hallados_5))]
     salida = {"resultados": resultados, "mas": len(hallados) > en.MAX_RESULTADOS}
     if not resultados:
         salida["texto"] = NO_ENCONTRADO_TEXTO

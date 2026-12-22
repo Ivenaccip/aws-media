@@ -56,6 +56,7 @@ class ApiStack(Stack):
                  producir_sm: sfn.StateMachine, image_ref: str = "latest",
                  entorno: Entorno = PROD, cola_publica: sqs.IQueue | None = None,
                  cola_grabaciones: sqs.IQueue | None = None,
+                 cola_skool_fotos: sqs.IQueue | None = None,
                  **kwargs) -> None:
         super().__init__(scope, id_, **kwargs)
         # Todos los nombres físicos salen de `entorno`. El default es PROD y
@@ -126,6 +127,12 @@ class ApiStack(Stack):
         if cola_grabaciones is not None:
             fn.add_environment("GRABACIONES_COLA_URL", cola_grabaciones.queue_url)
             cola_grabaciones.grant_send_messages(fn)
+        # Fotos de Skool: con la cola, un alta pide la foto de quien entró y el buscador de Entrar la
+        # enseña (FOTOS_BUSCADOR). Solo enviar; la sesión de Skool no la lee el API.
+        if cola_skool_fotos is not None:
+            fn.add_environment("SKOOL_FOTOS_COLA_URL", cola_skool_fotos.queue_url)
+            fn.add_environment("FOTOS_BUSCADOR", "1")
+            cola_skool_fotos.grant_send_messages(fn)
         # RAG·4: /api/publico/* encola en SU cola, nunca en la de pago. Solo
         # enviar: quien consume es el worker público.
         if cola_publica is not None:

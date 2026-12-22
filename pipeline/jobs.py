@@ -140,6 +140,15 @@ def encolar_grabacion(clase_id: str, retraso_s: int = 0) -> None:
                         DelaySeconds=max(0, min(int(retraso_s), 900)))
 
 
+def encolar_foto_alta(correo: str, intento: int = 1, retraso_s: int = 0) -> None:
+    """Alguien entró a la comunidad: que el servicio de fotos le traiga la suya (worker/skool_fotos.py).
+    Solo donde hay cola (SKOOL_FOTOS_COLA_URL)."""
+    _sqs().send_message(
+        QueueUrl=os.environ["SKOOL_FOTOS_COLA_URL"],
+        MessageBody=json.dumps({"tipo": "foto_alta", "correo": correo, "intento": int(intento)}),
+        DelaySeconds=max(0, min(int(retraso_s), 900)))
+
+
 def encolar_preparar(user_id: str, proyecto_id: str) -> None:
     _sqs().send_message(
         QueueUrl=os.environ["JOBS_QUEUE_URL"],

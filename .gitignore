@@ -75,3 +75,6 @@ web/playwright-report/
 
 # caché de `tsc -b`
 *.tsbuildinfo
+
+# Lista de miembros que baja tools/skool_lector.js: trae nombres de personas
+skool-miembros*.json

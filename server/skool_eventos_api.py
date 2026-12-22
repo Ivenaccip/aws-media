@@ -22,6 +22,10 @@ adentro (`data`, `member`…). También se aceptan los nombres de StickyHive: `e
 `email` por `correo`, `access_ends_at` por `acceso_termina` y la fecha propia de cada evento por
 `cuando`. Si `cuando` no se puede leer (p. ej. la variable no se llenó), vale la hora en que llegó.
 
+Donde está encendido el servicio de fotos (SKOOL_FOTOS_COLA_URL), un alta que sí cambió algo le avisa
+que traiga la foto de esa persona (`worker/skool_fotos.py`). StickyHive tiene una sola URL de webhook
+para toda la cuenta: por eso ese aviso sale de aquí y no de una ruta aparte.
+
 Lo que se cuida:
   - **Solo anota** (`pipeline/dynamo/skool_eventos.py`): nadie se suspende solo, y solo el alta crea la
     fila de un miembro.
@@ -77,6 +81,18 @@ CLAVES_CUANDO = {
 }
 
 router = APIRouter()
+
+
+def pedir_foto(correo: str) -> None:
+    """Encola la foto de quien acaba de entrar. Si falla no pasa nada: el alta ya quedó, y su foto la
+    recoge la siguiente sincronización."""
+    if not os.getenv("SKOOL_FOTOS_COLA_URL"):
+        return
+    try:
+        from pipeline import jobs
+        jobs.encolar_foto_alta(correo)
+    except Exception as err:  # noqa: BLE001 — solo la clase del error va al log
+        log.warning("skool: no se pidió la foto (%s)", type(err).__name__)
 
 
 def _error(codigo: str) -> JSONResponse:
@@ -207,4 +223,6 @@ async def evento_de_skool(request: Request):
         log.warning("skool: %s no se anotó (%s)", evento, type(err).__name__)
         return _error("no_guardado")
     log.info("skool: %s %s", evento, resultado)
+    if evento == sk.ALTA and resultado != sk.REPETIDO:
+        await run_in_threadpool(pedir_foto, correo)
     return JSONResponse({"resultado": resultado}, headers={"Cache-Control": "no-store"})

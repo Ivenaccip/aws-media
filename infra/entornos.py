@@ -177,8 +177,18 @@ class Entorno:
     # (server/os_web.py). La portada y las pantallas de adentro del Estudio no se borran. Dev la
     # prendió el 11 dic; prod, el 18 dic 2026, ya con OS·72, OS·40 y el aviso de privacidad.
     os_principal: bool = False
+    # Fotos de Skool (22 dic 2026, docs/os-v4/SKOOL-FOTOS.md): cola y worker que traen la foto de cada
+    # miembro y la enseñan en «Encuentra tu lugar». Con False no se crea nada, un alta no encola y el
+    # buscador sigue con iniciales. Prod va apagada hasta que el aviso de privacidad mencione la foto y
+    # se anuncie en la comunidad: el buscador es público. Necesita el OS en DynamoDB.
+    skool_fotos: bool = False
+    # Dónde vive la sesión de la cuenta secundaria de Skool (`<ssm_skool>/auth_token`, SecureString).
+    # Aparte de ssm_env a propósito: esa cookie abre la cuenta entera y solo la lee ese worker.
+    ssm_skool: str | None = None
 
     def __post_init__(self) -> None:
+        if self.skool_fotos and not (self.ssm_skool and self.tablas_os and self.os_dynamo):
+            raise ValueError(f"{self.nombre}: `skool_fotos` necesita ssm_skool, tablas_os y os_dynamo")
         if not self.aurora and (self.app_vieja or self.creditos or not self.os_dynamo):
             raise ValueError(
                 f"{self.nombre}: sin Aurora (aurora=False) hace falta app_vieja=False, "
@@ -218,6 +228,7 @@ PROD = Entorno(
     # aws-media-jobs y le pasa la cola al API. Las claves de Loom y Pinecone ya están en
     # /media-ivenaccip/env (las copió el dueño de dev ese día).
     grabaciones=True,
+    ssm_skool="/media-ivenaccip/skool",   # skool_fotos sigue apagado
 )
 
 # Sin dominio público a propósito: con el de prod, el correo de invitación de
@@ -270,6 +281,8 @@ DEV = Entorno(
     # OS·45 (9 dic 2026): el índice de Imagen en S3 (OS·74) ya se corrió en dev.
     creditos=False,
     grabaciones=True,
+    skool_fotos=True,
+    ssm_skool="/media-ivenaccip-dev/skool",
     # Su propio índice de Pinecone desde el 21 dic 2026 (prod se quedó con `aula-v1`). Hay que
     # crearlo y llenarlo una vez: `PINECONE_INDICE=aula-dev python tools/ingesta_aula.py
     # crear-indice --confirmar` y luego `subir --confirmar`.

@@ -124,6 +124,7 @@ def construir(app: cdk.App, image_ref: str) -> None:
              jobs_queue=jobs.queue, producir_sm=jobs.state_machine,
              cola_publica=jobs.cola_publica,
              cola_grabaciones=jobs.cola_grabaciones,
+             cola_skool_fotos=jobs.cola_skool_fotos,
              image_ref=image_ref, entorno=DEV)
 
 

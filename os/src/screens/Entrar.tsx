@@ -36,7 +36,8 @@ const CORREO_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 type RutaEntrar = Extract<Ruta, 'entrar' | 'eres' | 'clave' | 'codigo' | 'registro'>;
 
 /** A quién eligió, para que una recarga en «¿Eres tú?» o en el código no la pierda. Solo el
- *  `ref` opaco, «Ana L.» y el mes: nada que no se vea ya en la pantalla. */
+ *  `ref` opaco, «Ana L.» y el mes: nada que no se vea ya en la pantalla. La foto no se guarda: tras
+ *  una recarga salen sus iniciales. */
 const GUARDA = 'os-entrar-persona';
 
 function leePersona(): Persona | null {
@@ -50,7 +51,7 @@ function leePersona(): Persona | null {
 
 function guardaPersona(p: Persona | null): void {
   try {
-    if (p) window.sessionStorage.setItem(GUARDA, JSON.stringify(p));
+    if (p) window.sessionStorage.setItem(GUARDA, JSON.stringify({ ref: p.ref, nombre: p.nombre, desde: p.desde }));
     else window.sessionStorage.removeItem(GUARDA);
   } catch {
     /* sin sessionStorage: una recarga regresa a buscar */
@@ -304,7 +305,7 @@ function EntrarReal({ ruta }: { ruta: RutaEntrar }) {
         <p className="eb go">Acceso · 2 de 3</p>
         <h1 className="h1" ref={titulo} tabIndex={-1}>¿Eres tú, {pilaYo}?</h1>
         <div className="card row" style={{ gap: 16 }}>
-          <Avatar nombre={yo.nombre} tam={56} />
+          <Avatar nombre={yo.nombre} tam={56} foto={yo.foto} />
           <div>
             <b style={{ fontSize: 19, fontWeight: 700 }}>{yo.nombre}</b>
             <p className="sm sec">{desdeYo ? `Miembro desde ${desdeYo}` : 'Miembro de la comunidad'}</p>
@@ -420,7 +421,7 @@ function EntrarReal({ ruta }: { ruta: RutaEntrar }) {
             {res.map((p) => (
               <li key={p.ref}>
                 <button type="button" className="fila" onClick={() => elegir(p)}>
-                  <Avatar nombre={p.nombre} tam={44} />
+                  <Avatar nombre={p.nombre} tam={44} foto={p.foto} />
                   <span className="sp">
                     <b>{p.nombre}</b>
                     <span className="sec">{mesDe(p.desde) ? `Miembro desde ${mesDe(p.desde)}` : 'Miembro de la comunidad'}</span>

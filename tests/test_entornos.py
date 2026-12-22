@@ -1365,7 +1365,7 @@ def test_m5_en_prod_solo_mueve_el_os(prod):
         assert "DB_CLUSTER_ARN" in variables and "DB_SECRET_ARN" in variables
         assert variables.get("APP_VIEJA") != "apagada" and variables.get("CREDITOS") != "apagados"
     for k, v in _variables(prod["aws-media-jobs"]).items():
-        if not k.startswith("WorkerGrabaciones"):
+        if not k.startswith(("WorkerGrabaciones", "WorkerSkoolFotos")):
             assert "OS_BACKEND" not in v, k
 
 
@@ -1448,3 +1448,63 @@ def test_dev_y_prod_usan_indices_de_pinecone_distintos(dev, prod):
     for template, indice in ((prod["aws-media-api"], bp.INDICE), (dev["aws-media-api-dev"], bp.INDICE_DEV)):
         apis = [v for k, v in _variables(template).items() if k.startswith("Api")]
         assert apis and all(v["PINECONE_INDICE"] == indice for v in apis)
+
+
+# --- Fotos de Skool: cola y worker propios, solo en dev (docs/os-v4/SKOOL-FOTOS.md) ---
+
+def _worker_fotos(template):
+    return [(k, r) for k, r in _de_tipo(template, "AWS::Lambda::Function").items()
+            if r["Properties"].get("ImageConfig", {}).get("Command") == ["worker.skool_fotos.handler"]]
+
+
+def test_las_fotos_de_skool_estan_apagadas_en_prod(prod):
+    """El buscador es público: prod espera al aviso de privacidad. Encenderlo rompe este test."""
+    import json
+    assert PROD.skool_fotos is False and DEV.skool_fotos is True
+    for nombre, template in prod.items():
+        assert not _worker_fotos(template), nombre
+        texto = json.dumps(template)
+        for rastro in ("SKOOL_FOTOS_COLA_URL", "FOTOS_BUSCADOR", "SkoolFotos", "/media-ivenaccip/skool"):
+            assert rastro not in texto, (nombre, rastro)
+
+
+def test_dev_tiene_el_servicio_de_fotos_con_los_permisos_justos(dev):
+    import json
+    jobs = dev["aws-media-jobs-dev"]
+    (id_worker, worker), = _worker_fotos(jobs)
+    env = worker["Properties"]["Environment"]["Variables"]
+    assert env["OS_TABLAS"] == DEV.tablas_os and env["OS_BACKEND"] == "dynamo"
+    assert env["SSM_SKOOL_SESION"] == "/media-ivenaccip-dev/skool/auth_token"
+    assert "SSM_ENV_PREFIX" not in env, "no carga las claves de la plataforma"
+    rol = worker["Properties"]["Role"]["Fn::GetAtt"][0]
+    texto = json.dumps([r for r in _de_tipo(jobs, "AWS::IAM::Policy").values()
+                        if {"Ref": rol} in r["Properties"]["Roles"]])
+    assert "miembros/*" in texto and "/media-ivenaccip-dev/skool/auth_token" in texto
+    assert "aws-media-os-dev-miembros" in texto and "aws-media-os-dev-sistema" in texto
+    for ajeno in (DEV.ssm_env, DEV.ssm_usuarios, "clases", "actividad", "s3:DeleteObject",
+                  "s3:GetObject", "DeleteItem", "rds-data"):
+        assert ajeno not in texto, ajeno
+    fuentes = [r["Properties"] for r in _de_tipo(jobs, "AWS::Lambda::EventSourceMapping").values()
+               if r["Properties"]["FunctionName"] == {"Ref": id_worker}]
+    assert len(fuentes) == 1 and fuentes[0]["ScalingConfig"]["MaximumConcurrency"] == 2
+
+
+def test_nadie_mas_puede_leer_la_sesion_de_skool(dev):
+    import json
+    dueños = []
+    for nombre, template in dev.items():
+        for clave, politica in _de_tipo(template, "AWS::IAM::Policy").items():
+            if "/skool/auth_token" in json.dumps(politica):
+                dueños.append((nombre, clave))
+    assert len(dueños) == 1 and dueños[0][1].startswith("WorkerSkoolFotos")
+
+
+def test_solo_el_api_encola_fotos_y_las_ensena(dev):
+    con = {k: v for k, v in _variables(dev["aws-media-api-dev"]).items() if "SKOOL_FOTOS_COLA_URL" in v}
+    assert con and all(k.startswith("Api") and v["FOTOS_BUSCADOR"] == "1" for k, v in con.items())
+
+
+def test_fotos_sin_donde_guardar_la_sesion_no_se_arma():
+    import dataclasses
+    with pytest.raises(ValueError, match="skool_fotos"):
+        dataclasses.replace(DEV, ssm_skool=None)

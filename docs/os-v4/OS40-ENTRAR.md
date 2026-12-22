@@ -42,13 +42,16 @@ Todas: `POST`, **`Content-Type: application/json` exacto**, cuerpo ≤ 2 KB, **s
 
 | ruta | cuerpo | 200 |
 |---|---|---|
-| `/api/os/entrar/buscar` | `{"texto": "ana lo"}` | `{"resultados": [{"ref", "nombre", "desde"}], "mas": bool}` (+ `"texto"` si está vacío) |
+| `/api/os/entrar/buscar` | `{"texto": "ana lo"}` | `{"resultados": [{"ref", "nombre", "desde", "foto"?}], "mas": bool}` (+ `"texto"` si está vacío) |
 | `/api/os/entrar/codigo` | `{"ref"}` | `{"estado": "enviado", "minutos": 10}` |
 | `/api/os/entrar/clave` | `{"ref", "clave"}` | `{"estado": "listo", "tokens": {…}}` |
 | `/api/os/entrar/nueva-clave` | `{"ref", "codigo", "clave"}` | `{"estado": "listo", "tokens": {…}}` o `{"estado": "clave_creada"}` |
 
 - `buscar`: máximo 5 resultados; `mas: true` = hay más, que escriba su apellido. El nombre exacto va
   primero. `desde` puede ser `null`. Sin resultados trae `texto` para mostrar tal cual.
+- `foto` (opcional, 22 dic 2026): su foto de Skool como `data:image/jpeg;base64,…`. Solo viene donde está
+  encendido el servicio (hoy dev) y si esa persona tiene foto; si no, el front pinta sus iniciales.
+  Ver [SKOOL-FOTOS.md](SKOOL-FOTOS.md).
 - `nueva-clave` → `clave_creada`: la contraseña ya quedó pero no pudo entrar sola. Llévala a
   «Tengo contraseña».
 - `codigo` acepta «123 456» o «123-456».

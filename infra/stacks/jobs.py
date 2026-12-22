@@ -239,6 +239,11 @@ class JobsStack(Stack):
         if entorno.grabaciones:
             self.cola_grabaciones = self._grabaciones(repo, image_ref, media_bucket, entorno)
 
+        # Fotos de Skool: su cola y su worker (solo donde `entorno.skool_fotos`, hoy dev).
+        self.cola_skool_fotos = None
+        if entorno.skool_fotos:
+            self.cola_skool_fotos = self._skool_fotos(repo, image_ref, media_bucket, entorno)
+
         cdk.CfnOutput(self, "QueueUrl", value=self.queue.queue_url)
         cdk.CfnOutput(self, "StateMachineArn", value=self.state_machine.state_machine_arn)
 
@@ -302,6 +307,56 @@ class JobsStack(Stack):
                 f"arn:aws:ssm:{self.region}:{self.account}:parameter{entorno.ssm_env}",
                 f"arn:aws:ssm:{self.region}:{self.account}:parameter{entorno.ssm_env}/*"]))
         cdk.CfnOutput(self, "ColaGrabacionesUrl", value=cola.queue_url)
+        return cola
+
+    def _skool_fotos(self, repo, image_ref: str, media_bucket, entorno: Entorno) -> sqs.Queue:
+        """Cola + worker de las fotos de Skool (docs/os-v4/SKOOL-FOTOS.md; worker/skool_fotos.py).
+
+        Un mensaje es UNA persona que acaba de entrar. La carga completa la invoca el dueño a mano
+        (`tools/skool_fotos.py sincronizar`): no hay horario, para no tocar Skool sin que alguien lo
+        pida. Es el único que lee la sesión de la cuenta secundaria, y no carga las demás claves. En S3
+        solo escribe `miembros/*`, y en DynamoDB solo sus dos tablas."""
+        dlq = sqs.Queue(self, "SkoolFotosDlq", retention_period=Duration.days(14))
+        cola = sqs.Queue(
+            self, "SkoolFotos",
+            visibility_timeout=Duration.minutes(16),
+            retention_period=Duration.days(4),
+            dead_letter_queue=sqs.DeadLetterQueue(max_receive_count=3, queue=dlq),
+        )
+        sesion = f"{entorno.ssm_skool}/auth_token"
+        worker = lambda_.DockerImageFunction(
+            self, "WorkerSkoolFotos",
+            code=lambda_.DockerImageCode.from_ecr(
+                repo, tag_or_digest=image_ref,
+                entrypoint=["/usr/local/bin/python", "-m", "awslambdaric"],
+                cmd=["worker.skool_fotos.handler"],
+            ),
+            memory_size=1024,
+            timeout=Duration.minutes(15),
+            environment={
+                "OS_TABLAS": entorno.tablas_os,
+                "OS_BACKEND": "dynamo",
+                "MEDIA_BUCKET": media_bucket.bucket_name,
+                "SKOOL_FOTOS_COLA_URL": cola.queue_url,
+                "SSM_SKOOL_SESION": sesion,
+                "HOME": "/tmp",
+                "PYTHONIOENCODING": "utf-8",
+            },
+            log_retention=logs.RetentionDays.ONE_WEEK,
+        )
+        worker.add_event_source(event_sources.SqsEventSource(
+            cola, batch_size=1, max_concurrency=2))
+        cola.grant_send_messages(worker)
+        media_bucket.grant_put(worker, "miembros/*")
+        tablas = [a for a in arns_de_tablas(self.region, self.account, entorno.tablas_os)
+                  if a.endswith(("-miembros", "-sistema"))]
+        worker.add_to_role_policy(iam.PolicyStatement(
+            actions=["dynamodb:GetItem", "dynamodb:Scan", "dynamodb:PutItem", "dynamodb:UpdateItem"],
+            resources=tablas))
+        worker.add_to_role_policy(iam.PolicyStatement(
+            actions=["ssm:GetParameter"],
+            resources=[f"arn:aws:ssm:{self.region}:{self.account}:parameter{sesion}"]))
+        cdk.CfnOutput(self, "SkoolFotosFuncion", value=worker.function_name)
         return cola
 
     def _tuberia_publica(self, repo, image_ref: str, cluster_db, media_bucket,

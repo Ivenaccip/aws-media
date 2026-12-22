@@ -2,10 +2,11 @@
 // ProgressBar, Tabs…) reescritas en React a partir del prototipo v4.
 import type { LucideIcon } from 'lucide-react';
 import { CircleAlert, Info, X } from 'lucide-react';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { type ButtonHTMLAttributes, type ReactNode, useState } from 'react';
 
 import logoM from '../assets/logo-mark.png';
 import { iniciales } from '../lib/ficha';
+import { fotoValida } from '../lib/foto';
 
 type Variante = 'primary' | 'inverse' | 'secondary' | 'ghost';
 interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -52,10 +53,12 @@ export function Insignia({ tono = 'neutral', tam = 'sm', ico: I, children }: { t
   );
 }
 
-export function Avatar({ nombre, tam = 40, anillo }: { nombre: string; tam?: number; anillo?: boolean }) {
+export function Avatar({ nombre, tam = 40, anillo, foto }: { nombre: string; tam?: number; anillo?: boolean; foto?: string | undefined }) {
+  const [rota, setRota] = useState<string | null>(null);
+  const src = fotoValida(foto);
   return (
     <span className={`av${anillo ? ' ring' : ''}`} style={{ width: tam, height: tam, fontSize: Math.round(tam * 0.36) }} aria-hidden>
-      {iniciales(nombre)}
+      {src && src !== rota ? <img src={src} alt="" width={tam} height={tam} onError={() => setRota(src)} /> : iniciales(nombre)}
     </span>
   );
 }

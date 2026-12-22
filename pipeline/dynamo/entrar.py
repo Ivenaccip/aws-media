@@ -34,7 +34,8 @@ PK_TOTAL = "ENTRAR_CODIGOS"
 
 # lo que hace falta de la fila del miembro para buscar y decidir
 CAMPOS = ("pk", "correo", "nombre", "estado", "visto_en", "ingreso", "sub", "suspendido_en",
-          "skool_se_fue", "skool_regreso", "skool_entro")
+          "skool_se_fue", "skool_regreso", "skool_entro",
+          "foto_key", "foto_fuente", "foto_oculta")
 
 # La lista de miembros para buscar se guarda unos segundos en el proceso: una búsqueda letra por
 # letra no recorre la tabla en cada tecla. Lo que decide (pedir código, crear cuenta) relee la

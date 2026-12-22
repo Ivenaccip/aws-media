@@ -26,6 +26,8 @@ export interface Persona {
   nombre: string;
   /** «2026-10», o null si no se sabe. */
   desde: string | null;
+  /** Su foto de Skool, ya dentro de la respuesta («data:image/jpeg;base64,…»). Sin ella, iniciales. */
+  foto?: string;
 }
 
 export interface Busqueda {

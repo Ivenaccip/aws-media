@@ -785,3 +785,32 @@ def test_resend_esta_en_pricing_con_su_fuente():
     assert "dueño" in precios["fuente"]
     assert not any(k.startswith("usd_por_mes") for k in precios), "el plan de pago no se inventa"
     assert en.TOPE_DIA_DEFECTO < precios["correos_por_dia"]
+
+
+# --- la foto de Skool (docs/os-v4/SKOOL-FOTOS.md) ---
+
+def test_buscar_trae_la_foto_solo_de_quien_tiene_y_solo_encendido(mundo, monkeypatch):
+    import boto3
+
+    from pipeline import skool_fotos as sf
+    s3 = boto3.client("s3", region_name="us-east-1")
+    s3.create_bucket(Bucket="fotos-prueba")
+    monkeypatch.setenv("MEDIA_BUCKET", "fotos-prueba")
+    sf.olvidar_cache()
+    key = sf.key_nueva()
+    s3.put_object(Bucket="fotos-prueba", Key=key, Body=b"\xff\xd8foto")
+    _export(_fila("ana@x.com", "Ana López"), _fila("ana2@x.com", "Ana Paz"),
+            _fila("ana3@x.com", "Ana Oculta"))
+    _marcar(mundo, "ana@x.com", foto_key=key, foto_fuente="1", skool_uid="u1")
+    _marcar(mundo, "ana3@x.com", foto_key=key, foto_fuente="1", foto_oculta=True)
+
+    apagado = _post(mundo, "/buscar", {"texto": "ana"}).json()["resultados"]
+    assert len(apagado) == 3 and all(set(x) == {"ref", "nombre", "desde"} for x in apagado)
+
+    monkeypatch.setenv("FOTOS_BUSCADOR", "1")
+    r = _post(mundo, "/buscar", {"texto": "ana"})
+    por_ref = {x["ref"]: x for x in r.json()["resultados"]}
+    assert por_ref[_ref("ana@x.com")]["foto"] == "data:image/jpeg;base64,/9hmb3Rv"
+    assert "foto" not in por_ref[_ref("ana2@x.com")] and "foto" not in por_ref[_ref("ana3@x.com")]
+    assert key not in r.text and "u1" not in r.text and "@" not in r.text
+    sf.olvidar_cache()
