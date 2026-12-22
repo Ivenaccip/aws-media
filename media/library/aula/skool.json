@@ -45,6 +45,10 @@
       "curso_id": "f4a556df06ee4db0894a98eaba4adf95", "curso_nombre": "f4b5ebfd",
       "titulo": "🎨 Imágenes, Videos y Edición IA",
       "seccion": {"id": "718d3ab54ed243908297293db798aa0f", "titulo": "Creación de imagenes con IA"}
+    },
+    "Edición con IA": {
+      "curso_id": "b92565326fc144c0962911dfac961bb3", "curso_nombre": "7817b7f7",
+      "titulo": "Edición de Videos con IA", "seccion": null
     }
   }
 }
