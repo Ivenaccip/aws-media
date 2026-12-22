@@ -4,8 +4,10 @@
      cosas que hay en este sitio:
        · secciones 1 a 13: la plataforma cerrada de los miembros (el OS y el
          Estudio). Es el texto que main publicó el 3-oct-2026 (PR 174) con
-         los cambios del OS de la versión 2026-12-17, que aprobó el dueño
-         (docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md). Dice lo mismo que la copia
+         los cambios del OS de la versión 2026-12-17 y los de Loom, StickyHive
+         y las clases grabadas de la 2026-12-22, que aprobó el dueño
+         (docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md y BORRADOR-AVISO-LOOM-STICKYHIVE.md).
+         Dice lo mismo que la copia
          de producción, server/sin_automatiza/privacidad.html: si cambias una
          sección de la 1 a la 13, cambian las dos;
        · sección 14: /automatiza (la herramienta abierta, sin cuenta).
@@ -102,7 +104,7 @@
       <h2 id="datos-t">3. Qué datos tratamos</h2>
 
       <h3>De dónde salen</h3>
-      <p>No llenas un formulario de registro. Tu correo es el de tu membresía en nuestra comunidad de Skool: lo tomamos de la lista de miembros de esa comunidad. De esa lista usamos tu correo, tu plan y la fecha de ingreso que figura en ella; la lista también trae el nombre con el que apareces en la comunidad. Todo lo demás lo aportas o lo generas tú al usar la plataforma.</p>
+      <p>No llenas un formulario de registro. Tu correo es el de tu membresía en nuestra comunidad de Skool: lo tomamos de la lista de miembros de esa comunidad. De esa lista usamos tu correo, tu plan y la fecha de ingreso que figura en ella; la lista también trae el nombre con el que apareces en la comunidad. Además, StickyHive, la herramienta con la que administramos la comunidad, nos avisa cuando entras, cuando pides cancelar, cuando termina tu acceso y cuando renuevas. Cada aviso trae tu correo, tu identificador de Skool y la fecha; el de entrada trae también tu nombre en la comunidad, y el de cancelar, hasta cuándo tienes acceso. Todo lo demás lo aportas o lo generas tú al usar la plataforma.</p>
 
       <h3>Qué datos son</h3>
       <dl class="filas">
@@ -111,7 +113,7 @@
         <div><dt>Tu avance</dt><dd>Los pasos y misiones que marcas como hechos, los avisos que ya cerraste, cuándo empezaste tu roadmap y la última vez que avanzaste. También una bitácora con la fecha de cada paso.</dd></div>
         <div><dt>Tus preguntas a la clase</dt><dd>Cuando usas «Pregúntale a la clase», tu pregunta se usa para buscar la respuesta en las clases y <strong>no se guarda</strong>: ni en nuestra base ni en nuestros registros. Solo guardamos cuántas preguntas haces cada día, para el límite diario, y lo que costó cada búsqueda.</dd></div>
         <div><dt>Tus herramientas</dt><dd>En COI, lo que escribes y lo que responde el modelo <strong>no se guardan</strong>; solo cuántas usas al día y lo que costó cada una. En la Biblioteca, los prompts que guardas como tuyos (título, para qué sirve, el prompt, categoría y etiquetas) y los que fijas.</dd></div>
-        <div><dt>La lista de miembros y las invitaciones</dt><dd>Correo, plan, la fecha de ingreso que figura en la lista y el nombre con el que apareces en la comunidad. También una bitácora de las invitaciones: fecha, correo, plan y resultado. Estas listas viven en archivos de trabajo nuestros, fuera de la plataforma.</dd></div>
+        <div><dt>La lista de miembros y las invitaciones</dt><dd>Correo, plan, la fecha de ingreso que figura en la lista, el nombre con el que apareces en la comunidad y tu identificador de Skool. También las fechas de los avisos de StickyHive (cuándo entraste, pediste cancelar, terminó tu acceso o renovaste), si un administrador suspendió o reactivó tu cuenta y cuándo, y una bitácora de las invitaciones: fecha, correo, plan y resultado. Se guardan en la base de datos de la plataforma, en AWS.</dd></div>
         <div><dt>Créditos y pagos</dt><dd>Tu saldo y cada movimiento del monedero: cuántos créditos, de qué tipo (cortesía, cargo, devolución, compra o ajuste hecho por un administrador), a qué corresponde y la fecha. Los pagos con tarjeta, cuando los hay, se hacen en la página de Stripe: los datos de tu tarjeta los captura Stripe y a nosotros no nos llegan. De un pago guardamos su referencia y los créditos abonados.</dd></div>
         <div><dt>Lo que subes</dt><dd>Tus videos (con tu imagen y tu voz), su audio, imágenes, fotos de referencia y la foto de producto de una campaña.</dd></div>
         <div><dt>Lo que escribes</dt><dd>La idea que escribes para cada proyecto (la descripción de lo que quieres crear), guiones, los mensajes del chat del editor, el texto de tus publicaciones, el motivo y el tono de una campaña y los nombres de tus proyectos.</dd></div>
@@ -146,7 +148,7 @@
 
       <h3>Para darte el servicio (necesarias)</h3>
       <ul>
-        <li>Invitarte a la plataforma si eres miembro de la comunidad.</li>
+        <li>Saber quién es miembro de la comunidad, con la lista de Skool y los avisos de StickyHive, para invitarte o dejarte crear tu cuenta, y para revisar quién la dejó.</li>
         <li>Crear y administrar tu cuenta, y dejarte iniciar sesión.</li>
         <li>Mandarte los correos de tu cuenta: la invitación con tu contraseña provisional, el de restablecer contraseña, los códigos de verificación y el código para entrar al OS o cambiar tu contraseña. Los envían Amazon Cognito y Resend, y son los únicos correos que manda la plataforma. Aparte, te contestamos por correo cuando nos escribes y, si pasara algo importante con tu cuenta o con tus datos, te escribiríamos a mano desde {{correo_privacidad}}. No es publicidad.</li>
         <li>Darte las funciones que usas: transcribir y editar tus videos, generar imágenes, clips, videos y narraciones, y analizar las cuentas que indiques.</li>
@@ -163,7 +165,7 @@
       <p>/automatiza es distinta en esto: tiene usos a los que te puedes oponer y una casilla opcional para recibir novedades por correo (sección 14).</p>
 
       <h3>Quién puede ver tu información de nuestro lado</h3>
-      <p>Nuestro personal autorizado puede ver, de cada cuenta: el correo y el identificador, el saldo y los movimientos, la idea que escribes para cada proyecto, el costo de cada operación y los registros de uso (las trazas), que incluyen lo que se envió a los modelos de inteligencia artificial y lo que respondieron. Lo hace para darte soporte, controlar los costos y mejorar el servicio. Al atender un problema también puede abrir los archivos del proyecto afectado. En el OS también puede ver tu nombre en la comunidad, tu ficha, tu avance (qué pasos llevas, cuándo empezaste y la última vez que avanzaste) y lo que costaron tus preguntas y tus herramientas. Lo usa para saber quién necesita ayuda para arrancar o lleva días sin avanzar, y para escribirte si hace falta.</p>
+      <p>Nuestro personal autorizado puede ver, de cada cuenta: el correo y el identificador, el saldo y los movimientos, la idea que escribes para cada proyecto, el costo de cada operación y los registros de uso (las trazas), que incluyen lo que se envió a los modelos de inteligencia artificial y lo que respondieron. Lo hace para darte soporte, controlar los costos y mejorar el servicio. Al atender un problema también puede abrir los archivos del proyecto afectado. En el OS también puede ver tu nombre en la comunidad, tu ficha, tu avance (qué pasos llevas, cuándo empezaste y la última vez que avanzaste), lo que costaron tus preguntas y tus herramientas, y los avisos de StickyHive sobre tu membresía. Lo usa para saber quién necesita ayuda para arrancar o lleva días sin avanzar, para revisar quién dejó la comunidad y para escribirte si hace falta.</p>
 
       <h3>Revisión automática</h3>
       <p>Al crear un video o una imagen, un modelo de inteligencia artificial revisa tu texto antes de generar y puede pedirte que lo cambies si detecta contenido que no se permite. No interviene una persona. Si crees que se equivocó, escríbenos a <a href="mailto:{{correo_privacidad}}">{{correo_privacidad}}</a> y una persona lo revisa.</p>
@@ -198,7 +200,7 @@
       </ul>
 
       <h3>Si dejas la comunidad</h3>
-      <p>Cada cierto tiempo revisamos a mano quién sigue en la comunidad. Si ya no eres miembro, dejamos tu cuenta suspendida: no puedes entrar, pero tus proyectos y tu saldo se conservan por si vuelves. Suspender no apaga una campaña MIX encendida ni cancela lo que ya está programado en Blotato (sección 7): hazlo antes de dejar la comunidad. Si ya no puedes entrar y tienes una campaña encendida, escríbenos y la apagamos a mano. Pasados 90 días desde la suspensión, cancelamos la cuenta como se explica arriba. No es un proceso automático: depende de esa revisión, así que puede tardar. Si quieres que cancelemos antes, escríbenos.</p>
+      <p>Cuando StickyHive nos avisa que terminó tu acceso, o cuando revisamos la lista de miembros, un administrador revisa tu caso. Si ya no eres miembro, dejamos tu cuenta suspendida: no puedes entrar, pero tus proyectos y tu saldo se conservan por si vuelves. Suspender no apaga una campaña MIX encendida ni cancela lo que ya está programado en Blotato (sección 7): hazlo antes de dejar la comunidad. Si ya no puedes entrar y tienes una campaña encendida, escríbenos y la apagamos a mano. Pasados 90 días desde la suspensión, cancelamos la cuenta como se explica arriba. No es un proceso automático: depende de esa revisión, así que puede tardar. Si quieres que cancelemos antes, escríbenos.</p>
     </section>
 
     <section class="parte" id="proveedores" aria-labelledby="proveedores-t">
@@ -210,21 +212,23 @@
         <div><dt>Amazon Web Services (AWS)</dt><dd>Es la infraestructura donde vive todo: las cuentas y el inicio de sesión (Amazon Cognito), la base de datos, los archivos, los servidores, la red de entrega de archivos y los correos de tu cuenta. Los datos se guardan en Estados Unidos (región us-east-1, Norte de Virginia); la red de entrega sirve los archivos desde el punto más cercano a ti.</dd></div>
         <div><dt>Cloudflare</dt><dd>Está delante del sitio: entrega las páginas y lo protege de ataques. Por él pasa el tráfico del sitio y de la plataforma (las páginas y lo que envías y recibes de ella), así que ve tu dirección IP y ese contenido. Los archivos de video e imagen y la pantalla de contraseña los sirve AWS directamente. También reenvía a nuestro buzón los correos que llegan a {{correo_privacidad}}.</dd></div>
         <div><dt>Google (Gmail)</dt><dd>Es el buzón donde leemos {{correo_privacidad}}. Recibe los correos que nos escribes.</dd></div>
-        <div><dt>OpenAI</dt><dd>Recibe textos (la idea de tu proyecto, guiones, transcripciones, textos de publicaciones y lo que revisa el filtro automático) y algunas imágenes (tus fotos de referencia y cuadros de video), para escribir, analizar y revisar. También recibe tus preguntas a la clase, para el filtro automático, y lo que escribes en COI, para responderte.</dd></div>
+        <div><dt>OpenAI</dt><dd>Recibe textos (la idea de tu proyecto, guiones, transcripciones, textos de publicaciones y lo que revisa el filtro automático) y algunas imágenes (tus fotos de referencia y cuadros de video), para escribir, analizar y revisar. También recibe tus preguntas a la clase, para el filtro automático, y lo que escribes en COI, para responderte. También recibe la transcripción de las clases grabadas, para resumirlas.</dd></div>
         <div><dt>Anthropic</dt><dd>Atiende el chat del editor. Recibe la transcripción del proyecto y los mensajes recientes de ese chat.</dd></div>
         <div><dt>fal</dt><dd>Genera imágenes, clips, video y voz. Recibe las instrucciones de generación, el texto de la narración y las imágenes que subes como base. fal da acceso a modelos de otras empresas, que procesan lo necesario para generar el resultado.</dd></div>
-        <div><dt>AssemblyAI</dt><dd>Recibe el audio de tus videos para transcribirlo.</dd></div>
+        <div><dt>AssemblyAI</dt><dd>Recibe el audio de tus videos, y el de las clases grabadas, para transcribirlo.</dd></div>
         <div><dt>Apify</dt><dd>Recibe los enlaces y los nombres de cuentas públicas que tú indicas, para traer el video o las publicaciones públicas.</dd></div>
         <div><dt>Langfuse</dt><dd>Guarda las trazas de las llamadas a los modelos de inteligencia artificial: el identificador de tu cuenta, el nombre del proyecto, lo que se envió y lo que respondió el modelo. Sirve para revisar errores y costos.</dd></div>
         <div><dt>Pinecone</dt><dd>Guarda el texto de las clases de la comunidad para poder buscar en ellas. Cuando usas «Pregúntale a la clase», recibe el texto de tu pregunta para buscar la respuesta. No le enviamos tu correo, tu nombre ni tu ficha.</dd></div>
         <div><dt>Resend</dt><dd>Manda el código para entrar al OS o cambiar tu contraseña. Recibe tu correo y el código. Guarda el registro de cada envío 30 días.</dd></div>
+        <div><dt>Loom (de Atlassian)</dt><dd>Guarda y reproduce los videos de las clases grabadas, que se ven desde el Aula de Skool. Recibe el video de cada clase y su título; no le enviamos datos de los miembros.</dd></div>
+        <div><dt>StickyHive</dt><dd>Es la herramienta con la que administramos la comunidad de Skool, y tiene acceso a ella y a su lista de miembros. Nos avisa cuando un miembro entra, pide cancelar, pierde el acceso o renueva (sección 3). Publica por nosotros en Skool las lecciones y los anuncios de las clases grabadas: título, resumen, temas y el enlace de Loom. También nos deja leer el calendario de sesiones en vivo.</dd></div>
       </dl>
 
       <h3>Blotato, Stripe y Skool</h3>
       <dl class="filas">
         <div><dt>Blotato</dt><dd>Solo si lo conectas. Es un servicio que contratas tú, con sus propias condiciones. Con tu propia clave recibe los videos e imágenes a publicar, el texto, la cuenta y la hora, y publica en tus redes. También le consultamos lo que tienes programado y publicado, para mostrarte la Agenda y las Métricas.</dd></div>
         <div><dt>Stripe</dt><dd>Procesa los pagos con tarjeta, cuando los hay. Los datos de la tarjeta se los das tú directamente a Stripe; junto con el pago recibe el identificador de tu cuenta, para saber a quién abonar los créditos.</dd></div>
-        <div><dt>Skool</dt><dd>Es el servicio donde vive la comunidad y de donde sale la lista de miembros. Nuestra plataforma no le envía tus datos. Lo que haces dentro de Skool se rige por su propio aviso de privacidad.</dd></div>
+        <div><dt>Skool</dt><dd>Es el servicio donde vive la comunidad y de donde sale la lista de miembros, por su exportación y por los avisos de StickyHive. Nuestra plataforma no le envía tus datos: por medio de StickyHive solo le manda las lecciones y los anuncios de las clases grabadas. Lo que haces dentro de Skool se rige por su propio aviso de privacidad.</dd></div>
       </dl>
       <p>Los datos de la plataforma se guardan en Estados Unidos (AWS); los demás proveedores pueden guardarlos o procesarlos en otros países. Si vives fuera de Estados Unidos, tus datos salen de tu país. Lo que un proveedor recibe lo conserva según sus propias reglas (sección 5).</p>
       <p>Además, cuando publicas, tu contenido llega a Blotato y a la red social que elijas, por instrucción tuya: si no quieres que llegue ahí, no conectes Blotato. Tus datos también pueden entregarse a una autoridad competente que los requiera con fundamento legal. Si algún día quisiéramos compartir tus datos con alguien más para algo distinto de lo que dice este aviso, te pediremos tu consentimiento antes.</p>
