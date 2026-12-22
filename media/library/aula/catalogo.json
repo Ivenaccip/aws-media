@@ -21,7 +21,8 @@
       "nombre": "Marketing",
       "cursos": [
         "Marketing y Creación de Contenido con IA",
-        "Blotato"
+        "Blotato",
+        "Edición con IA"
       ]
     },
     {
@@ -711,6 +712,94 @@
       "titulo": "Cuánto cuesta la IA",
       "url": "https://www.skool.com/irremplazables/classroom/00fb9fa3?md=fbb55d2cb35d4c5f98a25c921c3fc925",
       "archivo": "Flash Basico Listo/FIA_FLASH_5_Cuanto cuesta la IA.mp4"
+    },
+    {
+      "id": "edicion-ia-00",
+      "curso": "Edición con IA",
+      "orden": 1,
+      "titulo": "Presentación del curso",
+      "url": "https://www.skool.com/POR-LLENAR-edicion-ia-00",
+      "archivo": "Edicion con IA/00 Introducción - Presentación del curso.mp4"
+    },
+    {
+      "id": "edicion-ia-01",
+      "curso": "Edición con IA",
+      "orden": 2,
+      "titulo": "Cómo se edita con IA",
+      "url": "https://www.skool.com/POR-LLENAR-edicion-ia-01",
+      "archivo": "Edicion con IA/01 Clase 1 - Cómo se edita con IA.mp4"
+    },
+    {
+      "id": "edicion-ia-02",
+      "curso": "Edición con IA",
+      "orden": 3,
+      "titulo": "Cómo se conecta la IA: MCP",
+      "url": "https://www.skool.com/POR-LLENAR-edicion-ia-02",
+      "archivo": "Edicion con IA/02 Clase 2 - Cómo se conecta la IA MCP.mp4"
+    },
+    {
+      "id": "edicion-ia-03",
+      "curso": "Edición con IA",
+      "orden": 4,
+      "titulo": "WhisperX y Hyperframes",
+      "url": "https://www.skool.com/POR-LLENAR-edicion-ia-03",
+      "archivo": "Edicion con IA/03 Clase 3 - WhisperX y Hyperframes.mp4"
+    },
+    {
+      "id": "edicion-ia-04",
+      "curso": "Edición con IA",
+      "orden": 5,
+      "titulo": "El B-roll y cómo planificarlo",
+      "url": "https://www.skool.com/POR-LLENAR-edicion-ia-04",
+      "archivo": "Edicion con IA/04 Clase 4 - El B-roll y cómo planificarlo.mp4"
+    },
+    {
+      "id": "edicion-ia-05",
+      "curso": "Edición con IA",
+      "orden": 6,
+      "titulo": "Higgsfield desde cero",
+      "url": "https://www.skool.com/POR-LLENAR-edicion-ia-05",
+      "archivo": "Edicion con IA/05 Clase 5 - Higgsfield desde cero.mp4"
+    },
+    {
+      "id": "edicion-ia-06",
+      "curso": "Edición con IA",
+      "orden": 7,
+      "titulo": "Cuánto cuestan la imagen y el video",
+      "url": "https://www.skool.com/POR-LLENAR-edicion-ia-06",
+      "archivo": "Edicion con IA/06 Clase 6 - Cuánto cuestan imagen y video.mp4"
+    },
+    {
+      "id": "edicion-ia-07",
+      "curso": "Edición con IA",
+      "orden": 8,
+      "titulo": "Modelos de imagen y la fórmula",
+      "url": "https://www.skool.com/POR-LLENAR-edicion-ia-07",
+      "archivo": "Edicion con IA/07 Clase 7 - Modelos de imagen y la fórmula d.mp4"
+    },
+    {
+      "id": "edicion-ia-08",
+      "curso": "Edición con IA",
+      "orden": 9,
+      "titulo": "Modelos de video: Kling contra Seedance",
+      "url": "https://www.skool.com/POR-LLENAR-edicion-ia-08",
+      "archivo": "Edicion con IA/08 Clase 8 - Modelos de video Kling vs Seeda.mp4"
+    },
+    {
+      "id": "edicion-ia-09",
+      "curso": "Edición con IA",
+      "orden": 10,
+      "titulo": "Panel de revisión: el flujo completo",
+      "url": "https://www.skool.com/POR-LLENAR-edicion-ia-09",
+      "archivo": "Edicion con IA/09 Clase 9 - Panel de revisión el flujo comp.mp4"
+    },
+    {
+      "id": "edicion-ia-10",
+      "curso": "Edición con IA",
+      "orden": 11,
+      "titulo": "Skills: automatiza todo el flujo",
+      "url": "https://www.skool.com/POR-LLENAR-edicion-ia-10",
+      "archivo": "Edicion con IA/10 Clase 10 - Skills automatiza todo el fluj.mp4"
     }
   ]
 }

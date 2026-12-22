@@ -21,3 +21,9 @@ BuilderBot
 Meta
 webhook
 Digital Ocean
+WhisperX
+Hyperframes
+Higgsfield
+Kling
+Seedance
+B-roll
