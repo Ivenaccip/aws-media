@@ -1,0 +1,546 @@
+{
+ "version": 1,
+ "nota": "BORRADOR 22 dic 2026, por revisar con el dueño (docs/os-v4/BORRADOR-ROADMAPS-A.md).",
+ "caminos": {
+  "desde-cero": [
+   {
+    "s": 1,
+    "leccion": "flash-02",
+    "t": "Entiende qué es la IA generativa",
+    "m": 25
+   },
+   {
+    "s": 1,
+    "leccion": "flash-04",
+    "t": "Descubre cómo lee la IA lo que le escribes",
+    "m": 25
+   },
+   {
+    "s": 1,
+    "leccion": "flash-05",
+    "t": "Aprende cuánto recuerda la IA de tu chat",
+    "m": 25
+   },
+   {
+    "s": 1,
+    "ent": true,
+    "t": "Tu lista de 5 tareas para darle a la IA",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tus 5 tareas para la IA"
+    }
+   },
+   {
+    "s": 2,
+    "leccion": "prompting-02",
+    "t": "Escribe tu primer prompt claro",
+    "m": 30,
+    "h": "Biblioteca de prompts"
+   },
+   {
+    "s": 2,
+    "leccion": "prompting-03",
+    "t": "Arma tu primer COI",
+    "m": 30,
+    "h": "COI",
+    "premio": true,
+    "obra": {
+     "tipo": "COI",
+     "t": "Tu primer COI"
+    }
+   },
+   {
+    "s": 2,
+    "leccion": "prompting-08",
+    "t": "Sube de nivel tus prompts",
+    "m": 40
+   },
+   {
+    "s": 2,
+    "ent": true,
+    "t": "Tres prompts tuyos con la estructura COI",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tres prompts con COI"
+    }
+   },
+   {
+    "s": 3,
+    "leccion": "claude-101-01",
+    "t": "Conoce Claude y lo que puede hacer por ti",
+    "m": 20
+   },
+   {
+    "s": 3,
+    "leccion": "claude-101-04",
+    "t": "Conoce los límites de Claude",
+    "m": 20
+   },
+   {
+    "s": 3,
+    "leccion": "claude-101-05",
+    "t": "Crea un proyecto con tus instrucciones",
+    "m": 45,
+    "obra": {
+     "tipo": "Proyecto",
+     "t": "Tu proyecto en Claude"
+    }
+   },
+   {
+    "s": 3,
+    "ent": true,
+    "t": "Tu proyecto en Claude con el contexto de tu trabajo",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tu proyecto con contexto"
+    }
+   },
+   {
+    "s": 4,
+    "leccion": "claude-101-06",
+    "t": "Entiende qué es una skill",
+    "m": 25
+   },
+   {
+    "s": 4,
+    "leccion": "claude-101-07",
+    "t": "Prueba las skills que ya trae Claude",
+    "m": 25
+   },
+   {
+    "s": 4,
+    "leccion": "claude-101-08",
+    "t": "Crea y ajusta tu primera skill",
+    "m": 45,
+    "obra": {
+     "tipo": "Proyecto",
+     "t": "Tu primera skill"
+    }
+   },
+   {
+    "s": 4,
+    "ent": true,
+    "t": "Tu primera skill, probada con una tarea real",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tu skill probada"
+    }
+   }
+  ],
+  "mi-negocio": [
+   {
+    "s": 1,
+    "leccion": "flash-04",
+    "t": "Entiende cómo lee la IA lo que le pides",
+    "m": 25
+   },
+   {
+    "s": 1,
+    "leccion": "prompting-02",
+    "t": "Escribe tu primer prompt claro",
+    "m": 30,
+    "h": "Biblioteca de prompts"
+   },
+   {
+    "s": 1,
+    "leccion": "prompting-03",
+    "t": "Arma tu primer COI",
+    "m": 30,
+    "h": "COI",
+    "premio": true,
+    "obra": {
+     "tipo": "COI",
+     "t": "Tu primer COI"
+    }
+   },
+   {
+    "s": 1,
+    "ent": true,
+    "t": "Tu lista de lo que se repite en tu negocio",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tu lista de lo que se repite"
+    }
+   },
+   {
+    "s": 2,
+    "leccion": "claude-chrome-04",
+    "t": "Mira lo que Claude puede hacer por ti",
+    "m": 25
+   },
+   {
+    "s": 2,
+    "leccion": "claude-chrome-06",
+    "t": "Enséñale a Claude cómo trabajas",
+    "m": 45,
+    "obra": {
+     "tipo": "Proyecto",
+     "t": "Tu forma de trabajar, grabada para Claude"
+    }
+   },
+   {
+    "s": 2,
+    "leccion": "claude-chrome-08",
+    "t": "Pon a Claude a investigar por ti",
+    "m": 30,
+    "obra": {
+     "tipo": "Texto",
+     "t": "Tu primera investigación hecha por Claude"
+    }
+   },
+   {
+    "s": 2,
+    "ent": true,
+    "t": "Una tarea de tu negocio que ya hace Claude",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Una tarea que ya hace Claude"
+    }
+   },
+   {
+    "s": 3,
+    "leccion": "claude-cowork-02",
+    "t": "Instala Claude Cowork en tu computadora",
+    "m": 30
+   },
+   {
+    "s": 3,
+    "leccion": "claude-cowork-05",
+    "t": "Programa tu primera tarea en Cowork",
+    "m": 40,
+    "obra": {
+     "tipo": "Automatización",
+     "t": "Una tarea que se hace sola"
+    }
+   },
+   {
+    "s": 3,
+    "leccion": "claude-chrome-07",
+    "t": "Programa una tarea en Claude Chrome",
+    "m": 40,
+    "obra": {
+     "tipo": "Automatización",
+     "t": "Tu tarea programada en Chrome"
+    }
+   },
+   {
+    "s": 3,
+    "ent": true,
+    "t": "Dos tareas de tu negocio que se hacen solas",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Dos tareas que se hacen solas"
+    }
+   },
+   {
+    "s": 4,
+    "leccion": "bot-wpp-02",
+    "t": "Arma tu bot con Builder Bot",
+    "m": 45
+   },
+   {
+    "s": 4,
+    "leccion": "bot-wpp-06",
+    "t": "Prueba tu bot en WhatsApp",
+    "m": 30
+   },
+   {
+    "s": 4,
+    "leccion": "bot-wpp-08",
+    "t": "Agrega la plantilla de seguimiento",
+    "m": 30,
+    "obra": {
+     "tipo": "Automatización",
+     "t": "Tu bot de WhatsApp"
+    }
+   },
+   {
+    "s": 4,
+    "ent": true,
+    "t": "Tu bot contestando tres preguntas reales",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tu bot contestando"
+    }
+   }
+  ],
+  "vender-ia": [
+   {
+    "s": 1,
+    "leccion": "flash-04",
+    "t": "Entiende cómo lee la IA lo que le pides",
+    "m": 25
+   },
+   {
+    "s": 1,
+    "leccion": "prompting-02",
+    "t": "Escribe tu primer prompt claro",
+    "m": 30,
+    "h": "Biblioteca de prompts"
+   },
+   {
+    "s": 1,
+    "leccion": "prompting-03",
+    "t": "Arma tu primer COI",
+    "m": 30,
+    "h": "COI",
+    "premio": true,
+    "obra": {
+     "tipo": "COI",
+     "t": "Tu primer COI"
+    }
+   },
+   {
+    "s": 1,
+    "ent": true,
+    "t": "Tres tareas que podrías resolverle a un cliente",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tres tareas para un cliente"
+    }
+   },
+   {
+    "s": 2,
+    "leccion": "claude-101-05",
+    "t": "Crea un proyecto de Claude para un cliente",
+    "m": 45,
+    "obra": {
+     "tipo": "Proyecto",
+     "t": "El proyecto de tu primer cliente"
+    }
+   },
+   {
+    "s": 2,
+    "leccion": "claude-chrome-04",
+    "t": "Mira lo que Claude puede hacer por tus clientes",
+    "m": 25
+   },
+   {
+    "s": 2,
+    "leccion": "claude-chrome-08",
+    "t": "Investiga el negocio de un cliente con Claude",
+    "m": 30,
+    "obra": {
+     "tipo": "Texto",
+     "t": "La investigación de tu cliente"
+    }
+   },
+   {
+    "s": 2,
+    "ent": true,
+    "t": "Una demostración de Claude lista para enseñar",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tu demostración de Claude"
+    }
+   },
+   {
+    "s": 3,
+    "leccion": "bot-wpp-02",
+    "t": "Arma tu bot con Builder Bot",
+    "m": 45
+   },
+   {
+    "s": 3,
+    "leccion": "bot-wpp-04",
+    "t": "Conecta tu bot con conectores y API",
+    "m": 45
+   },
+   {
+    "s": 3,
+    "leccion": "bot-wpp-06",
+    "t": "Prueba tu bot en WhatsApp",
+    "m": 30,
+    "obra": {
+     "tipo": "Automatización",
+     "t": "Tu bot de demostración"
+    }
+   },
+   {
+    "s": 3,
+    "ent": true,
+    "t": "Un bot de demostración para un cliente",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tu bot de demostración"
+    }
+   },
+   {
+    "s": 4,
+    "leccion": "bot-wpp-09",
+    "t": "Sube tu bot a un servidor en DigitalOcean",
+    "m": 45
+   },
+   {
+    "s": 4,
+    "leccion": "bot-wpp-10",
+    "t": "Instala n8n en tu servidor",
+    "m": 40
+   },
+   {
+    "s": 4,
+    "leccion": "bot-wpp-14",
+    "t": "Conecta n8n con tu bot",
+    "m": 45,
+    "obra": {
+     "tipo": "Automatización",
+     "t": "Tu bot en un servidor"
+    }
+   },
+   {
+    "s": 4,
+    "ent": true,
+    "t": "Tu bot instalado y listo para entregar",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tu bot listo para entregar"
+    }
+   }
+  ],
+  "audiencia": [
+   {
+    "s": 1,
+    "leccion": "flash-04",
+    "t": "Entiende cómo lee la IA lo que le pides",
+    "m": 25
+   },
+   {
+    "s": 1,
+    "leccion": "prompting-02",
+    "t": "Escribe tu primer prompt claro",
+    "m": 30,
+    "h": "Biblioteca de prompts"
+   },
+   {
+    "s": 1,
+    "leccion": "prompting-03",
+    "t": "Arma tu primer COI",
+    "m": 30,
+    "h": "COI",
+    "premio": true,
+    "obra": {
+     "tipo": "COI",
+     "t": "Tu primer COI"
+    }
+   },
+   {
+    "s": 1,
+    "ent": true,
+    "t": "Tres ideas de publicación escritas con COI",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tres ideas de publicación"
+    }
+   },
+   {
+    "s": 2,
+    "leccion": "mk-contenido-02",
+    "t": "Aprende cómo se generan imágenes con IA",
+    "m": 30
+   },
+   {
+    "s": 2,
+    "leccion": "mk-contenido-04",
+    "t": "Repite el mismo estilo en todas tus imágenes",
+    "m": 40,
+    "obra": {
+     "tipo": "Imagen",
+     "t": "Tu imagen con tu estilo"
+    }
+   },
+   {
+    "s": 2,
+    "leccion": "mk-contenido-06",
+    "t": "Usa tus imágenes en un caso de negocio",
+    "m": 40,
+    "obra": {
+     "tipo": "Imagen",
+     "t": "Tus imágenes para tu negocio"
+    }
+   },
+   {
+    "s": 2,
+    "ent": true,
+    "t": "Tres imágenes con tu estilo, listas para publicar",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tres imágenes con tu estilo"
+    }
+   },
+   {
+    "s": 3,
+    "leccion": "mk-contenido-08",
+    "t": "Entiende cómo se generan videos con IA",
+    "m": 30
+   },
+   {
+    "s": 3,
+    "leccion": "mk-contenido-12",
+    "t": "Haz tu primer video en Veo 3",
+    "m": 45
+   },
+   {
+    "s": 3,
+    "leccion": "mk-contenido-14",
+    "t": "Dale a tu video las entradas correctas",
+    "m": 40
+   },
+   {
+    "s": 3,
+    "ent": true,
+    "t": "Tu primer video corto para redes",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tu primer video"
+    }
+   },
+   {
+    "s": 4,
+    "leccion": "blotato-02",
+    "t": "Conoce Blotato y cómo publica por ti",
+    "m": 25
+   },
+   {
+    "s": 4,
+    "leccion": "blotato-05",
+    "t": "Mide cómo rinden tus publicaciones",
+    "m": 30
+   },
+   {
+    "s": 4,
+    "leccion": "blotato-06",
+    "t": "Automatiza tus publicaciones",
+    "m": 40,
+    "obra": {
+     "tipo": "Automatización",
+     "t": "Tus publicaciones automáticas"
+    }
+   },
+   {
+    "s": 4,
+    "ent": true,
+    "t": "Una semana de publicaciones agendada",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Una semana agendada"
+    }
+   }
+  ]
+ }
+}
