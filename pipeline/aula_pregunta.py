@@ -81,8 +81,14 @@ def _para_mostrar(h: Hallazgo, hallazgos: list[Hallazgo]) -> Hallazgo | None:
     return max(trozos, key=lambda x: x.puntaje, default=None)
 
 
+def _liga(l: Leccion) -> str:
+    """La liga para el front: «» si no es una liga real (no http(s), o el relleno «POR-LLENAR»).
+    Va vacía y no null porque el contrato dice `url: string`; el front no enlaza una liga vacía."""
+    return aula_catalogo.liga_publica(l.url) or ""
+
+
 def _ficha(l: Leccion, h: Hallazgo | None) -> dict:
-    return {"leccion_id": l.id, "titulo": l.titulo, "url": l.url,
+    return {"leccion_id": l.id, "titulo": l.titulo, "url": _liga(l),
             "inicio_s": h.inicio_s if h is not None else None}
 
 
@@ -124,7 +130,7 @@ def responder(hallazgos: list[Hallazgo], lecciones: list[Leccion], familias: lis
              "curso": catalogo[p.leccion_id].curso,
              "orden": catalogo[p.leccion_id].orden,
              "titulo": catalogo[p.leccion_id].titulo,
-             "url": catalogo[p.leccion_id].url,
+             "url": _liga(catalogo[p.leccion_id]),
              "tramos": [{"inicio_s": t.inicio_s, "fin_s": t.fin_s,
                          "fragmento": fragmento(t.mejor)}
                         for t in p.tramos if not t.mejor.es_resumen]}
@@ -134,7 +140,7 @@ def responder(hallazgos: list[Hallazgo], lecciones: list[Leccion], familias: lis
     previa = aula_catalogo.anterior(lecciones, l.id, orden.llaves)
     if previa is not None and previa.id not in {p["leccion_id"] for p in ruta}:
         antes = {"leccion_id": previa.id, "orden": previa.orden, "titulo": previa.titulo,
-                 "url": previa.url}
+                 "url": _liga(previa)}
 
     return {"cobertura": cobertura(h.puntaje, u), "mejor": mejor, "otras": otras,
             "ruta": ruta, "antes": antes}

@@ -18,6 +18,8 @@ media/
 !media/library/aula/preguntas.json
 !media/library/aula/skool.json
 !media/library/aula/caminos.json
+# ...y roadmaps.json (los 4 roadmaps aprobados: los sirve GET /api/os/roadmap/{camino})
+!media/library/aula/roadmaps.json
 videos/
 work/
 

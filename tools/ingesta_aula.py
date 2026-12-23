@@ -977,7 +977,9 @@ def cmd_probar(*, confirmar: bool, motor=None, dormir=time.sleep, espera_max_s: 
 
 def cmd_crear_indice(*, confirmar: bool, motor=None) -> int:
     from pipeline import buscador_pinecone as bp
-    print(f"Índice `{bp.INDICE}`: AWS us-east-1, embedding integrado `{bp.MODELO_EMBED}` en el "
+    # El nombre es el que va a usar el motor (PINECONE_INDICE o el de prod): antes decía siempre
+    # el de prod aunque se estuviera creando `aula-dev`.
+    print(f"Índice `{_indice()}`: AWS us-east-1, embedding integrado `{bp.MODELO_EMBED}` en el "
           f"campo `{bp.CAMPO}`. El modelo no se puede cambiar después.")
     if not confirmar:
         print("Ensayo: agrega --confirmar para crearlo en el proyecto de tu PINECONE_API_KEY.")
