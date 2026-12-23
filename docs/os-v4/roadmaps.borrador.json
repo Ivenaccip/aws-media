@@ -414,8 +414,8 @@
    },
    {
     "s": 2,
-    "leccion": "edicion-ia-05",
-    "t": "Conoce Higgsfield: imágenes y video en un lugar",
+    "leccion": "mk-contenido-02",
+    "t": "Aprende cómo se generan imágenes con IA",
     "m": 30
    },
    {
@@ -447,18 +447,46 @@
    },
    {
     "s": 3,
+    "leccion": "mk-contenido-08",
+    "t": "Entiende cómo se generan videos con IA",
+    "m": 30
+   },
+   {
+    "s": 3,
+    "leccion": "edicion-ia-05",
+    "t": "Genera tus videos en Higgsfield",
+    "m": 35
+   },
+   {
+    "s": 3,
+    "leccion": "edicion-ia-08",
+    "t": "Elige tu modelo de video: Kling o Seedance",
+    "m": 30
+   },
+   {
+    "s": 3,
+    "ent": true,
+    "t": "Tu primer video corto para redes",
+    "m": 30,
+    "obra": {
+     "tipo": "Entrega",
+     "t": "Tu primer video"
+    }
+   },
+   {
+    "s": 4,
     "leccion": "edicion-ia-01",
     "t": "Entiende cómo edita la IA tus videos",
     "m": 20
    },
    {
-    "s": 3,
+    "s": 4,
     "leccion": "edicion-ia-03",
     "t": "Prepara Claude Code para editar tus videos",
     "m": 40
    },
    {
-    "s": 3,
+    "s": 4,
     "leccion": "edicion-ia-04",
     "t": "Planea el B-roll de tu video con IA",
     "m": 35,
@@ -468,49 +496,13 @@
     }
    },
    {
-    "s": 3,
+    "s": 4,
     "leccion": "edicion-ia-09",
     "t": "Edita tu primer video completo con IA",
     "m": 60,
     "obra": {
      "tipo": "Proyecto",
      "t": "Tu primer video editado con IA"
-    }
-   },
-   {
-    "s": 4,
-    "leccion": "edicion-ia-10",
-    "t": "Convierte tu edición en una skill para cada semana",
-    "m": 35,
-    "obra": {
-     "tipo": "Automatización",
-     "t": "Tu skill de edición"
-    }
-   },
-   {
-    "s": 4,
-    "leccion": "blotato-02",
-    "t": "Conoce Blotato y cómo publica por ti",
-    "m": 25
-   },
-   {
-    "s": 4,
-    "leccion": "blotato-06",
-    "t": "Automatiza tus publicaciones",
-    "m": 40,
-    "obra": {
-     "tipo": "Automatización",
-     "t": "Tus publicaciones automáticas"
-    }
-   },
-   {
-    "s": 4,
-    "ent": true,
-    "t": "Una semana de publicaciones agendada",
-    "m": 30,
-    "obra": {
-     "tipo": "Entrega",
-     "t": "Una semana agendada"
     }
    }
   ]

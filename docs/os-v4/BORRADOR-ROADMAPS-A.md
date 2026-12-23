@@ -52,28 +52,37 @@
 
 ## Crear audiencia con el curso nuevo (23 dic)
 
+Orden que pidió el dueño: primero imágenes, luego crear videos y al final editarlos con IA.
+
 - **Semana 1:** igual que «Mi negocio» y «Vender IA»: cuatro clases de base y el COI junto con la entrega
   (aquí, ideas para tus redes). Sin entrega aparte.
-- **Semana 2:** Higgsfield y la fórmula del prompt de imagen del curso nuevo. La fórmula se arma con COI.
-  Se queda «Cómo replicar los mismos resultados» y la entrega de tres imágenes.
-- **Semana 3:** sale Veo 3 y entra la edición con IA: cómo edita la IA, preparar Claude Code, el B-roll y el
-  flujo completo. El video editado es lo que construyes; no hay entrega aparte.
-- **Semana 4:** entra la clase de skills, para repetir la edición cada semana. Siguen Blotato y la semana
-  agendada. Sale «Métricas» de Blotato.
-- **Fuera del roadmap** (siguen en el RAG): la presentación, MCP, cuánto cuestan la imagen y el video, y
-  Kling contra Seedance.
+- **Semana 2 · imágenes:** abre con «Fundamentos de la generación de imágenes», no con Higgsfield. Sigue la
+  fórmula del prompt de imagen del curso nuevo, que se arma con COI, «Cómo replicar los mismos resultados» y la
+  entrega de tres imágenes.
+- **Semana 3 · crear videos:** «Generación de videos con IA», Higgsfield (aquí ya para video), Kling contra
+  Seedance y la entrega de tu primer video. Salen Veo 3 y «Entradas en la generación de videos».
+- **Semana 4 · editar con IA:** cómo edita la IA, preparar Claude Code, el B-roll y el flujo completo. El video
+  editado es lo que construyes; no hay entrega aparte.
+- **Fuera del roadmap** (siguen en el RAG): Blotato, la clase de skills, la presentación, MCP y cuánto cuestan
+  la imagen y el video.
 
 ## Lo que falta decidir o hacer
 
-1. **«Crear audiencia» suma un curso.** En `caminos.json` cambian:
-   - los cursos del camino: entra «Edición con IA»;
-   - el tema de la semana 3: propongo «Edita tus videos con IA».
+1. **«Crear audiencia» suma un curso y deja otro.** En `caminos.json` cambian:
+   - los cursos del camino: entra «Edición con IA»; «Blotato» ya no tiene clases en el roadmap;
+   - el tema de la semana 4: propongo «Edita tus videos con IA»;
+   - el texto de búsqueda de la semana 4, que hoy habla de Blotato.
 
-   Dos cosas para que decidas:
-   - **La semana 3 necesita Claude Code** en la computadora, y su clase 9 (lección 10 en el OS) usa CapCut. Ninguna clase del
-     camino enseña a instalar Claude Code: el curso de Skool «Claude Code | Elige tu IA» no está en el RAG.
-   - **Higgsfield es de paga** (planes con créditos; lo explica su clase 6, lección 7 en el OS). Sin precio confirmado
-     en `tools/pricing.json`. Si quieres, esa clase entra en lugar de otra de la semana 2.
+   Tres cosas para que decidas:
+   - **Ya no hay paso de publicar.** Sin Blotato, el camino termina con el video editado y no con tus
+     publicaciones agendadas. Si quieres publicar, la clase de Blotato o la de skills puede entrar en la
+     semana 4 en lugar de una de edición.
+   - **La semana 4 necesita Claude Code** en la computadora, y su clase 9 (lección 10 en el OS) usa CapCut.
+     Ninguna clase del camino enseña a instalar Claude Code: el curso de Skool «Claude Code | Elige tu IA» no
+     está en el RAG.
+   - **Higgsfield es de paga** (planes con créditos; lo explica su clase 6, lección 7 en el OS). Sin precio
+     confirmado en `tools/pricing.json`. Si quieres, «Cuánto cuestan la imagen y el video» entra en la semana 3
+     en lugar de Kling contra Seedance.
 2. **«Vender IA» suma cursos.** Para la semana 4 entran «Marketing y Creación de Contenido con IA» y
    «Blotato». En `caminos.json` cambian:
    - los cursos del camino;
@@ -209,7 +218,7 @@
 | 15 | Publica tu oferta en tus redes con Blotato | Blotato 2: Resumen | 30 | — | a mano (nota del dueño: marketing) |
 | 16 | Tu oferta publicada en tus redes | — (entrega) | 30 | construye: Tu oferta publicada (Entrega) | entrega |
 
-## Crear audiencia con IA (`audiencia`) · 535 min en total (8.9 h)
+## Crear audiencia con IA (`audiencia`) · 530 min en total (8.8 h)
 
 
 **Semana 1 · Las bases de la IA**
@@ -225,25 +234,25 @@
 
 | # | Paso | Clase | Min | Extra | De dónde |
 |---|---|---|---|---|---|
-| 5 | Conoce Higgsfield: imágenes y video en un lugar | Edición con IA 6: Higgsfield desde cero | 30 | — | a mano (curso nuevo) |
+| 5 | Aprende cómo se generan imágenes con IA | Marketing y Creación de Contenido con IA 2: Fundamentos de la generación de imágenes | 30 | — | a mano (nota del dueño: primero imágenes) |
 | 6 | Arma con COI tu prompt de imagen de seis piezas | Edición con IA 8: Modelos de imagen y la fórmula del prompt | 35 | abre COI; construye: Tu fórmula de prompt de imagen (COI) | a mano (curso nuevo) |
 | 7 | Repite el mismo estilo en todas tus imágenes | Marketing y Creación de Contenido con IA 4: Cómo replicar los mismos resultados | 40 | — | RAG 0.622 (de la primera vuelta) |
 | 8 | Tres imágenes con tu estilo, listas para publicar | — (entrega) | 30 | construye: Tres imágenes con tu estilo (Entrega) | entrega |
 
-**Semana 3 · Edita tus videos con IA** (propuesto; hoy `caminos.json` dice «Haz tus primeros videos»)
+**Semana 3 · Haz tus primeros videos**
 
 | # | Paso | Clase | Min | Extra | De dónde |
 |---|---|---|---|---|---|
-| 9 | Entiende cómo edita la IA tus videos | Edición con IA 2: Cómo se edita con IA | 20 | — | a mano (curso nuevo) |
-| 10 | Prepara Claude Code para editar tus videos | Edición con IA 4: WhisperX y Hyperframes | 40 | — | a mano (curso nuevo) |
-| 11 | Planea el B-roll de tu video con IA | Edición con IA 5: El B-roll y cómo planificarlo | 35 | construye: El plan de B-roll de tu video (Texto) | a mano (curso nuevo) |
-| 12 | Edita tu primer video completo con IA | Edición con IA 10: Panel de revisión: el flujo completo | 60 | construye: Tu primer video editado con IA (Proyecto) | a mano (curso nuevo; la clase dura 22 min) |
+| 9 | Entiende cómo se generan videos con IA | Marketing y Creación de Contenido con IA 8: Generación de videos con IA | 30 | — | a mano (nota del dueño: creación de videos) |
+| 10 | Genera tus videos en Higgsfield | Edición con IA 6: Higgsfield desde cero | 35 | — | a mano (curso nuevo; nota del dueño: Higgsfield después) |
+| 11 | Elige tu modelo de video: Kling o Seedance | Edición con IA 9: Modelos de video: Kling contra Seedance | 30 | — | a mano (curso nuevo) |
+| 12 | Tu primer video corto para redes | — (entrega) | 30 | construye: Tu primer video (Entrega) | entrega |
 
-**Semana 4 · Publica con constancia**
+**Semana 4 · Edita tus videos con IA** (propuesto; hoy `caminos.json` dice «Publica con constancia»)
 
 | # | Paso | Clase | Min | Extra | De dónde |
 |---|---|---|---|---|---|
-| 13 | Convierte tu edición en una skill para cada semana | Edición con IA 11: Skills: automatiza todo el flujo | 35 | construye: Tu skill de edición (Automatización) | a mano (curso nuevo) |
-| 14 | Conoce Blotato y cómo publica por ti | Blotato 2: Resumen | 25 | — | RAG 0.949 (de la primera vuelta) |
-| 15 | Automatiza tus publicaciones | Blotato 6: Automatizaciones | 40 | construye: Tus publicaciones automáticas (Automatización) | RAG 0.665 (de la primera vuelta) |
-| 16 | Una semana de publicaciones agendada | — (entrega) | 30 | construye: Una semana agendada (Entrega) | entrega |
+| 13 | Entiende cómo edita la IA tus videos | Edición con IA 2: Cómo se edita con IA | 20 | — | a mano (curso nuevo; nota del dueño: editar al final) |
+| 14 | Prepara Claude Code para editar tus videos | Edición con IA 4: WhisperX y Hyperframes | 40 | — | a mano (curso nuevo) |
+| 15 | Planea el B-roll de tu video con IA | Edición con IA 5: El B-roll y cómo planificarlo | 35 | construye: El plan de B-roll de tu video (Texto) | a mano (curso nuevo) |
+| 16 | Edita tu primer video completo con IA | Edición con IA 10: Panel de revisión: el flujo completo | 60 | construye: Tu primer video editado con IA (Proyecto) | a mano (curso nuevo; la clase dura 22 min) |
