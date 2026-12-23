@@ -145,7 +145,7 @@ async def _crear_con_razonamiento(create, kw: dict, modelo: str):
         raise
 
 
-async def chat_texto(system: str, user: str, *, razonamiento: str | None = "minimal",
+async def chat_texto(system: str, user: str, *, razonamiento: str | None = "low",
                      max_tokens: int = 4000, timeout: float = 24,
                      modelo: str | None = None) -> tuple[str, dict]:
     """Un turno de chat que responde TEXTO (no JSON), sin trazas: el SDK de
