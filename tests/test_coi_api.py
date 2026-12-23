@@ -104,7 +104,7 @@ def test_al_modelo_le_llegan_las_instrucciones_del_dueno_y_solo_el_texto(cliente
     pedir(cliente, f"  {TEXTO}  \n")
     (ll,) = mundo.llamadas_modelo
     assert ll["system"] == coi.instrucciones() and ll["user"] == TEXTO
-    assert (ll["razonamiento"], ll["modelo"]) == ("minimal", coi.modelo())
+    assert (ll["razonamiento"], ll["modelo"]) == ("low", coi.modelo())
     assert 0 < ll["timeout"] <= coi.PLAZO_MODELO_S and ll["max_tokens"] == coi.MAX_SALIDA_TOKENS == 3500
 
 

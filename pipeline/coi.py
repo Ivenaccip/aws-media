@@ -34,7 +34,10 @@ MAX_SALIDA_TOKENS = 3500
 # gasta ninguno de los 3 usos y el dueño paga cada vuelta (ver `coi_soltar(fallo=True)` en pipeline/db.py).
 MAX_FALLOS_DIARIOS = 20
 
-RAZONAMIENTO_DEFECTO = "minimal"
+# «low»: gpt-6-luna (el modelo de siempre desde el 2026-12-22) rechaza «minimal» con un 400; el
+# reintento sin el parámetro razona de más y la moderación pasaba de sus 8 s (504 en prod, 23-dic).
+# Medido en la máquina del dueño: low 1.2 s, sin parámetro 1.6 s.
+RAZONAMIENTO_DEFECTO = "low"
 SIN_RAZONAMIENTO = ("", "ninguno", "no", "off", "none")
 
 
@@ -45,8 +48,8 @@ def modelo() -> str:
 
 
 def razonamiento() -> str | None:
-    """`COI_RAZONAMIENTO` (por defecto «minimal», lo más bajo que acepta el
-    modelo). «ninguno» o vacío = no se manda el parámetro."""
+    """`COI_RAZONAMIENTO` (por defecto «low», el más bajo que acepta
+    gpt-6-luna y el más rápido medido). «ninguno» o vacío = no se manda el parámetro."""
     v = os.getenv("COI_RAZONAMIENTO")
     v = RAZONAMIENTO_DEFECTO if v is None else v.strip().lower()
     return None if v in SIN_RAZONAMIENTO else v

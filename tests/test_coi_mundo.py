@@ -297,7 +297,7 @@ class Mundo:
             raise self.moderacion_error
         return self.moderacion_veredicto
 
-    async def _chat_texto(self, system, user, *, razonamiento="minimal", max_tokens=4000,
+    async def _chat_texto(self, system, user, *, razonamiento="low", max_tokens=4000,
                           timeout=24, modelo=None):
         self.eventos.append(("modelo",))
         self.llamadas_modelo.append({"system": system, "user": user, "razonamiento": razonamiento,
