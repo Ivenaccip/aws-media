@@ -8,14 +8,16 @@ el lado del navegador.
 
 Cliente: `os/src/lib/roadmap.ts` (`useRoadmap(camino)`).
 
-- **Lo real:** `GET /api/os/roadmap/{camino}` → `{camino, version, pasos}`: 16 pasos, 4 por semana.
-  Cada paso: `s`, `t`, `m`, y si aplica `h` (herramienta que abre), `ent` (entrega), `premio` (el
+- **Lo real:** `GET /api/os/roadmap/{camino}` → `{camino, version, pasos}`: 16 pasos, 4 por semana
+  (back: `server/os_roadmap_api.py`). Cada paso: `s`, `t`, `m`, y si aplica `leccion`, `h` (herramienta que abre), `ent` (entrega), `premio` (el
   regalo), `obra` (`{tipo, t}`, lo que suma a «Lo que has construido») y `clase` (`{leccion_id,
   titulo, curso, url | null, inicio_s}` o `null` en una tarea o la entrega).
 - **Se revisa antes de pintarlo** (`aPasos`): el `camino` es el pedido, son 16 pasos, la semana `s`
   de cada uno cuadra con su lugar (4 y 4), y cada uno trae título y minutos. Si no, «Tu roadmap
   llegó incompleto». Una herramienta o un tipo de obra que el OS no tiene se quita sin romper la
   pantalla.
+- **Un paso de clase sin datos** (trae `leccion` pero `clase: null`, porque la tabla de clases
+  todavía no tiene esa lección) dice «Clase del Aula», sin «Ver clase»; no se ve como tarea.
 - **«Ver clase»** solo si la liga se puede abrir: `http(s)` y sin `POR-LLENAR` (`ligaSegura`, la
   misma de «Pregúntale a la clase»). Abre Skool en otra pestaña. Hoy `claude-101-01` (paso 9 de
   «Desde cero») no tiene liga en prod: no sale el botón.

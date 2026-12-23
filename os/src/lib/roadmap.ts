@@ -4,8 +4,9 @@
 // clases). Aquí no vive ningún roadmap real: el navegador no inventa clases ni ligas.
 //
 //   GET /api/os/roadmap/{camino} → {camino, version, pasos: [16 × paso]}
-//     paso = {s, t, m, h?, ent?, premio?, obra?: {tipo, t},
+//     paso = {s, t, m, leccion?, h?, ent?, premio?, obra?: {tipo, t},
 //             clase: {leccion_id, titulo, curso, url | null, inicio_s} | null}
+//     (back: server/os_roadmap_api.py y pipeline/aula_roadmaps.py de Fase 1)
 //   401 (por el estado, sin mirar el cuerpo) · 404 {codigo} camino que no existe · 503 no_disponible
 //
 // Solo en local y sin API (modo «muestra») salen los 16 pasos de la repostería de contenido.ts.
@@ -66,6 +67,9 @@ export const minutosDe = (pasos: readonly PasoVista[]): number => pasos.reduce((
 
 const texto = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
+/** Lo que dice un paso de clase cuando el servidor todavía no trae su título (sin «Ver clase»). */
+export const CLASE_SIN_DATOS = 'Clase del Aula';
+
 /** Una clase del API → «Curso · Título» y su liga (si es abrible). */
 function deClase(v: unknown): Pick<PasoVista, 'clase' | 'liga'> {
   if (!v || typeof v !== 'object') return {};
@@ -94,6 +98,8 @@ export function aPasos(cuerpo: unknown, camino: string): PasoVista[] | null {
     const m = typeof p.m === 'number' && Number.isFinite(p.m) && p.m > 0 ? Math.round(p.m) : 0;
     if (p.s !== Math.floor(j / POR_SEMANA) + 1 || !t || !m) return null;
     const paso: PasoVista = { s: p.s, t, m, ...deClase(p.clase) };
+    // el paso es de una clase que la tabla todavía no tiene (`leccion` sin `clase`): no es una tarea
+    if (!paso.clase && texto(p.leccion)) paso.clase = CLASE_SIN_DATOS;
     const h = texto(p.h);
     if (h && HERR.some((x) => x.t === h)) paso.h = h;
     if (p.ent === true) paso.ent = true;

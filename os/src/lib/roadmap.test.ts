@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { aPasos, eligeCamino, interpretar, minutosDe, NO_RESPONDE, PASOS_MUESTRA, pasosDeSemana, semanaTxt } from './roadmap';
+import { aPasos, CLASE_SIN_DATOS, eligeCamino, interpretar, minutosDe, NO_RESPONDE, PASOS_MUESTRA, pasosDeSemana, semanaTxt } from './roadmap';
 
 const SKOOL = 'https://www.skool.com/irremplazables/classroom/00fb9fa3?md=9348c7f91f624938b8a3ff00c8a7b303';
 
@@ -39,6 +39,11 @@ describe('aPasos (lo que mandó el API, revisado)', () => {
     expect(p[0]).toEqual({ s: 1, t: 'Paso 1', m: 25, clase: 'Claude 101 · Introducción' });
     expect(p[1]!.liga).toBeUndefined();
     expect(p[2]!.liga).toBeUndefined();
+  });
+
+  it('un paso de clase que la tabla todavía no tiene (leccion sin clase) no se ve como tarea', () => {
+    const p = aPasos(cuerpo((ps) => void (ps[2] = { s: 1, t: 'Paso 3', m: 35, leccion: 'edicion-ia-07', clase: null })), 'desde-cero')!;
+    expect(p[2]).toEqual({ s: 1, t: 'Paso 3', m: 35, clase: CLASE_SIN_DATOS });
   });
 
   it('una tarea sin clase no trae clase ni liga', () => {
