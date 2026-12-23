@@ -556,3 +556,21 @@ def test_las_corridas_largas_dejan_registro(tmp_path, monkeypatch, capsys):
     assert ruta.name.startswith("subir-loom-") and "Avance: 1 de 2 videos · ñandú" in texto
     assert "== Fin de la corrida" in texto
     assert "Avance: 1 de 2" in capsys.readouterr().out          # y la pantalla lo sigue viendo
+
+
+def test_leer_ficha_lee_la_salida_de_ffprobe_en_utf8(monkeypatch, tmp_path):
+    """En Windows, sin encoding, subprocess lee con cp1252 y truena con un nombre con acentos
+    (byte 0x81 de una «ó» descompuesta): 22-dic-2026, «Edicion con IA/00 Introducción…»."""
+    from pipeline import aula_loom
+    visto = {}
+    salida = json.dumps({"format": {"size": "10", "duration": "2.5", "format_name": "mov,mp4",
+                                    "tags": {"title": "Introducción"}},
+                         "streams": [{"codec_type": "video", "width": 1920, "height": 1080,
+                                      "avg_frame_rate": "30/1"}]}, ensure_ascii=False)
+
+    def run(cmd, **kw):
+        visto.update(kw)
+        return SimpleNamespace(returncode=0, stdout=salida, stderr="")
+    monkeypatch.setattr(aula_loom.subprocess, "run", run)
+    ficha = aula_loom.leer_ficha(tmp_path / "Introducción.mp4")
+    assert visto.get("encoding") == "utf-8" and ficha.duracion_s == 2.5 and ficha.ancho == 1920
