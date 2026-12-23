@@ -73,10 +73,13 @@ Orden que pidió el dueño: primero imágenes, luego crear videos y al final edi
    - el tema de la semana 4: propongo «Edita tus videos con IA»;
    - el texto de búsqueda de la semana 4, que hoy habla de Blotato.
 
-   Tres cosas para que decidas:
-   - **Ya no hay paso de publicar.** Sin Blotato, el camino termina con el video editado y no con tus
-     publicaciones agendadas. Si quieres publicar, la clase de Blotato o la de skills puede entrar en la
-     semana 4 en lugar de una de edición.
+   Decidido por el dueño (23 dic):
+   - **El camino cierra con el video editado**, sin paso de publicar con Blotato.
+   - **La edición sale solo del curso nuevo.** La edición del curso de Skool «🎨 Imágenes, Videos y Edición
+     IA» (en el catálogo, «Marketing y Creación de Contenido con IA») se va a dar de baja. Ninguna lección de
+     ese curso en el catálogo es de edición: las que usa el roadmap son de imágenes (2 y 4) y de video (8).
+
+   Dos cosas para que decidas:
    - **La semana 4 necesita Claude Code** en la computadora, y su clase 9 (lección 10 en el OS) usa CapCut.
      Ninguna clase del camino enseña a instalar Claude Code: el curso de Skool «Claude Code | Elige tu IA» no
      está en el RAG.
