@@ -12,6 +12,7 @@ import { Ayuda, Avatar, Boton, Err, Logo, Tip } from '../components/ui';
 import { MIEMBROS, SKOOL, type Miembro } from '../data/contenido';
 import {
   DIGITOS,
+  NO_RESPONDE,
   REQUISITOS_CLAVE,
   SIN_SALIDA,
   buscar,
@@ -28,12 +29,11 @@ import {
 } from '../lib/entrar';
 import { corto, llano, nombra } from '../lib/ficha';
 import { ve, type Ruta } from '../lib/router';
-import { config, guardarTokens, type Tokens } from '../lib/sesion';
+import { guardarTokens, modo as modoDeLaPagina, type Modo, type Tokens } from '../lib/sesion';
 import { useOS } from '../state/store';
 
 const CORREO_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 type RutaEntrar = Extract<Ruta, 'entrar' | 'eres' | 'clave' | 'codigo' | 'registro'>;
-type Modo = 'real' | 'muestra';
 
 /** A quién eligió, para que una recarga en «¿Eres tú?» o en el código no la pierda. Solo el
  *  `ref` opaco, «Ana L.» y el mes: nada que no se vea ya en la pantalla. */
@@ -59,30 +59,57 @@ function guardaPersona(p: Persona | null): void {
 
 export function Entrar({ ruta }: { ruta: RutaEntrar }) {
   const [modo, setModo] = useState<Modo | null>(null);
+  const [vuelta, setVuelta] = useState(0);
 
   useEffect(() => {
     let vivo = true;
-    // con Cognito detrás es lo real; sin API (Vite solo) o sin Cognito (server local), la muestra
-    void config().then((c) => {
-      if (vivo) setModo(c?.activo ? 'real' : 'muestra');
+    // con Cognito detrás es lo real; la muestra, solo en local (sin Cognito o con Vite solo)
+    void modoDeLaPagina().then((m) => {
+      if (vivo) setModo(m);
     });
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [vuelta]);
 
   return (
-    <Puerta>
-      {modo === 'real' && <EntrarReal ruta={ruta} sinApi={() => setModo('muestra')} />}
+    <Puerta privacidad={modo === 'real'}>
+      {modo === 'real' && <EntrarReal ruta={ruta} />}
       {modo === 'muestra' && <EntrarMuestra ruta={ruta} />}
+      {modo === 'caido' && (
+        <Caido
+          onOtraVez={() => {
+            setModo(null);
+            setVuelta((v) => v + 1);
+          }}
+        />
+      )}
       {modo === null && <p className="sub" aria-live="polite">Un momento…</p>}
     </Puerta>
   );
 }
 
+/** Fuera de local y sin respuesta del API: ni la muestra (nombres falsos, cualquier código entra)
+ *  ni lo real. */
+function Caido({ onOtraVez }: { onOtraVez: () => void }) {
+  return (
+    <>
+      <p className="eb go">Acceso</p>
+      <h1 className="h1">Ahorita no se puede entrar</h1>
+      <div className="card soft stack8" role="status">
+        <p className="sm">No pudimos conectar con el OS. Inténtalo en unos minutos; si sigue igual, avísanos en Skool.</p>
+      </div>
+      <div className="row wrap">
+        <Boton v="inverse" ico={RotateCcw} onClick={onOtraVez}>Intentar otra vez</Boton>
+        <Boton v="ghost" href={SKOOL} icoDer={ArrowRight}>Avisar en Skool</Boton>
+      </div>
+    </>
+  );
+}
+
 // ─── Lo real (OS·40) ────────────────────────────────────────────────────────
 
-function EntrarReal({ ruta, sinApi }: { ruta: RutaEntrar; sinApi: () => void }) {
+function EntrarReal({ ruta }: { ruta: RutaEntrar }) {
   const { abrir, avisa } = useOS();
   const [q, setQ] = useState('');
   const [busqueda, setBusqueda] = useState<Busqueda | null>(null);
@@ -150,7 +177,8 @@ function EntrarReal({ ruta, sinApi }: { ruta: RutaEntrar; sinApi: () => void }) 
     setOcupado(true);
     const r = await buscar(q);
     setOcupado(false);
-    if (r.tipo === 'sin_api') return sinApi();
+    // con Cognito detrás, un «sin API» es una caída (una página de error en lugar del JSON): nunca la muestra
+    if (r.tipo === 'sin_api') return setErr(NO_RESPONDE);
     if (r.tipo === 'error') {
       setBusqueda(null);
       return setErr(r.texto);
@@ -182,7 +210,7 @@ function EntrarReal({ ruta, sinApi }: { ruta: RutaEntrar; sinApi: () => void }) 
       } else ve('codigo');
       return;
     }
-    if (r.tipo === 'sin_api') return setErr('Ahorita no se puede entrar. Inténtalo más tarde.');
+    if (r.tipo === 'sin_api') return setErr(NO_RESPONDE);
     if (comun(r)) return;
     if (r.codigo === 'espera') {
       // ya hay un código reciente en su correo: que lo use, y el botón cuenta los segundos
@@ -212,7 +240,7 @@ function EntrarReal({ ruta, sinApi }: { ruta: RutaEntrar; sinApi: () => void }) 
     if (r.tipo === 'ok' && r.datos.estado === 'listo') return completar(r.datos.tokens);
     setOcupado(false);
     if (r.tipo === 'ok') return setErr('Ahorita no se pudo entrar. Inténtalo otra vez.');
-    if (r.tipo === 'sin_api') return setErr('Ahorita no se puede entrar. Inténtalo más tarde.');
+    if (r.tipo === 'sin_api') return setErr(NO_RESPONDE);
     if (comun(r)) return;
     if (r.codigo === 'clave_incorrecta') return setErrClave(r.texto);
     setErr(r.texto);
@@ -233,7 +261,7 @@ function EntrarReal({ ruta, sinApi }: { ruta: RutaEntrar; sinApi: () => void }) 
       ve('clave');
       return setAviso('Tu contraseña ya quedó. Entra con ella.');
     }
-    if (r.tipo === 'sin_api') return setErr('Ahorita no se puede entrar. Inténtalo más tarde.');
+    if (r.tipo === 'sin_api') return setErr(NO_RESPONDE);
     if (comun(r)) return;
     switch (r.codigo) {
       case 'clave_debil':
@@ -598,7 +626,7 @@ function EntrarMuestra({ ruta }: { ruta: RutaEntrar }) {
 
 // ─── El marco de las dos ────────────────────────────────────────────────────
 
-function Puerta({ children }: { children: ReactNode }) {
+function Puerta({ children, privacidad = false }: { children: ReactNode; privacidad?: boolean }) {
   return (
     <div className="puerta">
       <div className="p-izq">
@@ -606,6 +634,13 @@ function Puerta({ children }: { children: ReactNode }) {
         <div className="p-form">{children}</div>
         <p className="pie">
           ¿Te atoraste? <a href={SKOOL} target="_blank" rel="noopener noreferrer">Pide ayuda en Skool</a>
+          {/* /privacidad la sirve el API (server/app.py); con Vite solo no existe */}
+          {privacidad && (
+            <>
+              {' · '}
+              <a href="/privacidad" target="_blank" rel="noopener noreferrer">Aviso de privacidad</a>
+            </>
+          )}
         </p>
       </div>
 

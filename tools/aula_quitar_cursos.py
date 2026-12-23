@@ -86,8 +86,8 @@ def main(argv: list[str] | None = None) -> int:
     ids_rag = sorted(set(ids) | {f.get("leccion_id") or f["id"] for f in filas})
 
     # --- Pinecone
-    from pipeline.buscador_pinecone import BuscadorPinecone
-    motor = BuscadorPinecone(clave_pinecone_dev())
+    from pipeline.buscador_pinecone import INDICE_DEV, BuscadorPinecone
+    motor = BuscadorPinecone(clave_pinecone_dev(), indice=INDICE_DEV)   # herramienta de dev
     host = getattr(motor.describir(), "host", "?")
     trozos = {lid: motor.listar_ids(aula_trozos.prefijo(lid)) for lid in ids_rag}
 

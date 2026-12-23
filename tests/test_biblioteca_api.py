@@ -45,13 +45,16 @@ def test_get_trae_todo_en_una_carga(cliente, mundo):
     assert r.status_code == 200
     d = r.json()
     assert set(d) == {"categorias", "casa", "mios", "fijados", "limites"}
-    assert d["categorias"] == [{"clave": "imagen", "nombre": "Imagen"}, {"clave": "video", "nombre": "Video"},
+    assert d["categorias"] == [{"clave": "aprender", "nombre": "Aprender"},
+                               {"clave": "web", "nombre": "Sitios web"},
+                               {"clave": "seguridad", "nombre": "Seguridad"},
+                               {"clave": "imagen", "nombre": "Imagen"}, {"clave": "video", "nombre": "Video"},
                                {"clave": "guion", "nombre": "Guion y texto"},
                                {"clave": "investigacion", "nombre": "Investigación"}]
     assert d["limites"] == {"fijados": 3, "mios": 100, "titulo": 80, "prompt": 16000}
     assert d["mios"] == [] and d["fijados"] == []
     assert len(d["casa"]) == len(CASA)
-    assert set(d["casa"][0]) == {"id", "titulo", "para_que", "prompt", "categoria", "etiquetas", "lleva_a"}
+    assert set(d["casa"][0]) == {"id", "titulo", "para_que", "prompt", "categoria", "etiquetas", "lleva_a", "skill"}
     assert r.headers["cache-control"] == "no-store"
 
 
@@ -72,7 +75,9 @@ def test_mios_con_su_forma_el_mas_nuevo_primero_y_lleva_a_null(cliente, mundo):
     d = cliente.get("/api/biblioteca").json()
     assert [m["id"] for m in d["mios"]] == [segundo["id"], primero["id"]]
     m = d["mios"][0]
-    assert set(m) == {"id", "titulo", "para_que", "prompt", "categoria", "etiquetas", "origen", "creado", "lleva_a"}
+    assert set(m) == {"id", "titulo", "para_que", "prompt", "categoria", "etiquetas", "origen", "creado", "lleva_a",
+                      "skill"}
+    assert m["skill"] is None
     assert re.fullmatch(r"mio-[0-9a-f]{12}", m["id"]) and m["lleva_a"] is None and m["origen"] == "coi"
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", m["creado"])
     assert m["categoria"] == "imagen"          # un «mío» de imagen no se lleva a la caja: solo se copia

@@ -67,6 +67,7 @@ from server.miembros_admin_api import router as miembros_admin_router
 from server.skool_eventos_api import router as skool_eventos_router
 from server.os_pregunta_api import router as os_pregunta_router
 from server.os_avance_api import router as os_avance_router
+from server.os_sesiones_api import router as os_sesiones_router
 from server.os_entrar_api import router as os_entrar_router
 from server import os_web
 
@@ -183,6 +184,9 @@ app.include_router(miembros_admin_router)
 app.include_router(os_pregunta_router)
 # OS·44 la ficha y el avance del roadmap: /api/os/avance (con sesión), DynamoDB. Antes de static/
 app.include_router(os_avance_router)
+# Las próximas sesiones en vivo: /api/os/sesiones (con sesión), el calendario de Skool por StickyHive,
+# guardado 3 días en DynamoDB. Antes de static/
+app.include_router(os_sesiones_router)
 # OS·40 entrar al OS: /api/os/entrar/* (PÚBLICAS: buscar, código por Resend, contraseña). Antes de static/
 app.include_router(os_entrar_router)
 
@@ -1204,7 +1208,9 @@ def archivo(id_: str, nombre: str):
 # UI·10: las fuentes de la carta de diseño también: llevan versión en el
 # nombre (.v1.woff2) y pesan 30-40 KB cada una.
 INMUTABLES = {"orbe-gpu.v1.js", "orbe.v1.wgsl",
-              "geist-latin.v1.woff2", "bricolage-latin.v1.woff2"}
+              "geist-latin.v1.woff2", "bricolage-latin.v1.woff2",
+              # las del OS, para /glosario
+              "jakarta-latin.v1.woff2", "jetbrains-mono-latin.v1.woff2"}
 # python:3.10-slim no trae /etc/mime.types y la tabla interna de Python no
 # conoce .woff2: sin esto la fuente saldría como text/plain.
 mimetypes.add_type("font/woff2", ".woff2")
@@ -1233,6 +1239,7 @@ def _es_html(resp) -> bool:
 # sirven llenas, por su ruta limpia
 PLANTILLAS = {"automatiza.html": "/automatiza", "privacidad.html": "/privacidad",
               "terminos.html": "/terminos", "acceso.html": "/acceso",
+              "glosario.html": "/glosario",
               # RAG·35: las de la baja solo existen con un token; crudas, a /automatiza
               "baja.html": "/automatiza", "baja-hecha.html": "/automatiza"}
 # 14-oct-2026 · donde /automatiza no se sirve (pipeline/publico.py `publicado`,
@@ -1315,7 +1322,7 @@ def _editor_imagenes_viejo():
 
 
 # OS·48 · Irremplazables OS v4 (os/dist), si está compilado: en /os/ o, donde el entorno lo hace
-# la principal (OS_PRINCIPAL=1, hoy dev), en «/» con /os/ y /estudio/ llevando ahí. Va AQUÍ,
+# la principal (OS_PRINCIPAL=1: dev y prod), en «/» con /os/ y /estudio/ llevando ahí. Va AQUÍ,
 # antes de la portada, de /estudio y de web.montar: en Starlette gana la primera ruta que casa.
 # Sin os/dist o sin la bandera, la portada y el Estudio siguen como abajo.
 os_web.montar(app)
@@ -1549,6 +1556,20 @@ def _terminos(request: Request):
 @app.api_route("/acceso", methods=["GET", "HEAD"], include_in_schema=False)
 def _acceso(request: Request):
     return _pagina_publica(request, "acceso.html")
+
+
+# El glosario público (pedido del dueño, 22-dic-2026): las palabras técnicas de las clases,
+# sin sesión y sin tocar ninguna base. No depende de /automatiza ni de la app vieja.
+# ?termino=token abre una palabra; lo lee static/glosario.js.
+@app.api_route("/glosario", methods=["GET", "HEAD"], include_in_schema=False)
+def _glosario(request: Request):
+    return _pagina_publica(request, "glosario.html")
+
+
+@app.api_route("/glosario/", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/glosario.html", methods=["GET", "HEAD"], include_in_schema=False)
+def _glosario_otras(request: Request):
+    return RedirectResponse(_con_query("/glosario", request), status_code=302)
 
 
 # El montaje «/» de abajo sirve cualquier archivo de static/, y estas tres son

@@ -271,9 +271,23 @@ puesto · Herramientas sin resultados · Roadmap sin armar.
   hora (CDMX, y abajo Bogotá y Quito) y el botón «Ir al evento en Skool», que
   abre la página del evento. Se minimiza a una pastilla y se recuerda mientras
   dure la visita; en el teléfono empieza minimizado, encima de las pestañas.
-- **Ligas de cada evento:** `EVENTO_URL` en `os/src/data/contenido.ts`, una por
-  tipo (Onboarding, Creando Contigo, Masterclass). MUESTRA: hoy las tres abren
-  el calendario; faltan las ligas reales del dueño.
+- **De dónde salen (18 dic 2026, lo pidió el dueño):** del calendario REAL de
+  Skool, por StickyHive (`list_events`). `GET /api/os/sesiones`
+  (`server/os_sesiones_api.py`) lo guarda en DynamoDB (`sistema`, una fila) y lo
+  vuelve a pedir cada 3 días; un admin lo fuerza antes abriendo
+  `/api/os/sesiones?actualizar=1` (p. ej. después de cancelar en Skool las
+  sesiones de las vacaciones). Si en dos semanas no hay sesiones, busca 14 y 28
+  días después. Si StickyHive falla se enseña lo guardado; sin calendario, el
+  aviso no sale. Ya no hay calendario de muestra ni `EVENTO_URL`.
+- **Liga:** el botón abre el calendario de Skool. StickyHive no trae la liga de
+  cada evento; falta confirmar su formato con una liga real.
+- **Cuando está en vivo** dice «En vivo ahora · Empezó a las …» y «Entrar en Skool».
+- **Campana** (19 dic 2026, la pidió el dueño): suena una vez al empezar la
+  sesión si el OS está abierto, o al abrirlo en sus primeros 10 minutos; no se
+  repite al recargar ni con dos pestañas. El botón de la campana del aviso la
+  silencia (se recuerda en el navegador). El sonido es `chime-reward` de la
+  librería SFX, copiado a `os/src/assets/sonidos/` con su procedencia. Sin un
+  primer toque en la página el navegador no deja sonar; con el OS cerrado no suena.
 - **Ya no hay tarjeta en Inicio** (se quitó con la versión C): el aviso es el único lugar.
 - **Se quitan del lateral** (el lateral queda solo para navegar).
 - El aviso «Todavía no vemos tu correo en la comunidad» mide lo mismo que la

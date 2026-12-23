@@ -176,15 +176,25 @@ def fila_de(sub: str) -> dict | None:
     return filas[0] if len(filas) == 1 else None
 
 
+def plan_de(fila: dict) -> str | None:
+    """El plan del export de Skool que trae la fila («anual» o «mensual»); None si no es ninguno.
+
+    No se guarda con el avance (lo escribe el export, no la persona): solo se devuelve para que
+    el OS sepa qué beneficios abrir."""
+    plan = fila.get("plan")
+    return plan if plan in ("anual", "mensual") else None
+
+
 def _vista(fila: dict) -> dict:
     f = base.limpio(fila)
     return {"avance": {**CAMPOS, **f["os"]} if f.get("os") else None,
             "version": int(f.get("os_version") or 0),
-            "actualizado_en": f.get("os_actualizado")}
+            "actualizado_en": f.get("os_actualizado"),
+            "plan": plan_de(f)}
 
 
 def leer(sub: str) -> dict | None:
-    """{avance, version, actualizado_en} de la persona; `avance` es None si nunca guardó.
+    """{avance, version, actualizado_en, plan} de la persona; `avance` es None si nunca guardó.
     None si no tiene fila de miembro. Si DynamoDB falla, la excepción sale."""
     fila = fila_de(sub)
     if fila is None:
@@ -208,7 +218,7 @@ class VersionVieja(Exception):
 def guardar(sub: str, version: int, avance: dict) -> dict | None:
     """Guarda el avance YA VALIDADO (`validar`) si la versión es la que hay.
 
-    Devuelve {avance, version, actualizado_en} con la versión nueva; None si la persona no tiene
+    Devuelve {avance, version, actualizado_en, plan} con la versión nueva; None si la persona no tiene
     fila de miembro. Lanza VersionVieja si otro equipo guardó en medio. Nunca crea la fila."""
     fila = fila_de(sub)
     if fila is None:
@@ -239,7 +249,7 @@ def guardar(sub: str, version: int, avance: dict) -> dict | None:
     antes = int(base.limpio((r.get("Attributes") or {}).get("os") or {}).get("hechos") or 0)
     if avance["hechos"] > antes:
         _anotar_paso(fila["pk"], antes, avance["hechos"], ahora)
-    return {"avance": avance, "version": version + 1, "actualizado_en": ahora}
+    return {"avance": avance, "version": version + 1, "actualizado_en": ahora, "plan": plan_de(fila)}
 
 
 def _anotar_paso(correo: str, de: int, a: int, ahora: str) -> None:

@@ -65,9 +65,38 @@ export function correoDe(token: string | null | undefined): string {
   return typeof c === 'string' ? c.trim().toLowerCase() : '';
 }
 
+/** Los grupos de Cognito del token (`cognito:groups`). Solo para decidir qué se pinta: quién puede
+ *  qué lo decide el API con el mismo token (server/auth.py). */
+export function gruposDe(token: string | null | undefined): string[] {
+  const g = reclamos(token)?.['cognito:groups'];
+  return Array.isArray(g) ? g.filter((x): x is string => typeof x === 'string') : [];
+}
+
 export const idToken = (): string | null => lee(LLAVE_ID);
 export const segundosRestantes = (): number => segundosDe(idToken());
 export const correoDeSesion = (): string => correoDe(idToken());
+/** El token vigente es de alguien del grupo `admin`. */
+export const esAdminDeSesion = (): boolean => segundosRestantes() > 0 && gruposDe(idToken()).includes('admin');
+
+/** La máquina del dueño (Vite o el server local), no dev ni prod. */
+export function esLocal(host: string = window.location.hostname): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '');
+  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
+}
+
+/**
+ * Cómo corre el OS:
+ *   real    → hay Cognito detrás (dev y prod): Entrar de verdad y el avance en el API;
+ *   muestra → en local sin Cognito, o con Vite solo: los datos de ejemplo de siempre;
+ *   caido   → fuera de local sin respuesta de /api/auth/config: ni la muestra (nombres falsos y
+ *             cualquier código entra) ni lo real; la pantalla pide intentarlo más tarde.
+ */
+export type Modo = 'real' | 'muestra' | 'caido';
+
+export function modoDe(c: Config | null, local: boolean): Modo {
+  if (c?.activo) return 'real';
+  return local ? 'muestra' : 'caido';
+}
 
 /** ¿Hay sesión de Cognito en este navegador? Un id_token vigente o, si ya venció, con qué renovarlo. */
 export function haySesion(): boolean {
@@ -100,7 +129,8 @@ export function borrarTokens(): void {
 
 let configPromesa: Promise<Config | null> | null = null;
 
-/** /api/auth/config (público). null si no hay API detrás (Vite solo) o no responde. */
+/** /api/auth/config (público). null si no hay API detrás (Vite solo) o no responde; un null no se
+ *  guarda, para que «Intentar otra vez» vuelva a preguntar. */
 export function config(): Promise<Config | null> {
   configPromesa ??= fetch('/api/auth/config', { credentials: 'omit', headers: { Accept: 'application/json' } })
     .then(async (r) => {
@@ -108,8 +138,21 @@ export function config(): Promise<Config | null> {
       const d = (await r.json()) as Partial<Config>;
       return { activo: d.activo === true, dominio: String(d.dominio ?? ''), client_id: String(d.client_id ?? '') };
     })
-    .catch(() => null);
+    .catch(() => null)
+    .then((c) => {
+      if (!c) configPromesa = null;
+      return c;
+    });
   return configPromesa;
+}
+
+/** ¿Se pinta el panel de Escenarios? En la muestra sí; en lo real, solo para el grupo `admin`
+ *  (lo que cambia se sube como avance de esa persona); caído, no. */
+export const veEscenarios = (m: Modo, admin: boolean): boolean => m === 'muestra' || (m === 'real' && admin);
+
+/** El modo de esta página (ver `Modo`). */
+export async function modo(): Promise<Modo> {
+  return modoDe(await config(), esLocal());
 }
 
 let refrescoEnCurso: Promise<boolean> | null = null;

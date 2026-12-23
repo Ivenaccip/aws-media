@@ -44,7 +44,7 @@ def test_el_archivo_es_valido_de_principio_a_fin(doc):
     assert len(validos) == len(doc["prompts"])
 
 
-def test_cada_prompt_cae_en_una_de_las_cuatro_categorias(prompts):
+def test_cada_prompt_cae_en_una_de_las_categorias_del_api(prompts):
     """No se fija cuántos prompts trae el archivo ni cómo se reparten: el dueño lo reemplaza a su gusto."""
     por_categoria = {c: sum(p["categoria"] == c for p in prompts) for c in api.CLAVES_CATEGORIA}
     assert sum(por_categoria.values()) == len(prompts)
@@ -67,7 +67,18 @@ def test_titulo_para_que_y_prompt_con_largos_razonables(prompts):
 
 
 def test_categorias_validas(prompts):
-    assert all(p["categoria"] in {"imagen", "video", "guion", "investigacion"} for p in prompts)
+    assert all(p["categoria"] in {"aprender", "web", "seguridad", "imagen", "video", "guion", "investigacion"}
+               for p in prompts)
+
+
+def test_los_que_traen_skill_dicen_su_comando_y_cierran_ofreciendola(prompts):
+    """Los prompts que salen de una skill del dueño cierran con «Conviértelo a /…» y el comando es el mismo."""
+    con_skill = [p for p in prompts if p.get("skill")]
+    assert con_skill, "los 4 prompts de las skills del dueño deben estar en la casa"
+    for p in con_skill:
+        assert re.fullmatch(r"/[a-z0-9]+(-[a-z0-9]+)*", p["skill"]), p["id"]
+        assert p["lleva_a"] is None, p["id"]
+        assert p["skill"] in p["prompt"], p["id"]
 
 
 def test_lleva_a_coherente_imagen_y_video_llevan_guion_e_investigacion_no(prompts):
@@ -97,8 +108,11 @@ def test_hasta_tres_etiquetas_cortas_y_sin_repetir(prompts):
 
 
 def test_el_texto_esta_en_espanol_sin_dinero_ni_modelos(prompts):
+    """Sin precios y sin el nombre de un modelo («gpt-4o», «gpt-5»…). El nombre de una herramienta que la
+    persona usa por su cuenta sí puede ir: «Sitios web de 1,000 USD» le pide armar imágenes en ChatGPT."""
     todo = json.dumps(prompts, ensure_ascii=False).lower()
-    assert "centavos" not in todo and "gpt" not in todo and "$" not in todo
+    assert "centavos" not in todo and "$" not in todo
+    assert not re.search(r"gpt-\w", todo)
 
 
 def test_los_ids_de_la_casa_no_chocan_con_los_de_los_mios():
@@ -131,6 +145,10 @@ def _doc_con(doc, **cambios):
     ({"lleva_a": None}, "lleva_a"),                       # imagen sin destino
     ({"lleva_a": "video"}, "lleva_a"),                    # imagen que se lleva a video
     ({"categoria": "guion"}, "lleva_a"),                  # guion que dice llevarse a imagen
+    ({"skill": "feynman"}, "skill"),                      # sin la diagonal
+    ({"skill": "/Con-Mayusculas"}, "skill"),
+    ({"skill": "/" + "x" * 40}, "skill"),
+    ({"skill": ["/feynman"]}, "skill"),
 ])
 def test_el_validador_caza_cada_descuido(muestra, cambios, pista):
     validos, problemas = api.validar_casa(_doc_con(muestra, **cambios))

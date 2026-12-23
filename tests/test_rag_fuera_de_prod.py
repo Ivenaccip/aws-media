@@ -30,20 +30,22 @@ PID = "AbCdEfGhIjKlMn_-"
 LEGALES = ("privacidad.html", "terminos.html")
 # sha256 de server/sin_automatiza/: static/terminos.html y static/robots.txt de
 # main en 98548db (versión 2026-10-03, PR 174), lo que producción publica desde
-# el 3-oct-2026, y privacidad.html en su versión 2026-12-17 (los cambios del OS
-# que aprobó el dueño el 17-dic-2026; la 2026-10-03 era
+# el 3-oct-2026, y privacidad.html en su versión 2026-12-22 (Loom, StickyHive y las
+# clases grabadas, que aprobó el dueño el 22-dic-2026; la 2026-12-17 era
+# f48532a1518a0fdf07979ba86fddfcc92fb6271c462173db5bd827c7206626e7 y la 2026-10-03
 # 56dbde79635c7f7a6bd8d9be01bf69d2557439e2ecda5b542f94a65b092f1afc). Cambiar la
 # huella de una legal es cambiar el texto legal de producción: se anuncia en la
 # comunidad antes de que valga (términos §11, privacidad §12) y luego se cambia
-# aquí.
+# aquí. robots.txt suma /glosario desde el 22-dic-2026 (página pública que pidió el
+# dueño; antes era e704c957708d31e9c3fe351e27165d4ccc14461e435c74f6d634863b4266847e).
 HUELLAS_PRODUCCION = {
-    "privacidad.html": "f48532a1518a0fdf07979ba86fddfcc92fb6271c462173db5bd827c7206626e7",
+    "privacidad.html": "7c998de123e7cec9ced1ea5239b45117c3bf5c5ad0c12d622dc9405ca22007ff",
     "terminos.html": "1dafbb0ecf072e31f2270afaf89cbab4acde9aa24e2f51e95e8f178c1be1b736",
-    "robots.txt": "e704c957708d31e9c3fe351e27165d4ccc14461e435c74f6d634863b4266847e",
+    "robots.txt": "552f559a53a40136ce70c16048a61137642ed14e5737880e1ab37c93adbd8afd",
 }
 # La versión que dice cada legal de producción arriba. La de privacidad es la misma que
-# AVISO_VERSION de la plantilla (2026-12-17): sus secciones 1 a 13 dicen lo mismo.
-VERSIONES_PRODUCCION = {"privacidad.html": "2026-12-17", "terminos.html": "2026-10-03"}
+# AVISO_VERSION de la plantilla (2026-12-22): sus secciones 1 a 13 dicen lo mismo.
+VERSIONES_PRODUCCION = {"privacidad.html": "2026-12-22", "terminos.html": "2026-10-03"}
 
 
 def _como_produccion(monkeypatch):
@@ -184,7 +186,7 @@ def test_las_copias_son_el_texto_que_produccion_ya_publica(nombre):
 
 
 def test_en_produccion_robots_es_el_de_siempre(produccion):
-    """El de main: solo la portada y la entrada. Ni /automatiza ni sus archivos,
+    """El de main: solo la portada, la entrada y el glosario. Ni /automatiza ni sus archivos,
     y las legales siguen fuera de los buscadores, como hasta hoy."""
     r = produccion.get("/robots.txt")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/plain")

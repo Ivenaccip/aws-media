@@ -35,9 +35,10 @@ class MotorDoble:
     """Lo que el script usa de BuscadorPinecone."""
     ultimo: "MotorDoble | None" = None
 
-    def __init__(self, clave: str):
+    def __init__(self, clave: str, *, indice: str | None = None):
         assert clave == "clave-de-dev"
-        self.nombre = "aula-v1"
+        assert indice == "aula-dev", "es herramienta de dev: nunca el índice de prod"
+        self.nombre = indice
         self.ids = {"empieza-aqui-01#v#0", "empieza-aqui-01#r#0", "onboarding-01#v#0",
                     "onboarding-pro-01#v#0", "onboarding-pro-01#v#1", "prompting-01#v#0"}
         self.borrados: list[str] = []

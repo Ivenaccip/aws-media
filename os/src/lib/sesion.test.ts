@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { correoDe, reclamos, segundosDe } from './sesion';
+import { correoDe, esLocal, gruposDe, modoDe, reclamos, segundosDe, veEscenarios } from './sesion';
 
 /** Un JWT de mentira (sin firma que valga: el front no la revisa, la revisa el API). */
 function jwt(datos: Record<string, unknown>): string {
@@ -43,5 +43,63 @@ describe('correoDe', () => {
   it('sin correo, vacío', () => {
     expect(correoDe(jwt({ sub: 'x' }))).toBe('');
     expect(correoDe(undefined)).toBe('');
+  });
+});
+
+describe('gruposDe', () => {
+  it('los grupos de Cognito del token', () => {
+    expect(gruposDe(jwt({ 'cognito:groups': ['admin', 'coach'] }))).toEqual(['admin', 'coach']);
+  });
+
+  it('sin grupos, o con basura, ninguno', () => {
+    expect(gruposDe(jwt({}))).toEqual([]);
+    expect(gruposDe(jwt({ 'cognito:groups': 'admin' }))).toEqual([]);
+    expect(gruposDe(jwt({ 'cognito:groups': ['admin', 3] }))).toEqual(['admin']);
+    expect(gruposDe(null)).toEqual([]);
+  });
+});
+
+describe('esLocal', () => {
+  it('la máquina del dueño', () => {
+    for (const h of ['localhost', '127.0.0.1', '::1', '[::1]', 'os.localhost', 'LOCALHOST']) expect(esLocal(h)).toBe(true);
+  });
+
+  it('dev y prod no', () => {
+    for (const h of ['irremplazables.com', 'dev.irremplazables.com', 'localhost.ejemplo.com', '10.0.0.5']) expect(esLocal(h)).toBe(false);
+  });
+});
+
+describe('modoDe', () => {
+  const cfg = (activo: boolean) => ({ activo, dominio: 'auth.ejemplo.mx', client_id: 'x' });
+
+  it('con Cognito es lo real, en cualquier lado', () => {
+    expect(modoDe(cfg(true), false)).toBe('real');
+    expect(modoDe(cfg(true), true)).toBe('real');
+  });
+
+  it('la muestra, solo en local', () => {
+    expect(modoDe(null, true)).toBe('muestra');
+    expect(modoDe(cfg(false), true)).toBe('muestra');
+  });
+
+  it('fuera de local sin Cognito o sin respuesta: caído, nunca la muestra', () => {
+    expect(modoDe(null, false)).toBe('caido');
+    expect(modoDe(cfg(false), false)).toBe('caido');
+  });
+});
+
+describe('veEscenarios', () => {
+  it('en la muestra, siempre', () => {
+    expect(veEscenarios('muestra', false)).toBe(true);
+  });
+
+  it('en lo real, solo el grupo admin', () => {
+    expect(veEscenarios('real', true)).toBe(true);
+    expect(veEscenarios('real', false)).toBe(false);
+  });
+
+  it('caído, nunca', () => {
+    expect(veEscenarios('caido', true)).toBe(false);
+    expect(veEscenarios('caido', false)).toBe(false);
   });
 });

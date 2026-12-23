@@ -1,11 +1,14 @@
-"""G2 — el catálogo del Aula pasa a la tabla `clases` de DEV (docs/AULA-GRABACIONES.md, C-D1).
+"""G2 — el catálogo del Aula pasa a la tabla `clases` (docs/AULA-GRABACIONES.md, C-D1).
 Lo corre el dueño en su máquina, desde la raíz del repo:
 
-    python tools/aula_a_tabla.py                # ENSAYO: qué haría. Solo LEE la tabla
-    python tools/aula_a_tabla.py --confirmar    # escribe las familias y las lecciones que falten
+    python tools/aula_a_tabla.py                               # ENSAYO en dev. Solo LEE la tabla
+    python tools/aula_a_tabla.py --confirmar                   # escribe en dev lo que falte
+    python tools/aula_a_tabla.py --entorno prod                # ENSAYO en prod
+    python tools/aula_a_tabla.py --entorno prod --confirmar    # escribe en prod: pide teclear PROD
 
-SOLO DEV. La tabla es `aws-media-os-dev-clases` y está fija aquí: lo que diga OS_TABLAS (en el .env
-o en la terminal) no cuenta, y esta herramienta no lee el .env. Prod lleva su propio «va».
+Dev por default. La tabla sale de `--entorno` y está fija aquí (`aws-media-os-dev-clases` o
+`aws-media-os-clases`): lo que diga OS_TABLAS (en el .env o en la terminal) no cuenta, y esta
+herramienta no lee el .env. Prod la pidió el dueño el 21 dic 2026 («que se vean las clases»).
 Credenciales: las de AWS de tu máquina (las mismas con las que corres cdk). Ninguna clave de API.
 
 DE DÓNDE SALE
@@ -52,6 +55,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 PREFIJO_DEV = "aws-media-os-dev"
+PREFIJO_PROD = "aws-media-os"
 AULA = RAIZ / "media" / "library" / "aula"
 LOOM = AULA / "loom.json"
 TRANSCRIPTS = AULA / "transcripts"
@@ -253,19 +257,22 @@ def reporte(pasos: list[Paso], *, familias: list, familias_en_tabla: bool) -> No
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--confirmar", action="store_true", help="escribe en la tabla de DEV")
+    ap.add_argument("--confirmar", action="store_true", help="escribe en la tabla (en prod pide teclear PROD)")
+    ap.add_argument("--entorno", default="dev", choices=["dev", "prod"])
     ap.add_argument("--catalogo", type=Path, default=aula_catalogo.RUTA)
     ap.add_argument("--loom", type=Path, default=LOOM)
     args = ap.parse_args(argv)
 
-    # SOLO dev, pase lo que pase en el entorno.
+    # La tabla del entorno que se pidió, pase lo que pase en las variables.
+    prod = args.entorno == "prod"
+    prefijo = PREFIJO_PROD if prod else PREFIJO_DEV
     os.environ["OS_BACKEND"] = "dynamo"
-    os.environ["OS_TABLAS"] = PREFIJO_DEV
+    os.environ["OS_TABLAS"] = prefijo
     from pipeline.dynamo import base
     from pipeline.dynamo import clases as d
     tabla = base.nombre_tabla("clases")
-    if not tabla.startswith(PREFIJO_DEV + "-"):
-        raise SystemExit(f"La tabla no es la de dev ({tabla}). No se toca nada.")
+    if tabla != f"{prefijo}-clases":
+        raise SystemExit(f"La tabla no es la de {args.entorno} ({tabla}). No se toca nada.")
 
     try:
         lecciones, familias = aula_catalogo.cargar_con_familias(args.catalogo)
@@ -282,9 +289,12 @@ def main(argv: list[str] | None = None) -> int:
     pasos = planear(lecciones, estado_loom, filas)
     reporte(pasos, familias=familias, familias_en_tabla=familias_en_tabla)
     if not args.confirmar:
-        print("\nEs un ensayo: no se escribió nada. Para escribir: "
-              "python tools/aula_a_tabla.py --confirmar")
+        print("\nEs un ensayo: no se escribió nada. Para escribir: python tools/aula_a_tabla.py "
+              + ("--entorno prod " if prod else "") + "--confirmar")
         return 0
+    if prod and input("Teclea PROD para escribir en la tabla de prod: ").strip() != "PROD":
+        print("Cancelado: no se escribió nada.")
+        return 1
 
     hecho = aplicar(pasos, familias, d)
     print("\nListo: " + " · ".join(f"{k}: {v}" for k, v in sorted(hecho.items())))

@@ -4,7 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { CAMINO_INICIAL, idCamino } from '../data/contenido';
-import { aAvance, deAvance, guardarAvance, huella, junta, leerAvance, type Avance } from '../lib/avance';
+import { aAvance, deAvance, guardarAvance, huella, junta, leerAvance, type Avance, type Guardado } from '../lib/avance';
 import { lee } from '../lib/ficha';
 import { ve, type Ruta } from '../lib/router';
 import { borrarTokens, config, correoDeSesion, haySesion, mantener, refrescar } from '../lib/sesion';
@@ -125,6 +125,11 @@ const nubeNueva = (activa = false): Nube => ({ activa, version: null, subido: ''
 /** El estado con lo guardado en el API encima, sin perder progreso de este navegador. */
 const conGuardado = (e: Estado, guardado: Avance): Estado => ({ ...e, ...deAvance(junta(guardado, aAvance(e))) });
 
+/** El plan que dice el API (el del export de Skool) manda sobre el del navegador. Si no dice
+ *  ninguno (un API viejo, o la fila no trae plan), se queda el que había. */
+export const conPlan = (e: Estado, g: Pick<Guardado, 'plan'>): Estado =>
+  (g.plan === 'anual' || g.plan === 'mensual') && g.plan !== e.plan ? { ...e, plan: g.plan } : e;
+
 export function ProveedorOS({ children }: { children: ReactNode }) {
   const [e, setE] = useState<Estado>(cargar);
   const [tost, setTost] = useState('');
@@ -218,7 +223,8 @@ export function ProveedorOS({ children }: { children: ReactNode }) {
       n.renovado = false;
       const guardado = r.datos.avance;
       n.subido = guardado ? huella(guardado) : '';
-      if (guardado) setE((p) => conGuardado(p, guardado));
+      const { datos } = r;
+      setE((p) => conPlan(guardado ? conGuardado(p, guardado) : p, datos));
       setPulso((x) => x + 1);
     },
     [pararNube, reintentar, renovar],
@@ -317,6 +323,7 @@ export function ProveedorOS({ children }: { children: ReactNode }) {
         const guardado = r.datos.avance;
         n.subido = guardado ? huella(guardado) : '';
         if (guardado) sig = conGuardado(sig, guardado);
+        sig = conPlan(sig, r.datos);
       } else if (r.tipo === 'sin_api') {
         n.activa = false;
       }
