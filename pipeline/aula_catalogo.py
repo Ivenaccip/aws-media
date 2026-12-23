@@ -228,6 +228,23 @@ def por_id(lecciones: list[Leccion]) -> dict[str, Leccion]:
     return {l.id: l for l in lecciones}
 
 
+RELLENO = "POR-LLENAR"     # la liga de relleno del borrador (aula_borrador.LIGA_POR_LLENAR)
+
+
+def liga_publica(url) -> str | None:
+    """La liga que se le puede enseñar al alumno, o None.
+
+    Tiene que ser http(s) con host y no ser el relleno «https://www.skool.com/POR-LLENAR-<id>», que
+    tiene forma de liga de Skool pero no lleva a ninguna lección (23 dic 2026: 4 de 85 lecciones)."""
+    if not isinstance(url, str) or RELLENO.casefold() in url.casefold():
+        return None
+    from urllib.parse import urlsplit
+    partes = urlsplit(url.strip())
+    if partes.scheme not in ("http", "https") or not partes.netloc:
+        return None
+    return url.strip()
+
+
 def ids_buscables(lecciones: list[Leccion], cursos: list[str] | None = None) -> list[str]:
     """Las lecciones que pueden salir en una búsqueda: visibles y, si se pide,
     de esos cursos. Se manda a Pinecone como filtro; ocultar es inmediato."""

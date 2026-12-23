@@ -106,6 +106,7 @@ Los comentarios «Lleva: …» en Trello esperan a que el dueño apruebe el plan
 | 6 | OS·43.3 Catálogo: quitar los 3 cursos del tutorial | corre en la máquina del dueño | — | `6b184879fd0e1d739686896d` |
 | 6 | OS·43.4 Llenar las ligas POR-LLENAR con StickyHive | máquina del dueño | clave StickyHive | `6b1848796f63e0434cde69ac` |
 | 6 | OS·43.5 Caminos y ruta con los cursos reales | | D·7 | `6b18487a1bc3abf87593fbe9` |
+| ✅ | Roadmaps A: los 4 roadmaps aprobados (23 dic 2026) | back: `media/library/aula/roadmaps.json` (los pasos del commit e2b1891, revisión en `docs/os-v4/BORRADOR-ROADMAPS-A.md`), su validador `pipeline/aula_roadmaps.py` y `GET /api/os/roadmap/{camino}` (`server/os_roadmap_api.py`), con la clase y su liga desde la tabla `clases`. Una sola regla de liga (`aula_catalogo.liga_publica`: http(s) y sin «POR-LLENAR») también en «Pregúntale a la clase». En `caminos.json`, «audiencia» cambia Blotato por Edición con IA y «vender-ia» suma Marketing y Blotato. Falta: el front (Panel) y la liga real de claude-101-01 (paso 9 de «Desde cero») | curso «Edición con IA» en dev (#251) | — |
 | 7 | OS·41 Traer perfiles de Skool automáticamente | StickyHive | clave | `6b11074812c4517070828308` |
 | 7 | OS·42 Saber si cada persona es mensual o anual | no está confirmado que StickyHive lo dé | clave | `6b110749aee2663afa8cc7f1` |
 | 7 | OS·47 Próximas sesiones desde el calendario de Skool | | clave | `6b11074c7459ab0b60a24668` |
