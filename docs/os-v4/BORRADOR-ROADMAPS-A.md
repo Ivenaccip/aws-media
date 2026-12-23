@@ -4,9 +4,11 @@
 - 22 dic 2026, segunda vuelta, con las notas del dueño aplicadas.
 - 23 dic 2026: entra «Crear audiencia», armado con el curso nuevo «Edición con IA» (ya en el RAG, en Loom
   y en Skool).
+- **23 dic 2026: aprobado por el dueño.** Se montan los 4 caminos juntos, con las decisiones de abajo.
 - Ningún miembro lo ve todavía.
-- Cuando el dueño lo apruebe, Fase 1 lo pasa a `media/library/aula/roadmaps.json` con su validador. Mientras,
-  la versión en datos es `docs/os-v4/roadmaps.borrador.json`.
+- Lo monta Fase 1 en dev, con el «va» del dueño en su sesión: pasa `docs/os-v4/roadmaps.borrador.json` a
+  `media/library/aula/roadmaps.json` con su validador y hace los cambios de `caminos.json`. Panel conecta
+  «Mi roadmap» a esos datos. Luego dev → main y deploy de prod.
 
 ## Cómo se armó
 
@@ -79,7 +81,7 @@ Orden que pidió el dueño: primero imágenes, luego crear videos y al final edi
      IA» (en el catálogo, «Marketing y Creación de Contenido con IA») se va a dar de baja. Ninguna lección de
      ese curso en el catálogo es de edición: las que usa el roadmap son de imágenes (2 y 4) y de video (8).
 
-   Dos cosas para que decidas:
+   Dos cosas para que decidas (no frenan el montaje):
    - **La semana 4 necesita Claude Code** en la computadora, y su clase 9 (lección 10 en el OS) usa CapCut.
      Ninguna clase del camino enseña a instalar Claude Code: el curso de Skool «Claude Code | Elige tu IA» no
      está en el RAG.
@@ -93,14 +95,23 @@ Orden que pidió el dueño: primero imágenes, luego crear videos y al final edi
    - su texto de búsqueda.
 
    Eso lo hace Fase 1 en dev, junto con el roadmap.
+
+   **Cambios de `caminos.json` para Fase 1** (los textos de búsqueda solo cuentan si se siguen usando):
+   - `audiencia`: `cursos` suma «Edición con IA» y ya no lleva «Blotato»; `semanas[3]` = «Edita tus videos
+     con IA»; `busqueda.4` = «editar tus videos con IA: Claude Code, B-roll y el flujo completo».
+   - `vender-ia`: `cursos` suma «Marketing y Creación de Contenido con IA» y «Blotato»; `semanas[3]` =
+     «Promociona tu oferta» (mi propuesta; el dueño puede cambiar el nombre); `busqueda.4` = «promocionar tu
+     oferta con imágenes, video y publicaciones en tus redes».
 3. **Sin liga en prod:** Claude 101 lección 1 (paso 9 de «Desde cero»). Hasta que tenga su liga, no muestra
    «Ver clase».
 4. **No hay un tipo «Video»** en «Lo que has construido»: los pasos de video no suman ahí.
-5. **Decisiones del contrato**, con mi recomendación:
-   - fechas de las semanas: quitarlas y dejar «Semana 1, 2, 3, 4»;
-   - si alguien cambia de camino: sus pasos hechos vuelven a 0;
-   - corregir un roadmap publicado: solo textos y clases;
-   - quien ya marcó pasos en la muestra: decisión tuya.
+5. **Decisiones del contrato**, tomadas por el dueño el 23 dic:
+   - se montan los 4 caminos juntos;
+   - las semanas no llevan fechas: en su lugar van sus pasos («Semana 1 · pasos 1 al 4», «Semana 2 · pasos
+     5 al 8»…);
+   - si alguien cambia de camino, sus pasos hechos vuelven a 0;
+   - un roadmap publicado se corrige solo en textos y clases, sin cambiar el número de pasos;
+   - quien ya marcó pasos en la muestra (la repostería) empieza en 0.
 
 ## Los 4 roadmaps
 

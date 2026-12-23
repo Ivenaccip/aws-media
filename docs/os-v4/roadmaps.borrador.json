@@ -1,6 +1,6 @@
 {
  "version": 1,
- "nota": "BORRADOR 22-23 dic 2026, por revisar con el dueño (docs/os-v4/BORRADOR-ROADMAPS-A.md).",
+ "nota": "APROBADO por el dueño el 23 dic 2026 (docs/os-v4/BORRADOR-ROADMAPS-A.md): se montan los 4 juntos. Fase 1 lo pasa a media/library/aula/roadmaps.json con su validador.",
  "caminos": {
   "desde-cero": [
    {
