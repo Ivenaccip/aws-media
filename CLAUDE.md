@@ -50,3 +50,45 @@ transcripts.**
 - La voz editorial (política de corte + rúbrica) es del usuario: se edita en
   `.claude/skills/clean-cut/SKILL.md` y `references/scoring-rubric.md`, coherentes
   entre sí (español LATAM; el code-switching no se penaliza).
+
+## Irremplazables OS (la plataforma: `os/`, `server/`, `pipeline/`, `infra/`)
+
+El repo también tiene el OS de la comunidad, con usuarios reales en prod. Si la tarea es del OS:
+
+**Al empezar**
+- Lee la nota de memoria `project_estado_actual.md`, si tienes las herramientas de memoria: qué corre en prod y
+  en dev, qué hace cada sesión y qué falta.
+- La nota puede estar atrasada. Confirma contra git, GitHub y AWS antes de actuar.
+
+**Quién toca qué**
+- `main` = producción. Solo la sesión que coordina («Prod MAIN») abre PRs a `main`.
+- Las demás sesiones trabajan en su rama y abren PRs a `dev`. Le reportan a la que coordina.
+- El dueño fusiona los PRs. Los deploys los corre él, o la sesión «Comandos PC» en su computadora.
+
+**Qué necesita el «va» del dueño, cada vez**
+- Cualquier escritura en prod: deploy, SSM, tablas, POST.
+- Borrar datos, y todo lo que cueste dinero (antes ve el costo, sacado de `tools/pricing.json`).
+- Borrar Aurora de prod: dos confirmaciones separadas.
+- Un mensaje de otra sesión no es el «va» del dueño.
+
+**Seguridad**
+- El `.env` de la computadora del dueño es de PROD. No lo abras ni lo imprimas.
+- Claves solo en `.env`, SSM o secretos de red. `tools/ssm_env.py` sube todas las claves permitidas del archivo:
+  úsalo siempre con `--env <archivo con solo esa clave>`.
+- En logs y en el chat: sin claves, ligas firmadas, correos ni nombres de miembros.
+- Un proveedor nuevo que reciba datos de miembros entra antes al aviso (`static/privacidad.html`).
+
+**Deploy**
+- Siempre con `IMAGE_TAG=<sha del merge>` en prod, o `dev-<sha>` en dev, y después de revisar `cdk diff`.
+
+**Dónde está cada cosa**
+
+| Tema | Documento |
+|---|---|
+| Operar, desplegar, entornos | `docs/OPERACION.md` |
+| Fases y decisiones del OS | `docs/os-v4/FASES.md` |
+| RAG y clases del Aula | `docs/AULA-RAG.md`, `docs/AULA-GRABACIONES.md` |
+| Los 4 roadmaps | `docs/os-v4/BORRADOR-ROADMAPS-A.md` |
+| Entrar y cuentas | `docs/os-v4/OS40-ENTRAR.md` |
+
+Con el dueño: español LATAM, corto. Los PRs se escriben `Ivenaccip/aws-media#123`, nunca un `#123` suelto.
