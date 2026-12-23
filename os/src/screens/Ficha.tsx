@@ -6,14 +6,15 @@
 // barra de avance y se llena mientras contesta.
 import type { LucideIcon } from 'lucide-react';
 import {
-  ArrowLeft, ArrowRight, ArrowUp, Check, Compass, Gauge, Handshake, Lock, Megaphone, Mic, Sparkles, Sprout, Store, Target,
+  ArrowLeft, ArrowRight, ArrowUp, Check, Compass, Gauge, Handshake, Info, Lock, Megaphone, Mic, Sparkles, Sprout, Store, Target,
 } from 'lucide-react';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { Regalo } from '../components/Regalo';
 import { Ayuda, Boton, Err, Insignia, Logo } from '../components/ui';
-import { CAMINO_INICIAL, CAMINOS, MIN_TEMPORADA } from '../data/contenido';
+import { CAMINO_INICIAL, CAMINOS, caminoDe } from '../data/contenido';
 import { EJEMPLOS, LLAVES, OPC_BUSCA, OPC_NIVEL, OPC_PARA, afinidad, lee } from '../lib/ficha';
+import { eligeCamino, minutosDe, useRoadmap } from '../lib/roadmap';
 import { ve, type Ruta } from '../lib/router';
 import { desdeTexto, HORAS_MAX, ritmoTxt, useOS } from '../state/store';
 
@@ -184,7 +185,9 @@ function Entendimos() {
         <Boton
           v="inverse" tam="lg" icoDer={ArrowRight} disabled={faltan > 0}
           onClick={() => {
-            set({ camino: CAMINOS[afinidad(e).rec]?.id ?? CAMINO_INICIAL });
+            // quien ya tiene roadmap se queda en su camino (cambiarlo vuelve sus pasos a 0): ve el
+            // recomendado marcado y decide en el paso 3
+            if (!e.armado) set({ camino: CAMINOS[afinidad(e).rec]?.id ?? CAMINO_INICIAL });
             ve('camino');
           }}
         >
@@ -204,11 +207,18 @@ function CaminoYRitmo() {
   const { e, set } = useOS();
   const af = afinidad(e.nivel ? e : { para: ['Para mi negocio'], nivel: 'La uso a veces', busca: 'Ahorrar tiempo en mi trabajo' });
   const dijo = lee(e.texto).horas;
-  const semanas = Math.max(4, Math.ceil(MIN_TEMPORADA / 60 / e.horas));
+  // el camino y los pasos con los que llegó: si elige otro, sus pasos vuelven a 0; si regresa, los recupera
+  const [antes] = useState(() => ({ camino: e.camino, hechos: e.armado ? e.hechos : 0 }));
+  const { r } = useRoadmap(caminoDe(e.camino).id);
+  // los minutos del roadmap de ese camino; mientras llega, no se inventa la cuenta
+  const total = r.tipo === 'listo' ? minutosDe(r.pasos) : 0;
+  const semanas = total ? Math.max(4, Math.ceil(total / 60 / e.horas)) : 0;
+  const horasPara4 = Math.ceil(total / 60 / 4);
   const porSemana = Math.round((e.horas * 60) / 4);
-  const ritmoNota =
-    semanas > 4
-      ? `Con ${ritmoTxt(e.horas)} tu temporada se estira a unas ${semanas} semanas. Con 3 horas la terminas en 4.`
+  const ritmoNota = !total
+    ? ''
+    : semanas > 4
+      ? `Con ${ritmoTxt(e.horas)} tu temporada se estira a unas ${semanas} semanas. Con ${horasPara4} ${horasPara4 === 1 ? 'hora' : 'horas'} la terminas en 4.`
       : `Con ${ritmoTxt(e.horas)} terminas tu temporada en 4 semanas: unos ${porSemana} minutos por paso.`;
 
   return (
@@ -217,8 +227,18 @@ function CaminoYRitmo() {
       <div className="cab">
         <p className="eb go">Paso 3 de 3 · camino y ritmo</p>
         <h1 className="h1">Elige tu camino</h1>
-        <p className="sub">Con tu ficha te recomendamos uno. Tú decides, y puedes cambiarlo después desde tu perfil sin perder lo avanzado.</p>
+        <p className="sub">Con tu ficha te recomendamos uno. Tú decides, y puedes cambiarlo después; si lo cambias, tus pasos hechos vuelven a 0.</p>
       </div>
+
+      {antes.hechos > 0 && (
+        <div className="aviso" role="note">
+          <span className="tip-i"><Info size={20} aria-hidden /></span>
+          <p>
+            Llevas <b>{antes.hechos} {antes.hechos === 1 ? 'paso hecho' : 'pasos hechos'}</b> en «{caminoDe(antes.camino).nm}».
+            {e.camino === antes.camino ? ' Si eliges otro camino, vuelven a 0.' : ' En este camino empiezas en 0; si vuelves a elegir el tuyo aquí, los recuperas.'}
+          </p>
+        </div>
+      )}
 
       {/* Los 4 caminos en una fila */}
       <p className="eb" style={{ margin: '4px 0 12px' }}>Los cuatro caminos</p>
@@ -228,7 +248,7 @@ function CaminoYRitmo() {
           const sel = c.id === e.camino;
           const rec = i === af.rec;
           return (
-            <button key={c.nm} type="button" className={`cam${sel ? ' sel' : ''}${rec ? ' rec' : ''}`} role="radio" aria-checked={sel} onClick={() => set({ camino: c.id })}>
+            <button key={c.nm} type="button" className={`cam${sel ? ' sel' : ''}${rec ? ' rec' : ''}`} role="radio" aria-checked={sel} onClick={() => set(eligeCamino(antes, c.id))}>
               <span className="ill" aria-hidden>
                 <svg className="ill-t" viewBox="0 0 240 120" preserveAspectRatio="none">
                   <path d="M-10 92 C 40 40, 90 40, 120 70 S 200 110, 250 40" fill="none" stroke="currentColor" strokeWidth="3" strokeDasharray="2 10" strokeLinecap="round" />
@@ -255,7 +275,7 @@ function CaminoYRitmo() {
           <div className="sp" style={{ minWidth: 260 }}>
             <p className="eb" id="h-horas">¿Cuántas horas a la semana le puedes dedicar?</p>
             <p className="ritmo-v"><b className="num">{e.horas}</b> {e.horas === 1 ? 'hora' : 'horas'} a la semana</p>
-            <p className="cap">{ritmoNota}</p>
+            {ritmoNota && <p className="cap">{ritmoNota}</p>}
           </div>
           {dijo > 0 && (
             <div className="dijo">

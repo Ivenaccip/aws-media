@@ -51,9 +51,23 @@ export const CAMPOS = ['texto', 'para', 'nivel', 'busca', 'camino', 'horas', 'ar
 
 const corta = (s: string, n: number): string => Array.from(s.trim()).slice(0, n).join('');
 
+/**
+ * Marca en `cerrados`: los pasos hechos cuentan en el roadmap aprobado (opción A, 23 dic 2026) y
+ * no en la repostería de la muestra. Un avance sin ella empieza en 0 una sola vez (decisión del
+ * dueño: «quien marcó pasos en la muestra empieza en 0»). Va en `cerrados` porque el back ya la
+ * acepta ahí (pipeline/dynamo/avance.py) y se junta entre equipos como los demás avisos.
+ */
+export const SELLO = 'roadmap-a';
+
+/** El avance con los pasos contados en el roadmap real: si no traía el sello, sus pasos van a 0. */
+export function sella<T extends { hechos: number; cerrados: Record<string, boolean> }>(a: T): T {
+  return a.cerrados[SELLO] === true ? a : { ...a, hechos: 0, cerrados: { ...a.cerrados, [SELLO]: true } };
+}
+
 function marcas(m: Record<string, boolean>): Record<string, boolean> {
   const fuera: Record<string, boolean> = {};
-  for (const k of Object.keys(m).sort()) {
+  // el sello primero: con el tope lleno, se queda él
+  for (const k of Object.keys(m).sort((a, b) => Number(b === SELLO) - Number(a === SELLO) || (a < b ? -1 : a > b ? 1 : 0))) {
     if (m[k] && MARCA.test(k) && Object.keys(fuera).length < MAX_MARCAS) fuera[k] = true;
   }
   return fuera;
@@ -103,17 +117,21 @@ export function deAvance(a: Avance): Partial<Estado> {
 
 /**
  * Junta dos avances sin perder progreso: lo elegido (texto, ficha, camino, horas…) sale de `base`;
- * los pasos hechos son los más, y las misiones y avisos cerrados, los de los dos.
+ * las misiones y avisos cerrados, los de los dos. Los pasos hechos son los más, pero solo cuentan
+ * los del mismo camino (cambiar de camino los vuelve a 0) y los del roadmap real (ver `SELLO`).
  *   - al abrir la sesión: base = lo guardado, otro = lo del navegador;
  *   - con un 409 al guardar: base = lo de este equipo (lo acaban de cambiar), otro = lo guardado.
  */
 export function junta(base: Avance, otro: Avance): Avance {
+  const b = sella(base);
+  const o = sella(otro);
+  const mismoCamino = !b.camino || !o.camino || b.camino === o.camino;
   return {
-    ...base,
-    armado: base.armado || otro.armado,
-    hechos: Math.max(base.hechos, otro.hechos),
-    misiones: marcas({ ...otro.misiones, ...base.misiones }),
-    cerrados: marcas({ ...otro.cerrados, ...base.cerrados }),
+    ...b,
+    armado: b.armado || o.armado,
+    hechos: mismoCamino ? Math.max(b.hechos, o.hechos) : b.hechos,
+    misiones: marcas({ ...o.misiones, ...b.misiones }),
+    cerrados: marcas({ ...o.cerrados, ...b.cerrados }),
   };
 }
 

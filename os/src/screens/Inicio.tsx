@@ -12,10 +12,12 @@ import { useId, useState } from 'react';
 import { Llama } from '../components/Llama';
 import { FormaMedalla, nivelTxt } from '../components/Medalla';
 import { useProximaSesion } from '../components/Sesiones';
+import { SinRoadmap } from '../components/SinRoadmap';
 import { Avatar, Barra, Boton } from '../components/ui';
-import { CAL, caminoDe, MIEMBROS, OFERTA, PASOS, PREGUNTAS, SKOOL, type TipoObra } from '../data/contenido';
+import { CAL, caminoDe, MIEMBROS, OFERTA, PREGUNTAS, SKOOL, type TipoObra } from '../data/contenido';
 import { min } from '../lib/ficha';
 import { medallas } from '../lib/medallas';
+import { useRoadmap, type PasoVista } from '../lib/roadmap';
 import { cuando, esDescanso, horaCdmx, type Sesion } from '../lib/sesiones';
 import { ve } from '../lib/router';
 import { pila, useOS, type Estado } from '../state/store';
@@ -25,13 +27,13 @@ const LIDERES = `${SKOOL}/-/leaderboards`;
 
 interface Mision { k: string; t: string; n: string; d: string; ok: boolean; cta: string; url?: string; go?: () => void }
 
-function misiones(e: Estado, avisa: (m: string) => void, ses: Sesion | undefined, ahora: Date): Mision[] {
+function misiones(e: Estado, avisa: (m: string) => void, ses: Sesion | undefined, ahora: Date, primero: PasoVista | undefined): Mision[] {
   const h = e.armado ? e.hechos : 0;
   const vis = e.plan === 'visitante';
   const base: Omit<Mision, 'ok'>[] = [
     { k: 'conecta', t: 'Conecta tu cuenta de Skool', n: 'tu cuenta de Skool', d: 'Así vemos tus clases, tus puntos y tu actividad.', cta: 'Conectar', url: SKOOL },
     { k: 'roadmap', t: 'Arma tu roadmap', n: 'tu roadmap', d: 'La llama arma tu mapa con tu ficha y el Aula.', cta: 'Armarlo', go: () => ve('cuentanos') },
-    { k: 'paso1', t: 'Haz tu primera tarea', n: 'tu primera tarea', d: `${PASOS[0]!.t} · ${PASOS[0]!.m} min`, cta: 'Hacerla ahora', go: () => ve('roadmap') },
+    { k: 'paso1', t: 'Haz tu primera tarea', n: 'tu primera tarea', d: primero ? `${primero.t} · ${primero.m} min` : 'El primer paso de tu roadmap.', cta: 'Hacerla ahora', go: () => ve('roadmap') },
     { k: 'presenta', t: 'Preséntate en Skool', n: 'tu presentación en Skool', d: 'En Presentación: quién eres y qué quieres construir.', cta: 'Presentarme', url: SKOOL },
     { k: 'whats', t: 'Únete al canal de WhatsApp', n: 'el canal de WhatsApp', d: 'Ahí avisamos de las sesiones y los retos.', cta: 'Unirme', go: () => avisa('Aquí se abrirá el canal de WhatsApp de Irremplazables.') },
     { k: 'sesion', t: 'Entra a tu primera sesión en vivo', n: 'tu primera sesión en vivo', d: ses && !esDescanso(ses) ? `La próxima: ${ses.titulo}, ${min(cuando(ses, ahora))} a las ${horaCdmx(ses)}.` : 'Mira el calendario en Skool.', cta: 'Ver la sesión', url: CAL },
@@ -64,10 +66,13 @@ export function Inicio() {
   const h = arm ? Math.min(16, e.hechos) : 0;
   const termino = arm && h >= 16;
   const enfria = arm && !termino && e.caso === 'enfria';
-  const SP = PASOS[Math.min(h, 15)]!;
   const k = caminoDe(e.camino);
+  const { r, otraVez } = useRoadmap(k.id);
+  // los pasos del camino; mientras llegan (o si no llegaron) no se inventa ninguno
+  const PASOS: readonly PasoVista[] = r.tipo === 'listo' ? r.pasos : [];
+  const SP = PASOS[Math.min(h, 15)];
   const { s: ses, ahora } = useProximaSesion();
-  const ms = misiones(e, avisa, ses, ahora);
+  const ms = misiones(e, avisa, ses, ahora, PASOS[0]);
   const listas = ms.filter((m) => m.ok).length;
   const pend = ms.filter((m) => !m.ok);
   const marca = (m: Mision) => set({ misiones: { ...e.misiones, [m.k]: true } });
@@ -75,7 +80,7 @@ export function Inicio() {
   // Lo que has construido: lo que dejó cada paso terminado, lo más nuevo primero.
   const hechas = PASOS.slice(0, h).flatMap((p) => (p.obra ? [{ ...p.obra, s: p.s }] : [])).reverse();
   const sigP = termino ? undefined : PASOS.slice(h).find((p) => p.obra);
-  const semanas = h > 0 ? PASOS[h - 1]!.s : 1;
+  const semanas = h > 0 ? PASOS[h - 1]?.s ?? 1 : 1;
   const [todas, setTodas] = useState(false);
   const vistas = todas ? hechas : hechas.slice(0, 4);
 
@@ -109,7 +114,7 @@ export function Inicio() {
           <div className="sp">
             <p className="eb go">Hola, {pila(e)} · llevas 12 días sin avanzar</p>
             <h2 className="h2" style={{ margin: '4px 0 6px' }}>Retoma con 20 minutos</h2>
-            <p className="sm sec">Tu avance sigue guardado. Tu siguiente tarea es «{SP.t}»: hoy no tienes que terminarla, con 20 minutos de la clase ya avanzas.</p>
+            <p className="sm sec">Tu avance sigue guardado. {SP ? `Tu siguiente tarea es «${SP.t}»: hoy` : 'Hoy'} no tienes que terminarla, con 20 minutos de la clase ya avanzas.</p>
           </div>
           <div className="row wrap">
             <Boton v="inverse" tam="lg" icoDer={ArrowRight} onClick={() => ve('roadmap')}>Hacer 20 minutos ahora</Boton>
@@ -139,7 +144,9 @@ export function Inicio() {
         </div>
       )}
 
-      {arm && !termino && !enfria && (
+      {arm && !termino && !enfria && r.tipo !== 'listo' && <SinRoadmap r={r} otraVez={otraVez} />}
+
+      {arm && !termino && !enfria && SP && (
         <section className="sigc" aria-labelledby="sigc-t">
           <div className="sigc-c">
             <p className="eb oro">Hola, {pila(e)} · semana {SP.s} de 4 · tu siguiente tarea, {SP.m} min</p>
@@ -156,7 +163,7 @@ export function Inicio() {
         </section>
       )}
 
-      {arm && (
+      {arm && r.tipo === 'listo' && (
         <section className="card" aria-labelledby="obras-t">
           <div className="obras-h">
             <div>

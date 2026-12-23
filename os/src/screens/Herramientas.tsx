@@ -4,7 +4,8 @@ import { useState } from 'react';
 
 import { Llama } from '../components/Llama';
 import { Ayuda, Boton, Insignia, Pestanas, Tip } from '../components/ui';
-import { CATS, HERR, PASOS, type Categoria } from '../data/contenido';
+import { caminoDe, CATS, HERR, type Categoria } from '../data/contenido';
+import { useRoadmap } from '../lib/roadmap';
 import { llano } from '../lib/ficha';
 import { ve } from '../lib/router';
 import { useOS } from '../state/store';
@@ -19,6 +20,10 @@ export function Herramientas({ destaca }: { destaca?: string } = {}) {
   const [f, setF] = useState<Filtro>('todas');
   const vis = e.plan === 'visitante';
   const h = e.armado ? e.hechos : 0;
+  const { r } = useRoadmap(caminoDe(e.camino).id);
+  const PASOS = r.tipo === 'listo' ? r.pasos : [];
+  /** El primer paso del roadmap que abre el COI (el del regalo). */
+  const conCoi = PASOS.findIndex((p) => p.h === 'COI');
   const lista = HERR.filter((x) => (f === 'todas' || x.cat === f) && (!q.trim() || llano(x.t + ' ' + x.d).includes(llano(q.trim()))));
   /** Paso del roadmap que usa la herramienta (el primero pendiente). */
   const pasoDe = (t: string) => {
@@ -37,7 +42,7 @@ export function Herramientas({ destaca }: { destaca?: string } = {}) {
       {e.armado && !vis && !e.cerrados['herr'] && (
         <div style={{ marginBottom: 16 }}>
           <Tip ico={Gift} cierra={() => set({ cerrados: { ...e.cerrados, herr: true } })}>
-            <b>COI ya es tuyo.</b> Lo desbloqueaste al terminar tu ficha. Empieza por ahí: es el paso 1 de tu roadmap.
+            <b>COI ya es tuyo.</b> Lo desbloqueaste al terminar tu ficha. {conCoi >= 0 ? `Lo usas en el paso ${conCoi + 1} de tu roadmap.` : 'Empieza por ahí.'}
           </Tip>
         </div>
       )}
