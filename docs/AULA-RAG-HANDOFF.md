@@ -63,7 +63,7 @@ dueño lo corra. Faltan R4, R6, R7 completa y R8 (sección 6).
 | Catálogo y validador (el contrato de cada lección) | `pipeline/aula_catalogo.py`, `media/library/aula/catalogo.json`, ejemplo `catalogo.ejemplo.json` |
 | Cliente de AssemblyAI para buscar (no para cortar) | `pipeline/transcripcion.py` |
 | Troceo por tiempo + línea de contexto + registro de resumen | `pipeline/aula_trozos.py` |
-| Resumen, temas y contexto por lección (gpt-5-mini, HTTP directo) | `pipeline/aula_resumen.py` |
+| Resumen, temas y contexto por lección (gpt-6-luna, HTTP directo) | `pipeline/aula_resumen.py` |
 | Interfaz `buscar()`, motor falso y la ruta en el curso (`ruta_por_curso`) | `pipeline/buscador.py` |
 | Motor Pinecone (el ÚNICO archivo que importa `pinecone`; una prueba lo vigila) | `pipeline/buscador_pinecone.py` |
 | La herramienta que corre el dueño | `tools/ingesta_aula.py` |
@@ -84,7 +84,7 @@ python tools/ingesta_aula.py catalogo-borrador [--reemplazar]   # propone el cat
 python tools/ingesta_aula.py validar                   # catálogo + archivos
 python tools/ingesta_aula.py transcribir [--confirmar] # AssemblyAI; sin --confirmar es ensayo con costo
 python tools/ingesta_aula.py trocear [--muestra N]     # gratis: reporte de trozos
-python tools/ingesta_aula.py resumir [--rehacer] [--confirmar]   # OpenAI gpt-5-mini
+python tools/ingesta_aula.py resumir [--rehacer] [--confirmar]   # OpenAI gpt-6-luna
 python tools/ingesta_aula.py probar-pinecone --confirmar         # prueba de punta a punta
 python tools/ingesta_aula.py crear-indice --confirmar
 python tools/ingesta_aula.py subir [--confirmar]
@@ -125,7 +125,7 @@ Pinecone aplica las escrituras en segundo plano.
 4. **Embedding de Pinecone `llama-text-embed-v2` + rerank `bge-reranker-v2-m3`.** El handoff
    original proponía comparar contra `multilingual-e5-large`; con los resultados del piloto no
    ha hecho falta.
-5. **Resumen y contexto («Contextual Retrieval») con gpt-5-mini, una llamada por lección, sin Batch
+5. **Resumen y contexto («Contextual Retrieval») con gpt-6-luna (antes gpt-5-mini), una llamada por lección, sin Batch
    API** (el dueño lo pidió así: es barato y se ve al momento). La llamada devuelve resumen, temas
    (palabras clave cortas) y una línea de contexto por trozo, con salida JSON estricta. Cada
    contexto va amarrado a la `huella` (sha1) de su trozo: si el troceo cambia, el resumen se ignora

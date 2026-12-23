@@ -33,7 +33,7 @@ DE DÓNDE SALE CADA COSA
 - Claves en .env: ASSEMBLYAI_API_KEY, PINECONE_API_KEY y OPENAI_API_KEY (solo
   para `resumir`). Nunca se imprimen. Dev y prod comparten la clave de Pinecone y se separan
   por índice: sin nada va al de prod (`aula-v1`); para dev, antepón PINECONE_INDICE=aula-dev.
-- Modelo de `resumir`: gpt-5-mini (AULA_RESUMEN_MODELO lo cambia; tiene que tener
+- Modelo de `resumir`: gpt-6-luna (AULA_RESUMEN_MODELO lo cambia; tiene que tener
   precio en tools/pricing.json §rag.modelos o no corre).
 - Preguntas de `evaluar`: media/library/aula/preguntas.json (pregunta, lección
   esperada y minuto; lección null = de control, no debería salir nada fuerte;
