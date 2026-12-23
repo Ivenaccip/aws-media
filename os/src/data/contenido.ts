@@ -106,9 +106,8 @@ export function idCamino(v: unknown): string {
   return CAMINO_INICIAL;
 }
 
-export const SEMF = ['1 al 7 dic', '8 al 14 dic', '15 al 21 dic', '22 al 28 dic'] as const;
-
-// ── Los 16 pasos de la temporada (muestra: una repostería) ──
+// ── Los 16 pasos de la temporada (MUESTRA: una repostería; solo en local y sin API) ──
+// Los reales salen del API por camino (lib/roadmap.ts).
 export interface Paso {
   s: 1 | 2 | 3 | 4;
   t: string;
@@ -143,7 +142,6 @@ export const PASOS: readonly Paso[] = [
   { s: 4, t: 'Arma el aviso de pedido', m: 40, h: 'Constructor', obra: { tipo: 'Automatización', t: 'Tu aviso de pedido' } },
   { s: 4, t: 'Un aviso automático por pedido', m: 40, ent: true, obra: { tipo: 'Entrega', t: 'Tu aviso automático, con tres pedidos reales' } },
 ];
-export const MIN_TEMPORADA = PASOS.reduce((a, p) => a + p.m, 0);
 
 /**
  * «Pregunta del día» de Inicio (MUESTRA). Sale la última cuya clase ya viste:

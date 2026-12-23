@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { INICIAL, type Estado } from '../state/store';
-import { MAX_CORTO, MAX_FICHA, MAX_MARCAS, MAX_PARA, MAX_TEXTO, aAvance, deAvance, huella, interpretar, junta, type Avance } from './avance';
+import { MAX_CORTO, MAX_FICHA, MAX_MARCAS, MAX_PARA, MAX_TEXTO, SELLO, aAvance, deAvance, huella, interpretar, junta, sella, type Avance } from './avance';
 import { EJ } from './ficha';
 
 const est = (p: Partial<Estado> = {}): Estado => ({ ...INICIAL, ...p });
@@ -81,8 +81,8 @@ describe('deAvance (lo que se aplica)', () => {
 });
 
 describe('junta (sin perder progreso)', () => {
-  const base: Avance = { ...aAvance(est()), texto: 'lo de aquí', hechos: 2, armado: false, misiones: { a: true }, cerrados: {} };
-  const otro: Avance = { ...aAvance(est()), texto: 'lo de allá', hechos: 5, armado: true, misiones: { b: true }, cerrados: { aviso: true } };
+  const base: Avance = { ...aAvance(est()), texto: 'lo de aquí', hechos: 2, armado: false, misiones: { a: true }, cerrados: { [SELLO]: true } };
+  const otro: Avance = { ...aAvance(est()), texto: 'lo de allá', hechos: 5, armado: true, misiones: { b: true }, cerrados: { aviso: true, [SELLO]: true } };
 
   it('lo elegido sale de la base; pasos, armado y marcas se suman', () => {
     const j = junta(base, otro);
@@ -90,11 +90,50 @@ describe('junta (sin perder progreso)', () => {
     expect(j.hechos).toBe(5);
     expect(j.armado).toBe(true);
     expect(j.misiones).toEqual({ a: true, b: true });
-    expect(j.cerrados).toEqual({ aviso: true });
+    expect(j.cerrados).toEqual({ aviso: true, [SELLO]: true });
   });
 
   it('juntar consigo mismo no cambia nada', () => {
     expect(huella(junta(base, base))).toBe(huella(base));
+  });
+
+  it('los pasos de otro camino no cuentan: cambiar de camino los vuelve a 0', () => {
+    const nuevo: Avance = { ...base, camino: 'mi-negocio', hechos: 0 };
+    const viejo: Avance = { ...otro, camino: 'desde-cero', hechos: 7 };
+    expect(junta(nuevo, viejo)).toMatchObject({ camino: 'mi-negocio', hechos: 0 });
+    // al abrir la sesión, lo guardado manda: un navegador con otro camino no le suma pasos
+    expect(junta(viejo, nuevo)).toMatchObject({ camino: 'desde-cero', hechos: 7 });
+  });
+
+  it('un camino vacío no separa los pasos', () => {
+    expect(junta({ ...base, camino: '' }, { ...otro, camino: 'vender-ia' }).hechos).toBe(5);
+  });
+
+  it('lo marcado en la muestra (sin sello) empieza en 0, venga de donde venga', () => {
+    const muestra: Avance = { ...otro, hechos: 9, cerrados: { aviso: true } };
+    expect(junta(muestra, base)).toMatchObject({ hechos: 2, cerrados: { aviso: true, [SELLO]: true } });
+    expect(junta(base, muestra)).toMatchObject({ hechos: 2, cerrados: { aviso: true, [SELLO]: true } });
+    expect(junta(muestra, { ...muestra, hechos: 4 }).hechos).toBe(0);
+  });
+});
+
+describe('sella (los pasos cuentan en el roadmap real)', () => {
+  it('sin sello: pasos a 0 y con sello; con sello: igual', () => {
+    expect(sella({ hechos: 6, cerrados: { herr: true } })).toEqual({ hechos: 0, cerrados: { herr: true, [SELLO]: true } });
+    const ya = { hechos: 6, cerrados: { [SELLO]: true } };
+    expect(sella(ya)).toBe(ya);
+  });
+
+  it('quien empieza ya trae el sello', () => {
+    expect(INICIAL.cerrados[SELLO]).toBe(true);
+    expect(aAvance(est()).cerrados).toEqual({ [SELLO]: true });
+  });
+
+  it('el sello se queda aunque el tope de marcas esté lleno', () => {
+    const muchas = Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`a${String(i).padStart(2, '0')}`, true]));
+    const c = aAvance(est({ cerrados: { ...muchas, [SELLO]: true } })).cerrados;
+    expect(Object.keys(c).length).toBe(MAX_MARCAS);
+    expect(c[SELLO]).toBe(true);
   });
 });
 
