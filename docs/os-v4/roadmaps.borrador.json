@@ -1,6 +1,6 @@
 {
  "version": 1,
- "nota": "BORRADOR 22 dic 2026, por revisar con el dueño (docs/os-v4/BORRADOR-ROADMAPS-A.md).",
+ "nota": "BORRADOR 22-23 dic 2026, por revisar con el dueño (docs/os-v4/BORRADOR-ROADMAPS-A.md).",
  "caminos": {
   "desde-cero": [
    {
@@ -384,6 +384,12 @@
   "audiencia": [
    {
     "s": 1,
+    "leccion": "flash-02",
+    "t": "Entiende qué es la IA generativa",
+    "m": 25
+   },
+   {
+    "s": 1,
     "leccion": "flash-04",
     "t": "Entiende cómo lee la IA lo que le pides",
     "m": 25
@@ -397,50 +403,37 @@
    {
     "s": 1,
     "leccion": "prompting-03",
-    "t": "Arma tu primer COI",
-    "m": 30,
+    "t": "Arma con COI tus primeras ideas para tus redes",
+    "m": 35,
     "h": "COI",
     "premio": true,
     "obra": {
      "tipo": "COI",
-     "t": "Tu primer COI"
-    }
-   },
-   {
-    "s": 1,
-    "ent": true,
-    "t": "Tres ideas de publicación escritas con COI",
-    "m": 30,
-    "obra": {
-     "tipo": "Entrega",
-     "t": "Tres ideas de publicación"
+     "t": "Tus ideas para redes, en un COI"
     }
    },
    {
     "s": 2,
-    "leccion": "mk-contenido-02",
-    "t": "Aprende cómo se generan imágenes con IA",
+    "leccion": "edicion-ia-05",
+    "t": "Conoce Higgsfield: imágenes y video en un lugar",
     "m": 30
+   },
+   {
+    "s": 2,
+    "leccion": "edicion-ia-07",
+    "t": "Arma con COI tu prompt de imagen de seis piezas",
+    "m": 35,
+    "h": "COI",
+    "obra": {
+     "tipo": "COI",
+     "t": "Tu fórmula de prompt de imagen"
+    }
    },
    {
     "s": 2,
     "leccion": "mk-contenido-04",
     "t": "Repite el mismo estilo en todas tus imágenes",
-    "m": 40,
-    "obra": {
-     "tipo": "Imagen",
-     "t": "Tu imagen con tu estilo"
-    }
-   },
-   {
-    "s": 2,
-    "leccion": "mk-contenido-06",
-    "t": "Usa tus imágenes en un caso de negocio",
-    "m": 40,
-    "obra": {
-     "tipo": "Imagen",
-     "t": "Tus imágenes para tu negocio"
-    }
+    "m": 40
    },
    {
     "s": 2,
@@ -454,30 +447,44 @@
    },
    {
     "s": 3,
-    "leccion": "mk-contenido-08",
-    "t": "Entiende cómo se generan videos con IA",
-    "m": 30
+    "leccion": "edicion-ia-01",
+    "t": "Entiende cómo edita la IA tus videos",
+    "m": 20
    },
    {
     "s": 3,
-    "leccion": "mk-contenido-12",
-    "t": "Haz tu primer video en Veo 3",
-    "m": 45
-   },
-   {
-    "s": 3,
-    "leccion": "mk-contenido-14",
-    "t": "Dale a tu video las entradas correctas",
+    "leccion": "edicion-ia-03",
+    "t": "Prepara Claude Code para editar tus videos",
     "m": 40
    },
    {
     "s": 3,
-    "ent": true,
-    "t": "Tu primer video corto para redes",
-    "m": 30,
+    "leccion": "edicion-ia-04",
+    "t": "Planea el B-roll de tu video con IA",
+    "m": 35,
     "obra": {
-     "tipo": "Entrega",
-     "t": "Tu primer video"
+     "tipo": "Texto",
+     "t": "El plan de B-roll de tu video"
+    }
+   },
+   {
+    "s": 3,
+    "leccion": "edicion-ia-09",
+    "t": "Edita tu primer video completo con IA",
+    "m": 60,
+    "obra": {
+     "tipo": "Proyecto",
+     "t": "Tu primer video editado con IA"
+    }
+   },
+   {
+    "s": 4,
+    "leccion": "edicion-ia-10",
+    "t": "Convierte tu edición en una skill para cada semana",
+    "m": 35,
+    "obra": {
+     "tipo": "Automatización",
+     "t": "Tu skill de edición"
     }
    },
    {
@@ -485,12 +492,6 @@
     "leccion": "blotato-02",
     "t": "Conoce Blotato y cómo publica por ti",
     "m": 25
-   },
-   {
-    "s": 4,
-    "leccion": "blotato-05",
-    "t": "Mide cómo rinden tus publicaciones",
-    "m": 30
    },
    {
     "s": 4,
