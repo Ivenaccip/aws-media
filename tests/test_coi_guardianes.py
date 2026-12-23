@@ -137,7 +137,7 @@ def test_coi_funciona_aunque_llm_client_este_roto_y_sin_pasar_por_langfuse(clien
 def test_lo_que_sale_hacia_openai_es_lo_que_el_contrato_dice(cliente_sdk, red, langfuse_openai):
     pedir(cliente_sdk, f"  {TEXTO}  ")
     (mod,), (resp,) = red.de_moderacion(), red.del_coi()
-    assert resp["cuerpo"]["reasoning_effort"] == "minimal"
+    assert resp["cuerpo"]["reasoning_effort"] == "low"
     assert resp["cuerpo"]["max_completion_tokens"] == coi.MAX_SALIDA_TOKENS
     assert resp["cuerpo"]["model"] == coi.modelo()
     sistema, usuario = resp["cuerpo"]["messages"]
@@ -146,7 +146,7 @@ def test_lo_que_sale_hacia_openai_es_lo_que_el_contrato_dice(cliente_sdk, red, l
     assert resp["auth"] == "Bearer sk-de-mentira"
     # la moderación es una clasificación corta: pide el mismo esfuerzo mínimo (si no, el razonamiento por
     # defecto del modelo puede pasar de sus 8 s y dar un 504 que no era)
-    assert mod["cuerpo"]["messages"][1]["content"] == TEXTO and mod["cuerpo"]["reasoning_effort"] == "minimal"
+    assert mod["cuerpo"]["messages"][1]["content"] == TEXTO and mod["cuerpo"]["reasoning_effort"] == "low"
     assert resp["url"].endswith("/chat/completions")
 
 
@@ -181,7 +181,7 @@ def test_chat_json_sin_trazas_tampoco_pasa_por_langfuse(red, langfuse_openai):
 def test_la_moderacion_de_coi_pide_razonamiento_minimo_y_lo_que_diga_coi_razonamiento(red, monkeypatch):
     import asyncio
     v = asyncio.run(moderacion.revisar(TEXTO, falla_cerrado=True, sin_trazas=True))
-    assert v.permitido is True and red.de_moderacion()[0]["cuerpo"]["reasoning_effort"] == "minimal"
+    assert v.permitido is True and red.de_moderacion()[0]["cuerpo"]["reasoning_effort"] == "low"
     red.peticiones.clear()
     monkeypatch.setenv("COI_RAZONAMIENTO", "low")
     asyncio.run(moderacion.revisar(TEXTO, falla_cerrado=True, sin_trazas=True))

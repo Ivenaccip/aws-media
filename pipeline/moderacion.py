@@ -46,7 +46,7 @@ async def _veredicto(texto: str, *, prompt: str, falla_cerrado: bool, publico: b
         if sin_trazas:
             # Es una clasificación corta: con el razonamiento por defecto del modelo puede pasar de los
             # 8 s que COI le da a la moderación y dar un 504 que no era. Se pide el mismo esfuerzo bajo
-            # que a COI (`COI_RAZONAMIENTO`, «minimal» por defecto); si el modelo no lo acepta, llm lo
+            # que a COI (`COI_RAZONAMIENTO`, «low» por defecto); si el modelo no lo acepta, llm lo
             # reintenta sin él.
             from . import coi
             extra["sin_trazas"] = True

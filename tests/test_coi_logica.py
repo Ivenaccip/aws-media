@@ -172,7 +172,7 @@ def test_modelo_y_razonamiento_por_defecto(monkeypatch):
     monkeypatch.delenv("COI_MODELO", raising=False)
     monkeypatch.delenv("COI_RAZONAMIENTO", raising=False)
     assert coi.modelo() == settings.openai_model
-    assert coi.razonamiento() == "minimal"
+    assert coi.razonamiento() == "low"
 
 
 def test_las_variables_de_entorno_mandan(monkeypatch):

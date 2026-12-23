@@ -1905,7 +1905,7 @@ El archivo puede estar guardado con o sin BOM (los editores de Windows lo agrega
 | variable | por defecto | qué hace |
 |---|---|---|
 | `COI_MODELO` | el modelo del producto (`OPENAI_MODEL`) | qué modelo arma el COI. Si no está en `tools/pricing.json` el costo del log sale `None` |
-| `COI_RAZONAMIENTO` | `minimal` | el esfuerzo de razonamiento (lo más bajo que acepta el modelo). `ninguno` o vacío = no se manda el parámetro (modelos que no lo aceptan). Si la API lo rechaza con un 400, se reintenta UNA vez sin él y queda un `warning` en el log |
+| `COI_RAZONAMIENTO` | `low` | el esfuerzo de razonamiento (el más bajo que acepta gpt-6-luna: «minimal» lo rechaza). `ninguno` o vacío = no se manda el parámetro (modelos que no lo aceptan). Si la API lo rechaza con un 400, se reintenta UNA vez sin él y queda un `warning` en el log |
 | `OPENAI_API_KEY` | — | la clave de plataforma (SSM `/env`). Sin ella: 503 `no_disponible` |
 
 ### Cuánto cuesta cada uso (con tokens reales)

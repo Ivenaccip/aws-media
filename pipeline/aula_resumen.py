@@ -42,7 +42,7 @@ from pipeline.aula_trozos import Trozo
 
 RAIZ = Path(__file__).resolve().parent.parent
 API = "https://api.openai.com/v1/chat/completions"
-MODELO = "gpt-5-mini"            # AULA_RESUMEN_MODELO lo cambia; sin precio en pricing.json no corre
+MODELO = "gpt-6-luna"            # AULA_RESUMEN_MODELO lo cambia; sin precio en pricing.json no corre
 RAZONAMIENTO = "low"
 VERSION = 1
 MAX_RESUMEN = 1200

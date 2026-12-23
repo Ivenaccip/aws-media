@@ -112,7 +112,7 @@ Archivo: `media/library/aula/catalogo.json`, validado por `pipeline/aula_catalog
   3. lo que se dijo.
 
 **Resumir** (`pipeline/aula_resumen.py`, opcional pero recomendado):
-- Usa gpt-5-mini, una llamada por lección.
+- Usa gpt-6-luna (antes gpt-5-mini, que OpenAI retiró el 2026-12-22), una llamada por lección.
 - Devuelve el resumen, los temas y una línea de contexto por trozo.
 - El resumen sube como un registro más.
 - Cada contexto va amarrado a la huella de su trozo: si el troceo cambia, el resumen se ignora
