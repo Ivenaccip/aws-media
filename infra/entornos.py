@@ -166,6 +166,12 @@ class Entorno:
     # prueba en dev no sale en las respuestas de prod y «retirar» en dev no borra de prod. Prod se
     # queda con `aula-v1`, el que ya tiene las clases subidas con `tools/ingesta_aula.py`.
     pinecone_indice: str = "aula-v1"
+    # «Pregúntale a la clase» redacta la respuesta (pedido del dueño, 24 dic 2026): la búsqueda trae
+    # 20 fragmentos SIN rerank y el modelo de COI los lee y contesta con citas
+    # (pipeline/aula_respuesta.py). Con True el CDK pone AULA_PREGUNTA_IA=1 en la Lambda del API, y
+    # ya no hacen falta los umbrales de AULA_UMBRALES. Con False no pone nada y la pregunta sigue
+    # como en v1. Se enciende por entorno con un PR, sin tocar SSM.
+    pregunta_ia: bool = False
     # OS·81 (M6): ¿el entorno todavía tiene Aurora? Con False el API, los jobs y el invitador no
     # reciben la base: sin DB_CLUSTER_ARN/DB_SECRET_ARN, sin STATE_BACKEND=postgres y sin permiso de
     # Data API, y la app de entorno no crea el stack de la base. Solo vale con la app vieja y los
@@ -274,6 +280,8 @@ DEV = Entorno(
     # crearlo y llenarlo una vez: `PINECONE_INDICE=aula-dev python tools/ingesta_aula.py
     # crear-indice --confirmar` y luego `subir --confirmar`.
     pinecone_indice="aula-dev",
+    # La respuesta redactada, para que el dueño la pruebe en dev (24 dic 2026). Prod sigue en v1.
+    pregunta_ia=True,
     # OS·48 (11 dic 2026): el OS es la principal en dev; «/» deja de ser la portada del Estudio.
     os_principal=True,
     # OS·81 (E3b, 10 dic 2026): respaldo de las 26 tablas en S3 VERIFICADO el 9 dic. En dev no hay

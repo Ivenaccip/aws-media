@@ -1448,3 +1448,17 @@ def test_dev_y_prod_usan_indices_de_pinecone_distintos(dev, prod):
     for template, indice in ((prod["aws-media-api"], bp.INDICE), (dev["aws-media-api-dev"], bp.INDICE_DEV)):
         apis = [v for k, v in _variables(template).items() if k.startswith("Api")]
         assert apis and all(v["PINECONE_INDICE"] == indice for v in apis)
+
+
+def test_la_pregunta_redactada_se_enciende_solo_en_el_api_de_dev(dev, prod):
+    """24 dic 2026: dev la prueba; prod se enciende después con un PR (pregunta_ia=True), sin SSM.
+    En prod no va la variable: su template no cambia hasta entonces."""
+    assert DEV.pregunta_ia is True and PROD.pregunta_ia is False
+    apis_dev = [v for k, v in _variables(dev["aws-media-api-dev"]).items() if k.startswith("Api")]
+    apis_prod = [v for k, v in _variables(prod["aws-media-api"]).items() if k.startswith("Api")]
+    assert apis_dev and all(v.get("AULA_PREGUNTA_IA") == "1" for v in apis_dev)
+    assert apis_prod and all("AULA_PREGUNTA_IA" not in v for v in apis_prod)
+    for nombre, template in (*dev.items(), *prod.items()):
+        if nombre in ("aws-media-api-dev", "aws-media-api"):
+            continue
+        assert all("AULA_PREGUNTA_IA" not in v for v in _variables(template).values()), nombre
