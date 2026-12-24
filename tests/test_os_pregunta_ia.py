@@ -33,7 +33,7 @@ def salida(cobertura="alta", parrafos=None, fuera_de_tema=False) -> str:
                        "parrafos": parrafos}, ensure_ascii=False)
 
 
-GENERAL = "Esto no viene en las clases, pero en general conviene empezar por lo simple."
+GENERAL = "No lo encontré en las clases, pero en general conviene empezar por lo simple."
 
 
 def frags_de(*hallazgos):

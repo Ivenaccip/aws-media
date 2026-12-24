@@ -1965,6 +1965,16 @@ el candado se suelta.
 Una respuesta larga que de verdad necesite más de 24 s no se puede dar hoy; la salida es
 pasar a una cola (como las demás herramientas) y no se hizo en esta versión.
 
+**El precalentado (24 dic 2026).** La primera moderación de cada contenedor cargaba el SDK de
+OpenAI y el prompt de la moderación DENTRO de sus 8 s: en prod, primeras moderaciones de 4 a 8 s,
+y la primera pregunta de «Pregúntale a la clase» en dev dio 503. Ahora COI y «Pregúntale a la
+clase» llaman antes a `moderacion.calentar()`: carga eso en un hilo, fuera del plazo de la
+moderación (sí cuenta en los 27 s), y espera a lo más `PLAZO_CALENTAR_S` (5 s). GET /estado lo
+arranca sin esperarlo; en la Lambda ese hilo solo avanza mientras corre alguna petición, así que lo
+que asegura que esté listo es la espera del POST. No va en el arranque de la Lambda (sus 10 s de
+init ya andan justos). El log deja `calentar_ms` y `moderacion_ms` por petición (solo números):
+`coi: moderación · …` y `pregunta: moderación · …`. El plazo de 8 s no se subió.
+
 ### Lo que NO está en esta versión
 
 Editar un «mío», sugerir prompts, votar, crear uno a mano o compartirlos: no existen. Lo
