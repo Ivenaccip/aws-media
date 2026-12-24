@@ -6,7 +6,7 @@
 import { ChevronDown, ChevronUp, CircleUser, Compass, ExternalLink, Gift, LogOut, ShieldCheck } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { REFERIDOS } from '../data/contenido';
+import { INVITA, REFERIDOS } from '../data/contenido';
 import { ve, type Ruta } from '../lib/router';
 import { esAdminDeSesion } from '../lib/sesion';
 import { pila, planTxt, useOS } from '../state/store';
@@ -105,7 +105,7 @@ export function Cuenta({ lado, activa }: { lado: 'abajo' | 'arriba'; activa?: bo
             <Gift size={18} aria-hidden />
             <span className="sp">
               Invita y gana: ver mi enlace en Skool
-              <span className="cap">Por cada persona que invites ganas el 50%</span>
+              <span className="cap">{INVITA}</span>
             </span>
             <ExternalLink size={16} aria-hidden className="cta-f" />
           </a>

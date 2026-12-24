@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { HERR, REFERIDOS, WHATSAPP } from './contenido';
+import { estadoHerr, SIN_CUENTA, SIN_FICHA } from '../lib/herramientas';
+import { HERR, INVITA, REFERIDOS, WHATSAPP } from './contenido';
 
 describe('herramientas', () => {
   it('las 6 sin pantalla no tienen «Abrir» (dicen «Próximamente»)', () => {
@@ -22,5 +23,24 @@ describe('ligas que dio el dueño', () => {
   it('«Invita y gana» abre los referidos de Skool y el canal es de WhatsApp', () => {
     expect(REFERIDOS).toBe('https://www.skool.com/settings?t=referrals');
     expect(new URL(WHATSAPP).hostname).toBe('chat.whatsapp.com');
+  });
+});
+
+describe('estadoHerr (los bloqueos de Herramientas e Inicio)', () => {
+  const coi = HERR.find((x) => x.abre === 'coi')!;
+  const bib = HERR.find((x) => x.abre === 'biblioteca')!;
+  const pronto = HERR.find((x) => !x.abre)!;
+  it('COI pide la ficha; sin cuenta conectada nada abre; lo que no tiene pantalla es Próximamente', () => {
+    expect(estadoHerr(coi, { visitante: false, armado: false })).toEqual({ tipo: 'bloqueada', motivo: SIN_FICHA });
+    expect(estadoHerr(coi, { visitante: false, armado: true })).toEqual({ tipo: 'abre', ruta: 'coi' });
+    expect(estadoHerr(bib, { visitante: true, armado: true })).toEqual({ tipo: 'bloqueada', motivo: SIN_CUENTA });
+    expect(estadoHerr(bib, { visitante: false, armado: false })).toEqual({ tipo: 'abre', ruta: 'biblioteca' });
+    expect(estadoHerr(pronto, { visitante: false, armado: true })).toEqual({ tipo: 'pronto' });
+  });
+  it('Inicio enseña las 3 centrales con su texto corto', () => {
+    expect(HERR.filter((x) => x.cat === 'Central').map((x) => x.corta)).toEqual([
+      'Arma un prompt en segundos', 'Listos para copiar y usar', 'Te responde con la clase y el minuto',
+    ]);
+    expect(INVITA).toMatch(/50% de la mensualidad/);
   });
 });
