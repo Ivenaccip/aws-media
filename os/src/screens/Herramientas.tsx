@@ -6,8 +6,9 @@ import { useState } from 'react';
 import { Llama } from '../components/Llama';
 import { Boton, Insignia, Pestanas, Proximamente, Tip } from '../components/ui';
 import { caminoDe, CATS, HERR, type Categoria } from '../data/contenido';
-import { useRoadmap } from '../lib/roadmap';
 import { llano } from '../lib/ficha';
+import { estadoHerr } from '../lib/herramientas';
+import { useRoadmap } from '../lib/roadmap';
 import { ve } from '../lib/router';
 import { useOS } from '../state/store';
 
@@ -79,8 +80,9 @@ export function Herramientas({ destaca }: { destaca?: string } = {}) {
               {items.map((x) => {
                 const p = pasoDe(x.t);
                 const coiTuyo = x.premio && e.armado;
-                const pronto = !x.abre;
-                const bloqueada = !pronto && (vis || (x.premio && !e.armado));
+                const st = estadoHerr(x, { visitante: vis, armado: e.armado });
+                const pronto = st.tipo === 'pronto';
+                const bloqueada = st.tipo === 'bloqueada';
                 return (
                   <article key={x.t} className={`tool${p >= 0 && p < h + 4 ? ' usa' : ''}${bloqueada || pronto ? ' soon' : ''}${destaca === x.t ? ' foco' : ''}`}>
                     <div className="row">
@@ -99,13 +101,13 @@ export function Herramientas({ destaca }: { destaca?: string } = {}) {
                     <div className="pie2">
                       {pronto ? (
                         <Proximamente />
-                      ) : bloqueada ? (
+                      ) : st.tipo === 'bloqueada' ? (
                         <span className="cap row" style={{ gap: 6 }}>
                           <Lock size={14} aria-hidden />
-                          {vis ? 'Se abre cuando conectes tu cuenta' : 'Se desbloquea al terminar tu ficha'}
+                          {st.motivo}
                         </span>
                       ) : (
-                        <Boton tam="sm" icoDer={ArrowUpRight} onClick={() => x.abre && ve(x.abre)}>Abrir</Boton>
+                        <Boton tam="sm" icoDer={ArrowUpRight} onClick={() => ve(st.ruta)}>Abrir</Boton>
                       )}
                     </div>
                   </article>

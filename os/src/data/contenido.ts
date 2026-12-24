@@ -15,6 +15,8 @@ export const CAL = 'https://www.skool.com/irremplazables/calendar';
 export const WHATSAPP = 'https://chat.whatsapp.com/CaEsCrYhpFF4TD92DLAPkK?s=cl&p=i&iam=2';
 /** «Invita y gana»: en esta página de Skool cada quien ve su propio enlace de referidos. */
 export const REFERIDOS = 'https://www.skool.com/settings?t=referrals';
+/** Lo que gana quien invita (lo aclaró el dueño el 24 dic 2026): Inicio y el menú de tu cuenta dicen lo mismo. */
+export const INVITA = 'Ganas el 50% de la mensualidad de cada persona que invites, mientras siga inscrita.';
 
 /** Miembros de muestra para el buscador de «Entrar». */
 export interface Miembro { n: string; desde: string; correo: string }
@@ -158,11 +160,13 @@ export interface Herramienta {
   premio?: true;
   /** La pantalla que abre «Abrir». Sin ella, la herramienta dice «Próximamente» y no tiene botón. */
   abre?: Ruta;
+  /** Lo que dice en «Mis herramientas» de Inicio (más corto que `d`). */
+  corta?: string;
 }
 export const HERR: readonly Herramienta[] = [
-  { cat: 'Central', t: 'COI', ico: FileText, d: 'Diseña un prompt: Contexto, Objetivo e Instrucciones.', premio: true, abre: 'coi' },
-  { cat: 'Central', t: 'Biblioteca de prompts', ico: Library, d: 'Prompts listos para copiar, usar y fijar.', abre: 'biblioteca' },
-  { cat: 'Central', t: 'Pregúntale a la clase', ico: MessageCircle, d: 'Pregunta algo y te responde con la clase y el minuto. También vive en cada paso de tu roadmap.', abre: 'pregunta' },
+  { cat: 'Central', t: 'COI', ico: FileText, d: 'Diseña un prompt: Contexto, Objetivo e Instrucciones.', premio: true, abre: 'coi', corta: 'Arma un prompt en segundos' },
+  { cat: 'Central', t: 'Biblioteca de prompts', ico: Library, d: 'Prompts listos para copiar, usar y fijar.', abre: 'biblioteca', corta: 'Listos para copiar y usar' },
+  { cat: 'Central', t: 'Pregúntale a la clase', ico: MessageCircle, d: 'Pregunta algo y te responde con la clase y el minuto. También vive en cada paso de tu roadmap.', abre: 'pregunta', corta: 'Te responde con la clase y el minuto' },
   { cat: 'Marketing', t: 'Agenda tus publicaciones', ico: CalendarClock, d: 'Programa tus posts en todas tus redes.', nota: 'Con Blotato, aparte' },
   { cat: 'Marketing', t: 'Investiga tu competencia', ico: Eye, d: 'Qué le está funcionando a quien vigilas.', nota: 'Con Blotato, aparte' },
   { cat: 'Marketing', t: 'Ver mis métricas', ico: TrendingUp, d: 'Cómo rinden tus publicaciones.', nota: 'Con Blotato, aparte' },
@@ -226,7 +230,7 @@ export const NAV: readonly { id: Seccion; t: string; m: string; pronto?: true }[
  *  desde el regalo: lo primero que ves es dónde quedó tu COI. */
 export const TOUR: readonly { id: Seccion; t: string; d: string }[] = [
   { id: 'herramientas', t: 'Aquí está tu COI', d: 'Vive en Herramientas, dentro de Central. Ábrelo cada vez que le vayas a pedir algo a tu IA. Aquí también están Marketing y Automatizaciones.' },
-  { id: 'inicio', t: 'Este es tu inicio', d: 'Aquí ves tu siguiente tarea, lo que ya construiste con IA y el canal de WhatsApp. Tu perfil, con tu foto, se abre desde tu nombre.' },
+  { id: 'inicio', t: 'Este es tu inicio', d: 'Aquí ves tu clase pendiente y los pasos de tu semana, tus herramientas, «Invita y gana» y el canal de WhatsApp. Tu perfil, con tu foto, se abre desde tu nombre.' },
   { id: 'roadmap', t: 'Aquí vive tu temporada', d: 'Tu camino de 4 semanas, paso por paso. Cada paso te dice qué clase del Aula de Skool ver.' },
   { id: 'beneficios', t: 'Aquí, tus beneficios', d: 'Descuentos para lo que construyes. Los que dicen «Plan anual» se abren con ese plan.' },
   { id: 'miembros', t: 'Próximamente, los miembros', d: 'Vas a encontrar a quien va en tu mismo camino para preguntarle cómo lo hizo. Lo estamos terminando.' },

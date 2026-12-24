@@ -256,7 +256,8 @@ inventado:
   Publicaciones automáticas, Constructor, Asistente) dicen «Próximamente» y no
   tienen «Abrir». Sin el pie «Lista de muestra».
 - Invita y gana (menú de tu cuenta): abre los referidos de Skool en otra
-  pestaña. Texto: «Por cada persona que invites ganas el 50%».
+  pestaña. Texto (desde el Inicio en 3 niveles): «Ganas el 50% de la
+  mensualidad de cada persona que invites, mientras siga inscrita.»
 - Mi perfil: «Mis medallas · Próximamente». El código de medallas se queda
   (`lib/medallas.ts`, `Medalla.tsx`), sin usarse.
 - Rompecabezas: «Cómo lo armé» cuenta del roadmap real de tu camino (clases,
@@ -265,7 +266,39 @@ inventado:
 - Fuera de local, COI, Biblioteca y Pregúntale a la clase ya no caen a la
   vista de muestra: si el API no contesta, dicen que no pudieron conectar.
 
+**Inicio en 3 niveles y voto del nombre de la llama (24 dic 2026, lo aprobó el
+dueño; diseño: artefacto «Propuestas para Inicio», Main, Nombre y Gracias).**
+
+- Nivel 1, la parte negra a todo lo ancho: saludo, semana, minutos, el título
+  del paso, la llama y los 4 pasos de la semana (los hechos con palomita, el de
+  hoy en crema). Botón «Continúa con tu clase pendiente», o «…tu tarea
+  pendiente» si el paso no tiene clase. Sin roadmap, temporada terminada, se
+  enfría y error al cargar dicen lo de antes, dentro de este nivel.
+- Nivel 2, «Mis herramientas»: COI, Biblioteca y Pregúntale a la clase, con
+  «Ver todas» y los mismos bloqueos que Herramientas (`os/src/lib/herramientas.ts`).
+- Nivel 3: «Invita y gana el 50%» (la llama saluda, abre los referidos de
+  Skool) y, al lado, el canal de WhatsApp. Texto del 50% (igual en el menú de tu
+  cuenta): «Ganas el 50% de la mensualidad de cada persona que invites, mientras
+  siga inscrita.»
+- Salen de Inicio: las tareas por hacer, «Lo que has construido» y el nivel de
+  Skool. El aviso de la siguiente sesión sigue en la esquina.
+- Ventana «¿Cómo me llamo?» (`os/src/components/VotoLlama.tsx`,
+  `os/src/lib/llama.ts`): sale una vez por persona, vote o no; solo en Inicio,
+  con el roadmap armado, si `GET /api/os/llama` dice abierta y no visto; al
+  salir llama a `POST /api/os/llama/visto`; si el GET falla, no sale. Nunca sale
+  sobre el regalo ni el recorrido. Opciones Lama, Lami y Otro nombre (hasta 20
+  caracteres); «Votar», «Ahora no» y Escape. Al votar, la llama agradece con el
+  nombre elegido y da la insignia «Le puse nombre a la llama», que sale en Mi
+  perfil (las demás medallas siguen en «Próximamente»). La llama no tiene nombre
+  en ningún otro lado mientras la votación está abierta.
+- El back (`/api/os/llama*` y `/api/admin/llama`) lo hace Fase 1 en su PR.
+  Mientras no esté: en local sin API sale la muestra (se guarda en este
+  navegador); fuera de local no sale la ventana y el panel dice que falta el back.
+
 ### 6 · Inicio en cada momento
+
+> Desde el 24 dic 2026 Inicio va en 3 niveles (arriba): sin «Tareas por hacer» ni
+> «Lo que has construido». Lo de abajo es la versión anterior.
 
 - Primer día, a la mitad, cuando se enfría, temporada terminada: con «Tareas por
   hacer / siguiente tarea» (lo que el prototipo llamaba «Arranca tu temporada»).
