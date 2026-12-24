@@ -1,7 +1,7 @@
 // /estudio/central/distrito/coi/ — COI: Contexto · Objetivo · Instrucciones (dirección A del lienzo, «Conversación»: una columna, un
 // cuadro grande y tres tarjetas plegables). Un chat de UNA sola entrada: la persona escribe una vez y la IA responde una vez con el COI.
 //
-// Gratis por ahora, con un tope de 3 al día (día de México). Lo cuenta el SERVIDOR (`GET /api/coi/estado`): la web solo lo enseña, y
+// Gratis por ahora, con un tope de 5 al día (día de México; eran 3 hasta el 24-dic-2026). Lo cuenta el SERVIDOR (`GET /api/coi/estado`): la web solo lo enseña, y
 // «Faltan X h Y min» sale de `renueva_en_s`, nunca del reloj del navegador. Solo cuentan las respuestas terminadas.
 //
 // Privacidad: lo que la persona escribe y lo que responde la IA NO se guardan, ni aquí (nada de localStorage ni sessionStorage: el
@@ -138,7 +138,7 @@ export function Coi() {
   // cambió el día (el servidor ya habla de otra medianoche): el bloqueo se acabó y se deja de vigilar la renovación cada minuto
   if (bloqueo !== null && estado !== null && !sinIntentos) setBloqueo(null);
   // lo que sale en el cuadro de «falló»: todo menos lo que ya tiene su sitio (la moderación y el texto inválido junto al cuadro; «otra en curso»,
-  // «ya usaste los 3» y «demasiados intentos», que salen del estado del servidor). Un `muy_largo` o `vacio` del servidor, que el cliente ya
+  // «ya usaste los de hoy» y «demasiados intentos», que salen del estado del servidor). Un `muy_largo` o `vacio` del servidor, que el cliente ya
   // evita, se dice aquí por si se cuelan
   const falloDeArmar =
     fallo && !['moderacion', 'texto_invalido', 'en_curso', 'agotado', 'demasiados_intentos'].includes(fallo.codigo) ? fallo : null;

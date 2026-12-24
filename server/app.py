@@ -169,7 +169,7 @@ app.include_router(editar_router)
 app.include_router(edicion_router)
 app.include_router(mix_router)
 app.include_router(trabajos_router)
-# Ajustes 3: COI (gratis, 3 al día, sin trazas del texto) y la Biblioteca de prompts
+# Ajustes 3: COI (gratis, 5 al día, sin trazas del texto) y la Biblioteca de prompts
 app.include_router(coi_router)
 # Asistente de Automatizaciones (Fase A, modo «prueba», gasto 0): /api/automatiza/*, con sesión
 app.include_router(automatiza_router)
