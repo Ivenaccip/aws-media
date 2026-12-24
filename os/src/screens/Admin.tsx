@@ -8,7 +8,7 @@
 // API detrás (el OS solo con Vite) enseña los datos de muestra, sin aviso: los
 // correos son @ejemplo.com. Va fuera de «Tu espacio» (sin Shell): no es una sección
 // del miembro.
-import { ArrowLeft, Clapperboard, Coins, Inbox, MessagesSquare, RefreshCw, Sparkles, TriangleAlert, Users } from 'lucide-react';
+import { ArrowLeft, Clapperboard, Coins, Inbox, MessageCircleQuestion, MessagesSquare, RefreshCw, Sparkles, TriangleAlert, Users } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { GraficaDias } from '../components/GraficaDias';
@@ -19,14 +19,15 @@ import { accionDe, cambiarCuenta, CONFIRMA, type Accion } from '../lib/admin/mie
 import { Comunicacion } from './admin/Comunicacion';
 import { Grabaciones } from './admin/Grabaciones';
 import { NombreLlama } from './admin/NombreLlama';
+import { Preguntas } from './admin/Preguntas';
 import {
   dia, dolares, enPeriodo, estadoCuenta, estadoMiembro, estadoSkool, fechaHora, FILTROS, filtrar, mesesRecientes, METRICAS, modo, nombreHerramienta, nombreMes,
   ORIGEN, PERIODOS, porIngreso, resultado, resumir, cifraMetrica, type Filtro, type Metrica, type Periodo,
 } from '../lib/admin/formato';
 import type { Costos, Datos, Envio, Invitador, Miembros, Persona, Vista } from '../lib/admin/tipos';
 
-/** Las secciones del panel: las tres que leen DynamoDB, Comunicación (StickyHive, solo lectura), Grabaciones y el nombre de la llama (la votación). */
-type Seccion = Vista | 'comunicacion' | 'grabaciones' | 'llama';
+/** Las secciones del panel: las tres que leen DynamoDB, Comunicación (StickyHive, solo lectura), Grabaciones, las preguntas a la clase y el nombre de la llama (la votación). */
+type Seccion = Vista | 'comunicacion' | 'grabaciones' | 'preguntas' | 'llama';
 
 const PESTANAS: readonly (readonly [Seccion, string])[] = [
   ['costos', 'Costos de IA'],
@@ -34,6 +35,7 @@ const PESTANAS: readonly (readonly [Seccion, string])[] = [
   ['invitador', 'Invitador'],
   ['comunicacion', 'Comunicación'],
   ['grabaciones', 'Grabaciones'],
+  ['preguntas', 'Preguntas a la clase'],
   ['llama', 'Nombre de la llama'],
 ];
 
@@ -553,7 +555,7 @@ function Invitacion({ d }: { d: Invitador }) {
 // ─────────────────────────────────────────── la pantalla
 
 const ICONO: Record<Seccion, typeof Coins> = {
-  costos: Coins, miembros: Users, invitador: Inbox, comunicacion: MessagesSquare, grabaciones: Clapperboard, llama: Sparkles,
+  costos: Coins, miembros: Users, invitador: Inbox, comunicacion: MessagesSquare, grabaciones: Clapperboard, preguntas: MessageCircleQuestion, llama: Sparkles,
 };
 
 const volver = () => {
@@ -601,7 +603,7 @@ export function Admin() {
           <div className="wrap-c">
             <div className="cab">
               <h1 className="h1">Panel</h1>
-              <p className="sub">El gasto en IA, los miembros del export de Skool, el invitador, la comunicación con la comunidad, las grabaciones del Aula y la votación del nombre de la llama. Se calcula cada vez que lo abres.</p>
+              <p className="sub">El gasto en IA, los miembros del export de Skool, el invitador, la comunicación con la comunidad, las grabaciones del Aula, lo que preguntan a la clase y la votación del nombre de la llama. Se calcula cada vez que lo abres.</p>
             </div>
             <div className="adm-secciones">
               <Pestanas items={PESTANAS} valor={vista} cambia={elegir} etiqueta="Secciones del panel" />
@@ -610,6 +612,7 @@ export function Admin() {
             {vista === 'miembros' && <VistaMiembros />}
             {vista === 'invitador' && <VistaInvitador />}
             {vista === 'comunicacion' && <Comunicacion />}
+            {vista === 'preguntas' && <Preguntas />}
             {vista === 'llama' && <NombreLlama />}
             {grabacionesAbierta && (
               <div hidden={vista !== 'grabaciones'}>
