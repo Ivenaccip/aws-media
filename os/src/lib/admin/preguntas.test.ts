@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { aPreguntas, diaTxt, filtrar, muestraPreguntas, nombreCobertura, ORDEN, rutaPreguntas, RUTA_ADMIN_PREGUNTAS } from './preguntas';
+import { aPreguntas, diaTxt, filtrar, muestraPreguntas, nombreCobertura, ORDEN, rutaPreguntas, RUTA_ADMIN_PREGUNTAS, sumaCobertura } from './preguntas';
 
 describe('aPreguntas', () => {
   it('lee la forma del servidor', () => {
@@ -73,5 +73,19 @@ describe('lo demás', () => {
     expect(dos.preguntas).toHaveLength(4);
     expect(dos.siguiente).toBeNull();
     expect(muestraPreguntas('ninguna', null).preguntas.every((p) => p.cobertura === 'ninguna')).toBe(true);
+  });
+  it('la muestra sigue el contrato: total y por_clase con el filtro, por_cobertura sin él', () => {
+    const todas = muestraPreguntas('todas', null);
+    const alta = muestraPreguntas('alta', null);
+    expect(todas.total).toBe(6);
+    expect(alta.total).toBe(2);
+    expect(alta.por_cobertura).toEqual(todas.por_cobertura);
+    expect(alta.por_clase.map((c) => c.titulo).sort()).toEqual(['Estructuras de prompting', 'La ventana de contexto', 'Role prompting']);
+    expect(muestraPreguntas('ninguna', null).por_clase).toEqual([]);
+  });
+  it('el total general sale de por_cobertura', () => {
+    expect(sumaCobertura({ alta: 5, parcial: 2, ninguna: 5 })).toBe(12);
+    expect(sumaCobertura({ alta: 0, parcial: 0, ninguna: 0 })).toBe(0);
+    expect(sumaCobertura(null)).toBeNull();
   });
 });

@@ -1,14 +1,15 @@
 // «Preguntas a la clase»: qué le preguntan los miembros a «Pregúntale a la clase» (24 dic 2026). SOLO LECTURA.
 // Arriba, las que las clases no contestan (lo que más le sirve al dueño para hacer clases nuevas); filtro por
 // cobertura y «Ver más». Las preguntas las escribe la gente: se pintan como texto (React escapa), nunca como
-// HTML. Fuera de local, sin API es un error que lo dice, no la muestra.
+// HTML. Fuera de local, sin API es un error que lo dice, no la muestra. `total` y `por_clase` respetan el
+// filtro; el total general sale de `por_cobertura` (últimos 30 días, sin filtro).
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { Barra, Boton, Err, Insignia, Pestanas, Tarjeta, type Tono } from '../../components/ui';
 import { pedirRuta, type Resultado } from '../../lib/admin/api';
 import {
-  aPreguntas, diaTxt, filtrar, muestraPreguntas, NOMBRE, nombreCobertura, ORDEN, rutaPreguntas,
+  aPreguntas, diaTxt, filtrar, muestraPreguntas, NOMBRE, nombreCobertura, ORDEN, rutaPreguntas, sumaCobertura,
   type Filtro, type PreguntaAdmin, type PreguntasAdmin,
 } from '../../lib/admin/preguntas';
 import { esLocal } from '../../lib/sesion';
@@ -27,7 +28,7 @@ async function leer(filtro: Filtro, siguiente: string | null): Promise<Resultado
 }
 
 interface Vista {
-  /** El resumen (total, por cobertura, por clase) es el de la primera página. */
+  /** El resumen (total, por cobertura, por clase) es el de la primera página del filtro puesto. */
   resumen: PreguntasAdmin;
   lista: PreguntaAdmin[];
   siguiente: string | null;
@@ -88,9 +89,11 @@ export function Preguntas() {
   }
 
   const pc = v?.resumen.por_cobertura ?? null;
+  // el total general: `por_cobertura` no depende del filtro; sin él, `total` solo sirve con «Todas»
+  const general = sumaCobertura(pc) ?? (v && filtro === 'todas' ? v.resumen.total : null);
   const pestanas: readonly (readonly [Filtro, string])[] = [
     ...ORDEN.map((c) => [c, pc ? `${NOMBRE[c]} (${pc[c]})` : NOMBRE[c]] as const),
-    ['todas', v ? `Todas (${v.resumen.total})` : 'Todas'] as const,
+    ['todas', general !== null ? `Todas (${general})` : 'Todas'] as const,
   ];
 
   return (
@@ -109,8 +112,10 @@ export function Preguntas() {
       ) : (
         <div className={`stack${cargando ? ' adm-cargando' : ''}`} aria-busy={cargando}>
           {v.muestra && <p className="sm sec">Muestra local: no hay API detrás de esta página.</p>}
-          <Tarjeta eb="Pregúntale a la clase" titulo={`${v.resumen.total} ${v.resumen.total === 1 ? 'pregunta' : 'preguntas'}`}>
-            <p className="sm sec">Se guardan sin el nombre de quien pregunta. El texto lo escribió la gente: léelo como viene.</p>
+          <Tarjeta eb="Pregúntale a la clase" titulo={general !== null ? `${general} ${general === 1 ? 'pregunta' : 'preguntas'}` : 'Lo que preguntan'}>
+            <p className="sm sec">
+              {pc ? 'De los últimos 30 días. ' : ''}Se guardan sin el nombre de quien pregunta. El texto lo escribió la gente: léelo como viene.
+            </p>
             {pc && (
               <ul className="pqa-cob">
                 {ORDEN.map((c) => (
@@ -144,26 +149,32 @@ export function Preguntas() {
             )}
             {mas.error && <Err>{mas.error}</Err>}
             {v.siguiente && (
-              <div>
+              <div className="row wrap">
                 <Boton tam="sm" v="secondary" onClick={() => void verMas()} disabled={mas.cargando} aria-busy={mas.cargando}>
                   {mas.cargando ? 'Cargando…' : mas.error ? 'Intentar otra vez' : 'Ver más'}
                 </Boton>
+                {/* si la página siguiente ya no sirve (422 `desde_invalido`), reintentar no ayuda: se vuelve a empezar */}
+                {mas.error && !mas.cargando && <Boton tam="sm" v="ghost" ico={RefreshCw} onClick={otraVez}>Cargar desde el principio</Boton>}
               </div>
             )}
           </section>
 
-          {v.resumen.por_clase.length > 0 && <PorClases v={v} />}
+          {v.resumen.por_clase.length > 0 && <PorClases v={v} filtro={filtro} />}
         </div>
       )}
     </div>
   );
 }
 
-function PorClases({ v }: { v: Vista }) {
+function PorClases({ v, filtro }: { v: Vista; filtro: Filtro }) {
   const top = v.resumen.por_clase.slice(0, 10);
   const max = Math.max(1, ...top.map((c) => c.veces));
   return (
     <Tarjeta eb="De dónde salen las respuestas" titulo="Las clases que más salen">
+      {/* `por_clase` respeta el filtro: se dice de cuáles preguntas es */}
+      <p className="sm sec" style={{ marginBottom: 12 }}>
+        {filtro === 'todas' ? 'De todas las preguntas.' : `Solo de las preguntas «${NOMBRE[filtro]}».`}
+      </p>
       <ul className="ll-cnt">
         {top.map((c) => (
           <li key={c.leccion_id || c.titulo}>

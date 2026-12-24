@@ -2,6 +2,11 @@
 // Lee GET /api/admin/preguntas (lo sirve Fase 1):
 //   {total, por_cobertura, por_clase: [{leccion_id, titulo, veces}],
 //    preguntas: [{texto, dia, cobertura, clases}], siguiente}
+// Contrato que confirmó Fase 1 (24 dic 2026): filtro `?cobertura=alta|parcial|ninguna`; página siguiente
+// `?desde=<siguiente>` (cursor opaco, null al final; 50 por página, de la más nueva a la más vieja).
+// `por_cobertura` trae siempre las 3 llaves, de los últimos 30 días y SIN el filtro; `total` y `por_clase`
+// SÍ respetan el filtro. Las preguntas fuera de tema no se guardan. Errores: 403 `no_admin`,
+// 503 `no_nube`/`no_disponible`, 422 `desde_invalido`/`cobertura_invalida`.
 // Las preguntas las escribe la gente (sin su nombre): se enseñan como texto, nunca como HTML.
 // Lo que más le sirve al dueño son las que las clases no contestan: van primero.
 
@@ -28,9 +33,11 @@ export interface PreguntaAdmin {
 }
 
 export interface PreguntasAdmin {
+  /** Cuántas hay CON el filtro puesto. */
   total: number;
-  /** null si el servidor no lo manda: no se calcula con lo que llegó (sería solo una página). */
+  /** Últimos 30 días, SIN el filtro. null si el servidor no lo manda: no se calcula con lo que llegó (sería solo una página). */
   por_cobertura: Record<Cobertura, number> | null;
+  /** De las preguntas CON el filtro puesto. */
   por_clase: PorClase[];
   preguntas: PreguntaAdmin[];
   /** Para «Ver más»; null si ya no hay más. */
@@ -45,6 +52,10 @@ export const NOMBRE: Record<Cobertura, string> = {
   parcial: 'Las clases lo explican en parte',
   alta: 'Las clases lo explican',
 };
+
+/** Todas las de los últimos 30 días (sin filtro), o null si el servidor no manda `por_cobertura`. */
+export const sumaCobertura = (pc: Record<Cobertura, number> | null): number | null =>
+  pc ? ORDEN.reduce((s, c) => s + pc[c], 0) : null;
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
 const txt = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
@@ -129,15 +140,17 @@ export function muestraPreguntas(filtro: Filtro, siguiente: string | null): Preg
   ];
   const lista = filtrar(todas, filtro);
   const primera = !siguiente;
+  const clases = new Set(lista.flatMap((p) => p.clases));
+  // como el servidor: `total` y `por_clase` con el filtro, `por_cobertura` sin él
   return {
-    total: todas.length,
+    total: lista.length,
     por_cobertura: { ninguna: 3, parcial: 1, alta: 2 },
     por_clase: [
       { leccion_id: 'contexto-02', titulo: 'La ventana de contexto', veces: 1 },
       { leccion_id: 'prompting-04', titulo: 'Role prompting', veces: 1 },
       { leccion_id: 'prompting-03', titulo: 'Estructuras de prompting', veces: 1 },
       { leccion_id: 'auto-07', titulo: 'Tareas programadas', veces: 1 },
-    ],
+    ].filter((c) => clases.has(c.titulo)),
     preguntas: primera ? lista.slice(0, 2) : lista.slice(2),
     siguiente: primera && lista.length > 2 ? 'muestra-2' : null,
   };
