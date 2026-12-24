@@ -340,15 +340,20 @@ export type Vista = 'fuera_de_tema' | 'escrita' | 'clase';
 
 /**
  * Qué enseñar con una respuesta: la línea amable (fuera de tema), la respuesta escrita, o la clase y su
- * minuto (el back de antes, o uno nuevo que no pudo escribir pero sí encontró la clase).
+ * minuto (el back de antes, o uno nuevo que no pudo escribir pero sí encontró la clase). «ninguna» sin
+ * párrafos (el back de Ivenaccip/aws-media#262 manda `respuesta: null`, y ahí no gasta uso) enseña la
+ * tarjeta de siempre: «No encontramos esto en las clases».
  */
 export function vista(r: Respuesta): Vista {
   if (r.fuera_de_tema === true) return 'fuera_de_tema';
   const e = escrita(r);
   if (!e) return 'clase';
   if (e.parrafos.length) return 'escrita';
-  return r.mejor && r.cobertura !== 'ninguna' ? 'clase' : 'escrita';
+  return r.mejor || r.cobertura === 'ninguna' ? 'clase' : 'escrita';
 }
+
+/** Errores en los que «Intentar otra vez» no sirve hasta mañana. */
+export const SIN_REINTENTO: ReadonlySet<string> = new Set(['demasiados_intentos', 'tope_diario']);
 
 /** `guarda` si el back lo manda como booleano; si no, undefined (y la pantalla no dice nada de guardar). */
 export const guardaDe = (x: { guarda?: unknown }): boolean | undefined => (typeof x.guarda === 'boolean' ? x.guarda : undefined);

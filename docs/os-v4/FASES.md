@@ -311,6 +311,10 @@ vía «Prod MAIN 2»; ese mismo día decidió que contesta SIEMPRE).**
   antes de decidir.», sin lista de fuentes ni citas.
 - `fuera_de_tema: true`: solo la línea amable del back (de `respuesta.parrafos`),
   sin aviso ni fuentes.
+- «ninguna» sin párrafos (el back de Ivenaccip/aws-media#262 manda `respuesta: null`
+  y ahí no gasta uso): la tarjeta de siempre, «No encontramos esto en las clases».
+- 429 `demasiados_intentos` (#262, tras 20 «ninguna» o fallos en el día): el texto
+  del servidor, sin «Intentar otra vez».
 - `guarda: true` (en GET /estado o en la respuesta): debajo del cuadro, «Guardamos
   tu pregunta sin tu nombre para mejorar las clases. No escribas datos
   personales.». Si es false o no viene, no se dice nada de guardar.

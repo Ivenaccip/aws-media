@@ -237,7 +237,8 @@ describe('vista (qué enseñar con cada respuesta)', () => {
   it('sin párrafos: la clase si la encontró; si no, la respuesta escrita dice que no pudo', () => {
     expect(vista({ ...base, respuesta: null })).toBe('clase');
     expect(vista({ ...base, respuesta: null, mejor: null })).toBe('escrita');
-    expect(vista({ ...base, cobertura: 'ninguna', respuesta: null, fuentes: [] })).toBe('escrita');
+    // «ninguna» con respuesta null (Ivenaccip/aws-media#262): la tarjeta de siempre, no «te contesto»
+    expect(vista({ ...base, cobertura: 'ninguna', mejor: null, respuesta: null, fuentes: [] })).toBe('clase');
   });
 });
 

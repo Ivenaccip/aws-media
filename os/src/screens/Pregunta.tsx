@@ -18,7 +18,7 @@ import { Ayuda, Boton, Err, Insignia, Tip } from '../components/ui';
 import { ESTADO_MUESTRA, RESPUESTA_MUESTRA } from '../data/muestraPregunta';
 import {
   agruparRuta, AVISO_NINGUNA, AVISO_PARCIAL, EJEMPLOS, escrita, faltaTexto, GUARDA_TXT, guardaDe, hayMas, largo, ligaSegura, limpio,
-  MAX_TEXTO, minuto, pedirEstado, preguntar, textoCuenta, textoEspera, tramo, vista,
+  MAX_TEXTO, minuto, pedirEstado, preguntar, SIN_REINTENTO, textoCuenta, textoEspera, tramo, vista,
   type Cuenta, type Escrita, type EstadoPregunta, type Respuesta, type Resultado,
 } from '../lib/pregunta';
 import { ve } from '../lib/router';
@@ -232,7 +232,7 @@ export function Pregunta() {
           <div className="card soft stack8">
             <Err>{envio.texto}</Err>
             <p className="cap">Tu pregunta sigue arriba, tal como la escribiste.</p>
-            {!agotada && (
+            {!agotada && !SIN_REINTENTO.has(envio.codigo) && (
               <div>
                 <Boton tam="sm" ico={RotateCcw} onClick={() => void enviar()}>Intentar otra vez</Boton>
               </div>
