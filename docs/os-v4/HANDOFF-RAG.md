@@ -433,6 +433,11 @@ nuevo con su permiso; solo vale con `pregunta_ia`). Código: `pipeline/dynamo/pr
 (moderación), `no_disponible` (sin clave, sin umbrales o apagado), `sin_clases`, `una_en_curso`. Con la
 respuesta redactada, además `demasiados_intentos` (429, con los mismos extras que `tope_diario`).
 
+`no_disponible` también sale si la moderación no contesta en su plazo (8 s, falla cerrado). Desde el 24 dic
+2026 el SDK de OpenAI y el prompt de la moderación se cargan antes, fuera de ese plazo
+(`moderacion.calentar`; ver «El precalentado» en `docs/OPERACION.md`), y el log deja `calentar_ms` y
+`moderacion_ms` de cada pregunta.
+
 ---
 
 ## 6. Cómo se arma la temporada (el worker)

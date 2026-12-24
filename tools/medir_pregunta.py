@@ -163,6 +163,11 @@ def resumen(filas: list[dict]) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # La consola de Windows es cp1252 y no sabe encodear «→»: sin esto, el informe muere con
+    # UnicodeEncodeError. Mismo idiom que tools/usuarios.py; va aquí y no al importar el módulo
+    # para no tocar la salida de quien lo importa (las pruebas).
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--preguntas", type=Path, default=PREGUNTAS)
     ap.add_argument("--salida", type=Path, default=None)

@@ -372,7 +372,7 @@ def test_coi_no_espera_a_un_contador_lento(api, monkeypatch, caplog):
     caplog.set_level("INFO", logger="coi_api")
     r = _pedir(api)
     assert r.status_code == 200
-    (ms,) = re.findall(r"ms=(\d+)", caplog.text)
+    (ms,) = re.findall(r"\bms=(\d+)", caplog.text)     # no calentar_ms= ni moderacion_ms=
     assert int(ms) < 1500 and "no se anotó el costo (TimeoutError)" in caplog.text
 
 

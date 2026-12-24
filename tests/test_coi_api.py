@@ -4,6 +4,7 @@ El modelo, la moderación y la base van con dobles (`test_coi_mundo.Mundo`): aqu
 prueba la ORQUESTACIÓN —el orden del contrato, cuándo suma y cuándo no, el candado,
 los errores y sus textos—. El SQL se prueba contra un Postgres real en
 test_coi_postgres.py y la ausencia de trazas en test_coi_guardianes.py. Sin red."""
+import re
 import threading
 from datetime import timedelta
 
@@ -886,7 +887,7 @@ def test_el_log_de_una_respuesta_lleva_modelo_tokens_ms_y_costo(cliente, mundo, 
         "modelo-de-prueba": {"entrada": 0.25, "cache_leida": 0.025, "salida": 2.0}})
     caplog.set_level("DEBUG")
     pedir(cliente)
-    linea = next(r.getMessage() for r in caplog.records if r.name == "coi_api")
+    linea = _linea_final(caplog)
     assert "modelo=modelo-de-prueba" in linea and "entrada=1500" in linea and "salida=700" in linea
     assert "en_cache=1000" in linea and "ms=" in linea
     esperado = (500 * 0.25 + 1000 * 0.025 + 700 * 2.0) / 1e6
@@ -896,7 +897,21 @@ def test_el_log_de_una_respuesta_lleva_modelo_tokens_ms_y_costo(cliente, mundo, 
 def test_el_costo_sin_tarifa_se_loguea_como_none_no_inventado(cliente, mundo, caplog):
     caplog.set_level("DEBUG")
     pedir(cliente)
-    assert "costo_usd=None" in next(r.getMessage() for r in caplog.records if r.name == "coi_api")
+    assert "costo_usd=None" in _linea_final(caplog)
+
+
+def _linea_final(caplog) -> str:
+    # desde el 24 dic 2026 va antes la línea de la moderación (calentar_ms, moderacion_ms)
+    return next(r.getMessage() for r in caplog.records
+                if r.name == "coi_api" and "respuesta terminada" in r.getMessage())
+
+
+def test_el_log_dice_cuanto_tardo_la_moderacion_solo_numeros(cliente, mundo, caplog):
+    caplog.set_level("DEBUG")
+    pedir(cliente)
+    [linea] = [r.getMessage() for r in caplog.records
+               if r.name == "coi_api" and "moderación ·" in r.getMessage()]
+    assert re.fullmatch(r"coi: moderación · calentar_ms=\d+ · moderacion_ms=\d+", linea)
 
 
 @pytest.mark.parametrize("escenario", ["feliz", "modelo_falla", "moderacion_revienta", "moderacion_rechaza",

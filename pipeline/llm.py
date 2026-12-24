@@ -86,6 +86,32 @@ def client_sin_trazas() -> "AsyncOpenAI":
     return _client_sin_trazas
 
 
+# Una respuesta de muestra, sin texto de nadie: solo arma los tipos de pydantic de la respuesta.
+_RESPUESTA_DE_MUESTRA = {
+    "id": "calentar", "object": "chat.completion", "created": 0, "model": "calentar",
+    "choices": [{"index": 0, "finish_reason": "stop",
+                 "message": {"role": "assistant", "content": "{}"}}],
+    "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+}
+
+
+def calentar_sin_trazas() -> None:
+    """Deja cargado lo que la PRIMERA llamada sin trazas de un contenedor carga, sin salir a la red
+    ni gastar: el SDK de OpenAI, los recursos de `chat.completions` (se importan al primer acceso) y
+    los tipos de pydantic de la respuesta. Medido el 24 dic 2026 en la máquina de desarrollo: ~0,5 s
+    de import y ~0,25 s de recursos y tipos; después, la primera llamada tarda ~0,01 s en vez de
+    ~0,25 s. En la Lambda, con la imagen cargándose por pedazos, es varias veces eso y caía dentro
+    del plazo de la moderación (`moderacion.calentar`).
+
+    Usa un cliente DESECHABLE (sin clave real, nunca llama): lo que se calienta es del proceso
+    (módulos y tipos), y así no toca `_client_sin_trazas` ni necesita la clave. Bloqueante: va en
+    un hilo."""
+    from openai import AsyncOpenAI
+    from openai.types.chat import ChatCompletion
+    _create_sin_envoltorio(AsyncOpenAI(api_key="calentar", max_retries=0))
+    ChatCompletion.model_validate(_RESPUESTA_DE_MUESTRA)
+
+
 def _es_envoltorio_de_wrapt(f) -> bool:
     """¿`f` es lo que deja `wrapt.wrap_function_wrapper` sobre un método? Ojo: en wrapt 2.x
     `wrapt.ObjectProxy` (el de Python) NO es la base de los envoltorios de la extensión en C

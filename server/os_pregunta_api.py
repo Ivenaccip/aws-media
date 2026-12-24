@@ -174,9 +174,48 @@ def estado():
         log.error("pregunta: no se pudo leer el estado (%s)", type(err).__name__)
         raise falla("no_disponible") from None
     cuerpo = {**_vista(est["usos"], est), "encendida": _encendida()}
+    if cuerpo["encendida"]:
+        _calentar_en_fondo()
     if aula_respuesta.encendida():
         cuerpo["guarda"] = _guarda()
     return JSONResponse(cuerpo, headers=_SIN_CACHE)
+
+
+def _calentar_en_fondo() -> None:
+    """Al abrir la pantalla, el SDK de OpenAI y el prompt de la moderación empiezan a cargarse en un
+    hilo, sin esperarlos (24 dic 2026). Nunca tumba /estado."""
+    if not os.getenv("OPENAI_API_KEY"):
+        return
+    try:
+        moderacion.calentar_en_fondo()
+    except Exception as err:  # noqa: BLE001
+        log.warning("pregunta: no se pudo precalentar (%s)", type(err).__name__)
+
+
+def _ms(desde: float) -> int:
+    return round((time.monotonic() - desde) * 1000)
+
+
+async def _moderar(texto: str, inicio: float | None = None):
+    """Modera sin dejar rastro del texto (falla cerrado). Antes, el SDK y el prompt se cargan FUERA
+    del plazo de la moderación (24 dic 2026: la primera pregunta de dev dio 503 porque esa carga
+    caía adentro). Con `inicio` (la respuesta redactada) el plazo sale de lo que queda del
+    presupuesto, calculado DESPUÉS de precalentar: el precalentado cuenta en el presupuesto, no en
+    el plazo de la moderación. Deja en el log cuánto tardó cada cosa, solo números. Un error o el
+    plazo vencido dan `no_disponible`."""
+    calentar_ms = await moderacion.calentar()
+    plazo = (_PLAZO_MODERACION_S if inicio is None
+             else max(1.0, min(_PLAZO_MODERACION_S, _restante(inicio))))
+    t_mod = time.monotonic()
+    try:
+        veredicto = await asyncio.wait_for(
+            moderacion.revisar(texto, falla_cerrado=True, sin_trazas=True), timeout=plazo)
+    except Exception as err:  # noqa: BLE001
+        log.warning("pregunta: la moderación no respondió (%s) · calentar_ms=%d · moderacion_ms=%d",
+                    type(err).__name__, calentar_ms, _ms(t_mod))
+        raise falla("no_disponible") from None
+    log.info("pregunta: moderación · calentar_ms=%d · moderacion_ms=%d", calentar_ms, _ms(t_mod))
+    return veredicto
 
 
 def _guarda() -> bool:
@@ -298,13 +337,7 @@ async def preguntar(request: Request):
         raise falla("tope_diario", **_vista(TOPE, est))
 
     # 4 · moderar sin dejar rastro del texto (falla cerrado)
-    try:
-        veredicto = await asyncio.wait_for(
-            moderacion.revisar(texto, falla_cerrado=True, sin_trazas=True),
-            timeout=_PLAZO_MODERACION_S)
-    except Exception as err:  # noqa: BLE001
-        log.warning("pregunta: la moderación no respondió (%s)", type(err).__name__)
-        raise falla("no_disponible") from None
+    veredicto = await _moderar(texto)
     if not veredicto.permitido:
         if veredicto.caido:
             log.warning("pregunta: la moderación está caída; se rechaza (falla cerrado)")
@@ -389,13 +422,7 @@ async def _preguntar_redactada(user: str, texto: str, inicio: float):
         raise falla("demasiados_intentos", **_vista(est["usos"], est))
 
     # moderar sin dejar rastro del texto (falla cerrado)
-    try:
-        veredicto = await asyncio.wait_for(
-            moderacion.revisar(texto, falla_cerrado=True, sin_trazas=True),
-            timeout=max(1.0, min(_PLAZO_MODERACION_S, _restante(inicio))))
-    except Exception as err:  # noqa: BLE001
-        log.warning("pregunta: la moderación no respondió (%s)", type(err).__name__)
-        raise falla("no_disponible") from None
+    veredicto = await _moderar(texto, inicio)
     if not veredicto.permitido:
         if veredicto.caido:
             log.warning("pregunta: la moderación está caída; se rechaza (falla cerrado)")

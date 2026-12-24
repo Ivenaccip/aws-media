@@ -144,6 +144,17 @@ async def _en_hilo(fn, *args):
     return await asyncio.to_thread(fn, *args)
 
 
+def _calentar_en_fondo() -> None:
+    """Al abrir COI, el SDK de OpenAI y el prompt de la moderación empiezan a cargarse en un hilo,
+    sin esperarlos (24 dic 2026, ver `moderacion.calentar`). Nunca tumba /estado."""
+    if not os.getenv("OPENAI_API_KEY"):
+        return
+    try:
+        moderacion.calentar_en_fondo()
+    except Exception as err:  # noqa: BLE001
+        log.warning("coi: no se pudo precalentar (%s)", type(err).__name__)
+
+
 @router.get("/estado")
 def estado():
     """Lo que la pantalla pinta al abrir: sin gastar nada. Falla cerrado: si no
@@ -154,6 +165,7 @@ def estado():
     except Exception as err:  # noqa: BLE001
         log.error("coi: no se pudo leer el estado (%s)", type(err).__name__)
         raise falla("no_disponible") from None
+    _calentar_en_fondo()
     return JSONResponse({**_vista(est["usos"], est["renueva_en_s"], est["se_renueva"]),
                          "en_curso": bool(est["en_curso"]), "gratis": True}, headers=_SIN_CACHE)
 
@@ -309,15 +321,22 @@ async def armar(request: Request):
     fallo = False          # ¿el intento costó una llamada y no terminó? Cuenta contra el tope diario
     pagada = False         # ¿el modelo respondió? Entonces se pagó y va al contador, cuente o no
     try:
-        # 5 · moderar la entrada, sin dejar rastro del texto
+        # 5 · moderar la entrada, sin dejar rastro del texto. Antes, el SDK y el prompt se cargan
+        # FUERA del plazo de la moderación (24 dic 2026: esa carga caía adentro y la primera llamada
+        # de cada contenedor andaba cerca de los 8 s); el precalentado cuenta en el presupuesto
+        calentar_ms = await moderacion.calentar()
         restante = coi.PRESUPUESTO_S - (time.monotonic() - inicio)
+        t_mod = time.monotonic()
         try:
             veredicto = await asyncio.wait_for(
                 moderacion.revisar(texto, falla_cerrado=True, sin_trazas=True),
                 timeout=max(1.0, min(coi.PLAZO_MODERACION_S, restante)))
         except (asyncio.TimeoutError, TimeoutError):
-            log.warning("coi: la moderación pasó de su plazo")
+            log.warning("coi: la moderación pasó de su plazo · calentar_ms=%d · moderacion_ms=%d",
+                        calentar_ms, round((time.monotonic() - t_mod) * 1000))
             raise falla("tardo") from None
+        log.info("coi: moderación · calentar_ms=%d · moderacion_ms=%d", calentar_ms,
+                 round((time.monotonic() - t_mod) * 1000))
         if not veredicto.permitido:
             fallo = True
             if veredicto.caido:
