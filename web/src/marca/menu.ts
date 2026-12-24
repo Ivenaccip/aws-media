@@ -150,7 +150,7 @@ export const MENU: readonly AreaMenu[] = [
         icono: 'ubicacion',
         pantallas: [
           {
-            // 16-oct-2026 (dueño): COI se enciende. Contexto · Objetivo · Instrucciones, gratis (3 al día)
+            // 16-oct-2026 (dueño): COI se enciende. Contexto · Objetivo · Instrucciones, gratis (3 al día; 5 desde el 24-dic-2026)
             clave: 'coi',
             titulo: 'COI',
             icono: 'coi',

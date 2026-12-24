@@ -1,5 +1,5 @@
 // Herramientas · Biblioteca de prompts. El diseño es el del lienzo que aprobó el dueño (dic 2026):
-// la misión de la medalla Prompts, tus 3 fijados, «De la casa» y «Míos» con buscador y filtros, y a la
+// la misión de guardar 3 prompts (sin medalla: las medallas siguen en «Próximamente»), tus 3 fijados, «De la casa» y «Míos» con buscador y filtros, y a la
 // derecha el prompt elegido con sus huecos para llenar, «Copiar prompt» y las ligas a ChatGPT y Claude.
 //
 // Estados: revisando · sin sesión (401) · error con el texto del servidor · lista · muestra (sin API).
@@ -18,7 +18,7 @@ import { ve } from '../lib/router';
 import { useOS } from '../state/store';
 
 const ENTRAR = `/entrar?volver=${encodeURIComponent('/os/#/herramientas/biblioteca')}`;
-const MEDALLA = 3;
+const META = 3;
 const COPIADO_MS = 2000;
 
 type Pestana = 'casa' | 'mios';
@@ -186,13 +186,12 @@ export function Biblioteca() {
             <div className="bib-mision-t">
               <div className="row" style={{ gap: 8 }}>
                 <Insignia tono="brand">Misión</Insignia>
-                <span className="eb">Medalla Prompts</span>
               </div>
-              <h2 className="h3">Guarda {MEDALLA} prompts en tu biblioteca</h2>
-              <p className="sm sec">Arma un prompt en COI y guárdalo: aparece en «Míos». Con el tercero ganas la medalla Prompts.</p>
+              <h2 className="h3">Guarda {META} prompts en tu biblioteca</h2>
+              <p className="sm sec">Arma un prompt en COI y guárdalo: aparece en «Míos».</p>
               <div className="bib-barra">
-                <Barra valor={Math.min(datos.mios.length, MEDALLA)} max={MEDALLA} etiqueta="Prompts guardados para la medalla" />
-                <span className="cap">{Math.min(datos.mios.length, MEDALLA)} de {MEDALLA} guardados</span>
+                <Barra valor={Math.min(datos.mios.length, META)} max={META} etiqueta="Prompts guardados" />
+                <span className="cap">{Math.min(datos.mios.length, META)} de {META} guardados</span>
               </div>
             </div>
             <Boton v="inverse" icoDer={ArrowRight} onClick={() => ve('coi')}>Armar uno en COI</Boton>
@@ -257,7 +256,7 @@ export function Biblioteca() {
             <div className="card vacio">
               <Llama pose="senala" alto={160} alt="La llama señala a COI" />
               <h2>Todavía no guardas prompts tuyos.</h2>
-              <p>Arma uno en COI y guárdalo: aparece aquí y cuenta para tu medalla Prompts.</p>
+              <p>Arma uno en COI y guárdalo: aparece aquí.</p>
               <Boton v="primary" icoDer={ArrowRight} onClick={() => ve('coi')}>Abrir COI</Boton>
             </div>
           )}

@@ -3,11 +3,18 @@
 // El contrato lo arma pipeline/aula_pregunta.py y lo sirve server/os_pregunta_api.py:
 //   GET  /api/os/pregunta/estado → {tope, usos, quedan, renueva_en_s, se_renueva, encendida}
 //   POST /api/os/pregunta {texto} → {cobertura, mejor, otras, ruta, antes, tope, usos, quedan, …}
+//     y, desde la respuesta escrita (24 dic 2026, back de Fase 1): respuesta: {parrafos: [{texto,
+//     citas: [n…]}]} | null, fuentes: [{n, leccion_id, curso, titulo, url, inicio_s, fragmento}],
+//     fuera_de_tema (solo la línea amable del back) y guarda (también en GET /estado).
 // Errores: {detail: {codigo, texto, …}}; el `texto` ya viene listo para mostrarse.
 //
 // Reglas de la pantalla:
-//   · Sin IA: lo que se ve es lo que se dijo en la clase (el fragmento sale del trozo).
-//   · Con cobertura «ninguna» no se presenta ninguna lección como respuesta.
+//   · La respuesta escrita la escribe una IA y contesta SIEMPRE (lo decidió el dueño el 24 dic 2026):
+//     un párrafo con citas sale de las clases; uno con `citas: []` es información general y se nota.
+//     «ninguna» lleva un aviso arriba y no lista fuentes. Si el back no manda `respuesta` ni `fuentes`
+//     (el de antes), la pantalla enseña la clase y el minuto como siempre, sin IA.
+//   · «Guardamos tu pregunta…» sale solo si el back dice `guarda: true`.
+//   · Todo se pinta como texto, nunca como HTML. La pregunta no se guarda en el navegador.
 //   · Una liga que no es http(s), o que sigue siendo la de relleno «POR-LLENAR», no se vuelve enlace.
 //   · La respuesta de muestra sale SOLO cuando no hay API detrás (Vite solo o un servidor estático),
 //     como en el panel: un error del API nunca se tapa con la muestra.
@@ -31,6 +38,8 @@ export interface Cuenta {
 export interface EstadoPregunta extends Cuenta {
   /** false: faltan los umbrales (se calibran en R7) o la clave de Pinecone. */
   encendida: boolean;
+  /** true: el back guarda la pregunta, sin el nombre, para mejorar las clases. */
+  guarda?: boolean;
 }
 
 export interface Mejor {
@@ -77,6 +86,34 @@ export interface Respuesta extends Cuenta {
   otras: Otra[];
   ruta: Parada[];
   antes: Antes | null;
+  /** La respuesta escrita (back nuevo). Sin la llave, el back es el de antes. */
+  respuesta?: unknown;
+  fuentes?: unknown;
+  /** La pregunta no es de las clases: solo la línea amable del back, sin aviso ni fuentes. */
+  fuera_de_tema?: boolean;
+  guarda?: boolean;
+}
+
+/** Una clase de donde salió la respuesta escrita; `n` es el número con que la citan los párrafos. */
+export interface Fuente {
+  n: number;
+  leccion_id: string;
+  curso: string;
+  titulo: string;
+  url: string;
+  inicio_s: number | null;
+  fragmento: string;
+}
+
+export interface Parrafo {
+  texto: string;
+  /** Solo los números que sí están en `fuentes`, sin repetir y en orden. */
+  citas: number[];
+}
+
+export interface Escrita {
+  parrafos: Parrafo[];
+  fuentes: Fuente[];
 }
 
 /** Lo que pasó con una llamada. Puro: se arma con `interpretar` a partir del estado HTTP y el cuerpo. */
@@ -250,6 +287,89 @@ export function hayMas(r: Respuesta): 'ruta' | 'otras' | null {
   if (r.ruta.some((p) => p.leccion_id !== r.mejor?.leccion_id)) return 'ruta';
   if (r.otras.length) return 'otras';
   return null;
+}
+
+const txt = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/**
+ * La respuesta escrita, revisada: fuentes con número entero ≥ 1 y sin repetir (en orden), párrafos con
+ * texto y citas que existen. null si el back no manda `respuesta` ni `fuentes` (el de antes): la pantalla
+ * sigue como siempre. Con `respuesta: null` (p. ej. cobertura «ninguna») quedan 0 párrafos.
+ */
+export function escrita(r: Pick<Respuesta, 'respuesta' | 'fuentes'>): Escrita | null {
+  if (r.respuesta === undefined && r.fuentes === undefined) return null;
+  const vistos = new Set<number>();
+  const fuentes: Fuente[] = [];
+  for (const f of Array.isArray(r.fuentes) ? r.fuentes : []) {
+    if (!f || typeof f !== 'object') continue;
+    const o = f as Record<string, unknown>;
+    const n = o.n;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || vistos.has(n)) continue;
+    const titulo = txt(o.titulo);
+    if (!titulo) continue;
+    vistos.add(n);
+    fuentes.push({
+      n,
+      leccion_id: txt(o.leccion_id),
+      curso: txt(o.curso),
+      titulo,
+      url: typeof o.url === 'string' ? o.url : '',
+      inicio_s: typeof o.inicio_s === 'number' && Number.isFinite(o.inicio_s) && o.inicio_s >= 0 ? o.inicio_s : null,
+      fragmento: txt(o.fragmento),
+    });
+  }
+  fuentes.sort((a, b) => a.n - b.n);
+  const parrafos: Parrafo[] = [];
+  const crudos = r.respuesta && typeof r.respuesta === 'object' ? (r.respuesta as { parrafos?: unknown }).parrafos : undefined;
+  for (const p of Array.isArray(crudos) ? crudos : []) {
+    if (!p || typeof p !== 'object') continue;
+    const o = p as Record<string, unknown>;
+    const texto = txt(o.texto);
+    if (!texto) continue;
+    const citas = [...new Set((Array.isArray(o.citas) ? o.citas : []).filter((c): c is number => typeof c === 'number' && vistos.has(c)))].sort((a, b) => a - b);
+    parrafos.push({ texto, citas });
+  }
+  return { parrafos, fuentes };
+}
+
+export const AVISO_PARCIAL = 'Tus clases lo explican en parte; lo demás es información general.';
+export const AVISO_NINGUNA = 'Esto no viene en tus clases. Te contesto con información general: revísala antes de decidir.';
+export const GUARDA_TXT = 'Guardamos tu pregunta sin tu nombre para mejorar las clases. No escribas datos personales.';
+
+export type Vista = 'fuera_de_tema' | 'escrita' | 'clase';
+
+/**
+ * Qué enseñar con una respuesta: la línea amable (fuera de tema), la respuesta escrita, o la clase y su
+ * minuto (el back de antes, o uno nuevo que no pudo escribir pero sí encontró la clase). «ninguna» sin
+ * párrafos (el back de Ivenaccip/aws-media#262 manda `respuesta: null`, y ahí no gasta uso) enseña la
+ * tarjeta de siempre: «No encontramos esto en las clases».
+ */
+export function vista(r: Respuesta): Vista {
+  if (r.fuera_de_tema === true) return 'fuera_de_tema';
+  const e = escrita(r);
+  if (!e) return 'clase';
+  if (e.parrafos.length) return 'escrita';
+  return r.mejor || r.cobertura === 'ninguna' ? 'clase' : 'escrita';
+}
+
+/** Errores en los que «Intentar otra vez» no sirve hasta mañana. */
+export const SIN_REINTENTO: ReadonlySet<string> = new Set(['demasiados_intentos', 'tope_diario']);
+
+/** `guarda` si el back lo manda como booleano; si no, undefined (y la pantalla no dice nada de guardar). */
+export const guardaDe = (x: { guarda?: unknown }): boolean | undefined => (typeof x.guarda === 'boolean' ? x.guarda : undefined);
+
+/** Preguntas de ejemplo (las eligió el dueño, 24 dic 2026): tocarlas llena la caja, no la manda. */
+export const EJEMPLOS: readonly string[] = [
+  '¿Por qué en un chat muy largo la IA empieza a olvidar lo que le dije?',
+  '¿Cómo programo que Claude me haga una tarea todos los días?',
+  'Quiero que un bot conteste el WhatsApp de mi negocio, ¿por dónde empiezo?',
+];
+
+/** Lo que dice la pantalla mientras espera (la respuesta escrita puede tardar unos 25 s). */
+export function textoEspera(segundos: number): string {
+  if (segundos < 4) return 'Buscando en las clases…';
+  if (segundos < 12) return 'Leyendo lo que dicen las clases…';
+  return 'Escribiendo tu respuesta con lo que dicen las clases…';
 }
 
 /** «Te quedan 18 de 20 preguntas hoy.» */

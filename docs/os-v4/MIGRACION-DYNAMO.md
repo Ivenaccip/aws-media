@@ -57,6 +57,7 @@ y no se migran. El plazo de borrado sigue sin decidir (`plazo_peticion` en
 | Mensajes R1 a R7: por aprobar e historial | `os-actividad` |
 | El último resultado del panel de administrador (se calcula al abrir, sin tarea programada: D-H5 en `HANDOFF-ADMIN.md`) | `os-sistema` |
 | `temporadas` (planeada en `HANDOFF-RAG.md`, paso R6) | `os-herramientas` |
+| Las preguntas de «Pregúntale a la clase», sin nombre y 30 días (24 dic 2026, solo con `AULA_GUARDA_PREGUNTAS=1`: dev sí, prod no; `pipeline/dynamo/preguntas_clase.py`) | `os-sistema`, con caducidad automática |
 
 ---
 
@@ -73,7 +74,7 @@ la app.
 | `os-actividad` | correo | fecha + tipo | `2026-12-06T18:02Z#INVITACION#0`, `…#PASO#4`, `…#MENSAJE#R3` |
 | `os-herramientas` | sub de Cognito | tipo + id | `COI`, `PROMPT#<id>`, `PROMPT_CLAVE#<clave>`, `FIJADOS`, `TEMPORADA#<id>` |
 | `os-clases` | id | — | `cl-1a2b3c4d`, más las filas candado `NUMERO#5`, `CLAVE#<clave>` y `CONFIG#<clave>` |
-| `os-sistema` | tipo | fecha o id | `INTERRUPTOR#invitaciones`, `CARGA`, `IP#<hash>#<día>`, `CUPO#<día>`, `RESUMEN` |
+| `os-sistema` | tipo | fecha o id | `INTERRUPTOR#invitaciones`, `CARGA`, `IP#<hash>#<día>`, `CUPO#<día>`, `RESUMEN`, `PREGUNTA_CLASE` + `<día>#<azar>` |
 
 **Índices extra** (para preguntar por algo que no es la llave):
 
@@ -113,7 +114,7 @@ traducir:
 |---|---|---|
 | El bot no manda dos veces el mismo paso a la misma persona | Índice único parcial `invitaciones_envios_bot_paso` + `ON CONFLICT DO NOTHING` | Escribir la fila `BOT#<paso>` con la condición «solo si no existe» |
 | La página `/acceso` manda una clave por correo al día | Índice `invitaciones_envios_pagina_dia` | Fila `PAGINA#<día>` con la misma condición |
-| COI: 3 usos al día y una sola respuesta en curso | `UPDATE … WHERE` atómico | Actualización con condición: suma 1 solo si no pasa del tope y el candado está libre o caducó |
+| COI: 5 usos al día (3 hasta el 24-dic-2026) y una sola respuesta en curso | `UPDATE … WHERE` atómico | Actualización con condición: suma 1 solo si no pasa del tope y el candado está libre o caducó |
 | Guardar un prompt dos veces con el mismo clic no lo duplica | Índice único `biblioteca_mios_clave` | Transacción: el prompt y su fila `PROMPT_CLAVE#` con condición |
 | No hay dos «Clase 5» vivas | Índice único `clases_vivas` | Fila candado `NUMERO#5`; archivar la clase la borra en la misma transacción |
 | Cambios de estado sin pisarse (borrador → subiendo → subido) | `UPDATE … WHERE estado = … RETURNING` | Actualización con condición `estado = <el de antes>` |

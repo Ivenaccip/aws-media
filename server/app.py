@@ -69,6 +69,7 @@ from server.os_pregunta_api import router as os_pregunta_router
 from server.os_avance_api import router as os_avance_router
 from server.os_roadmap_api import router as os_roadmap_router
 from server.os_llama_api import admin_router as llama_admin_router
+from server.preguntas_admin_api import router as preguntas_admin_router
 from server.os_llama_api import router as os_llama_router
 from server.os_sesiones_api import router as os_sesiones_router
 from server.os_entrar_api import router as os_entrar_router
@@ -169,7 +170,7 @@ app.include_router(editar_router)
 app.include_router(edicion_router)
 app.include_router(mix_router)
 app.include_router(trabajos_router)
-# Ajustes 3: COI (gratis, 3 al día, sin trazas del texto) y la Biblioteca de prompts
+# Ajustes 3: COI (gratis, 5 al día, sin trazas del texto) y la Biblioteca de prompts
 app.include_router(coi_router)
 # Asistente de Automatizaciones (Fase A, modo «prueba», gasto 0): /api/automatiza/*, con sesión
 app.include_router(automatiza_router)
@@ -193,6 +194,9 @@ app.include_router(os_roadmap_router)
 # (solo admin), DynamoDB. Antes de static/
 app.include_router(os_llama_router)
 app.include_router(llama_admin_router)
+# Las preguntas de «Pregúntale a la clase» guardadas sin nombre (24 dic 2026): /api/admin/preguntas
+# (solo admin), DynamoDB. Solo hay filas con AULA_GUARDA_PREGUNTAS=1 (dev). Antes de static/
+app.include_router(preguntas_admin_router)
 # Las próximas sesiones en vivo: /api/os/sesiones (con sesión), el calendario de Skool por StickyHive,
 # guardado 3 días en DynamoDB. Antes de static/
 app.include_router(os_sesiones_router)

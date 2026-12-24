@@ -306,7 +306,7 @@ function CaminoYRitmo() {
         <span className="sp" />
         <Boton v="inverse" tam="lg" icoDer={ArrowRight} onClick={() => ve('armando')}>Armar mi ruta personalizada</Boton>
       </div>
-      <Ayuda>La afinidad es de muestra. Los cursos y las semanas de cada camino ya son los del Aula de Skool.</Ayuda>
+      <Ayuda>Los cursos y las semanas de cada camino ya son los del Aula de Skool.</Ayuda>
     </>
   );
 }

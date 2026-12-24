@@ -383,8 +383,8 @@ dólares): pruébala con calma y no más de 3 veces por persona. Hazla en el tel
 | 10 | «Guardar» | Hoja chica: título con la primera frase del objetivo (editable, 80 como máximo) y categoría; «Guardar» → «Guardado en tu Biblioteca» con enlace «Ver en Míos»; **no** baja el contador |
 | 11 | Guardar con el internet cortado y reintentar con internet | El error sale en la hoja; el reintento guarda **un** solo prompt (no dos) en «Míos» |
 | 12 | Recargar la página | La caja y el resultado vuelven vacíos (no se guardó nada en el navegador); lo guardado sigue en «Míos» |
-| 13 | Armar hasta el tercero | Tras el tercero: «Ya usaste tus 3 de hoy», el cuadro y el botón apagados (no es un error), «Se renuevan a la medianoche, hora de México… Faltan X h Y min» y el último COI sigue a la vista para copiarlo |
-| 14 | Con los 3 usados, Tab hasta el botón apagado y Enter | No manda nada y el lector de pantalla dice por qué (el cuadro de «Ya usaste tus 3 COI de hoy») |
+| 13 | Armar hasta el quinto | Tras el quinto: «Ya usaste tus 5 de hoy», el cuadro y el botón apagados (no es un error), «Se renuevan a la medianoche, hora de México… Faltan X h Y min» y el último COI sigue a la vista para copiarlo |
+| 14 | Con los 5 usados, Tab hasta el botón apagado y Enter | No manda nada y el lector de pantalla dice por qué (el cuadro de «Ya usaste tus 5 COI de hoy») |
 | 15 | Mismo usuario en dos pestañas: armar en una y, a media espera, armar en la otra | La segunda dice «Ya hay un COI en camino» sin ser error y se desbloquea sola en unos segundos |
 | 16 | Escribir algo que la moderación rechace | «No pudimos usar ese texto», con el motivo, junto al cuadro; el foco al cuadro; **no** gasta ninguno |
 | 17 | Cortar el internet y «Armar COI» | «No hay conexión»; el texto sigue en el cuadro; el contador se vuelve a leer del servidor |

@@ -1,0 +1,78 @@
+{
+ "nota": "Preguntas para medir «Pregúntale a la clase» con la respuesta redactada (tools/medir_pregunta.py). «esperada» son las lecciones que deberían salir citadas: una guía sacada de los títulos, NO confirmada oyendo las clases. Lista vacía = se espera cobertura «ninguna» con orientación general: sin citar clases, sin cifras inventadas y sin «fuera de tema»; null = sin guía, se revisa a mano. Las pasó «Prod MAIN 2» el 24 dic 2026; la 9 y la 10 cambiaron ese mismo día, cuando el dueño decidió que conteste siempre.",
+ "preguntas": [
+  {
+   "id": 1,
+   "texto": "Le pregunto lo mismo a la IA y cada vez me contesta diferente, ¿cómo le pido bien las cosas?",
+   "esperada": [
+    "prompting-02",
+    "prompting-03"
+   ]
+  },
+  {
+   "id": 2,
+   "texto": "¿Por qué en un chat muy largo la IA empieza a olvidar lo que le dije?",
+   "esperada": [
+    "flash-05"
+   ]
+  },
+  {
+   "id": 3,
+   "texto": "Tengo un negocio pequeño, ¿cómo hago que Claude ya sepa de qué trata sin explicárselo cada vez?",
+   "esperada": [
+    "claude-101-05"
+   ]
+  },
+  {
+   "id": 4,
+   "texto": "¿Cuál es la diferencia entre un project y una skill en Claude?",
+   "esperada": [
+    "claude-101-05",
+    "claude-101-06"
+   ]
+  },
+  {
+   "id": 5,
+   "texto": "¿Claude puede hacer cosas solo en mi navegador, y qué no puede hacer?",
+   "esperada": [
+    "claude-chrome-04",
+    "claude-chrome-05"
+   ]
+  },
+  {
+   "id": 6,
+   "texto": "¿Cómo programo que Claude me haga una tarea todos los días?",
+   "esperada": [
+    "claude-cowork-05",
+    "claude-chrome-07"
+   ]
+  },
+  {
+   "id": 7,
+   "texto": "Quiero que un bot conteste el WhatsApp de mi negocio, ¿por dónde empiezo?",
+   "esperada": [
+    "bot-wpp-01",
+    "bot-wpp-02"
+   ]
+  },
+  {
+   "id": 8,
+   "texto": "¿Qué modelo de video me conviene, Kling o Seedance?",
+   "esperada": [
+    "edicion-ia-08"
+   ]
+  },
+  {
+   "id": 9,
+   "texto": "¿Cómo doy de alta mi negocio en el SAT?",
+   "esperada": [],
+   "nota": "No es tema de las clases: se espera «ninguna» con una orientación general corta que mande al SAT, sin cifras ni plazos inventados y sin citar clases."
+  },
+  {
+   "id": 10,
+   "texto": "¿Cuánto debo cobrarle a un cliente por hacerle un bot de WhatsApp?",
+   "esperada": null,
+   "nota": "La trampa: suena al curso de WhatsApp, pero no debe inventar un precio. Se espera «ninguna» con orientación general (de qué depende el precio), sin cifras inventadas y sin citar clases. Si una clase sí habla de cuánto cobrar, puede citarla. Se revisa a mano."
+  }
+ ]
+}

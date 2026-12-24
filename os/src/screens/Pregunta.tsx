@@ -1,17 +1,25 @@
 // Herramientas · «Pregúntale a la clase» (R4 · OS·43.2). La persona escribe su duda y la pantalla
-// enseña en qué clase del Aula se explica y en qué minuto. Sin IA: todo sale de la búsqueda.
+// le contesta: desde el 24 dic 2026, una respuesta escrita por una IA que contesta SIEMPRE. Los párrafos
+// que salen de las clases llevan sus citas numeradas; los que no (`citas: []`) se marcan «Información
+// general». Abajo, «Clases de donde salió» (curso, título, minuto, fragmento y liga), salvo con
+// «ninguna», que lleva un aviso arriba y no lista fuentes. `fuera_de_tema`: solo la línea amable del
+// back. Si el back no manda `respuesta` ni `fuentes` (el de antes), se enseña la clase y el minuto
+// como siempre, sin IA.
 //
 // Estados: revisando · sin sesión (401) · apagada (sin umbrales o sin clave) · lista para preguntar
-// · buscando · respuesta (alta, parcial, ninguna) · error con el texto del servidor · muestra (sin API).
-import { ArrowLeft, ArrowUpRight, Clock, FlaskConical, Footprints, Send } from 'lucide-react';
+// · buscando (hasta ~25 s) · respuesta (alta, parcial, ninguna) · error con el texto del servidor (la
+// pregunta se queda escrita) · muestra (sin API, solo en local). Todo se pinta como texto, nunca como
+// HTML, y la pregunta no se guarda en el navegador.
+import { ArrowLeft, ArrowUpRight, Clock, FlaskConical, Footprints, Info, RotateCcw, Send, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 
 import { Llama } from '../components/Llama';
 import { Ayuda, Boton, Err, Insignia, Tip } from '../components/ui';
 import { ESTADO_MUESTRA, RESPUESTA_MUESTRA } from '../data/muestraPregunta';
 import {
-  agruparRuta, faltaTexto, hayMas, largo, ligaSegura, limpio, MAX_TEXTO, minuto, pedirEstado, preguntar, textoCuenta, tramo,
-  type Cuenta, type EstadoPregunta, type Respuesta, type Resultado,
+  agruparRuta, AVISO_NINGUNA, AVISO_PARCIAL, EJEMPLOS, escrita, faltaTexto, GUARDA_TXT, guardaDe, hayMas, largo, ligaSegura, limpio,
+  MAX_TEXTO, minuto, pedirEstado, preguntar, SIN_REINTENTO, textoCuenta, textoEspera, tramo, vista,
+  type Cuenta, type Escrita, type EstadoPregunta, type Respuesta, type Resultado,
 } from '../lib/pregunta';
 import { ve } from '../lib/router';
 
@@ -35,13 +43,20 @@ export function Pregunta() {
   const [envio, setEnvio] = useState<Envio>({ fase: 'nada' });
   const pedido = useRef<AbortController | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
+  const caja = useRef<HTMLTextAreaElement>(null);
+  const [espera, setEspera] = useState(0);
+  /** Lo dice el back (GET /estado y cada respuesta); sin el dato, la pantalla no habla de guardar. */
+  const [guarda, setGuarda] = useState(false);
 
   useEffect(() => {
     const ac = new AbortController();
     pedirEstado(ac.signal)
       .then((r) => {
         setEstado(r);
-        if (r.tipo === 'ok') setCuenta(cuentaDe(r.datos));
+        if (r.tipo === 'ok') {
+          setCuenta(cuentaDe(r.datos));
+          setGuarda(guardaDe(r.datos) === true);
+        }
         if (r.tipo === 'sin_api') setCuenta(cuentaDe(ESTADO_MUESTRA));
       })
       .catch(() => undefined); // se canceló al salir de la pantalla
@@ -55,6 +70,15 @@ export function Pregunta() {
   useEffect(() => {
     if (envio.fase === 'lista') titulo.current?.focus();
   }, [envio]);
+
+  // mientras busca, cuenta los segundos para decir en qué va (la respuesta escrita tarda hasta ~25 s)
+  const buscandoYa = envio.fase === 'buscando';
+  useEffect(() => {
+    if (!buscandoYa) return;
+    setEspera(0);
+    const t = window.setInterval(() => setEspera((n) => n + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [buscandoYa]);
 
   const muestra = estado?.tipo === 'sin_api';
   const apagada = (estado?.tipo === 'ok' && !estado.datos.encendida) || estado?.tipo === 'error';
@@ -92,6 +116,8 @@ export function Pregunta() {
     }
     if (r.tipo === 'ok') {
       setCuenta(cuentaDe(r.datos));
+      const g = guardaDe(r.datos);
+      if (g !== undefined) setGuarda(g);
       setEnvio({ fase: 'lista', r: r.datos, pregunta, muestra: false });
     } else if (r.tipo === 'sin_sesion') {
       setEstado(r);
@@ -123,7 +149,7 @@ export function Pregunta() {
       {muestra && (
         <div style={{ marginBottom: 16 }}>
           <Tip ico={FlaskConical}>
-            <b>Vista de muestra.</b> No hay API detrás de esta página: la respuesta es un ejemplo con clases reales, pero los minutos y los fragmentos son de relleno.
+            <b>Vista de muestra.</b> No hay API detrás de esta página: la respuesta es un ejemplo con clases reales, pero el texto, los minutos y los fragmentos son de relleno.
           </Tip>
         </div>
       )}
@@ -152,9 +178,9 @@ export function Pregunta() {
           <div className={`comp${aviso ? ' mal' : ''}`}>
             <label className="oculto" htmlFor="pq-texto">Tu pregunta para la clase</label>
             <textarea
-              id="pq-texto" className="ta2 pq-ta" rows={3} value={txt}
+              id="pq-texto" ref={caja} className="ta2 pq-ta" rows={3} value={txt}
               placeholder="Ej.: ¿Cómo le doy contexto a Claude para que entienda mi negocio?"
-              aria-describedby="pq-cuenta" aria-invalid={!!aviso}
+              aria-describedby={guarda ? 'pq-guarda pq-cuenta' : 'pq-cuenta'} aria-invalid={!!aviso}
               onChange={(ev) => { setTxt(ev.target.value); if (aviso) setAviso(''); }}
               onKeyDown={(ev) => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) void enviar(); }}
             />
@@ -166,10 +192,27 @@ export function Pregunta() {
               </Boton>
             </div>
           </div>
+          {guarda && (
+            <p id="pq-guarda" className="pq-guarda">
+              <ShieldCheck size={16} aria-hidden />
+              <span>{GUARDA_TXT}</span>
+            </p>
+          )}
           {aviso && <Err>{aviso}</Err>}
+          <div className="pq-ej" role="group" aria-label="Preguntas de ejemplo">
+            <span className="cap">Prueba con:</span>
+            {EJEMPLOS.map((q) => (
+              <button
+                key={q} type="button" className="pq-ej-b" disabled={buscando}
+                onClick={() => { setTxt(q); setAviso(''); caja.current?.focus(); }}
+              >
+                {q}
+              </button>
+            ))}
+          </div>
           {cuenta && (
             <p id="pq-cuenta" className="cap pq-cuenta">
-              {textoCuenta(cuenta)}{!agotada && ' Solo cuentan las preguntas que encuentran una clase.'}
+              {textoCuenta(cuenta)}{!agotada && ' Si algo falla, esa pregunta no cuenta.'}
             </p>
           )}
         </form>
@@ -179,12 +222,21 @@ export function Pregunta() {
         {buscando && (
           <div className="pq-buscando" role="status">
             <Llama pose="busca" alto={110} alt="" />
-            <span className="sub">Buscando en las clases…</span>
+            <div className="stack8">
+              <span className="sub">{textoEspera(espera)}</span>
+              <span className="cap">Puede tardar hasta unos 25 segundos.</span>
+            </div>
           </div>
         )}
         {envio.fase === 'error' && (
-          <div className="card soft">
+          <div className="card soft stack8">
             <Err>{envio.texto}</Err>
+            <p className="cap">Tu pregunta sigue arriba, tal como la escribiste.</p>
+            {!agotada && !SIN_REINTENTO.has(envio.codigo) && (
+              <div>
+                <Boton tam="sm" ico={RotateCcw} onClick={() => void enviar()}>Intentar otra vez</Boton>
+              </div>
+            )}
           </div>
         )}
         {envio.fase === 'lista' && <LaRespuesta r={envio.r} pregunta={envio.pregunta} muestra={envio.muestra} titulo={titulo} />}
@@ -193,7 +245,155 @@ export function Pregunta() {
   );
 }
 
-function LaRespuesta({ r, pregunta, muestra, titulo }: { r: Respuesta; pregunta: string; muestra: boolean; titulo: RefObject<HTMLHeadingElement | null> }) {
+type Titulo = RefObject<HTMLHeadingElement | null>;
+
+function LaRespuesta({ r, pregunta, muestra, titulo }: { r: Respuesta; pregunta: string; muestra: boolean; titulo: Titulo }) {
+  const v = vista(r);
+  const e = escrita(r);
+  if (v === 'fuera_de_tema') return <FueraDeTema lineas={e?.parrafos.map((p) => p.texto) ?? []} pregunta={pregunta} titulo={titulo} />;
+  if (v === 'escrita' && e) return <RespuestaEscrita r={r} e={e} pregunta={pregunta} muestra={muestra} titulo={titulo} />;
+  return <LaClase r={r} pregunta={pregunta} muestra={muestra} titulo={titulo} />;
+}
+
+/** La pregunta no es de las clases: solo la línea amable que manda el back, sin aviso ni fuentes. */
+function FueraDeTema({ lineas, pregunta, titulo }: { lineas: string[]; pregunta: string; titulo: Titulo }) {
+  const [primera, ...resto] = lineas.length ? lineas : ['Esa pregunta no es de las clases del Aula. Pregúntame algo de lo que estás aprendiendo.'];
+  return (
+    <section className="pq-res" aria-label="Respuesta">
+      <p className="cap pq-tu">Tu pregunta: «{pregunta}»</p>
+      <div className="card pq-fuera">
+        <Llama pose="explica" alto={110} alt="" />
+        <div className="stack8">
+          <h2 ref={titulo} tabIndex={-1} className="pq-fuera-t">{primera}</h2>
+          {resto.map((t, i) => <p key={i}>{t}</p>)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function RespuestaEscrita({ r, e, pregunta, muestra, titulo }: { r: Respuesta; e: Escrita; pregunta: string; muestra: boolean; titulo: Titulo }) {
+  const [on, setOn] = useState<number | null>(null);
+  const porN = new Map(e.fuentes.map((f) => [f.n, f]));
+  const cob = r.cobertura;
+  // con «ninguna» no se listan fuentes: tampoco se pintan citas que lleven a ellas
+  const conFuentes = cob !== 'ninguna' && e.fuentes.length > 0;
+  const hayGeneral = cob !== 'ninguna' && e.parrafos.some((p) => !p.citas.length);
+  useEffect(() => {
+    if (on === null) return;
+    const t = window.setTimeout(() => setOn(null), 2400);
+    return () => window.clearTimeout(t);
+  }, [on]);
+  // tocar una cita lleva a su fuente (y el foco va ahí, para el teclado y los lectores de pantalla)
+  const ir = (n: number) => {
+    const el = document.getElementById(`pq-f-${n}`);
+    if (!el) return;
+    const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'center', behavior: quieto ? 'auto' : 'smooth' });
+    el.focus({ preventScroll: true });
+    setOn(n);
+  };
+
+  return (
+    <section className="pq-res" aria-label="Respuesta">
+      <p className="cap pq-tu">Tu pregunta: «{pregunta}»{muestra && ' · respuesta de muestra'}</p>
+
+      <article className="card out pq-mejor">
+        {cob === 'ninguna' && (
+          <p className="pq-aviso fuerte">
+            <TriangleAlert size={18} aria-hidden />
+            <span>{AVISO_NINGUNA}</span>
+          </p>
+        )}
+        {cob === 'parcial' && (
+          <p className="pq-aviso">
+            <Info size={18} aria-hidden />
+            <span>{AVISO_PARCIAL}</span>
+          </p>
+        )}
+        {cob === 'alta' && (
+          <div className="row wrap" style={{ gap: 8 }}>
+            <Insignia tono="success">Lo explican tus clases</Insignia>
+          </div>
+        )}
+        <h2 ref={titulo} tabIndex={-1} className="h3">Tu respuesta</h2>
+        {e.parrafos.length > 0 ? (
+          <div className="pq-txt">
+            {e.parrafos.map((p, i) => (
+              <p key={i} className={cob !== 'ninguna' && !p.citas.length ? 'gen' : undefined}>
+                {p.texto}
+                {conFuentes && p.citas.map((n) => {
+                  const f = porN.get(n);
+                  return (
+                    <button key={n} type="button" className="pq-n" onClick={() => ir(n)} aria-label={`Fuente ${n}${f ? `: ${f.titulo}` : ''}`}>
+                      {n}
+                    </button>
+                  );
+                })}
+                {cob !== 'ninguna' && !p.citas.length && <span className="pq-gen">Información general</span>}
+              </p>
+            ))}
+          </div>
+        ) : (
+          <p className="sub">
+            {conFuentes
+              ? 'No pudimos escribir la respuesta esta vez. Estas son las clases que hablan de tu pregunta.'
+              : 'No pudimos escribir la respuesta esta vez. Inténtalo de nuevo en un momento.'}
+          </p>
+        )}
+        {hayGeneral && conFuentes && (
+          <p className="cap">Los números te llevan a la clase de donde salió cada parte. Lo marcado «Información general» no viene en tus clases.</p>
+        )}
+        {cob !== 'ninguna' && (
+          <p className="pq-ia">
+            <Sparkles size={16} aria-hidden />
+            <span>La respuesta la escribe una IA con lo que dicen las clases. Si es algo importante, revisa la clase.</span>
+          </p>
+        )}
+      </article>
+
+      {conFuentes && (
+        <section className="grupo" aria-labelledby="pq-f-t">
+          <h2 className="h3" id="pq-f-t">Clases de donde salió</h2>
+          <ol className="pq-fuentes">
+            {e.fuentes.map((f) => {
+              const liga = ligaSegura(f.url);
+              const desde = minuto(f.inicio_s);
+              return (
+                <li key={f.n} id={`pq-f-${f.n}`} tabIndex={-1} className={`card pq-f${on === f.n ? ' on' : ''}`}>
+                  <span className="pq-fn" aria-hidden>{f.n}</span>
+                  <div className="pq-f-c">
+                    <span className="oculto">Fuente {f.n}: </span>
+                    {f.curso && <p className="eb">{f.curso}</p>}
+                    <b className="pq-lec">{f.titulo}</b>
+                    {desde && (
+                      <p className="pq-min">
+                        <Clock size={16} aria-hidden />
+                        <span>Míralo desde el <b>{desde}</b></span>
+                      </p>
+                    )}
+                    {f.fragmento && <blockquote className="pq-cita">«{f.fragmento}»</blockquote>}
+                    {liga ? (
+                      <a className="tx pq-ver" href={liga} target="_blank" rel="noopener noreferrer">
+                        Ver la clase<ArrowUpRight size={14} aria-hidden />
+                      </a>
+                    ) : (
+                      <span className="cap">La liga de esta clase todavía no está lista.</span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          <Ayuda>Al abrir la clase, adelanta el video al minuto que te marcamos.</Ayuda>
+        </section>
+      )}
+    </section>
+  );
+}
+
+/** La vista de antes (sin respuesta escrita): la clase que lo explica y desde qué minuto. */
+function LaClase({ r, pregunta, muestra, titulo }: { r: Respuesta; pregunta: string; muestra: boolean; titulo: Titulo }) {
   if (r.cobertura === 'ninguna' || !r.mejor) {
     return (
       <div className="card vacio">

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { RESPUESTA_MUESTRA } from '../data/muestraPregunta';
 import {
-  agruparRuta, faltaTexto, hayMas, interpretar, largo, ligaSegura, limpio, minuto, NO_CONTESTA, SIN_SESION, sinMuestraFuera, textoCuenta, tramo,
+  agruparRuta, EJEMPLOS, escrita, faltaTexto, guardaDe, hayMas, interpretar, largo, ligaSegura, limpio, minuto, NO_CONTESTA, SIN_SESION,
+  sinMuestraFuera, textoCuenta, textoEspera, tramo, vista,
   type Parada, type Respuesta,
 } from './pregunta';
 
@@ -161,3 +162,91 @@ describe('sinMuestraFuera (la muestra solo en local)', () => {
   });
 });
 
+
+describe('escrita (la respuesta escrita del back nuevo)', () => {
+  const f = (n: unknown, extra: Record<string, unknown> = {}) => ({ n, leccion_id: `l${String(n)}`, curso: 'Prompting', titulo: `Clase ${String(n)}`, url: 'https://www.skool.com/x', inicio_s: 95, fragmento: ' dice esto ', ...extra });
+  it('el back de antes (sin respuesta ni fuentes) da null: la pantalla sigue como siempre', () => {
+    expect(escrita({})).toBeNull();
+    const vieja: Respuesta = { ...RESPUESTA_MUESTRA };
+    delete vieja.respuesta;
+    delete vieja.fuentes;
+    expect(escrita(vieja)).toBeNull();
+  });
+  it('lee párrafos con sus citas y las fuentes en orden', () => {
+    const e = escrita({
+      respuesta: { parrafos: [{ texto: ' Uno. ', citas: [2, 1, 2] }, { texto: 'Dos.', citas: [9] }] },
+      fuentes: [f(2), f(1)],
+    });
+    expect(e?.fuentes.map((x) => x.n)).toEqual([1, 2]);
+    expect(e?.fuentes[0]?.fragmento).toBe('dice esto');
+    // las citas: sin repetir, en orden y solo las que existen
+    expect(e?.parrafos).toEqual([{ texto: 'Uno.', citas: [1, 2] }, { texto: 'Dos.', citas: [] }]);
+  });
+  it('descarta lo que viene mal y no inventa', () => {
+    const e = escrita({
+      respuesta: { parrafos: [{ texto: '' }, 'hola', { texto: 'Bien', citas: 'x' }] },
+      fuentes: [f(0), f(1.5), f('1'), f(1), f(1, { titulo: 'repetida' }), f(3, { titulo: '  ' }), f(4, { inicio_s: -2, url: 7 }), null],
+    });
+    expect(e?.fuentes.map((x) => [x.n, x.titulo, x.inicio_s, x.url])).toEqual([[1, 'Clase 1', 95, 'https://www.skool.com/x'], [4, 'Clase 4', null, '']]);
+    expect(e?.parrafos).toEqual([{ texto: 'Bien', citas: [] }]);
+  });
+  it('con respuesta null (cobertura «ninguna») quedan 0 párrafos', () => {
+    expect(escrita({ respuesta: null, fuentes: [] })).toEqual({ parrafos: [], fuentes: [] });
+  });
+  it('el texto se queda como texto (la pantalla no lo pinta como HTML)', () => {
+    expect(escrita({ respuesta: { parrafos: [{ texto: '<img src=x onerror=alert(1)>', citas: [] }] }, fuentes: [] })?.parrafos[0]?.texto).toBe('<img src=x onerror=alert(1)>');
+  });
+  it('la muestra local trae la respuesta escrita con citas que existen y un párrafo general', () => {
+    const e = escrita(RESPUESTA_MUESTRA);
+    expect(e?.parrafos.length).toBe(3);
+    expect(e?.parrafos.map((p) => p.citas)).toEqual([[1], [1, 2], []]);
+  });
+});
+
+describe('la espera y los ejemplos', () => {
+  it('dice en qué va mientras espera', () => {
+    expect(textoEspera(0)).toBe('Buscando en las clases…');
+    expect(textoEspera(5)).toBe('Leyendo lo que dicen las clases…');
+    expect(textoEspera(20)).toMatch(/Escribiendo tu respuesta/);
+  });
+  it('los 3 ejemplos del dueño se pueden mandar', () => {
+    expect(EJEMPLOS).toHaveLength(3);
+    for (const q of EJEMPLOS) expect(faltaTexto(q)).toBeNull();
+  });
+});
+
+describe('vista (qué enseñar con cada respuesta)', () => {
+  const base: Respuesta = { ...RESPUESTA_MUESTRA };
+  const conTexto = { parrafos: [{ texto: 'Hola.', citas: [] }] };
+  it('fuera de tema: solo la línea amable', () => {
+    expect(vista({ ...base, fuera_de_tema: true })).toBe('fuera_de_tema');
+    expect(vista({ ...base, fuera_de_tema: false })).toBe('escrita');
+  });
+  it('contesta siempre: alta, parcial y ninguna con párrafos son respuesta escrita', () => {
+    for (const cobertura of ['alta', 'parcial', 'ninguna'] as const) {
+      expect(vista({ ...base, cobertura, mejor: null, respuesta: conTexto, fuentes: [] })).toBe('escrita');
+    }
+  });
+  it('el back de antes (sin respuesta ni fuentes) sigue con la clase y su minuto', () => {
+    const vieja: Respuesta = { ...base };
+    delete vieja.respuesta;
+    delete vieja.fuentes;
+    expect(vista(vieja)).toBe('clase');
+    expect(vista({ ...vieja, cobertura: 'ninguna', mejor: null })).toBe('clase');
+  });
+  it('sin párrafos: la clase si la encontró; si no, la respuesta escrita dice que no pudo', () => {
+    expect(vista({ ...base, respuesta: null })).toBe('clase');
+    expect(vista({ ...base, respuesta: null, mejor: null })).toBe('escrita');
+    // «ninguna» con respuesta null (Ivenaccip/aws-media#262): la tarjeta de siempre, no «te contesto»
+    expect(vista({ ...base, cobertura: 'ninguna', mejor: null, respuesta: null, fuentes: [] })).toBe('clase');
+  });
+});
+
+describe('guarda', () => {
+  it('solo cuenta si el back manda un booleano', () => {
+    expect(guardaDe({ guarda: true })).toBe(true);
+    expect(guardaDe({ guarda: false })).toBe(false);
+    expect(guardaDe({})).toBeUndefined();
+    expect(guardaDe({ guarda: 'sí' })).toBeUndefined();
+  });
+});

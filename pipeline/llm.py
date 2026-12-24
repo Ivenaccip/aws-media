@@ -147,7 +147,7 @@ async def _crear_con_razonamiento(create, kw: dict, modelo: str):
 
 async def chat_texto(system: str, user: str, *, razonamiento: str | None = "low",
                      max_tokens: int = 4000, timeout: float = 24,
-                     modelo: str | None = None) -> tuple[str, dict]:
+                     modelo: str | None = None, formato: dict | None = None) -> tuple[str, dict]:
     """Un turno de chat que responde TEXTO (no JSON), sin trazas: el SDK de
     OpenAI sin Langfuse y con la clave de plataforma. Devuelve `(texto, uso)`.
 
@@ -155,7 +155,8 @@ async def chat_texto(system: str, user: str, *, razonamiento: str | None = "low"
     motivo de fin: el texto de entrada y de salida no se loguea aquí ni en
     ningún lado. Si la API rechaza `reasoning_effort` (400), se reintenta UNA
     vez sin ese parámetro y queda un warning sin texto de la persona.
-    `razonamiento` vacío o None = no se manda."""
+    `razonamiento` vacío o None = no se manda. `formato` va tal cual como `response_format`
+    (p. ej. un `json_schema` estricto): el texto que vuelve es ese JSON, sin parsear."""
     modelo = modelo or settings.openai_model
     kw: dict = {
         "model": modelo, "timeout": timeout, "max_completion_tokens": max_tokens,
@@ -164,6 +165,8 @@ async def chat_texto(system: str, user: str, *, razonamiento: str | None = "low"
     }
     if razonamiento:
         kw["reasoning_effort"] = razonamiento
+    if formato:
+        kw["response_format"] = formato
     resp = await _crear_con_razonamiento(_create_sin_envoltorio(client_sin_trazas()), kw, modelo)
     escogida = resp.choices[0]
     entrada, salida, en_cache = _tokens(resp)

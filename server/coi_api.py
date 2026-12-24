@@ -1,8 +1,8 @@
 """Ajustes 3 — COI (Contexto · Objetivo · Instrucciones): un chat de UNA sola entrada.
 
 La persona escribe una vez y el modelo responde una vez con el COI (tres
-bloques). Es gratis por ahora (0 créditos) con tope de 3 respuestas TERMINADAS
-por persona y día de México. Solo nube y con usuario.
+bloques). Es gratis por ahora (0 créditos) con tope de 5 respuestas TERMINADAS
+por persona y día de México (`coi.TOPE_DIARIO`; eran 3 hasta el 24-dic-2026). Solo nube y con usuario.
 
     GET  /api/coi/estado   cuántas lleva hoy, cuántas le quedan y cuándo se renuevan
     POST /api/coi          {"texto": "…"} → el COI
