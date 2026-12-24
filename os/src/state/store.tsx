@@ -4,7 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { CAMINO_INICIAL, idCamino } from '../data/contenido';
-import { aAvance, deAvance, guardarAvance, huella, junta, leerAvance, type Avance, type Guardado } from '../lib/avance';
+import { aAvance, deAvance, guardarAvance, huella, junta, leerAvance, sella, SELLO, type Avance, type Guardado } from '../lib/avance';
 import { lee } from '../lib/ficha';
 import { ve, type Ruta } from '../lib/router';
 import { borrarTokens, config, correoDeSesion, haySesion, mantener, refrescar } from '../lib/sesion';
@@ -61,7 +61,8 @@ export const INICIAL: Estado = {
   sencillo: false,
   hechos: 0,
   misiones: {},
-  cerrados: {},
+  // los pasos de quien empieza ya cuentan en el roadmap real (lib/avance.ts, SELLO)
+  cerrados: { [SELLO]: true },
 };
 
 function cargar(): Estado {
@@ -69,8 +70,9 @@ function cargar(): Estado {
     const crudo = window.localStorage.getItem(CLAVE);
     if (crudo) {
       const e = { ...INICIAL, ...(JSON.parse(crudo) as Partial<Estado>) };
-      // hasta el 12 dic 2026 se guardaba el número del camino
-      return { ...e, camino: idCamino(e.camino) };
+      // hasta el 12 dic 2026 se guardaba el número del camino; los pasos marcados en la
+      // repostería de muestra (sin SELLO) vuelven a 0
+      return sella({ ...e, camino: idCamino(e.camino) });
     }
   } catch {
     /* localStorage bloqueado: seguimos con el inicial */

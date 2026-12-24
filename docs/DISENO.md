@@ -20,6 +20,10 @@ una página con su dirección y su `<title>`, las fichas, tarjetas y migas son
 enlaces, «Atrás» del navegador sube un nivel y la caja es una página con tres
 direcciones. El aspecto de cada paso no cambió.
 
+**Excepción del 2026-12-22 (dueño): `/glosario` lleva la paleta del OS**, no la de §3:
+fondo claro, tarjeta blanca, negro y dorado, con Plus Jakarta Sans y JetBrains Mono. Sus
+colores salen de `os/src/styles/tokens.css`; lo vigila `tests/test_glosario.py`.
+
 Esta carta manda sobre cualquier gusto de agente. Si algo no está aquí, se
 decide con el dueño y se agrega aquí antes de usarlo.
 

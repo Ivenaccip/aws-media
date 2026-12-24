@@ -256,7 +256,7 @@ def test_el_catalogo_entra_en_la_imagen_y_el_resto_de_media_no():
     assert "media/" in lineas
     excepciones = [x for x in lineas if x.startswith("!media")]
     # n8n (RAG·18), los tres JSON del catálogo del Aula (OS·43.1), el mapa al Aula de Skool (G4)
-    # y los caminos (tarea 5 del RAG).
+    # los caminos (tarea 5 del RAG) y los 4 roadmaps aprobados (23 dic 2026).
     # Nada más de media/.
     assert excepciones == [
         "!media/library/n8n/",
@@ -265,5 +265,6 @@ def test_el_catalogo_entra_en_la_imagen_y_el_resto_de_media_no():
         "!media/library/aula/preguntas.json",
         "!media/library/aula/skool.json",
         "!media/library/aula/caminos.json",
+        "!media/library/aula/roadmaps.json",
     ]
     assert all(lineas.index(x) > lineas.index("media/") for x in excepciones)

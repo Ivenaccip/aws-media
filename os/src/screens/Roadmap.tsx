@@ -1,20 +1,24 @@
 // Sección 5 · Mi roadmap: solo las semanas 1 a 4, muy visual. Sin el detalle
-// de cada paso, sin «5 respuestas listas» y sin «Ya lo construyeron». Cada
-// paso tendrá su enlace a la clase cuando llegue el RAG.
+// de cada paso, sin «5 respuestas listas» y sin «Ya lo construyeron». Los pasos son
+// los del roadmap de tu camino (opción A, lib/roadmap.ts); las semanas van sin fechas.
 import { ArrowRight, Check, Clock, Flag, Gift, Info, PlayCircle, RotateCcw, Route, Target } from 'lucide-react';
 import { useState } from 'react';
 
 import { Llama } from '../components/Llama';
+import { SinRoadmap } from '../components/SinRoadmap';
 import { Ayuda, Barra, Boton, Insignia } from '../components/ui';
-import { caminoDe, HERR, PASOS, SEMF } from '../data/contenido';
+import { caminoDe, HERR } from '../data/contenido';
 import { lee } from '../lib/ficha';
 import { ALTO, ANCHO, NX, NY, semanaDe, trazo } from '../lib/mapa';
+import { semanaTxt, useRoadmap } from '../lib/roadmap';
 import { ve } from '../lib/router';
 import { pila, ritmoTxt, useOS } from '../state/store';
 
 export function Roadmap() {
   const { e, set, avisa } = useOS();
   const [sel, setSel] = useState<number | null>(null);
+  const k = caminoDe(e.camino);
+  const { r, otraVez } = useRoadmap(k.id);
 
   if (!e.armado) {
     return (
@@ -30,26 +34,39 @@ export function Roadmap() {
   const h = Math.min(16, e.hechos);
   const fin = h >= 16;
   const semAct = semanaDe(h);
-  const k = caminoDe(e.camino);
   const meta = lee(e.texto).f.meta;
   const elegido = sel ?? Math.min(h, 15);
+
+  const cab = (
+    <div className="cab">
+      <p className="eb go">Mi roadmap · temporada 1 · {fin ? 'terminada' : `semana ${semAct} de 4`}</p>
+      <h1 className="h1">Tu camino, {pila(e)}</h1>
+      <div className="wrapx" style={{ marginTop: 4 }}>
+        <Insignia tam="md" tono="inverse" ico={Route}>{k.nm}</Insignia>
+        <Insignia tam="md" tono="neutral" ico={Clock}>{ritmoTxt(e.horas)}</Insignia>
+        {meta && <Insignia tam="md" tono="soft" ico={Target}>{meta}</Insignia>}
+      </div>
+    </div>
+  );
+
+  if (r.tipo !== 'listo') {
+    return (
+      <>
+        {cab}
+        <SinRoadmap r={r} otraVez={otraVez} />
+      </>
+    );
+  }
+
+  const PASOS = r.pasos;
   const marcaHasta = (i: number) => {
     set({ hechos: i + 1 });
     avisa(i + 1 >= 16 ? '¡Terminaste tu temporada 1!' : `Marcaste «${PASOS[i]!.t}».`);
   };
-  const verClase = () => avisa('El enlace a la clase llega con el RAG de las clases del Aula.');
 
   return (
     <>
-      <div className="cab">
-        <p className="eb go">Mi roadmap · temporada 1 · {fin ? 'terminada' : `semana ${semAct} de 4`}</p>
-        <h1 className="h1">Tu camino, {pila(e)}</h1>
-        <div className="wrapx" style={{ marginTop: 4 }}>
-          <Insignia tam="md" tono="inverse" ico={Route}>{k.nm}</Insignia>
-          <Insignia tam="md" tono="neutral" ico={Clock}>{ritmoTxt(e.horas)}</Insignia>
-          {meta && <Insignia tam="md" tono="soft" ico={Target}>{meta}</Insignia>}
-        </div>
-      </div>
+      {cab}
 
       {e.sencillo && (
         <div className="aviso">
@@ -73,7 +90,7 @@ export function Roadmap() {
               const ya = w === semAct && !fin;
               return (
                 <div key={t} className={`semc${ya ? ' ya' : ''}`}>
-                  <p className={`eb${ya ? ' oro' : ' inv'}`}>Semana {w} · {SEMF[i]}{ya ? ' · ahora' : ''}</p>
+                  <p className={`eb${ya ? ' oro' : ' inv'}`}>{semanaTxt(w)}{ya ? ' · ahora' : ''}</p>
                   <b>{t}</b>
                   <span className="cap">{hs === 4 ? 'Semana lista' : `${hs} de 4 pasos`}</span>
                 </div>
@@ -125,7 +142,7 @@ export function Roadmap() {
               <div className="sem-h">
                 <span className="sem-n">{lista ? <Check size={18} aria-hidden /> : w}</span>
                 <div className="sp">
-                  <p className={`eb${ya ? ' go' : ''}`}>Semana {w} · {SEMF[i]}{ya ? ' · ahora' : ''}</p>
+                  <p className={`eb${ya ? ' go' : ''}`}>{semanaTxt(w)}{ya ? ' · ahora' : ''}</p>
                   <b>{t}</b>
                 </div>
               </div>
@@ -141,13 +158,13 @@ export function Roadmap() {
                       <div className="sp">
                         <b>{p.t}</b>
                         <span className="cap">
-                          {p.ent ? 'Entrega de la semana' : p.c ? p.c : 'Sin clase'} · {p.m} min
+                          {p.ent ? 'Entrega de la semana' : p.clase ?? 'Tarea sin clase'} · {p.m} min
                         </span>
                         <div className="sem-a">
-                          {p.c && (
-                            <button type="button" className="lk-c" onClick={verClase}>
+                          {p.liga && (
+                            <a className="lk-c" href={p.liga} target="_blank" rel="noopener noreferrer" aria-label={`Ver la clase del paso ${j + 1} (se abre en Skool)`}>
                               <PlayCircle size={14} aria-hidden />Ver clase
-                            </button>
+                            </a>
                           )}
                           {p.h && (
                             <button type="button" className="lk-c" onClick={() => ve(HERR.find((x) => x.t === p.h)?.abre ?? 'herramientas')}>
@@ -167,7 +184,9 @@ export function Roadmap() {
       </div>
 
       <Ayuda>
-        Los pasos y las entregas son los de una repostería de muestra. La temporada real sale de tu ficha, de tu camino y del catálogo del Aula (RAG).
+        {r.muestra
+          ? 'Los pasos y las entregas son los de una repostería de muestra: así se ve sin el API, solo en local.'
+          : `Tu roadmap es el de tu camino, «${k.nm}»: el mismo para todos los que van por él. Si cambias de camino, tus pasos hechos vuelven a 0.`}
       </Ayuda>
     </>
   );

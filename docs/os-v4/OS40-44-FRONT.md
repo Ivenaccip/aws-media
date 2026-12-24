@@ -68,8 +68,9 @@ Cliente: `os/src/lib/avance.ts`; sincroniza `os/src/state/store.tsx`.
   horas, armado, sencillo, hechos, misiones, cerrados, y la ficha (sus 4 datos, ya leídos del
   texto). Nombre, correo y plan no. Todo va recortado a los topes del back (uno de más es un 422).
 - **Al entrar:** `GET`. Si hay algo guardado, se junta con lo del navegador sin perder progreso:
-  lo elegido sale de lo guardado; los pasos hechos son los más, y las misiones y avisos cerrados,
-  los de los dos. Si no hay nada guardado, se sube lo del navegador.
+  lo elegido sale de lo guardado; las misiones y avisos cerrados, los de los dos; los pasos hechos
+  son los más, pero solo los del mismo camino y los del roadmap real (ver `ROADMAP-A-FRONT.md`).
+  Si no hay nada guardado, se sube lo del navegador.
 - **Al cambiar algo:** `PUT` 1.2 s después del último cambio, con la `version` que dio el API.
 - **409 `version_vieja`** (otro equipo guardó en medio): se junta lo de este equipo con lo `actual`
   y se vuelve a subir con la versión nueva.

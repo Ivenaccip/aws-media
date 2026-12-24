@@ -11,7 +11,8 @@ import { useEffect, useState } from 'react';
 
 import { Llama } from '../components/Llama';
 import { Boton, Logo, Tip } from '../components/ui';
-import { caminoDe, ETAPAS, ORDEN_PIEZAS, SEMF, VOZ } from '../data/contenido';
+import { caminoDe, ETAPAS, ORDEN_PIEZAS, VOZ } from '../data/contenido';
+import { pasosDeSemana } from '../lib/roadmap';
 import { ALTO, ANCHO, NX, NY, PH, PW, pieza, trazo } from '../lib/mapa';
 import { ve } from '../lib/router';
 import { useOS } from '../state/store';
@@ -65,7 +66,7 @@ function MapaArte({ semanas, semAct }: { semanas: readonly string[]; semAct: num
         return (
           <g key={t}>
             <rect x={x} y="12" width={anchoCol} height={ALTO - 24} rx="16" fill={ya ? 'rgba(184,130,47,.12)' : 'rgba(255,255,255,.02)'} stroke={ya ? '#b8822f' : 'rgba(255,255,255,.1)'} strokeWidth="1.5" />
-            <text x={x + 16} y="40" className="m-eb">SEMANA {i + 1} · {SEMF[i]?.toUpperCase()}</text>
+            <text x={x + 16} y="40" className="m-eb">SEMANA {i + 1} · {pasosDeSemana(i + 1).toUpperCase()}</text>
             <text x={x + 16} y="68" className="m-t">
               <tspan x={x + 16}>{partir(t)[0]}</tspan>
               {partir(t)[1] && <tspan x={x + 16} dy="23">{partir(t)[1]}</tspan>}

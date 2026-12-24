@@ -9,9 +9,14 @@ la lista blanca:
 - el `refresh_token` renovó en `/oauth2/token` (lo que hace `auth.js`);
 - `clave` entró con la contraseña.
 
-Falta la pantalla (Panel, `os/src/screens/Entrar.tsx`, que hoy usa datos de muestra). Antes de prod
-faltan además la clave de Resend de prod y anunciar en la comunidad el aviso nuevo. El aviso ya está
-aprobado y aplicado (versión 2026-12-17).
+**La pantalla entró a dev con el PR #241** (Panel: `os/src/screens/Entrar.tsx`; detalle en
+`docs/os-v4/OS40-44-FRONT.md`). Falta probarla en dev con el miembro de prueba, después de desplegar
+`aws-media-api-dev` con la imagen de dev que ya la trae.
+
+**El aviso 2026-12-17 entró a dev con el PR #240.** Antes de prod faltan:
+- la clave de Resend de prod;
+- en el aviso, el texto de StickyHive y la frase de §3 «fuera de la plataforma»;
+- anunciar el aviso nuevo en la comunidad.
 
 **Miembro de prueba en dev:** «Prueba Cuarenta» (búscalo por ese nombre), con un alias del dueño de
 la lista blanca y su cuenta en el pool de dev. Sirve para probar la pantalla. Cuando ya no haga
@@ -118,9 +123,11 @@ Todas: `POST`, **`Content-Type: application/json` exacto**, cuerpo ≤ 2 KB, **s
    - **Clave de Resend de prod** en `/media-ivenaccip/env/RESEND_API_KEY`. Es otra clave, distinta
      de la de dev. Sin ella el código responde 503.
    - **Aviso de privacidad:** aprobado por el dueño (17 dic 2026) y aplicado en las dos copias
-     como versión 2026-12-17 (`docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md`, bloque «Aplicado»).
-     Faltan dos cosas:
+     como versión 2026-12-17 (`docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md`, bloque «Aplicado»). Entró
+     a dev con el PR #240. Faltan tres cosas:
      - anunciarlo en la comunidad antes del deploy de prod (sección 12 del aviso);
-     - el renglón de StickyHive, que redacta Panel.
+     - el renglón de StickyHive, que redacta Panel y decide el dueño;
+     - la frase de §3 que dice que la lista de miembros vive «fuera de la plataforma»: ya vive en
+       DynamoDB.
    - **Plan de Resend:** se queda el gratis (decisión del dueño, 17 dic 2026). Los 153 sin cuenta
      no entran de golpe, y el tope de 90 códigos al día cuida el cupo de 100.

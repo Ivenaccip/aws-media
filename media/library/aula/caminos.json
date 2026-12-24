@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "nota": "Caminos del OS → cursos del Aula y temas de sus 4 semanas. Decisión del dueño del 12 dic 2026 (paso 5 del plan del RAG). Fundamentos va siempre en la semana 1; después los cursos del camino, en este orden. Los nombres de curso son EXACTOS a «curso» en catalogo.json. Los temas de semana son también la consulta de la temporada (R6). Copia idéntica en os/src/data/caminos.json (la etapa del build de os/ solo ve os/); tests/test_caminos.py las compara. «fijas» (opcional): lecciones fijas por número de semana, sin búsqueda; la semana 1 de mi-negocio, vender-ia y audiencia es Fundamentos (decisión del dueño del 13 dic 2026). «busqueda» (opcional): por número de semana, el texto que se busca en lugar del tema; el tema sigue siendo lo que ve la persona. PROVISIONAL: lo dijo el dueño el 13 dic 2026, se mejora con datos de usuarios reales.",
+  "nota": "Caminos del OS → cursos del Aula y temas de sus 4 semanas. Decisión del dueño del 12 dic 2026 (paso 5 del plan del RAG). Fundamentos va siempre en la semana 1; después los cursos del camino, en este orden. Los nombres de curso son EXACTOS a «curso» en catalogo.json. Los temas de semana son también la consulta de la temporada (R6). Copia idéntica en os/src/data/caminos.json (la etapa del build de os/ solo ve os/); tests/test_caminos.py las compara. «fijas» (opcional): lecciones fijas por número de semana, sin búsqueda; la semana 1 de mi-negocio, vender-ia y audiencia es Fundamentos (decisión del dueño del 13 dic 2026). «busqueda» (opcional): por número de semana, el texto que se busca en lugar del tema; el tema sigue siendo lo que ve la persona. PROVISIONAL: lo dijo el dueño el 13 dic 2026, se mejora con datos de usuarios reales. 23 dic 2026 (roadmaps aprobados, opción A): «audiencia» suma «Edición con IA» y deja «Blotato», y su semana 4 es «Edita tus videos con IA»; «vender-ia» suma «Marketing y Creación de Contenido con IA» y «Blotato», y su semana 4 es «Promociona tu oferta».",
   "caminos": [
     {
       "id": "desde-cero",
@@ -55,13 +55,15 @@
         "Claude 101",
         "Claude Chrome",
         "Claude Cowork",
-        "Vende 24/7 en WhatsApp"
+        "Vende 24/7 en WhatsApp",
+        "Marketing y Creación de Contenido con IA",
+        "Blotato"
       ],
       "semanas": [
         "Las bases para venderle a otros",
         "Lo que Claude hace por tus clientes",
         "Arma un bot de WhatsApp",
-        "Instálalo y entrégalo"
+        "Promociona tu oferta"
       ],
       "fijas": {
         "1": [
@@ -73,7 +75,7 @@
         ]
       },
       "busqueda": {
-        "4": "subir el bot a un servidor con DigitalOcean y conectarlo con n8n"
+        "4": "promocionar tu oferta con imágenes, video y publicaciones en tus redes"
       }
     },
     {
@@ -83,13 +85,13 @@
         "Prompting",
         "Flash Básico",
         "Marketing y Creación de Contenido con IA",
-        "Blotato"
+        "Edición con IA"
       ],
       "semanas": [
         "Las bases de la IA",
         "Crea imágenes con tu estilo",
         "Haz tus primeros videos",
-        "Publica con constancia"
+        "Edita tus videos con IA"
       ],
       "fijas": {
         "1": [
@@ -101,7 +103,7 @@
         ]
       },
       "busqueda": {
-        "4": "publicar en tus redes con Blotato, automatizar y medir métricas"
+        "4": "editar tus videos con IA: Claude Code, B-roll y el flujo completo"
       }
     }
   ]

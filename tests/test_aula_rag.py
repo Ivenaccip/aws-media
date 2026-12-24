@@ -994,3 +994,14 @@ def test_modelo_de_siempre_tiene_precio_en_pricing_json():
     de_siempre = re.search(r'os\.getenv\("OPENAI_MODEL", "([^"]+)"\)', config).group(1)
     for m in (aula_resumen.MODELO, de_siempre):
         assert m in modelos and {"entrada", "salida"} <= set(modelos[m]), m
+
+
+def test_crear_indice_nombra_el_indice_del_entorno(monkeypatch, capsys):
+    # 22 dic 2026: con PINECONE_INDICE=aula-dev el mensaje decía «aula-v1» (el de prod).
+    monkeypatch.setenv("PINECONE_INDICE", "aula-dev")
+    assert ingesta_aula.cmd_crear_indice(confirmar=False) == 0
+    salida = capsys.readouterr().out
+    assert "Índice `aula-dev`" in salida and "aula-v1" not in salida
+    monkeypatch.delenv("PINECONE_INDICE")
+    assert ingesta_aula.cmd_crear_indice(confirmar=False) == 0
+    assert "Índice `aula-v1`" in capsys.readouterr().out

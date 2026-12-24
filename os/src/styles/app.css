@@ -419,7 +419,7 @@
 .sem-p li.hecho .sp-chk { background: var(--gold-600); border-color: var(--gold-600); color: var(--ink-950); }
 .sem-p li.actual .sp-chk { border-color: var(--ink-950); border-width: 2px; }
 .sem-a { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
-.lk-c { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 1px solid var(--ink-200); border-radius: 999px; background: #fff; font-size: 12px; font-weight: 700; color: var(--ink-800); }
+.lk-c { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 4px 10px; border: 1px solid var(--ink-200); border-radius: 14px; line-height: 1.2; text-align: left; background: #fff; font-size: 12px; font-weight: 700; color: var(--ink-800); text-decoration: none; }
 .lk-c:hover { border-color: var(--ink-950); }
 
 /* ═════ Herramientas ═════ */
