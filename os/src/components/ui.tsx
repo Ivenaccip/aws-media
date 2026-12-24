@@ -1,7 +1,7 @@
 // Piezas del sistema de diseño «Irremplazables» (Button, Badge, Avatar,
 // ProgressBar, Tabs…) reescritas en React a partir del prototipo v4.
 import type { LucideIcon } from 'lucide-react';
-import { CircleAlert, Info, X } from 'lucide-react';
+import { CircleAlert, Hourglass, Info, X } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 import logoM from '../assets/logo-mark.png';
@@ -50,6 +50,11 @@ export function Insignia({ tono = 'neutral', tam = 'sm', ico: I, children }: { t
       {children}
     </span>
   );
+}
+
+/** Lo que todavía no existe dice «Próximamente» (la misma palabra en todo el OS). */
+export function Proximamente({ oscuro }: { oscuro?: boolean } = {}) {
+  return <Insignia tono={oscuro ? 'glass' : 'neutral'} ico={Hourglass}>Próximamente</Insignia>;
 }
 
 export function Avatar({ nombre, tam = 40, anillo }: { nombre: string; tam?: number; anillo?: boolean }) {

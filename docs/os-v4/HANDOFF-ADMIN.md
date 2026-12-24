@@ -341,7 +341,7 @@ por Zapier en lugar de `cargar` (`MIGRACION-DYNAMO.md` §8, en pausa); el CSV se
 - **Qué es:** React 19, Vite 8, TypeScript y Vitest. `npm run build` corre `tsc` y luego `vite build`.
 - **Datos:** de muestra, guardados en `localStorage` (`os/src/state/store.tsx`). Sin back y sin deploy.
 - **Lo que el admin querrá editar (D-A3) hoy está fijo en `os/src/data/contenido.ts`:** `PASOS` (lo que
-  deja cada paso y sus minutos), `PREGUNTAS` (la pregunta del día), `MEDALLAS` (umbrales) y `EVENTO_URL`
+  deja cada paso y sus minutos), `MEDALLAS` (umbrales; apagadas en pantalla desde el 24 dic 2026) y `EVENTO_URL`
   (las ligas de las sesiones).
 - **La ficha** son 4 llaves en `os/src/lib/ficha.ts`.
 
