@@ -668,6 +668,21 @@ button.bv-pt { cursor: pointer; }
 .ll-prop { list-style: none; display: flex; flex-direction: column; }
 .ll-prop li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-top: 1px solid var(--border-subtle); }
 .ll-prop li:first-child { border-top: 0; }
+/* «Preguntas a la clase» del panel (24 dic 2026) */
+.pqa-cob { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.pqa-cob li { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-subtle); background: #fff; }
+.pqa-cob li.on { border-color: var(--gold-300); background: var(--gold-50); }
+.pqa-n { font-size: 26px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; }
+.pqa-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--border-subtle); border-radius: 16px; background: #fff; }
+.pqa-lista > li { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-top: 1px solid var(--border-subtle); }
+.pqa-lista > li:first-child { border-top: 0; }
+.pqa-lista > li:focus { outline: none; }
+.pqa-lista > li:focus-visible { box-shadow: inset 0 0 0 2px var(--gold-600); border-radius: 16px; }
+.pqa-texto { font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.pqa-meta { gap: 8px 12px; }
+@media (max-width: 640px) {
+  .pqa-cob { grid-template-columns: 1fr; }
+}
 .ll-prop-n { min-width: 0; font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
 .adm-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
 .adm-cifra { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border-radius: var(--radius-lg); background: var(--bg-surface); }
