@@ -182,11 +182,11 @@ ficha y el rompecabezas.)
 | Pantalla | Fase 1 | Notas |
 |---|---|---|
 | **Inicio** | ✅ | Lo del día a día (ver abajo). Antes se llamaba «Mi perfil». |
-| **Mi perfil** | ✅ | Separado de Inicio el 3 dic 2026: tu foto y tus medallas (ver abajo). Se abre desde tu nombre y desde «Tus medallas» en Inicio; no va en el menú. |
+| **Mi perfil** | ✅ | Separado de Inicio el 3 dic 2026: tu foto y tus medallas (ver abajo). Se abre desde tu nombre; no va en el menú. Desde el 24 dic las medallas dicen «Próximamente». |
 | **Mi roadmap** | ✅ | Solo la parte de semanas (1 a 4), muy visual. Sin «paso 4» de detalle, sin «5 respuestas listas», sin «Ya lo construyeron». Cada paso tendrá un enlace que llegará del RAG. |
 | **Herramientas** | ✅ | Categorías **Central, Marketing y Automatizaciones** (el dueño las llena). **Sin sistema de créditos**. |
 | **Beneficios** | ✅ | Hostinger VPS, Hostinger, Blotato, Namecheap, Club Anual Irremplazable. Enlaces los entrega el dueño. Distingue mensual vs. anual. |
-| Miembros | ⏭ Fase 2 | En menú como «Pronto». |
+| Miembros | ⏭ Fase 2 | En menú como «Próximamente». |
 | Perfil de otro miembro | ⏭ Fase 2 | |
 | Bóveda | ⏭ Fase 2 | |
 
@@ -240,7 +240,65 @@ copiar mi enlace» ([recompensa por definir]).
 > cada persona hoy salen de su avance (`cuentas()` en `os/src/lib/medallas.ts`);
 > con el back vendrán de su uso real.
 
+**Sin datos de muestra para los miembros (24 dic 2026, lo pidió el dueño).**
+Lo que no tiene back dice «Próximamente» en vez de un número entre corchetes o
+inventado:
+
+- Inicio: «Tu nivel en Skool» dice «Próximamente» (se queda «Ver la tabla de
+  líderes en Skool»); «Cuántas personas de tu camino la hicieron esta semana»
+  dice «Próximamente», sin caras. Sin la pregunta del día ni las medallas.
+  «Lo que has construido» ya no lleva «[tu imagen]». Nueva tarjeta del **canal
+  de WhatsApp** junto a la de Skool.
+- Tareas por hacer: conectar Skool, armar el roadmap y la primera tarea se
+  marcan solas con los datos; presentarse, WhatsApp, la sesión en vivo y el
+  beneficio se marcan solo al tocar su botón (`os/src/lib/misiones.ts`).
+- Herramientas: las 6 sin pantalla (Agenda, Competencia, Métricas,
+  Publicaciones automáticas, Constructor, Asistente) dicen «Próximamente» y no
+  tienen «Abrir». Sin el pie «Lista de muestra».
+- Invita y gana (menú de tu cuenta): abre los referidos de Skool en otra
+  pestaña. Texto (desde el Inicio en 3 niveles): «Ganas el 50% de la
+  mensualidad de cada persona que invites, mientras siga inscrita.»
+- Mi perfil: «Mis medallas · Próximamente». El código de medallas se queda
+  (`lib/medallas.ts`, `Medalla.tsx`), sin usarse.
+- Rompecabezas: «Cómo lo armé» cuenta del roadmap real de tu camino (clases,
+  pasos, entregas, herramientas, horas); sin la actividad de Skool ni conteos
+  fijos.
+- Fuera de local, COI, Biblioteca y Pregúntale a la clase ya no caen a la
+  vista de muestra: si el API no contesta, dicen que no pudieron conectar.
+
+**Inicio en 3 niveles y voto del nombre de la llama (24 dic 2026, lo aprobó el
+dueño; diseño: artefacto «Propuestas para Inicio», Main, Nombre y Gracias).**
+
+- Nivel 1, la parte negra a todo lo ancho: saludo, semana, minutos, el título
+  del paso, la llama y los 4 pasos de la semana (los hechos con palomita, el de
+  hoy en crema). Botón «Continúa con tu clase pendiente», o «…tu tarea
+  pendiente» si el paso no tiene clase. Sin roadmap, temporada terminada, se
+  enfría y error al cargar dicen lo de antes, dentro de este nivel.
+- Nivel 2, «Mis herramientas»: COI, Biblioteca y Pregúntale a la clase, con
+  «Ver todas» y los mismos bloqueos que Herramientas (`os/src/lib/herramientas.ts`).
+- Nivel 3: «Invita y gana el 50%» (la llama saluda, abre los referidos de
+  Skool) y, al lado, el canal de WhatsApp. Texto del 50% (igual en el menú de tu
+  cuenta): «Ganas el 50% de la mensualidad de cada persona que invites, mientras
+  siga inscrita.»
+- Salen de Inicio: las tareas por hacer, «Lo que has construido» y el nivel de
+  Skool. El aviso de la siguiente sesión sigue en la esquina.
+- Ventana «¿Cómo me llamo?» (`os/src/components/VotoLlama.tsx`,
+  `os/src/lib/llama.ts`): sale una vez por persona, vote o no; solo en Inicio,
+  con el roadmap armado, si `GET /api/os/llama` dice abierta y no visto; al
+  salir llama a `POST /api/os/llama/visto`; si el GET falla, no sale. Nunca sale
+  sobre el regalo ni el recorrido. Opciones Lama, Lami y Otro nombre (hasta 20
+  caracteres); «Votar», «Ahora no» y Escape. Al votar, la llama agradece con el
+  nombre elegido y da la insignia «Le puse nombre a la llama», que sale en Mi
+  perfil (las demás medallas siguen en «Próximamente»). La llama no tiene nombre
+  en ningún otro lado mientras la votación está abierta.
+- El back (`/api/os/llama*` y `/api/admin/llama`) lo hace Fase 1 en su PR.
+  Mientras no esté: en local sin API sale la muestra (se guarda en este
+  navegador); fuera de local no sale la ventana y el panel dice que falta el back.
+
 ### 6 · Inicio en cada momento
+
+> Desde el 24 dic 2026 Inicio va en 3 niveles (arriba): sin «Tareas por hacer» ni
+> «Lo que has construido». Lo de abajo es la versión anterior.
 
 - Primer día, a la mitad, cuando se enfría, temporada terminada: con «Tareas por
   hacer / siguiente tarea» (lo que el prototipo llamaba «Arranca tu temporada»).

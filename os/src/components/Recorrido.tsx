@@ -1,6 +1,6 @@
 // Sección 2 · Recorrido reducido a la columna izquierda. Va después del regalo
 // y empieza donde quedó: Herramientas, con la tarjeta de COI resaltada; luego
-// Inicio → Mi roadmap → Beneficios → Miembros (pronto). En cada parada se
+// Inicio → Mi roadmap → Beneficios → Miembros (próximamente). En cada parada se
 // abre esa sección detrás (atenuada) y se resalta su botón del menú. Al terminar
 // (o al saltarlo) se llega a Mi roadmap.
 import { ArrowLeft, ArrowRight } from 'lucide-react';
@@ -79,7 +79,7 @@ export function Recorrido() {
         <div className="row" style={{ alignItems: 'flex-start' }}>
           <Llama pose="senala" alto={52} cara />
           <div className="sp">
-            <p className="eb go">Recorrido · {i + 1} de {TOUR.length}{nav?.pronto ? ' · muy pronto' : ''}</p>
+            <p className="eb go">Recorrido · {i + 1} de {TOUR.length}{nav?.pronto ? ' · próximamente' : ''}</p>
             <h2 className="h4" id="glo-t" style={{ marginTop: 4 }}>{t}</h2>
           </div>
         </div>

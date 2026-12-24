@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Escenarios } from './components/Escenarios';
 import { Recorrido } from './components/Recorrido';
 import { Shell } from './components/Shell';
+import { ConVotoLlama } from './components/VotoLlama';
 import { PUERTA, SIN_SESION_DEMO, useRuta, ve } from './lib/router';
 import { Admin } from './screens/Admin';
 import { Beneficios } from './screens/Beneficios';
@@ -52,7 +53,8 @@ function Pantalla() {
       case 'armando':
         return <Rompecabezas />;
       case 'inicio':
-        return <Shell activa="inicio"><Inicio /></Shell>;
+        // la ventana del nombre de la llama solo vive aquí (nunca sobre el regalo ni el recorrido)
+        return <ConVotoLlama><Shell activa="inicio"><Inicio /></Shell></ConVotoLlama>;
       case 'perfil':
         return <Shell activa="perfil"><Perfil /></Shell>;
       case 'roadmap':

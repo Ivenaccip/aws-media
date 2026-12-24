@@ -1,12 +1,14 @@
-// Sección 5 · Herramientas: Central, Marketing y Automatizaciones. Sin créditos.
-import { ArrowUpRight, ExternalLink, FlaskConical, Gift, Lock, RotateCcw, Search } from 'lucide-react';
+// Sección 5 · Herramientas: Central, Marketing y Automatizaciones. Las que todavía no tienen
+// pantalla dicen «Próximamente» y no tienen botón (24 dic 2026).
+import { ArrowUpRight, ExternalLink, Gift, Lock, RotateCcw, Search } from 'lucide-react';
 import { useState } from 'react';
 
 import { Llama } from '../components/Llama';
-import { Ayuda, Boton, Insignia, Pestanas, Tip } from '../components/ui';
+import { Boton, Insignia, Pestanas, Proximamente, Tip } from '../components/ui';
 import { caminoDe, CATS, HERR, type Categoria } from '../data/contenido';
-import { useRoadmap } from '../lib/roadmap';
 import { llano } from '../lib/ficha';
+import { estadoHerr } from '../lib/herramientas';
+import { useRoadmap } from '../lib/roadmap';
 import { ve } from '../lib/router';
 import { useOS } from '../state/store';
 
@@ -15,7 +17,7 @@ const FILTROS: readonly (readonly [Filtro, string])[] = [['todas', 'Todas'], ['C
 
 /** `destaca`: herramienta que se resalta sobre el velo del recorrido (COI). */
 export function Herramientas({ destaca }: { destaca?: string } = {}) {
-  const { e, set, avisa } = useOS();
+  const { e, set } = useOS();
   const [q, setQ] = useState('');
   const [f, setF] = useState<Filtro>('todas');
   const vis = e.plan === 'visitante';
@@ -78,9 +80,11 @@ export function Herramientas({ destaca }: { destaca?: string } = {}) {
               {items.map((x) => {
                 const p = pasoDe(x.t);
                 const coiTuyo = x.premio && e.armado;
-                const bloqueada = vis || (x.premio && !e.armado);
+                const st = estadoHerr(x, { visitante: vis, armado: e.armado });
+                const pronto = st.tipo === 'pronto';
+                const bloqueada = st.tipo === 'bloqueada';
                 return (
-                  <article key={x.t} className={`tool${p >= 0 && p < h + 4 ? ' usa' : ''}${bloqueada ? ' soon' : ''}${destaca === x.t ? ' foco' : ''}`}>
+                  <article key={x.t} className={`tool${p >= 0 && p < h + 4 ? ' usa' : ''}${bloqueada || pronto ? ' soon' : ''}${destaca === x.t ? ' foco' : ''}`}>
                     <div className="row">
                       <span className="ti"><x.ico size={26} aria-hidden /></span>
                       <span className="sp" />
@@ -91,21 +95,19 @@ export function Herramientas({ destaca }: { destaca?: string } = {}) {
                     <p className="sm sec">{x.d}</p>
                     {x.nota && (
                       <div className="pie2">
-                        {x.nota === 'Modo prueba' ? (
-                          <Insignia tono="warning" ico={FlaskConical}>Modo prueba</Insignia>
-                        ) : (
-                          <Insignia tono="line" ico={ExternalLink}>{x.nota}</Insignia>
-                        )}
+                        <Insignia tono="line" ico={ExternalLink}>{x.nota}</Insignia>
                       </div>
                     )}
                     <div className="pie2">
-                      {bloqueada ? (
+                      {pronto ? (
+                        <Proximamente />
+                      ) : st.tipo === 'bloqueada' ? (
                         <span className="cap row" style={{ gap: 6 }}>
                           <Lock size={14} aria-hidden />
-                          {vis ? 'Se abre cuando conectes tu cuenta' : 'Se desbloquea al terminar tu ficha'}
+                          {st.motivo}
                         </span>
                       ) : (
-                        <Boton tam="sm" icoDer={ArrowUpRight} onClick={() => (x.abre ? ve(x.abre) : avisa(`Aquí se abre ${x.t}.`))}>Abrir</Boton>
+                        <Boton tam="sm" icoDer={ArrowUpRight} onClick={() => ve(st.ruta)}>Abrir</Boton>
                       )}
                     </div>
                   </article>
@@ -116,7 +118,6 @@ export function Herramientas({ destaca }: { destaca?: string } = {}) {
         );
       })}
 
-      <Ayuda>Lista de muestra: el contenido de cada categoría lo define el equipo. Ninguna herramienta usa créditos.</Ayuda>
     </>
   );
 }

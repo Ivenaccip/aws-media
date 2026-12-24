@@ -1,22 +1,19 @@
-// Mi perfil (dic 2026): algo sencillo. Tu foto, quién eres y tu vitrina de 5
-// medallas (3 + 2; 2 + 2 + 1 en el teléfono, la fila corta va centrada). Cada medalla tiene su forma y sube de
-// nivel con el uso: bronce → plata → oro → diamante; apagada se ve gris con lo
-// que hay que hacer para encenderla. Lo del día a día vive en Inicio.
-// Las medallas son de MUESTRA (data/contenido.ts › MEDALLAS): las define el dueño.
-import { BadgeCheck, ExternalLink, LayoutGrid, Route } from 'lucide-react';
+// Mi perfil (dic 2026): algo sencillo. Tu foto, quién eres y tus medallas. La única de verdad es
+// «Le puse nombre a la llama» (se gana al votar, lib/llama.ts); las demás dicen «Próximamente»: la vitrina de muestra (lib/medallas.ts,
+// components/Medalla.tsx) contaba los pasos hechos y no el uso real, y las
+// medallas de verdad las define el dueño. Lo del día a día vive en Inicio.
+import { Award, BadgeCheck, ExternalLink, Route } from 'lucide-react';
 
-import { FormaMedalla } from '../components/Medalla';
-import { Avatar, Barra, Boton, Insignia } from '../components/ui';
+import { Avatar, Boton, Insignia, Proximamente } from '../components/ui';
 import { caminoDe, SKOOL } from '../data/contenido';
-import { faltaTxt, medallas, NIVELES } from '../lib/medallas';
-import { ve } from '../lib/router';
+import { INSIGNIA, useLlama } from '../lib/llama';
 import { planTxt, ritmoTxt, useOS } from '../state/store';
 
 export function Perfil() {
   const { e } = useOS();
   const k = caminoDe(e.camino);
-  const meds = medallas(e);
-  const encendidas = meds.filter((a) => a.nivel > 0).length;
+  const v = useLlama();
+  const llama = v.tipo === 'listo' && v.estado.insignia;
 
   return (
     <article className="card pfm" aria-labelledby="pfm-n">
@@ -34,30 +31,29 @@ export function Perfil() {
         <Boton tam="sm" icoDer={ExternalLink} href={SKOOL}>Mi perfil en Skool</Boton>
       </div>
 
+      {/* Las medallas se contaban con los pasos hechos, no con el uso real: «Próximamente» (24 dic 2026).
+          La de votar el nombre de la llama sí es real: sale a quien la tiene. */}
       <section className="pfm-med" aria-labelledby="pfm-m">
         <div className="pfm-t">
-          <h2 className="h3" id="pfm-m">Mis medallas <span className="sec">· {encendidas} de {meds.length}</span></h2>
-          <ul className="niv-ley" aria-label="Niveles de cada medalla">
-            {NIVELES.map((n, i) => <li key={n}><i className={`p${i + 1}`} aria-hidden />{n}</li>)}
-          </ul>
+          <h2 className="h3" id="pfm-m">Mis medallas</h2>
+          {!llama && <Proximamente />}
         </div>
-        <ul className="mdv">
-          {meds.map((a) => (
-            <li key={a.m.k} className={`mdv-c n${a.nivel}`}>
-              <FormaMedalla a={a} tam={96} />
-              <b className="mdv-t">{a.m.t}</b>
-              <span className="mdv-n">{a.nivel ? NIVELES[a.nivel - 1] : 'Sin empezar'}</span>
-              {a.nivel !== 4 && (
-                <Barra valor={Math.round(a.pct * 100)} max={100} etiqueta={`${a.m.t}: avance hacia ${NIVELES[a.nivel]!.toLowerCase()}`} />
-              )}
-              <span className="cap">{faltaTxt(a)}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="pfm-pie">
-          <p className="sm sec">Mientras más usas cada herramienta, más sube su medalla.</p>
-          <Boton tam="sm" ico={LayoutGrid} onClick={() => ve('herramientas')}>Ir a Herramientas</Boton>
-        </div>
+        {llama ? (
+          <>
+            <ul className="pfm-ins">
+              <li>
+                <span className="vl-ins-i" aria-hidden><Award size={24} /></span>
+                <div className="sp">
+                  <b>{INSIGNIA}</b>
+                  <span className="cap">Por votar el nombre de la llama</span>
+                </div>
+              </li>
+            </ul>
+            <p className="sm sec row wrap" style={{ gap: 8 }}>Las demás medallas: <Proximamente /></p>
+          </>
+        ) : (
+          <p className="sm sec">Aquí vas a ver las medallas que ganes en Irremplazables OS.</p>
+        )}
       </section>
     </article>
   );

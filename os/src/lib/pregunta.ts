@@ -12,6 +12,8 @@
 //   · La respuesta de muestra sale SOLO cuando no hay API detrás (Vite solo o un servidor estático),
 //     como en el panel: un error del API nunca se tapa con la muestra.
 
+import { esLocal } from './sesion';
+
 export const BASE = '/api/os/pregunta';
 export const MIN_TEXTO = 10;
 export const MAX_TEXTO = 500;
@@ -80,7 +82,7 @@ export interface Respuesta extends Cuenta {
 /** Lo que pasó con una llamada. Puro: se arma con `interpretar` a partir del estado HTTP y el cuerpo. */
 export type Resultado<T> =
   | { tipo: 'ok'; datos: T }
-  /** No hay API detrás: la pantalla enseña la muestra y lo dice. */
+  /** No hay API detrás (solo en local): la pantalla enseña la muestra y lo dice. */
   | { tipo: 'sin_api' }
   /** 401: no hay sesión de Cognito (la cookie `token`). */
   | { tipo: 'sin_sesion'; texto: string }
@@ -89,6 +91,15 @@ export type Resultado<T> =
 
 export const SIN_SESION = 'Entra con tu cuenta de Irremplazables para preguntarle a la clase.';
 export const SIN_CONEXION = 'No hay conexión. Revisa tu internet e inténtalo de nuevo.';
+export const NO_CONTESTA = 'No pudimos conectar con Irremplazables OS. Inténtalo en unos minutos; si sigue igual, avísanos en Skool.';
+
+/**
+ * «Sin API» solo enseña la muestra en local (el OS corriendo con Vite). Fuera de local es que el
+ * servidor no contestó: un error, nunca la vista de muestra (24 dic 2026, como Entrar y el roadmap).
+ */
+export function sinMuestraFuera<T>(r: Resultado<T>, local: boolean): Resultado<T> {
+  return r.tipo === 'sin_api' && !local ? { tipo: 'error', codigo: 'sin_api', texto: NO_CONTESTA } : r;
+}
 
 function detalle(cuerpo: unknown): Record<string, unknown> {
   if (cuerpo && typeof cuerpo === 'object' && 'detail' in cuerpo) {
@@ -136,6 +147,10 @@ export function interpretar<T>(estado: number, cuerpo: unknown, esJson = true): 
 }
 
 export async function llamar<T>(ruta: string, init: RequestInit): Promise<Resultado<T>> {
+  return sinMuestraFuera(await llamarCrudo<T>(ruta, init), esLocal());
+}
+
+async function llamarCrudo<T>(ruta: string, init: RequestInit): Promise<Resultado<T>> {
   let r: Response;
   try {
     r = await fetch(ruta, { credentials: 'same-origin', ...init, headers: { Accept: 'application/json', ...(init.headers ?? {}) } });

@@ -1,13 +1,15 @@
 // Menú de tu cuenta: se abre desde tu nombre (arriba a la derecha y al pie del
-// lateral). Ahí están «Invita y gana» (copia tu enlace) y «Cerrar sesión»: te
-// regresa a Entrar y tu avance se queda guardado para cuando vuelvas. Quien es
-// del grupo `admin` ve además «Admin» (en dorado), que lleva al panel (#/admin).
-import { ChevronDown, ChevronUp, CircleUser, Compass, Gift, LogOut, ShieldCheck } from 'lucide-react';
+// lateral). Ahí están «Invita y gana» (abre tus referidos en Skool, donde está tu
+// enlace) y «Cerrar sesión»: te regresa a Entrar y tu avance se queda guardado
+// para cuando vuelvas. Quien es del grupo `admin` ve además «Admin» (en dorado),
+// que lleva al panel (#/admin).
+import { ChevronDown, ChevronUp, CircleUser, Compass, ExternalLink, Gift, LogOut, ShieldCheck } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { INVITA, REFERIDOS } from '../data/contenido';
 import { ve, type Ruta } from '../lib/router';
 import { esAdminDeSesion } from '../lib/sesion';
-import { enlaceInvita, pila, planTxt, useOS } from '../state/store';
+import { pila, planTxt, useOS } from '../state/store';
 import { Avatar } from './ui';
 
 /** `activa`: estás en Mi perfil (tu nombre se marca como la sección abierta). */
@@ -58,12 +60,6 @@ export function Cuenta({ lado, activa }: { lado: 'abajo' | 'arriba'; activa?: bo
     ve('entrar');
     avisa('Cerraste tu sesión. Tu avance queda guardado para cuando vuelvas.');
   };
-  const invita = () => {
-    setAbierto(false);
-    boton.current?.focus();
-    void navigator.clipboard?.writeText('https://' + enlaceInvita(e)).catch(() => undefined);
-    avisa('Copiamos tu enlace de invitación. Por cada persona que se une con él: [recompensa por definir].');
-  };
   const Flecha = abierto === (lado === 'abajo') ? ChevronUp : ChevronDown;
 
   return (
@@ -104,9 +100,15 @@ export function Cuenta({ lado, activa }: { lado: 'abajo' | 'arriba'; activa?: bo
           <button type="button" role="menuitem" className="cta-i" onClick={() => ir('perfil')}>
             <CircleUser size={18} aria-hidden />Mi perfil
           </button>
-          <button type="button" role="menuitem" className="cta-i" onClick={invita}>
-            <Gift size={18} aria-hidden />Invita y gana: copiar mi enlace
-          </button>
+          {/* Cada quien ve su enlace de referidos en Skool. La recompensa es la que dio el dueño (24 dic 2026). */}
+          <a role="menuitem" className="cta-i cta-inv" href={REFERIDOS} target="_blank" rel="noopener noreferrer" onClick={() => setAbierto(false)}>
+            <Gift size={18} aria-hidden />
+            <span className="sp">
+              Invita y gana: ver mi enlace en Skool
+              <span className="cap">{INVITA}</span>
+            </span>
+            <ExternalLink size={16} aria-hidden className="cta-f" />
+          </a>
           <button type="button" role="menuitem" className="cta-i" onClick={() => ir('recorrido')}>
             <Compass size={18} aria-hidden />Ver el recorrido otra vez
           </button>

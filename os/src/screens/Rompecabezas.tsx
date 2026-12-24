@@ -11,8 +11,8 @@ import { useEffect, useState } from 'react';
 
 import { Llama } from '../components/Llama';
 import { Boton, Logo, Tip } from '../components/ui';
-import { caminoDe, ETAPAS, ORDEN_PIEZAS, VOZ } from '../data/contenido';
-import { pasosDeSemana } from '../lib/roadmap';
+import { caminoDe, ORDEN_PIEZAS, VOZ } from '../data/contenido';
+import { etapasArmado, pasosDeSemana, useRoadmap } from '../lib/roadmap';
 import { ALTO, ANCHO, NX, NY, PH, PW, pieza, trazo } from '../lib/mapa';
 import { ve } from '../lib/router';
 import { useOS } from '../state/store';
@@ -55,7 +55,8 @@ function partir(t: string, max = 21): [string, string] {
   return [a || t, a ? p.join(' ') : ''];
 }
 
-function MapaArte({ semanas, semAct }: { semanas: readonly string[]; semAct: number }) {
+/** `entregas`: los pasos (0 a 15) que son entrega, del roadmap real; sin roadmap, ninguno. */
+function MapaArte({ semanas, semAct, entregas }: { semanas: readonly string[]; semAct: number; entregas: ReadonlySet<number> }) {
   const anchoCol = (ANCHO - 24 - 30) / 4;
   return (
     <g id="mapa">
@@ -76,7 +77,7 @@ function MapaArte({ semanas, semAct }: { semanas: readonly string[]; semAct: num
       })}
       <path d={trazo(15)} fill="none" stroke="#b8822f" strokeWidth="4" strokeLinecap="round" />
       {Array.from({ length: 16 }, (_, k) => {
-        const ent = k % 4 === 3;
+        const ent = entregas.has(k);
         return ent ? (
           <g key={k}>
             <rect x={NX(k) - 20} y={NY(k) - 20} width="40" height="40" rx="11" fill="#26221c" stroke="#d39a43" strokeWidth="2" />
@@ -101,6 +102,10 @@ export function Rompecabezas() {
   const [ob, setOb] = useState(0);
   const [vez, setVez] = useState(0);
   const k = caminoDe(e.camino);
+  const { r } = useRoadmap(k.id);
+  const pasos = r.tipo === 'listo' ? r.pasos : null;
+  const etapas = etapasArmado(pasos, k.nm);
+  const entregas = new Set((pasos ?? []).flatMap((p, i) => (p.ent ? [i] : [])));
   const listo = ob >= ETAPAS_TOTAL;
   const cortado = sinIA && ob >= tope;
 
@@ -164,17 +169,17 @@ export function Rompecabezas() {
             <h1 className="h1">{listo ? 'Tu mapa está listo' : cortado ? 'Se cortó a la mitad' : 'Estoy armando tu temporada'}</h1>
             <p className="sub">
               {listo
-                ? 'Cada pieza es un paso de tu temporada: 16 pasos en 4 semanas, con una entrega al final de cada una.'
+                ? 'Cada pieza es un paso de tu temporada: 16 pasos en 4 semanas.'
                 : cortado
                   ? 'La IA no contestó a tiempo. Tu ficha está guardada.'
-                  : 'Cada pieza es un paso de tu temporada. Tarda un par de minutos: puedes esperar aquí o empezar mientras se arma.'}
+                  : 'Cada pieza es un paso de tu temporada. Tarda unos segundos: puedes esperar aquí o empezar ya.'}
             </p>
           </div>
 
           <div className={`pz-esc${listo ? ' fin' : ''}`}>
             <svg className="pz-svg" viewBox={vb} role="img" aria-label={`${puestas.length} de 16 piezas del mapa de tu temporada en su lugar`}>
               <defs>
-                <MapaArte semanas={k.sem} semAct={1} />
+                <MapaArte semanas={k.sem} semAct={1} entregas={entregas} />
                 {Array.from({ length: 16 }, (_, i) => (
                   <clipPath key={i} id={`pz-c${i}`}>
                     <path d={pieza(i)} />
@@ -234,10 +239,10 @@ export function Rompecabezas() {
               <div className="row wrap" style={{ marginBottom: 6 }}>
                 <span className="eb go">{listo ? 'Cómo lo armé' : cortado ? 'Hasta dónde llegué' : 'Cómo lo voy armando'}</span>
                 <span className="sp" />
-                <span className="cap">{listo ? '16 de 16 piezas · 16 pasos' : `${puestas.length} de 16 piezas · suele tardar 2 minutos`}</span>
+                <span className="cap">{listo ? '16 de 16 piezas · 16 pasos' : `${puestas.length} de 16 piezas`}</span>
               </div>
               <ol className="et4">
-                {ETAPAS.map(([t, n], i) => (
+                {etapas.map(([t, n], i) => (
                   <li key={t} className={i < ob ? 'ok' : i === ob && !cortado ? 'ya' : ''}>
                     <span className="e-i"><Check size={14} aria-hidden /></span>
                     <span>{t}</span>
@@ -288,7 +293,7 @@ export function Rompecabezas() {
             )}
             <p className="ayuda" style={{ marginTop: 0 }}>
               <Route size={16} aria-hidden />
-              <span>El armado real combinará tu ficha con las clases del Aula (RAG). Aquí, la animación de muestra.</span>
+              <span>Tu mapa es el roadmap de tu camino, «{k.nm}»: el mismo para todos los que van por él, con las clases del Aula de Skool.</span>
             </p>
           </div>
         </div>

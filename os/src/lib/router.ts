@@ -30,14 +30,14 @@ export const RUTAS: readonly { id: Ruta; t: string; grupo: string }[] = [
   { id: 'premio', t: 'Tu regalo: COI (ventana)', grupo: '5 · Regalo y recorrido' },
   { id: 'recorrido', t: 'Recorrido', grupo: '5 · Regalo y recorrido' },
   { id: 'inicio', t: 'Inicio', grupo: '6 · Tu espacio' },
-  { id: 'perfil', t: 'Mi perfil (medallas)', grupo: '6 · Tu espacio' },
+  { id: 'perfil', t: 'Mi perfil', grupo: '6 · Tu espacio' },
   { id: 'roadmap', t: 'Mi roadmap', grupo: '6 · Tu espacio' },
   { id: 'herramientas', t: 'Herramientas', grupo: '6 · Tu espacio' },
   { id: 'pregunta', t: 'Pregúntale a la clase', grupo: '6 · Tu espacio' },
   { id: 'coi', t: 'COI', grupo: '6 · Tu espacio' },
   { id: 'biblioteca', t: 'Biblioteca de prompts', grupo: '6 · Tu espacio' },
   { id: 'beneficios', t: 'Beneficios', grupo: '6 · Tu espacio' },
-  { id: 'miembros', t: 'Miembros (pronto)', grupo: '6 · Tu espacio' },
+  { id: 'miembros', t: 'Miembros (próximamente)', grupo: '6 · Tu espacio' },
   { id: 'admin', t: 'Panel (costos, miembros, invitador)', grupo: '7 · Administrador' },
 ];
 
