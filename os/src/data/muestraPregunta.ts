@@ -43,6 +43,7 @@ export const RESPUESTA_MUESTRA: Respuesta = {
     parrafos: [
       { texto: 'Respuesta de muestra: aquí va lo que escribe la IA con lo que dicen las clases, en párrafos cortos.', citas: [1] },
       { texto: 'Cada párrafo marca con un número la clase de donde salió; al tocarlo te lleva a esa clase abajo.', citas: [1, 2] },
+      { texto: 'Un párrafo sin número es información general de la IA: no viene en tus clases.', citas: [] },
     ],
   },
   fuentes: [

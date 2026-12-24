@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { RESPUESTA_MUESTRA } from '../data/muestraPregunta';
 import {
-  agruparRuta, EJEMPLOS, escrita, faltaTexto, hayMas, interpretar, largo, ligaSegura, limpio, minuto, NO_CONTESTA, SIN_SESION, sinMuestraFuera,
-  textoCuenta, textoEspera, tramo,
+  agruparRuta, EJEMPLOS, escrita, faltaTexto, guardaDe, hayMas, interpretar, largo, ligaSegura, limpio, minuto, NO_CONTESTA, SIN_SESION,
+  sinMuestraFuera, textoCuenta, textoEspera, tramo, vista,
   type Parada, type Respuesta,
 } from './pregunta';
 
@@ -196,10 +196,10 @@ describe('escrita (la respuesta escrita del back nuevo)', () => {
   it('el texto se queda como texto (la pantalla no lo pinta como HTML)', () => {
     expect(escrita({ respuesta: { parrafos: [{ texto: '<img src=x onerror=alert(1)>', citas: [] }] }, fuentes: [] })?.parrafos[0]?.texto).toBe('<img src=x onerror=alert(1)>');
   });
-  it('la muestra local trae la respuesta escrita con citas que existen', () => {
+  it('la muestra local trae la respuesta escrita con citas que existen y un párrafo general', () => {
     const e = escrita(RESPUESTA_MUESTRA);
-    expect(e?.parrafos.length).toBe(2);
-    expect(e?.parrafos.flatMap((p) => p.citas)).toEqual([1, 1, 2]);
+    expect(e?.parrafos.length).toBe(3);
+    expect(e?.parrafos.map((p) => p.citas)).toEqual([[1], [1, 2], []]);
   });
 });
 
@@ -212,5 +212,40 @@ describe('la espera y los ejemplos', () => {
   it('los 3 ejemplos del dueño se pueden mandar', () => {
     expect(EJEMPLOS).toHaveLength(3);
     for (const q of EJEMPLOS) expect(faltaTexto(q)).toBeNull();
+  });
+});
+
+describe('vista (qué enseñar con cada respuesta)', () => {
+  const base: Respuesta = { ...RESPUESTA_MUESTRA };
+  const conTexto = { parrafos: [{ texto: 'Hola.', citas: [] }] };
+  it('fuera de tema: solo la línea amable', () => {
+    expect(vista({ ...base, fuera_de_tema: true })).toBe('fuera_de_tema');
+    expect(vista({ ...base, fuera_de_tema: false })).toBe('escrita');
+  });
+  it('contesta siempre: alta, parcial y ninguna con párrafos son respuesta escrita', () => {
+    for (const cobertura of ['alta', 'parcial', 'ninguna'] as const) {
+      expect(vista({ ...base, cobertura, mejor: null, respuesta: conTexto, fuentes: [] })).toBe('escrita');
+    }
+  });
+  it('el back de antes (sin respuesta ni fuentes) sigue con la clase y su minuto', () => {
+    const vieja: Respuesta = { ...base };
+    delete vieja.respuesta;
+    delete vieja.fuentes;
+    expect(vista(vieja)).toBe('clase');
+    expect(vista({ ...vieja, cobertura: 'ninguna', mejor: null })).toBe('clase');
+  });
+  it('sin párrafos: la clase si la encontró; si no, la respuesta escrita dice que no pudo', () => {
+    expect(vista({ ...base, respuesta: null })).toBe('clase');
+    expect(vista({ ...base, respuesta: null, mejor: null })).toBe('escrita');
+    expect(vista({ ...base, cobertura: 'ninguna', respuesta: null, fuentes: [] })).toBe('escrita');
+  });
+});
+
+describe('guarda', () => {
+  it('solo cuenta si el back manda un booleano', () => {
+    expect(guardaDe({ guarda: true })).toBe(true);
+    expect(guardaDe({ guarda: false })).toBe(false);
+    expect(guardaDe({})).toBeUndefined();
+    expect(guardaDe({ guarda: 'sí' })).toBeUndefined();
   });
 });

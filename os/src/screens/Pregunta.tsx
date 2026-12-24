@@ -1,23 +1,24 @@
 // Herramientas · «Pregúntale a la clase» (R4 · OS·43.2). La persona escribe su duda y la pantalla
-// le contesta con lo que dicen las clases del Aula: desde el 24 dic 2026, una respuesta escrita por
-// una IA en párrafos con sus citas numeradas y, abajo, «Clases de donde salió» (curso, título, minuto,
-// fragmento y liga). Si el back no manda `respuesta` ni `fuentes` (el de antes), se enseña la clase y
-// el minuto como siempre, sin IA.
+// le contesta: desde el 24 dic 2026, una respuesta escrita por una IA que contesta SIEMPRE. Los párrafos
+// que salen de las clases llevan sus citas numeradas; los que no (`citas: []`) se marcan «Información
+// general». Abajo, «Clases de donde salió» (curso, título, minuto, fragmento y liga), salvo con
+// «ninguna», que lleva un aviso arriba y no lista fuentes. `fuera_de_tema`: solo la línea amable del
+// back. Si el back no manda `respuesta` ni `fuentes` (el de antes), se enseña la clase y el minuto
+// como siempre, sin IA.
 //
 // Estados: revisando · sin sesión (401) · apagada (sin umbrales o sin clave) · lista para preguntar
 // · buscando (hasta ~25 s) · respuesta (alta, parcial, ninguna) · error con el texto del servidor (la
 // pregunta se queda escrita) · muestra (sin API, solo en local). Todo se pinta como texto, nunca como
 // HTML, y la pregunta no se guarda en el navegador.
-import { ArrowLeft, ArrowUpRight, Clock, FlaskConical, Footprints, RotateCcw, Send, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Clock, FlaskConical, Footprints, Info, RotateCcw, Send, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 
 import { Llama } from '../components/Llama';
 import { Ayuda, Boton, Err, Insignia, Tip } from '../components/ui';
-import { SKOOL } from '../data/contenido';
 import { ESTADO_MUESTRA, RESPUESTA_MUESTRA } from '../data/muestraPregunta';
 import {
-  agruparRuta, EJEMPLOS, escrita, faltaTexto, hayMas, largo, ligaSegura, limpio, MAX_TEXTO, minuto, pedirEstado, preguntar,
-  textoCuenta, textoEspera, tramo,
+  agruparRuta, AVISO_NINGUNA, AVISO_PARCIAL, EJEMPLOS, escrita, faltaTexto, GUARDA_TXT, guardaDe, hayMas, largo, ligaSegura, limpio,
+  MAX_TEXTO, minuto, pedirEstado, preguntar, textoCuenta, textoEspera, tramo, vista,
   type Cuenta, type Escrita, type EstadoPregunta, type Respuesta, type Resultado,
 } from '../lib/pregunta';
 import { ve } from '../lib/router';
@@ -44,13 +45,18 @@ export function Pregunta() {
   const titulo = useRef<HTMLHeadingElement>(null);
   const caja = useRef<HTMLTextAreaElement>(null);
   const [espera, setEspera] = useState(0);
+  /** Lo dice el back (GET /estado y cada respuesta); sin el dato, la pantalla no habla de guardar. */
+  const [guarda, setGuarda] = useState(false);
 
   useEffect(() => {
     const ac = new AbortController();
     pedirEstado(ac.signal)
       .then((r) => {
         setEstado(r);
-        if (r.tipo === 'ok') setCuenta(cuentaDe(r.datos));
+        if (r.tipo === 'ok') {
+          setCuenta(cuentaDe(r.datos));
+          setGuarda(guardaDe(r.datos) === true);
+        }
         if (r.tipo === 'sin_api') setCuenta(cuentaDe(ESTADO_MUESTRA));
       })
       .catch(() => undefined); // se canceló al salir de la pantalla
@@ -110,6 +116,8 @@ export function Pregunta() {
     }
     if (r.tipo === 'ok') {
       setCuenta(cuentaDe(r.datos));
+      const g = guardaDe(r.datos);
+      if (g !== undefined) setGuarda(g);
       setEnvio({ fase: 'lista', r: r.datos, pregunta, muestra: false });
     } else if (r.tipo === 'sin_sesion') {
       setEstado(r);
@@ -172,7 +180,7 @@ export function Pregunta() {
             <textarea
               id="pq-texto" ref={caja} className="ta2 pq-ta" rows={3} value={txt}
               placeholder="Ej.: ¿Cómo le doy contexto a Claude para que entienda mi negocio?"
-              aria-describedby="pq-cuenta" aria-invalid={!!aviso}
+              aria-describedby={guarda ? 'pq-guarda pq-cuenta' : 'pq-cuenta'} aria-invalid={!!aviso}
               onChange={(ev) => { setTxt(ev.target.value); if (aviso) setAviso(''); }}
               onKeyDown={(ev) => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) void enviar(); }}
             />
@@ -184,6 +192,12 @@ export function Pregunta() {
               </Boton>
             </div>
           </div>
+          {guarda && (
+            <p id="pq-guarda" className="pq-guarda">
+              <ShieldCheck size={16} aria-hidden />
+              <span>{GUARDA_TXT}</span>
+            </p>
+          )}
           {aviso && <Err>{aviso}</Err>}
           <div className="pq-ej" role="group" aria-label="Preguntas de ejemplo">
             <span className="cap">Prueba con:</span>
@@ -234,32 +248,37 @@ export function Pregunta() {
 type Titulo = RefObject<HTMLHeadingElement | null>;
 
 function LaRespuesta({ r, pregunta, muestra, titulo }: { r: Respuesta; pregunta: string; muestra: boolean; titulo: Titulo }) {
+  const v = vista(r);
   const e = escrita(r);
-  if (e) {
-    // el back de la respuesta escrita
-    if (r.cobertura === 'ninguna' || (!e.parrafos.length && !e.fuentes.length)) return <NoLoExplican titulo={titulo} />;
-    if (e.parrafos.length || !r.mejor) return <RespuestaEscrita r={r} e={e} pregunta={pregunta} muestra={muestra} titulo={titulo} />;
-    // sin párrafos pero con la clase de antes: la vista de siempre
-  }
+  if (v === 'fuera_de_tema') return <FueraDeTema lineas={e?.parrafos.map((p) => p.texto) ?? []} pregunta={pregunta} titulo={titulo} />;
+  if (v === 'escrita' && e) return <RespuestaEscrita r={r} e={e} pregunta={pregunta} muestra={muestra} titulo={titulo} />;
   return <LaClase r={r} pregunta={pregunta} muestra={muestra} titulo={titulo} />;
 }
 
-/** Cobertura «ninguna» con el back nuevo: sin respuesta, y a preguntarlo en Skool. */
-function NoLoExplican({ titulo }: { titulo: Titulo }) {
+/** La pregunta no es de las clases: solo la línea amable que manda el back, sin aviso ni fuentes. */
+function FueraDeTema({ lineas, pregunta, titulo }: { lineas: string[]; pregunta: string; titulo: Titulo }) {
+  const [primera, ...resto] = lineas.length ? lineas : ['Esa pregunta no es de las clases del Aula. Pregúntame algo de lo que estás aprendiendo.'];
   return (
-    <div className="card vacio">
-      <Llama pose="ups" alto={160} alt="La llama no lo encontró" />
-      <h2 ref={titulo} tabIndex={-1}>Tus clases no explican esto todavía</h2>
-      <p>Pregúntalo en la comunidad de Skool: ahí te ayudan el equipo y los demás miembros. También puedes probar con otras palabras.</p>
-      <Boton v="primary" href={SKOOL} icoDer={ArrowUpRight}>Preguntar en Skool</Boton>
-    </div>
+    <section className="pq-res" aria-label="Respuesta">
+      <p className="cap pq-tu">Tu pregunta: «{pregunta}»</p>
+      <div className="card pq-fuera">
+        <Llama pose="explica" alto={110} alt="" />
+        <div className="stack8">
+          <h2 ref={titulo} tabIndex={-1} className="pq-fuera-t">{primera}</h2>
+          {resto.map((t, i) => <p key={i}>{t}</p>)}
+        </div>
+      </div>
+    </section>
   );
 }
 
 function RespuestaEscrita({ r, e, pregunta, muestra, titulo }: { r: Respuesta; e: Escrita; pregunta: string; muestra: boolean; titulo: Titulo }) {
   const [on, setOn] = useState<number | null>(null);
   const porN = new Map(e.fuentes.map((f) => [f.n, f]));
-  const alta = r.cobertura === 'alta';
+  const cob = r.cobertura;
+  // con «ninguna» no se listan fuentes: tampoco se pintan citas que lleven a ellas
+  const conFuentes = cob !== 'ninguna' && e.fuentes.length > 0;
+  const hayGeneral = cob !== 'ninguna' && e.parrafos.some((p) => !p.citas.length);
   useEffect(() => {
     if (on === null) return;
     const t = window.setTimeout(() => setOn(null), 2400);
@@ -280,17 +299,30 @@ function RespuestaEscrita({ r, e, pregunta, muestra, titulo }: { r: Respuesta; e
       <p className="cap pq-tu">Tu pregunta: «{pregunta}»{muestra && ' · respuesta de muestra'}</p>
 
       <article className="card out pq-mejor">
-        <div className="row wrap" style={{ gap: 8 }}>
-          {alta ? <Insignia tono="success">Lo explican tus clases</Insignia> : <Insignia tono="warning">Tus clases lo tocan solo en parte</Insignia>}
-        </div>
-        <h2 ref={titulo} tabIndex={-1} className="h3">Lo que dicen tus clases</h2>
-        {!alta && <Ayuda>Las clases tocan esto solo en parte: la respuesta junta lo que sí explican. Si te falta algo, pregúntalo en Skool.</Ayuda>}
+        {cob === 'ninguna' && (
+          <p className="pq-aviso fuerte">
+            <TriangleAlert size={18} aria-hidden />
+            <span>{AVISO_NINGUNA}</span>
+          </p>
+        )}
+        {cob === 'parcial' && (
+          <p className="pq-aviso">
+            <Info size={18} aria-hidden />
+            <span>{AVISO_PARCIAL}</span>
+          </p>
+        )}
+        {cob === 'alta' && (
+          <div className="row wrap" style={{ gap: 8 }}>
+            <Insignia tono="success">Lo explican tus clases</Insignia>
+          </div>
+        )}
+        <h2 ref={titulo} tabIndex={-1} className="h3">Tu respuesta</h2>
         {e.parrafos.length > 0 ? (
           <div className="pq-txt">
             {e.parrafos.map((p, i) => (
-              <p key={i}>
+              <p key={i} className={cob !== 'ninguna' && !p.citas.length ? 'gen' : undefined}>
                 {p.texto}
-                {p.citas.map((n) => {
+                {conFuentes && p.citas.map((n) => {
                   const f = porN.get(n);
                   return (
                     <button key={n} type="button" className="pq-n" onClick={() => ir(n)} aria-label={`Fuente ${n}${f ? `: ${f.titulo}` : ''}`}>
@@ -298,19 +330,29 @@ function RespuestaEscrita({ r, e, pregunta, muestra, titulo }: { r: Respuesta; e
                     </button>
                   );
                 })}
+                {cob !== 'ninguna' && !p.citas.length && <span className="pq-gen">Información general</span>}
               </p>
             ))}
           </div>
         ) : (
-          <p className="sub">No pudimos escribir la respuesta esta vez. Estas son las clases que hablan de tu pregunta.</p>
+          <p className="sub">
+            {conFuentes
+              ? 'No pudimos escribir la respuesta esta vez. Estas son las clases que hablan de tu pregunta.'
+              : 'No pudimos escribir la respuesta esta vez. Inténtalo de nuevo en un momento.'}
+          </p>
         )}
-        <p className="pq-ia">
-          <Sparkles size={16} aria-hidden />
-          <span>La respuesta la escribe una IA con lo que dicen las clases. Si es algo importante, revisa la clase.</span>
-        </p>
+        {hayGeneral && conFuentes && (
+          <p className="cap">Los números te llevan a la clase de donde salió cada parte. Lo marcado «Información general» no viene en tus clases.</p>
+        )}
+        {cob !== 'ninguna' && (
+          <p className="pq-ia">
+            <Sparkles size={16} aria-hidden />
+            <span>La respuesta la escribe una IA con lo que dicen las clases. Si es algo importante, revisa la clase.</span>
+          </p>
+        )}
       </article>
 
-      {e.fuentes.length > 0 && (
+      {conFuentes && (
         <section className="grupo" aria-labelledby="pq-f-t">
           <h2 className="h3" id="pq-f-t">Clases de donde salió</h2>
           <ol className="pq-fuentes">

@@ -932,9 +932,20 @@ details[open] > .grb-curso-cab::before { transform: rotate(45deg); }
 .pq-fn { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--ink-950); color: var(--gold-300); font-family: var(--font-mono); font-size: 13px; font-weight: 700; }
 .pq-f-c { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; overflow-wrap: anywhere; }
 .pq-f-c .eb { margin: 0; }
+.pq-guarda { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; font-size: 14px; color: var(--text-secondary); }
+.pq-guarda svg { flex: none; margin-top: 2px; color: var(--gold-700); }
+.pq-aviso { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--gold-50); border: 1px solid var(--gold-200); font-size: 15px; line-height: 1.45; color: var(--ink-900); }
+.pq-aviso svg { flex: none; margin-top: 1px; color: var(--gold-700); }
+.pq-aviso.fuerte { background: var(--gold-100); border-color: var(--gold-300); font-weight: 600; }
+.pq-txt p.gen { color: var(--ink-800); }
+.pq-gen { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; border: 1px dashed var(--ink-300); color: var(--text-secondary); font-family: var(--font-mono); font-size: 11px; font-weight: 600; line-height: 18px; letter-spacing: .04em; vertical-align: 2px; white-space: nowrap; }
+.pq-fuera { display: flex; align-items: center; gap: 18px; }
+.pq-fuera-t { font-size: 18px; line-height: 1.45; font-weight: 600; }
+.pq-fuera-t:focus { outline: none; }
 .vacio h2:focus { outline: none; }
 @media (max-width: 640px) {
   .pq-tramos li { flex-direction: column; gap: 4px; }
+  .pq-fuera { flex-direction: column; align-items: flex-start; }
 }
 
 /* ── Herramientas · Biblioteca de prompts (diseño del lienzo, dic 2026) ── */
