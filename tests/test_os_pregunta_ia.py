@@ -352,7 +352,9 @@ def test_camino_feliz_redactado(ia):
     assert r.status_code == 200, r.text
     c = r.json()
     assert set(c) == {"cobertura", "fuera_de_tema", "respuesta", "fuentes", "mejor", "otras",
-                      "ruta", "antes", "tope", "usos", "quedan", "renueva_en_s", "se_renueva"}
+                      "ruta", "antes", "tope", "usos", "quedan", "renueva_en_s", "se_renueva",
+                      "guarda"}
+    assert c["guarda"] is False                    # sin AULA_GUARDA_PREGUNTAS (PR C)
     assert (c["cobertura"], c["fuera_de_tema"]) == ("alta", False)
     assert c["respuesta"] == {"parrafos": [{"texto": "Dile quién eres.", "citas": [1, 2]}]}
     assert [(f["n"], f["leccion_id"], f["titulo"]) for f in c["fuentes"]] == [
@@ -596,8 +598,9 @@ def test_ni_la_pregunta_ni_la_respuesta_van_al_log(ia, caplog):
 
 def test_estado_encendida_sin_umbrales(ia, monkeypatch):
     c = ia.cliente.get("/api/os/pregunta/estado").json()
-    assert set(c) == {"tope", "usos", "quedan", "renueva_en_s", "se_renueva", "encendida"}
-    assert c["encendida"] is True
+    assert set(c) == {"tope", "usos", "quedan", "renueva_en_s", "se_renueva", "encendida",
+                      "guarda"}
+    assert c["encendida"] is True and c["guarda"] is False
     monkeypatch.delenv("PINECONE_API_KEY")
     assert ia.cliente.get("/api/os/pregunta/estado").json()["encendida"] is False
     assert detalle(pedir(ia))["codigo"] == "no_disponible" and ia.motor.llamadas == []

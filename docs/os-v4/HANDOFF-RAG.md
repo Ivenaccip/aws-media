@@ -405,6 +405,28 @@ primero con las clases y, si no alcanzan, con conocimiento general del modelo.
   preguntas de `media/library/aula/preguntas-respuesta.json`. `aula-dev` tiene las 96 clases desde el
   24 dic: `--indice aula-dev`.
 
+#### 5.2.2 Las preguntas guardadas sin nombre (24 dic 2026, `AULA_GUARDA_PREGUNTAS=1`)
+
+El dueño quiere usarlas para clasificarlas, dar recursos extra y mejorar las respuestas. Interruptor por
+entorno en `infra/entornos.py` (`guarda_preguntas`: dev sí, prod NO hasta publicar el aviso de privacidad
+nuevo con su permiso; solo vale con `pregunta_ia`). Código: `pipeline/dynamo/preguntas_clase.py`.
+
+- **Qué se guarda:** el texto con correos, teléfonos y ligas tapados (`[correo]`, `[teléfono]`, `[liga]`),
+  el día de México, la cobertura y los `leccion_id` citados. **Qué no:** quién la hizo (ni sub, ni correo,
+  ni hash), la respuesta, ni la hora (la llave es `<día>#<azar>` y la caducidad sale del día).
+- **Cuáles:** solo las que gastaron uso («ninguna» incluida). No lo rechazado por el filtro, ni lo fuera de
+  tema, ni lo que falló.
+- **Cuánto:** `DIAS = 30` (una constante; el dueño lo revisa el 21 ene 2027). Tabla `sistema`, con el TTL
+  `caduca` = la medianoche de México del día + 30. El TTL de DynamoDB puede tardar días en borrar: las
+  lecturas descartan lo que pasó de 30 días. La tabla tiene PITR (35 días de respaldo continuo).
+- **Nunca tumba la respuesta** ni pone el texto en el log. `GET /estado` y el 200 llevan `guarda: bool` (solo
+  con la respuesta redactada; sin ella no viene).
+- **El admin:** `GET /api/admin/preguntas[?cobertura=alta|parcial|ninguna][&desde=<siguiente>]` →
+  `{total, por_cobertura: {alta, parcial, ninguna}, por_clase: [{leccion_id, titulo, veces}],
+  preguntas: [{texto, dia, cobertura, clases: [{leccion_id, titulo}]}], siguiente}`. `por_cobertura` va
+  sin el filtro; `total`, `por_clase` y `preguntas` con él. 50 por página, de lo más nuevo a lo más viejo.
+  Errores: 403 `no_admin`, 503 `no_nube` / `no_disponible`, 422 `cobertura_invalida` / `desde_invalido`.
+
 ### 5.3 Errores
 
 `{codigo, texto}`, como el resto del repo. Códigos: `texto_invalido`, `tope_diario`, `rechazado`
