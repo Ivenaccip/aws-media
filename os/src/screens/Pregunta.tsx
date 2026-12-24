@@ -212,7 +212,7 @@ export function Pregunta() {
           </div>
           {cuenta && (
             <p id="pq-cuenta" className="cap pq-cuenta">
-              {textoCuenta(cuenta)}{!agotada && ' Solo cuentan las preguntas que encuentran una clase.'}
+              {textoCuenta(cuenta)}{!agotada && ' Si algo falla, esa pregunta no cuenta.'}
             </p>
           )}
         </form>

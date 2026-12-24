@@ -321,6 +321,8 @@ vía «Prod MAIN 2»; ese mismo día decidió que contesta SIEMPRE).**
   «Escribiendo tu respuesta…». Si falla, la pregunta se queda escrita y hay
   «Intentar otra vez».
 - 3 preguntas de ejemplo para tocar (llenan la caja, no la mandan).
+- Junto al contador: «Si algo falla, esa pregunta no cuenta.» (con el back nuevo
+  toda respuesta gasta uso, también «ninguna»).
 - Si el back no manda `respuesta` ni `fuentes` (el de prod al 24 dic), la
   pantalla sigue como antes: la clase y el minuto, sin IA.
 - Todo se pinta como texto (nunca HTML) y la pantalla no guarda la pregunta en
