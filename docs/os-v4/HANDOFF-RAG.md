@@ -367,7 +367,7 @@ primero con las clases y, si no alcanzan, con conocimiento general del modelo.
   "cobertura": "parcial",
   "fuera_de_tema": false,
   "respuesta": { "parrafos": [ { "texto": "…", "citas": [1, 2] },
-                               { "texto": "Esto no viene en las clases, pero…", "citas": [] } ] },
+                               { "texto": "No lo encontré en las clases, pero…", "citas": [] } ] },
   "fuentes": [ { "n": 1, "leccion_id": "claude-101-05", "curso": "Claude 101", "titulo": "…",
                  "url": "…", "inicio_s": 312, "fragmento": "…" } ],
   "mejor": { … }, "otras": [ … ], "ruta": [ … ], "antes": { … } | null,
@@ -403,7 +403,13 @@ primero con las clases y, si no alcanzan, con conocimiento general del modelo.
   `tools/pricing.json`.
 - **Medición:** `python tools/medir_pregunta.py` (ensayo sin red) y `--confirmar` para gastar, con las
   preguntas de `media/library/aula/preguntas-respuesta.json`. `aula-dev` tiene las 96 clases desde el
-  24 dic: `--indice aula-dev`.
+  24 dic: `--indice aula-dev`. Cada fila trae `encontrados` (número, `leccion_id` y puntaje de los 20
+  fragmentos, sin texto) y `esperadas_entre_fragmentos`, para separar «la búsqueda no la trajo» de «el
+  modelo no la citó». Todas las preguntas van en un solo event loop: con un `asyncio.run()` por pregunta,
+  5 de 10 dieron APIConnectionError el 24 dic (conexiones del cliente sin trazas atadas a un loop
+  cerrado; en el API no pasa porque Mangum reusa el loop).
+- **Lo que no puede prometer:** el modelo solo ve 20 pedazos, así que nunca dice que algo «no viene en las
+  clases»: dice «No lo encontré en las clases, pero en general…» (regla 3 de `prompts/pregunta_system.md`).
 
 #### 5.2.2 Las preguntas guardadas sin nombre (24 dic 2026, `AULA_GUARDA_PREGUNTAS=1`)
 

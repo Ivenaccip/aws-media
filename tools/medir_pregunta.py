@@ -23,6 +23,17 @@ respuesta, las fuentes, la cobertura, `fuera_de_tema`, las lecciones citadas, si
 `esperada` vacía, que salga «ninguna» sin «fuera de tema»; con lecciones, que cite al menos una;
 con `esperada` null, no se califica. `cifras_sin_cita` marca los párrafos de conocimiento general
 que traen números, para revisarlos a mano (precios o plazos que el modelo pudo inventar).
+
+Qué se encontró (24 dic 2026): `encontrados` lista, en el orden en que los leyó el modelo, el
+número, el `leccion_id` y el puntaje de similitud de cada fragmento, sin su texto; y
+`esperadas_entre_fragmentos` dice cuáles de las lecciones esperadas venían entre ellos. Así se
+distingue «la búsqueda no la trajo» de «la trajo y el modelo no la citó».
+
+Todas las preguntas corren en UN solo event loop: `llm.client_sin_trazas()` guarda un único
+cliente de OpenAI (sin reintentos) cuyas conexiones se atan al loop donde se abrieron, y con un
+`asyncio.run()` por pregunta la siguiente reusaba una conexión de un loop ya cerrado
+(APIConnectionError en 5 de 10 el 24 dic 2026). En el API no pasa: Mangum corre cada petición en
+el mismo loop, que no cierra.
 """
 from __future__ import annotations
 
@@ -103,6 +114,31 @@ def cifras_sin_cita(respuesta: dict | None) -> bool:
                for p in (respuesta or {}).get("parrafos", []))
 
 
+def encontrados(frags) -> list[dict]:
+    """Lo que leyó el modelo, en orden: número, lección y puntaje. Nunca el texto."""
+    return [{"n": f.n, "leccion_id": f.hallazgo.leccion_id, "puntaje": round(float(f.hallazgo.puntaje), 4)}
+            for f in frags]
+
+
+def esperadas_entre(esperada: list[str] | None, frags) -> list[str] | None:
+    """De las lecciones esperadas, cuáles venían entre los fragmentos (None si no se califica)."""
+    if esperada is None:
+        return None
+    vistas = {f.hallazgo.leccion_id for f in frags}
+    return [x for x in esperada if x in vistas]
+
+
+async def medir_todas(preguntas: list[dict], motor, lecciones, familias, al_medir=None) -> list[dict]:
+    """Todas las preguntas, una tras otra, en el MISMO event loop (ver el docstring del módulo)."""
+    filas = []
+    for p in preguntas:
+        fila = await medir_una(p, motor, lecciones, familias)
+        filas.append(fila)
+        if al_medir:
+            al_medir(p, fila)
+    return filas
+
+
 def _motor(indice: str):
     from pipeline.buscador_pinecone import BuscadorPinecone
     return BuscadorPinecone(os.environ["PINECONE_API_KEY"], indice=indice)
@@ -114,7 +150,8 @@ async def medir_una(p: dict, motor, lecciones, familias) -> dict:
     fila = {"id": p["id"], "texto": p["texto"], "esperada": p.get("esperada"), "cobertura": None,
             "fuera_de_tema": None, "respuesta": None, "fuentes": [], "citadas": [], "acierto": None,
             "cifras_sin_cita": None,
-            "tiempo_s": {}, "tokens": {}, "costo_usd": None, "fragmentos": 0, "error": None}
+            "tiempo_s": {}, "tokens": {}, "costo_usd": None, "fragmentos": 0, "encontrados": [],
+            "esperadas_entre_fragmentos": None, "error": None}
     ids = aula_catalogo.ids_buscables(lecciones)
     inicio = time.monotonic()
     antes = dict(motor.uso) if hasattr(motor, "uso") else {}
@@ -125,6 +162,8 @@ async def medir_una(p: dict, motor, lecciones, familias) -> dict:
             fila["pinecone"] = {k: motor.uso[k] - antes.get(k, 0) for k in motor.uso}
         frags = aula_respuesta.fragmentos(hallazgos, aula_catalogo.por_id(lecciones))
         fila["fragmentos"] = len(frags)
+        fila["encontrados"] = encontrados(frags)
+        fila["esperadas_entre_fragmentos"] = esperadas_entre(p.get("esperada"), frags)
         t0 = time.monotonic()
         salida, uso = await aula_respuesta.redactar(p["texto"], frags,
                                                     plazo=aula_respuesta.PLAZO_MODELO_S)
@@ -205,13 +244,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Falta {clave} en tu .env.")
             return 2
     motor = _motor(indice)
-    filas = []
-    for p in preguntas:
-        fila = asyncio.run(medir_una(p, motor, lecciones, familias))
-        filas.append(fila)
+
+    def al_medir(p: dict, fila: dict) -> None:
         print(f"  {p['id']:>2}. {fila['cobertura'] or fila['error']:<9} acierto={fila['acierto']} "
               f"fuera_de_tema={fila['fuera_de_tema']} cifras_sin_cita={fila['cifras_sin_cita']} "
-              f"citadas={fila['citadas']} {fila['tiempo_s'].get('total')} s · {fila['costo_usd']} dólares")
+              f"citadas={fila['citadas']} esperadas_entre_fragmentos={fila['esperadas_entre_fragmentos']} "
+              f"{fila['tiempo_s'].get('total')} s · {fila['costo_usd']} dólares")
+
+    filas = asyncio.run(medir_todas(preguntas, motor, lecciones, familias, al_medir))
     total = resumen(filas)
     salida = args.salida or SALIDA / f"{datetime.now():%Y%m%d-%H%M}.json"
     salida.parent.mkdir(parents=True, exist_ok=True)
