@@ -1772,7 +1772,8 @@ Dos herramientas de **Central › Distrito**, las dos con login y las dos en
 
 ### Las reglas de COI
 
-- **Gratis para la persona (0 créditos), 3 respuestas por día**, y el día es el de
+- **Gratis para la persona (0 créditos), 5 respuestas por día** (`TOPE_DIARIO` en `pipeline/coi.py`;
+  eran 3 hasta el 24-dic-2026), y el día es el de
   **México** (`America/Mexico_City`; se renueva a las 12:00 a. m. de allá). El día se
   calcula **en la base** (una sola fuente de tiempo): el navegador no manda su reloj.
 - **Solo cuentan las respuestas terminadas.** Si el modelo falla, se pasa de tiempo, la
@@ -1787,7 +1788,7 @@ Dos herramientas de **Central › Distrito**, las dos con login y las dos en
   no se pudieron leer las instrucciones ni sumar el uso (nada de eso lo provoca quien escribe). Al
   llegar a 20, la siguiente petición es 429 `demasiados_intentos` **antes** de tomar el candado y sin
   llamar a nadie; no gasta un uso ni anota otro intento. Se renueva con el día de México. Los usos
-  buenos no se tocan: 19 intentos fallidos seguidos de 3 buenos dan 3 respuestas.
+  buenos no se tocan: 19 intentos fallidos seguidos de 5 buenos dan 5 respuestas.
 - **Si la persona se va a mitad de la espera** (cierra la pestaña, pierde la red, el celular suspende
   la página), **el servidor termina la respuesta y SÍ cuenta el uso**: en la Lambda la desconexión
   no llega al handler, el modelo ya costó, y como COI es gratis el contador es el único freno al
@@ -1922,15 +1923,15 @@ El costo sale de los tokens que devolvió la API y de la tarifa de `tools/pricin
 (§`rag.modelos`, dólares por millón de tokens: entrada 0.25, entrada en caché 0.025, salida
 2.00; la dio el dueño el 15-oct-2026). Los tokens en caché se cobran con su precio y no con
 el de entrada. En el ejemplo de arriba: 500 × 0.25 + 1 000 × 0.025 + 700 × 2.00, entre un
-millón = 0.00155 dólares. Con el tope de 3 al día, una respuesta terminada típica como la de
-arriba deja unos 0.005 dólares diarios por persona. Si el modelo no está en la tarifa, `costo_usd`
+millón = 0.00155 dólares. Con el tope de 5 al día, una respuesta terminada típica como la de
+arriba deja unos 0.008 dólares diarios por persona. Si el modelo no está en la tarifa, `costo_usd`
 sale `None`: se agrega la fila, nunca se inventa un precio. El log **no lleva** el texto de
 entrada ni el de salida, y los errores se loguean por su clase y su estado, nunca por su mensaje.
 
 **El techo de verdad** incluye los intentos que no cuentan. Un intento que se corta por el tope de
 3 500 tokens de salida cuesta, como máximo, 3 500 × 2.00 + 1 500 × 0.25 (los 1 500 tokens de
-entrada del ejemplo), entre un millón = 0.007375 dólares con la tarifa de arriba. Con 20 de esos al día más las 3 respuestas terminadas
-son 23 llamadas: unos **0.17 dólares diarios por persona** como techo absoluto. Sin el tope de
+entrada del ejemplo), entre un millón = 0.007375 dólares con la tarifa de arriba. Con 20 de esos al día más las 5 respuestas terminadas
+son 25 llamadas: unos **0.18 dólares diarios por persona** como techo absoluto. Sin el tope de
 intentos no había techo: con el candado y el plazo de 24 s, una sola cuenta podía pasar de 1
 dólar por hora.
 

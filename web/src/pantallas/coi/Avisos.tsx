@@ -1,4 +1,4 @@
-// Los cuadros de estado de COI (dirección A, COI-A.dc.html): «otra en curso», «Armando tu COI…», lo que falló, «ya usaste los 3» y
+// Los cuadros de estado de COI (dirección A, COI-A.dc.html): «otra en curso», «Armando tu COI…», lo que falló, «ya usaste los de hoy» y
 // «no disponible». Cada uno con las medidas y los colores de la carta (radio de 12, fondo de aviso o superficie, ícono a la izquierda).
 // El `texto` del servidor se muestra tal cual: ya viene escrito para la persona.
 import type { ReactNode } from 'react';
@@ -112,7 +112,7 @@ export function BloqueNoDisponible({
   );
 }
 
-/** Demasiados intentos que no salieron (429 `demasiados_intentos`): NO es «ya usaste los 3» —no se gastó ninguno—, es que por hoy no se
+/** Demasiados intentos que no salieron (429 `demasiados_intentos`): NO es «ya usaste los de hoy» —no se gastó ninguno—, es que por hoy no se
  *  intenta más. La entrada se apaga hasta la medianoche de México; el `texto` es el del servidor, tal cual. */
 export function BloqueSinIntentos({ texto, renuevaEnS }: { texto: string; renuevaEnS: number }) {
   return (
@@ -131,7 +131,7 @@ export function BloqueSinIntentos({ texto, renuevaEnS }: { texto: string; renuev
   );
 }
 
-/** Ya usaste los 3: NO es un error. La entrada se apaga, el último resultado sigue a la vista y la Biblioteca es el plan B. */
+/** Ya usaste los de hoy: NO es un error. La entrada se apaga, el último resultado sigue a la vista y la Biblioteca es el plan B. */
 export function BloqueAgotado({ tope, renuevaEnS }: { tope: number; renuevaEnS: number }) {
   return (
     <Caja id="coi-agota" icono="reloj" colorIcono="text-secundario" clase="border-linea bg-superficie">

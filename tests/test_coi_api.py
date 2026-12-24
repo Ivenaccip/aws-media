@@ -18,6 +18,8 @@ from test_coi_mundo import COI_ES, SECRETO, TEXTO, Mundo, cliente, esperar, mund
 COI_EN = COI_ES.replace("#CONTEXTO", "#CONTEXT").replace("#OBJETIVO", "#OBJECTIVE") \
                .replace("#INSTRUCCIONES", "#INSTRUCTIONS")
 
+T = coi.TOPE_DIARIO            # 5 desde el 24-dic-2026 (antes 3)
+
 
 def detalle(r):
     d = r.json()["detail"]
@@ -37,7 +39,7 @@ def test_estado_de_quien_no_ha_usado_nada(cliente, mundo):
     r = cliente.get("/api/coi/estado")
     assert r.status_code == 200
     cuerpo = r.json()
-    assert cuerpo["tope"] == 3 and cuerpo["usos"] == 0 and cuerpo["quedan"] == 3
+    assert cuerpo["tope"] == T == 5 and cuerpo["usos"] == 0 and cuerpo["quedan"] == T
     assert cuerpo["en_curso"] is False and cuerpo["gratis"] is True
     assert isinstance(cuerpo["renueva_en_s"], int) and 0 < cuerpo["renueva_en_s"] <= 86400
     assert cuerpo["se_renueva"].endswith("T00:00:00-06:00")
@@ -46,11 +48,11 @@ def test_estado_de_quien_no_ha_usado_nada(cliente, mundo):
 
 
 def test_estado_cuenta_los_usos_y_las_que_quedan(cliente, mundo):
-    mundo.poner_usos(2)
+    mundo.poner_usos(T - 1)
     assert cliente.get("/api/coi/estado").json()["quedan"] == 1
-    mundo.poner_usos(3)
+    mundo.poner_usos(T)
     cuerpo = cliente.get("/api/coi/estado").json()
-    assert (cuerpo["usos"], cuerpo["quedan"]) == (3, 0)
+    assert (cuerpo["usos"], cuerpo["quedan"]) == (T, 0)
 
 
 def test_estado_dice_si_hay_una_en_curso(cliente, mundo):
@@ -86,7 +88,7 @@ def test_camino_feliz_forma_de_la_respuesta(cliente, mundo):
     assert cuerpo["coi"]["objetivo"].startswith("Diseñar un plan")
     assert cuerpo["coi"]["instrucciones"].startswith("1. Definición")
     assert cuerpo["coi"]["completo"] == COI_ES
-    assert (cuerpo["idioma"], cuerpo["tope"], cuerpo["usos"], cuerpo["quedan"]) == ("es", 3, 1, 2)
+    assert (cuerpo["idioma"], cuerpo["tope"], cuerpo["usos"], cuerpo["quedan"]) == ("es", T, 1, T - 1)
     assert r.headers["cache-control"] == "no-store"
 
 
@@ -155,19 +157,29 @@ def test_sin_los_tres_encabezados_cuenta_igual_y_los_bloques_van_null(cliente, m
     assert r.json()["usos"] == 1 and mundo.usos() == 1      # fue una respuesta terminada
 
 
-def test_tres_respuestas_y_la_cuarta_es_429(cliente, mundo):
-    for n in (1, 2, 3):
+def test_las_del_tope_y_la_siguiente_es_429(cliente, mundo):
+    for n in range(1, T + 1):
         r = pedir(cliente)
-        assert r.status_code == 200 and (r.json()["usos"], r.json()["quedan"]) == (n, 3 - n)
+        assert r.status_code == 200 and (r.json()["usos"], r.json()["quedan"]) == (n, T - n)
     mundo.eventos.clear()
     mundo.llamadas_moderacion.clear()
     r = pedir(cliente)
     d = detalle(r)
     assert r.status_code == 429 and d["codigo"] == "agotado"
     assert d["quedan"] == 0 and isinstance(d["renueva_en_s"], int) and d["se_renueva"].endswith("-06:00")
-    assert "3" in d["texto"] and "medianoche" in d["texto"]
+    assert d["texto"] == "Ya usaste tus 5 de hoy. Se renuevan a la medianoche, hora de México."
     assert mundo.nombres() == ["estado"]                    # ni candado, ni moderación, ni modelo
-    assert len(mundo.llamadas_modelo) == 3
+    assert len(mundo.llamadas_modelo) == T
+
+
+def test_quien_ya_uso_3_hoy_puede_usar_2_mas(cliente, mundo):
+    """24-dic-2026: el tope pasó de 3 a 5. Quien ese día ya había gastado los 3 de antes sigue
+    con 2 más el mismo día: el contador es de usos, no de «agotado»."""
+    mundo.poner_usos(3)
+    est = cliente.get("/api/coi/estado").json()
+    assert (est["tope"], est["usos"], est["quedan"]) == (5, 3, 2)
+    assert [pedir(cliente).status_code for _ in range(3)] == [200, 200, 429]
+    assert mundo.usos() == 5
 
 
 # ---------------------------------------------------------------------------
@@ -376,7 +388,7 @@ def test_el_candado_caducado_deja_pasar(cliente, mundo):
 
 def test_el_candado_se_toma_con_el_tope_y_la_caducidad_del_contrato(cliente, mundo):
     pedir(cliente)
-    assert mundo.tope_visto == [3] and mundo.tope_fallos_visto == [coi.MAX_FALLOS_DIARIOS]
+    assert mundo.tope_visto == [T] and mundo.tope_fallos_visto == [coi.MAX_FALLOS_DIARIOS]
     assert coi.CADUCA_CANDADO_S == 60 and coi.PLAZO_MODELO_S == 24
 
 
@@ -397,7 +409,7 @@ def test_ocho_peticiones_simultaneas_a_lo_mucho_una_en_curso(mundo):
     assert len(mundo.llamadas_modelo) == 1 and mundo.usos() == 1 and not mundo.candado_puesto()
 
 
-def test_nunca_mas_de_tres_contadas_aunque_lleguen_en_rondas_simultaneas(mundo):
+def test_nunca_mas_del_tope_aunque_lleguen_en_rondas_simultaneas(mundo):
     from server.app import app
     mundo.modelo_demora = 0.15
     estados = []
@@ -413,15 +425,15 @@ def test_nunca_mas_de_tres_contadas_aunque_lleguen_en_rondas_simultaneas(mundo):
         [h.start() for h in hilos]
         [h.join(30) for h in hilos]
 
-    for _ in range(6):
+    for _ in range(T + 3):
         ronda(8)
-    assert estados.count(200) == 3 and mundo.usos() == 3
-    assert set(estados) <= {200, 409, 429} and len(mundo.llamadas_modelo) == 3
+    assert estados.count(200) == T and mundo.usos() == T
+    assert set(estados) <= {200, 409, 429} and len(mundo.llamadas_modelo) == T
 
 
 def test_en_el_limite_dos_simultaneas_solo_una_cuenta(mundo):
     from server.app import app
-    mundo.poner_usos(2)
+    mundo.poner_usos(T - 1)
     mundo.modelo_demora = 0.3
     estados, tope = [], threading.Barrier(2)
 
@@ -433,7 +445,7 @@ def test_en_el_limite_dos_simultaneas_solo_una_cuenta(mundo):
     hilos = [threading.Thread(target=una) for _ in range(2)]
     [h.start() for h in hilos]
     [h.join(30) for h in hilos]
-    assert sorted(estados)[0] == 200 and sorted(estados)[1] in (409, 429) and mundo.usos() == 3
+    assert sorted(estados)[0] == 200 and sorted(estados)[1] in (409, 429) and mundo.usos() == T
 
 
 # ---------------------------------------------------------------------------
@@ -662,7 +674,7 @@ def test_los_fallos_llegan_al_tope_y_el_siguiente_es_429_sin_llamar_a_nadie(clie
     assert d["texto"] == ("Hoy ya intentaste armar tu COI muchas veces sin lograrlo. "
                           "Vuelve mañana; no se gastó ninguno de tus usos.")
     # los mismos extras que `agotado`, con los usos reales: todavía tiene los suyos
-    assert (d["tope"], d["usos"], d["quedan"]) == (3, 0, 3)
+    assert (d["tope"], d["usos"], d["quedan"]) == (T, 0, T)
     assert isinstance(d["renueva_en_s"], int) and d["renueva_en_s"] > 0 and d["se_renueva"].endswith("-06:00")
     assert mundo.nombres() == ["estado"]                    # ni candado, ni moderación, ni modelo
     assert len(mundo.llamadas_modelo) == llamadas and mundo.llamadas_moderacion == []
@@ -673,17 +685,17 @@ def test_el_tope_de_intentos_es_20(mundo):
     assert coi.MAX_FALLOS_DIARIOS == 20
 
 
-def test_los_fallos_no_gastan_los_3_usos_buenos(cliente, mundo):
+def test_los_fallos_no_gastan_los_usos_buenos(cliente, mundo):
     mundo.modelo_error = RuntimeError("boom")
     for _ in range(coi.MAX_FALLOS_DIARIOS - 1):
         pedir(cliente)
     mundo.modelo_error = None
-    assert [pedir(cliente).status_code for _ in range(4)] == [200, 200, 200, 429]
-    assert mundo.usos() == 3
+    assert [pedir(cliente).status_code for _ in range(T + 1)] == [200] * T + [429]
+    assert mundo.usos() == T
 
 
 def test_el_agotado_gana_sobre_los_intentos_cuando_pasan_las_dos_cosas(cliente, mundo):
-    mundo.poner_usos(3, fallos=coi.MAX_FALLOS_DIARIOS)
+    mundo.poner_usos(T, fallos=coi.MAX_FALLOS_DIARIOS)
     assert detalle(pedir(cliente))["codigo"] == "agotado"
 
 
@@ -824,10 +836,10 @@ def test_las_instrucciones_que_no_se_pueden_leer_son_no_disponible_y_no_suman(cl
 # el día de México
 
 def test_el_cambio_de_dia_reinicia_el_contador_en_1(cliente, mundo):
-    mundo.poner_usos(3, dia=mundo.dia() - timedelta(days=1))        # ayer usó las 3
-    assert cliente.get("/api/coi/estado").json()["quedan"] == 3
+    mundo.poner_usos(T, dia=mundo.dia() - timedelta(days=1))        # ayer usó todas
+    assert cliente.get("/api/coi/estado").json()["quedan"] == T
     r = pedir(cliente)
-    assert r.status_code == 200 and (r.json()["usos"], r.json()["quedan"]) == (1, 2)
+    assert r.status_code == 200 and (r.json()["usos"], r.json()["quedan"]) == (1, T - 1)
     assert mundo.coi["u1"]["dia"] == mundo.dia()
 
 
@@ -849,14 +861,14 @@ def test_a_las_6_de_la_tarde_en_mexico_no_se_renueva_es_la_medianoche_de_mexico(
 # aislamiento entre personas
 
 def test_el_tope_y_el_candado_son_de_cada_persona(cliente, mundo):
-    for _ in range(3):
+    for _ in range(T):
         assert pedir(cliente).status_code == 200
     assert pedir(cliente).status_code == 429
     mundo.user = "u2"
     assert cliente.get("/api/coi/estado").json()["usos"] == 0
     assert pedir(cliente).status_code == 200
     mundo.user = "u1"
-    assert mundo.usos("u1") == 3 and mundo.usos("u2") == 1
+    assert mundo.usos("u1") == T and mundo.usos("u2") == 1
 
 
 def test_la_en_curso_de_una_persona_no_bloquea_a_otra(cliente, mundo):
@@ -908,7 +920,7 @@ def test_ningun_log_lleva_el_texto_de_la_persona_ni_la_respuesta(cliente, mundo,
     elif escenario == "estado_falla":
         mundo.fallas["coi_estado"] = RuntimeError("eco: " + texto)
     elif escenario == "agotado":
-        mundo.poner_usos(3)
+        mundo.poner_usos(T)
     elif escenario == "en_curso":
         mundo._coi_tomar("u1", "otra", 3, 60)
     elif escenario == "demasiados_intentos":

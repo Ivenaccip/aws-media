@@ -113,7 +113,7 @@ traducir:
 |---|---|---|
 | El bot no manda dos veces el mismo paso a la misma persona | Índice único parcial `invitaciones_envios_bot_paso` + `ON CONFLICT DO NOTHING` | Escribir la fila `BOT#<paso>` con la condición «solo si no existe» |
 | La página `/acceso` manda una clave por correo al día | Índice `invitaciones_envios_pagina_dia` | Fila `PAGINA#<día>` con la misma condición |
-| COI: 3 usos al día y una sola respuesta en curso | `UPDATE … WHERE` atómico | Actualización con condición: suma 1 solo si no pasa del tope y el candado está libre o caducó |
+| COI: 5 usos al día (3 hasta el 24-dic-2026) y una sola respuesta en curso | `UPDATE … WHERE` atómico | Actualización con condición: suma 1 solo si no pasa del tope y el candado está libre o caducó |
 | Guardar un prompt dos veces con el mismo clic no lo duplica | Índice único `biblioteca_mios_clave` | Transacción: el prompt y su fila `PROMPT_CLAVE#` con condición |
 | No hay dos «Clase 5» vivas | Índice único `clases_vivas` | Fila candado `NUMERO#5`; archivar la clase la borra en la misma transacción |
 | Cambios de estado sin pisarse (borrador → subiendo → subido) | `UPDATE … WHERE estado = … RETURNING` | Actualización con condición `estado = <el de antes>` |

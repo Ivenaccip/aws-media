@@ -17,7 +17,7 @@ import re
 # ---------------------------------------------------------------------------
 # constantes del contrato (un solo lugar; la web lee `tope` del API, no de aquí)
 
-TOPE_DIARIO = 3              # respuestas terminadas por persona y día (hora de México)
+TOPE_DIARIO = 5              # respuestas terminadas por persona y día (hora de México); 3 hasta el 24-dic-2026
 MAX_TEXTO = 2000             # caracteres de lo que escribe la persona
 CADUCA_CANDADO_S = 60        # la «una en curso» caduca sola por si la Lambda muere
 PLAZO_MODELO_S = 24          # la Lambda corta a 29 s y la puerta a 30 s
@@ -31,7 +31,7 @@ MARGEN_SUMAR_S = 3           # lo que se le guarda al final: sumar el uso y resp
 MAX_SALIDA_TOKENS = 3500
 # Intentos que NO cuentan (el modelo falló, se pasó de plazo, la respuesta vino cortada o la moderación
 # rechazó) y que sí costaron una llamada: por persona y día de México. Sin este tope, repetirlos no
-# gasta ninguno de los 3 usos y el dueño paga cada vuelta (ver `coi_soltar(fallo=True)` en pipeline/db.py).
+# gasta ninguno de los usos del día y el dueño paga cada vuelta (ver `coi_soltar(fallo=True)` en pipeline/db.py).
 MAX_FALLOS_DIARIOS = 20
 
 # «low»: gpt-6-luna (el modelo de siempre desde el 2026-12-22) rechaza «minimal» con un 400; el
