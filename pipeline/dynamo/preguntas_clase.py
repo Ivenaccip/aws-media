@@ -1,10 +1,10 @@
 """Las preguntas de «Pregúntale a la clase», guardadas SIN NOMBRE para mejorar las clases.
 
 Lo pidió el dueño el 24 dic 2026: quiere clasificarlas, dar recursos extra y mejorar las
-respuestas. El aviso de privacidad publicado promete que la pregunta NO se guarda, así que esto
-tiene su propio interruptor por entorno (`infra/entornos.py` `guarda_preguntas` → el CDK pone
-`AULA_GUARDA_PREGUNTAS=1`): dev sí, prod no hasta que el aviso nuevo esté publicado con el permiso
-del dueño. Apagado, no se guarda nada. Solo aplica con la respuesta redactada (`AULA_PREGUNTA_IA=1`).
+respuestas. Tiene su propio interruptor por entorno (`infra/entornos.py` `guarda_preguntas` → el
+CDK pone `AULA_GUARDA_PREGUNTAS=1`): dev y prod. El aviso de privacidad dice qué se guarda y por
+cuánto tiempo desde la versión 2026-12-24: si cambia algo de aquí, cambia el aviso.
+Apagado, no se guarda nada. Solo aplica con la respuesta redactada (`AULA_PREGUNTA_IA=1`).
 
 UNA FILA POR PREGUNTA, en la tabla `sistema` (la única con TTL):
 

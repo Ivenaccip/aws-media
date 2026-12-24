@@ -9,7 +9,7 @@ Contrato: §5.2 y §5.3 de `docs/os-v4/HANDOFF-RAG.md`, con la ruta de la decisi
 Reglas:
 
   - **Dos modos, por entorno.** Con `AULA_PREGUNTA_IA=1` (lo pone el CDK desde
-    `infra/entornos.py`, `pregunta_ia`: dev sí, prod no) la respuesta la REDACTA el modelo con los
+    `infra/entornos.py`, `pregunta_ia`: dev y prod) la respuesta la REDACTA el modelo con los
     fragmentos de la búsqueda (`pipeline/aula_respuesta.py`, más abajo). Sin él, como en v1: la
     respuesta sale solo de la búsqueda (Pinecone + rerank) y de los umbrales.
   - **Apagada sin umbrales (v1):** sin `AULA_UMBRALES` (se calibran en R7) o sin
@@ -19,7 +19,7 @@ Reglas:
   - **Falla cerrado:** si no se puede leer o sumar el consumo, no hay respuesta.
   - **La pregunta no se guarda:** ni en la base ni en los logs ni en Langfuse (la moderación
     va `sin_trazas`). El log lleva solo números. La única excepción es la de abajo: con la
-    respuesta redactada y `AULA_GUARDA_PREGUNTAS=1` (dev sí, prod no), la pregunta se guarda SIN
+    respuesta redactada y `AULA_GUARDA_PREGUNTAS=1` (dev y prod), la pregunta se guarda SIN
     NOMBRE 30 días para mejorar las clases (`pipeline/dynamo/preguntas_clase.py`).
   - **Cada búsqueda va al contador de costos** (D-M4) como «pregunta», con `usd=None`
     mientras Pinecone no tenga precio en `tools/pricing.json`. Anotar nunca tumba la respuesta.
@@ -47,7 +47,7 @@ no alcanzan, con conocimiento general; ver `pipeline/aula_respuesta.py`):
     `no_disponible`, y no cuenta.
   - Ni la pregunta ni la respuesta van al log: el log lleva solo números. La respuesta nunca se
     guarda. La pregunta, solo con `AULA_GUARDA_PREGUNTAS=1` (`infra/entornos.py`
-    `guarda_preguntas`: dev sí, prod no): sin nombre, sin hora, con correos, teléfonos y ligas
+    `guarda_preguntas`: dev y prod): sin nombre, sin hora, con correos, teléfonos y ligas
     tapados, con su día, cobertura y clases citadas, por 30 días. Solo las que gastaron uso: no lo
     rechazado por el filtro, ni lo fuera de tema, ni lo que falló. Que no se pueda guardar no
     tumba la respuesta. `GET /estado` y el 200 llevan `guarda: bool` para que la pantalla lo avise.

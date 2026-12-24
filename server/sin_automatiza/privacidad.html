@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="es">
 <!-- /privacidad: aviso de privacidad de Irremplazables, versión
-     2026-12-22 (la 2026-10-03 más los cambios del OS que aprobó el dueño,
+     2026-12-24 (la 2026-10-03 más los cambios del OS que aprobó el dueño,
      docs/os-v4/BORRADOR-AVISO-PRIVACIDAD.md, y Loom, StickyHive y las clases
-     grabadas, docs/os-v4/BORRADOR-AVISO-LOOM-STICKYHIVE.md). Es la copia que sirve
+     grabadas, docs/os-v4/BORRADOR-AVISO-LOOM-STICKYHIVE.md; la 2026-12-24 suma las
+     respuestas de «Pregúntale a la clase»). Es la copia que sirve
      producción (server/aviso.py); las secciones 1 a 13 dicen lo mismo que
      static/privacidad.html. Si cambia
      lo que se guarda, a quién se envía o cuánto dura, cambia este texto y su
@@ -29,7 +30,7 @@
 <main id="principal" class="legal">
   <header class="encabezado">
     <h1 id="titulo">Aviso de privacidad</h1>
-    <p class="version">Versión 2026-12-22 · última actualización 22 de diciembre de 2026</p>
+    <p class="version">Versión 2026-12-24 · última actualización 24 de diciembre de 2026</p>
     <p class="resumen">Irremplazables es una plataforma cerrada de inteligencia artificial para los miembros de nuestra comunidad. Usamos tu correo para darte tu cuenta y guardamos lo que subes, escribes y generas para darte el servicio. Para eso trabajamos con proveedores que pueden estar en un país distinto del tuyo. Tus datos no se usan para publicidad y no se venden.</p>
   </header>
   <nav class="indice" aria-labelledby="indice-t">
@@ -82,7 +83,7 @@
         <div><dt>Tu cuenta</dt><dd>Tu correo (es tu usuario), un identificador interno de la cuenta, la fecha de alta, tu plan y tu tope de proyectos. Tu contraseña la administra Amazon Cognito. Cuando la creas o entras desde la pantalla del OS, pasa por nuestro servidor solo para entregársela a Cognito: no la guardamos ni la escribimos en nuestros registros. Para crear la cuenta no pedimos nombre, teléfono ni domicilio.</dd></div>
         <div><dt>Tu ficha y tu roadmap</dt><dd>Lo que escribes en «Cuéntanos», para qué quieres usar la IA, tu nivel, qué buscas, el camino que eliges, cuántas horas a la semana le dedicas y tus respuestas a las preguntas de la ficha (tu meta, quién eres y de dónde partes, tu tiempo y lo que te frena).</dd></div>
         <div><dt>Tu avance</dt><dd>Los pasos y misiones que marcas como hechos, los avisos que ya cerraste, cuándo empezaste tu roadmap y la última vez que avanzaste. También una bitácora con la fecha de cada paso.</dd></div>
-        <div><dt>Tus preguntas a la clase</dt><dd>Cuando usas «Pregúntale a la clase», tu pregunta se usa para buscar la respuesta en las clases y <strong>no se guarda</strong>: ni en nuestra base ni en nuestros registros. Solo guardamos cuántas preguntas haces cada día, para el límite diario, y lo que costó cada búsqueda.</dd></div>
+        <div><dt>Tus preguntas a la clase</dt><dd>Cuando usas «Pregúntale a la clase», tu pregunta se usa para buscar en las clases y escribir la respuesta. Para mejorar las clases, <strong>guardamos tu pregunta sin tu nombre</strong>: el texto (antes de guardarlo tapamos correos, teléfonos y ligas), el día, si las clases la contestaron y qué clases se citaron. No guardamos quién la hizo, la hora ni la respuesta. Por eso, no escribas tu nombre ni otros datos personales en tu pregunta. Aparte, guardamos cuántas preguntas haces cada día y cuántas no se pudieron contestar, para los límites diarios, y lo que costó cada una.</dd></div>
         <div><dt>Tus herramientas</dt><dd>En COI, lo que escribes y lo que responde el modelo <strong>no se guardan</strong>; solo cuántas usas al día y lo que costó cada una. En la Biblioteca, los prompts que guardas como tuyos (título, para qué sirve, el prompt, categoría y etiquetas) y los que fijas.</dd></div>
         <div><dt>La lista de miembros y las invitaciones</dt><dd>Correo, plan, la fecha de ingreso que figura en la lista, el nombre con el que apareces en la comunidad y tu identificador de Skool. También las fechas de los avisos de StickyHive (cuándo entraste, pediste cancelar, terminó tu acceso o renovaste), si un administrador suspendió o reactivó tu cuenta y cuándo, y una bitácora de las invitaciones: fecha, correo, plan y resultado. Se guardan en la base de datos de la plataforma, en AWS.</dd></div>
         <div><dt>Créditos y pagos</dt><dd>Tu saldo y cada movimiento del monedero: cuántos créditos, de qué tipo (cortesía, cargo, devolución, compra o ajuste hecho por un administrador), a qué corresponde y la fecha. Los pagos con tarjeta, cuando los hay, se hacen en la página de Stripe: los datos de tu tarjeta los captura Stripe y a nosotros no nos llegan. De un pago guardamos su referencia y los créditos abonados.</dd></div>
@@ -135,7 +136,7 @@
       <p>No hay. No usamos tus datos para publicidad y no te mandamos correos de novedades ni promociones. Tus datos no se venden, no se rentan y no se prestan. Si algún día quisiéramos usarlos para algo distinto, te pediremos tu consentimiento antes.</p>
 
       <h3>Quién puede ver tu información de nuestro lado</h3>
-      <p>Nuestro personal autorizado puede ver, de cada cuenta: el correo y el identificador, el saldo y los movimientos, la idea que escribes para cada proyecto, el costo de cada operación y los registros de uso (las trazas), que incluyen lo que se envió a los modelos de inteligencia artificial y lo que respondieron. Lo hace para darte soporte, controlar los costos y mejorar el servicio. Al atender un problema también puede abrir los archivos del proyecto afectado. En el OS también puede ver tu nombre en la comunidad, tu ficha, tu avance (qué pasos llevas, cuándo empezaste y la última vez que avanzaste), lo que costaron tus preguntas y tus herramientas, y los avisos de StickyHive sobre tu membresía. Lo usa para saber quién necesita ayuda para arrancar o lleva días sin avanzar, para revisar quién dejó la comunidad y para escribirte si hace falta.</p>
+      <p>Nuestro personal autorizado puede ver, de cada cuenta: el correo y el identificador, el saldo y los movimientos, la idea que escribes para cada proyecto, el costo de cada operación y los registros de uso (las trazas), que incluyen lo que se envió a los modelos de inteligencia artificial y lo que respondieron. Lo hace para darte soporte, controlar los costos y mejorar el servicio. Al atender un problema también puede abrir los archivos del proyecto afectado. En el OS también puede ver tu nombre en la comunidad, tu ficha, tu avance (qué pasos llevas, cuándo empezaste y la última vez que avanzaste), lo que costaron tus preguntas y tus herramientas, y los avisos de StickyHive sobre tu membresía. También puede ver las preguntas a la clase, sin nombre. Lo usa para saber quién necesita ayuda para arrancar o lleva días sin avanzar, para revisar quién dejó la comunidad y para escribirte si hace falta.</p>
 
       <h3>Revisión automática</h3>
       <p>Al crear un video o una imagen, un modelo de inteligencia artificial revisa tu texto antes de generar y puede pedirte que lo cambies si detecta contenido que no se permite. No interviene una persona. Si crees que se equivocó, escríbenos a <a href="mailto:hola@irremplazables.xyz">hola@irremplazables.xyz</a> y una persona lo revisa.</p>
@@ -151,6 +152,7 @@
         <div><dt>Otras claves que aportes</dt><dd>Hasta que nos pidas quitarlas.</dd></div>
         <div><dt>Uso, costos y trazas</dt><dd>El registro de costos, mientras tu cuenta exista. Las trazas se guardan en Langfuse y hoy no tienen un plazo de borrado fijado por nosotros.</dd></div>
         <div><dt>Registros técnicos</dt><dd>Los del servidor, una semana. Los de la red de entrega de archivos, que incluyen tu dirección IP, 30 días. Si una tarea tuya falla (por ejemplo, generar un video), sus datos técnicos pueden quedar guardados hasta 14 días. El historial de cada generación de video lo conserva AWS por el plazo que fija ese servicio.</dd></div>
+        <div><dt>Tus preguntas a la clase</dt><dd>30 días; después se borran solas (el borrado automático puede tardar unos días más). Pueden seguir en las copias de seguridad hasta 35 días más.</dd></div>
         <div><dt>Copias de seguridad</dt><dd>Las de la base de datos, hasta 35 días. De los archivos se guardan versiones anteriores, que no tienen un plazo automático de borrado.</dd></div>
         <div><dt>Lista de miembros e invitaciones</dt><dd>Mientras seas miembro de la comunidad o tu cuenta exista.</dd></div>
         <div><dt>Lo que nos escribes</dt><dd>El tiempo necesario para atenderte y tener constancia de tu solicitud. Una identificación que nos mandes se usa solo para comprobar que eres tú y se conserva solo ese mismo tiempo.</dd></div>
@@ -182,7 +184,7 @@
         <div><dt>Amazon Web Services (AWS)</dt><dd>Es la infraestructura donde vive todo: las cuentas y el inicio de sesión (Amazon Cognito), la base de datos, los archivos, los servidores, la red de entrega de archivos y los correos de tu cuenta. Los datos se guardan en Estados Unidos (región us-east-1, Norte de Virginia); la red de entrega sirve los archivos desde el punto más cercano a ti.</dd></div>
         <div><dt>Cloudflare</dt><dd>Está delante del sitio: entrega las páginas y lo protege de ataques. Por él pasa el tráfico del sitio y de la plataforma (las páginas y lo que envías y recibes de ella), así que ve tu dirección IP y ese contenido. Los archivos de video e imagen y la pantalla de contraseña los sirve AWS directamente. También reenvía a nuestro buzón los correos que llegan a hola@irremplazables.xyz.</dd></div>
         <div><dt>Google (Gmail)</dt><dd>Es el buzón donde leemos hola@irremplazables.xyz. Recibe los correos que nos escribes.</dd></div>
-        <div><dt>OpenAI</dt><dd>Recibe textos (la idea de tu proyecto, guiones, transcripciones, textos de publicaciones y lo que revisa el filtro automático) y algunas imágenes (tus fotos de referencia y cuadros de video), para escribir, analizar y revisar. También recibe tus preguntas a la clase, para el filtro automático, y lo que escribes en COI, para responderte. También recibe la transcripción de las clases grabadas, para resumirlas.</dd></div>
+        <div><dt>OpenAI</dt><dd>Recibe textos (la idea de tu proyecto, guiones, transcripciones, textos de publicaciones y lo que revisa el filtro automático) y algunas imágenes (tus fotos de referencia y cuadros de video), para escribir, analizar y revisar. También recibe tus preguntas a la clase, para el filtro automático y para escribir la respuesta con los pedazos de las clases que se parecen a tu pregunta, y lo que escribes en COI, para responderte. También recibe la transcripción de las clases grabadas, para resumirlas.</dd></div>
         <div><dt>Anthropic</dt><dd>Atiende el chat del editor. Recibe la transcripción del proyecto y los mensajes recientes de ese chat.</dd></div>
         <div><dt>fal</dt><dd>Genera imágenes, clips, video y voz. Recibe las instrucciones de generación, el texto de la narración y las imágenes que subes como base. fal da acceso a modelos de otras empresas, que procesan lo necesario para generar el resultado.</dd></div>
         <div><dt>AssemblyAI</dt><dd>Recibe el audio de tus videos, y el de las clases grabadas, para transcribirlo.</dd></div>
@@ -249,6 +251,7 @@
       <p>Te contestamos por correo en un máximo de <strong>20 días hábiles</strong> desde que recibimos tu solicitud. Si procede, la hacemos efectiva dentro de los <strong>15 días hábiles</strong> siguientes a nuestra respuesta. Cuando el caso lo justifique, cada plazo se puede ampliar una sola vez por un periodo igual, y te avisamos. Contamos como hábiles los días de lunes a viernes.</p>
       <p>Ejercer tus derechos no tiene costo. Solo podríamos cobrarte gastos justificados de envío o de reproducción, y te lo diríamos antes.</p>
       <p>Si pides acceso, te mandamos la información por correo. No existe una descarga automática de todo tu contenido: lo preparamos a mano.</p>
+      <p>Como las preguntas a la clase se guardan sin nombre, no podemos saber cuáles son tuyas para mostrártelas o borrarlas antes de tiempo: se borran solas a los 30 días.</p>
     </section>
 
     <section class="parte" id="limitar" aria-labelledby="limitar-t">
