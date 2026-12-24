@@ -8,6 +8,10 @@ UNA FILA POR PERSONA, en la tabla `herramientas`:
     pk = <usuario> (el sub de Cognito)     sk = "PREGUNTA"
     dia     «2026-12-09», el día de MÉXICO del último uso
     usos    preguntas con respuesta del día `dia`
+    fallos  intentos del día `dia` que NO contaron como uso pero costaron una llamada al modelo
+            (con la respuesta redactada, `AULA_PREGUNTA_IA`): «ninguna», el modelo falló, tardó o
+            contestó algo que no se pudo entregar. Tiene su propio tope (`MAX_FALLOS_DIARIOS` en
+            `pipeline/aula_respuesta.py`), como COI.
 
 No guarda la pregunta ni la respuesta: solo la cuenta.
 
@@ -30,13 +34,15 @@ def _llave(usuario: str) -> dict:
 
 
 def pregunta_estado(usuario: str) -> dict:
-    """Lo que la persona lleva HOY (día de México): {usos, renueva_en_s, se_renueva}. Una fila de
-    otro día cuenta como 0. Si DynamoDB no responde la excepción SALE: el API falla cerrado."""
+    """Lo que la persona lleva HOY (día de México): {usos, fallos, renueva_en_s, se_renueva}. Una
+    fila de otro día cuenta como 0 y 0. Si DynamoDB no responde la excepción SALE: el API falla
+    cerrado."""
     ahora = base.ahora()
     fila = base.limpio(base.tabla("herramientas").get_item(
         Key=_llave(usuario), ConsistentRead=True).get("Item") or {})
     del_dia = fila.get("dia") == base.dia_mexico(ahora).isoformat()
-    return {"usos": int(fila.get("usos") or 0) if del_dia else 0, **_renueva(ahora)}
+    return {"usos": int(fila.get("usos") or 0) if del_dia else 0,
+            "fallos": int(fila.get("fallos") or 0) if del_dia else 0, **_renueva(ahora)}
 
 
 def _intentar(**kwargs) -> dict | None:
@@ -63,11 +69,39 @@ def pregunta_sumar(usuario: str, tope: int) -> dict | None:
     if nueva is None:
         if int(tope) < 1:
             return None
+        # otro día: arranca en 1 y los fallos de ayer no se arrastran
         nueva = _intentar(
             Key=_llave(usuario),
-            UpdateExpression="SET usos = :uno, dia = :hoy",
+            UpdateExpression="SET usos = :uno, fallos = :cero, dia = :hoy",
             ConditionExpression="attribute_not_exists(pk) OR attribute_not_exists(dia) OR dia <> :hoy",
-            ExpressionAttributeValues={":hoy": hoy, ":uno": 1})
+            ExpressionAttributeValues={":hoy": hoy, ":uno": 1, ":cero": 0})
     if nueva is None:
         return None
     return {"usos": int(nueva["usos"]), **_renueva(ahora)}
+
+
+def pregunta_fallo(usuario: str) -> int:
+    """Suma 1 a los intentos de hoy que no contaron y devuelve cuántos lleva. Atómico (`ADD` con
+    la condición del día): dos pestañas a la vez suman las dos. Si el día cambió, arranca en 1 y
+    `usos` en 0. Sin candado: el API lee el estado antes de llamar al modelo, así que dos a la vez
+    pueden pasar el tope por uno (cada una ya se pagó)."""
+    ahora = base.ahora()
+    hoy = base.dia_mexico(ahora).isoformat()
+    nueva = _intentar(
+        Key=_llave(usuario),
+        UpdateExpression="SET fallos = if_not_exists(fallos, :cero) + :uno",
+        ConditionExpression="dia = :hoy",
+        ExpressionAttributeValues={":hoy": hoy, ":uno": 1, ":cero": 0})
+    if nueva is None:
+        nueva = _intentar(
+            Key=_llave(usuario),
+            UpdateExpression="SET fallos = :uno, usos = :cero, dia = :hoy",
+            ConditionExpression="attribute_not_exists(pk) OR attribute_not_exists(dia) OR dia <> :hoy",
+            ExpressionAttributeValues={":hoy": hoy, ":uno": 1, ":cero": 0})
+    if nueva is None:          # otra pestaña creó la fila de hoy entre los dos intentos
+        nueva = _intentar(
+            Key=_llave(usuario),
+            UpdateExpression="SET fallos = if_not_exists(fallos, :cero) + :uno",
+            ConditionExpression="dia = :hoy",
+            ExpressionAttributeValues={":hoy": hoy, ":uno": 1, ":cero": 0})
+    return int((nueva or {}).get("fallos") or 0)

@@ -355,10 +355,49 @@ Responde `202 {"id": "…", "estado": "armando"}`.
 - **Orden de la ruta:** validar → tope del día → moderar → buscar → agrupar por lección → sumar el uso
   solo si hubo resultado.
 
+#### 5.2.1 Con la respuesta redactada (24 dic 2026, `AULA_PREGUNTA_IA=1`)
+
+Lo pidió el dueño para probarlo en dev. Se enciende por entorno en `infra/entornos.py` (`pregunta_ia`:
+dev sí, prod no); con el interruptor apagado todo sigue como arriba. Código: `pipeline/aula_respuesta.py`,
+el prompt en `prompts/pregunta_system.md`.
+
+```json
+{
+  "cobertura": "parcial",
+  "respuesta": { "parrafos": [ { "texto": "…", "citas": [1, 2] } ] },
+  "fuentes": [ { "n": 1, "leccion_id": "claude-101-05", "curso": "Claude 101", "titulo": "…",
+                 "url": "…", "inicio_s": 312, "fragmento": "…" } ],
+  "mejor": { … }, "otras": [ … ], "ruta": [ … ], "antes": { … } | null,
+  "tope": 20, "usos": 3, "quedan": 17, "renueva_en_s": 3600, "se_renueva": "…"
+}
+```
+
+- **Búsqueda:** los 20 fragmentos más parecidos SIN el rerank de Pinecone (su plan gratis da 500
+  al mes). Solo lo que se dijo: los resúmenes de lección y las lecciones ocultas no entran.
+- **El modelo:** el de COI (`coi.modelo()`, gpt-6-luna), razonamiento «low», sin trazas, con salida
+  estructurada (`json_schema` estricto). La pregunta y los fragmentos van como UN JSON de datos.
+- **Lo que valida el servidor:** cada cita apunta a un fragmento entregado; un párrafo sin cita válida
+  se tira; si no queda ninguno, es `ninguna`. Las fuentes se renumeran 1, 2, 3… por su primera cita.
+  Título, curso, liga y minuto salen del catálogo y del fragmento, nunca del modelo.
+- **`ninguna`:** `respuesta` null, `fuentes` vacía y lo de v1 vacío. `parcial`: las clases lo tocan
+  pero no lo contestan completo, y el último párrafo lo dice.
+- **`mejor`, `otras`, `ruta` y `antes`** se arman con las fuentes citadas (la primera es `mejor`), para
+  la pantalla vieja.
+- **Topes:** 20 respuestas al día, como v1. «ninguna» y los fallos del modelo no gastan una, pero cuentan
+  contra su propio tope de 20 intentos al día (`MAX_FALLOS_DIARIOS`, columna `fallos`); al llegar, 429
+  `demasiados_intentos` antes de moderar.
+- **Plazo:** moderación, búsqueda y modelo caben en 27 s (`PRESUPUESTO_S`); si el modelo falla o tarda,
+  `no_disponible` y no cuenta.
+- **Costo:** la búsqueda va al contador sin precio, como v1; el modelo, en dólares con
+  `tools/pricing.json`.
+- **Medición:** `python tools/medir_pregunta.py` (ensayo sin red) y `--confirmar` para gastar, con las
+  preguntas de `media/library/aula/preguntas-respuesta.json`.
+
 ### 5.3 Errores
 
 `{codigo, texto}`, como el resto del repo. Códigos: `texto_invalido`, `tope_diario`, `rechazado`
-(moderación), `no_disponible` (sin clave, sin umbrales o apagado), `sin_clases`, `una_en_curso`.
+(moderación), `no_disponible` (sin clave, sin umbrales o apagado), `sin_clases`, `una_en_curso`. Con la
+respuesta redactada, además `demasiados_intentos` (429, con los mismos extras que `tope_diario`).
 
 ---
 

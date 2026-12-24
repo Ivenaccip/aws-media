@@ -20,6 +20,8 @@ media/
 !media/library/aula/caminos.json
 # ...y roadmaps.json (los 4 roadmaps aprobados: los sirve GET /api/os/roadmap/{camino})
 !media/library/aula/roadmaps.json
+# ...y preguntas-respuesta.json (las 10 preguntas de tools/medir_pregunta.py: lo revisan las pruebas)
+!media/library/aula/preguntas-respuesta.json
 videos/
 work/
 

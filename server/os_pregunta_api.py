@@ -8,9 +8,13 @@ Contrato: §5.2 y §5.3 de `docs/os-v4/HANDOFF-RAG.md`, con la ruta de la decisi
 
 Reglas:
 
-  - **Sin IA en v1:** la respuesta sale solo de la búsqueda (Pinecone + rerank).
-  - **Apagada sin umbrales:** sin `AULA_UMBRALES` (se calibran en R7) o sin
-    `PINECONE_API_KEY`, 503 `no_disponible` antes de gastar nada.
+  - **Dos modos, por entorno.** Con `AULA_PREGUNTA_IA=1` (lo pone el CDK desde
+    `infra/entornos.py`, `pregunta_ia`: dev sí, prod no) la respuesta la REDACTA el modelo con los
+    fragmentos de la búsqueda (`pipeline/aula_respuesta.py`, más abajo). Sin él, como en v1: la
+    respuesta sale solo de la búsqueda (Pinecone + rerank) y de los umbrales.
+  - **Apagada sin umbrales (v1):** sin `AULA_UMBRALES` (se calibran en R7) o sin
+    `PINECONE_API_KEY`, 503 `no_disponible` antes de gastar nada. Con la respuesta redactada solo
+    hace falta la clave.
   - **Solo DynamoDB y con usuario:** el tope diario vive en `pipeline/dynamo/pregunta.py`.
   - **Falla cerrado:** si no se puede leer o sumar el consumo, no hay respuesta.
   - **La pregunta no se guarda:** ni en la base ni en los logs ni en Langfuse (la moderación
@@ -24,8 +28,25 @@ El orden de `POST /api/os/pregunta` ES el contrato:
     → buscar con plazo → armar la respuesta → SOLO si hubo respuesta: sumar 1 (condicionado
     al tope) → anotar el costo → responder.
 
+Con la respuesta redactada (`AULA_PREGUNTA_IA=1`):
+
+    validar → leer el estado → 429 `tope_diario` o 429 `demasiados_intentos` → moderar → buscar
+    SIN rerank (20 fragmentos) → el modelo redacta con plazo → el servidor valida (citas que
+    existen, fuera párrafos sin cita) → SOLO si hubo respuesta: sumar 1 → anotar el costo
+    (búsqueda sin precio + el modelo en dólares) → responder.
+
+  - «ninguna» y los fallos del modelo (falló, tardó, cortada o con una salida que no se puede
+    entregar) NO gastan uso pero sí cuentan contra su propio tope diario
+    (`aula_respuesta.MAX_FALLOS_DIARIOS`, como COI). Al llegar, 429 `demasiados_intentos` antes
+    de moderar y sin llamar a nadie.
+  - Todo cabe en `aula_respuesta.PRESUPUESTO_S` (27 s; la Lambda corta a 29): moderación,
+    búsqueda y modelo, y se guarda un margen para sumar y responder. Si el modelo falla o tarda:
+    `no_disponible`, y no cuenta.
+  - Ni la pregunta ni la respuesta se guardan ni van al log: el log lleva solo números.
+
 Errores: `detail` es {"codigo", "texto", …extras}; el `texto` va listo para mostrarse.
-Códigos: `texto_invalido`, `tope_diario`, `rechazado`, `no_disponible`, `sin_clases`.
+Códigos: `texto_invalido`, `tope_diario`, `demasiados_intentos` (solo con la respuesta redactada),
+`rechazado`, `no_disponible`, `sin_clases`.
 """
 from __future__ import annotations
 
@@ -41,7 +62,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from pipeline import aula_catalogo, aula_pregunta, buscador, coi, db, moderacion
+from pipeline import aula_catalogo, aula_pregunta, aula_respuesta, buscador, coi, db, llm, moderacion
 from pipeline.dynamo import costos
 from pipeline.dynamo import pregunta as estado_dynamo
 
@@ -62,6 +83,8 @@ ERRORES: dict[str, tuple[int, str]] = {
                             f"{aula_pregunta.MAX_TEXTO} caracteres."),
     "tope_diario": (429, f"Ya hiciste tus {TOPE} preguntas de hoy. Se renuevan a la medianoche, "
                          "hora de México."),
+    "demasiados_intentos": (429, "Hoy ya hiciste muchas preguntas que las clases no alcanzaron a "
+                                 "contestar. Vuelve mañana; no se gastó ninguna de tus preguntas."),
     "rechazado": (422, "Ajusta tu pregunta para continuar."),
     "no_disponible": (503, "Las preguntas a la clase no están disponibles por ahora. "
                            "Inténtalo en unos minutos."),
@@ -146,6 +169,8 @@ def estado():
 
 
 def _encendida() -> bool:
+    if aula_respuesta.encendida():
+        return bool(os.getenv("PINECONE_API_KEY"))
     try:
         return aula_pregunta.umbrales() is not None and bool(os.getenv("PINECONE_API_KEY"))
     except aula_pregunta.UmbralesInvalidos:
@@ -183,12 +208,22 @@ async def _texto_pedido(request: Request) -> str:
     return texto
 
 
-async def _anotar_costo(user: str) -> None:
+async def _anotar_costo(user: str, usd: float | None = None) -> None:
     try:
-        await asyncio.wait_for(asyncio.shield(_en_hilo(costos.sumar, HERRAMIENTA, user, None)),
+        await asyncio.wait_for(asyncio.shield(_en_hilo(costos.sumar, HERRAMIENTA, user, usd)),
                                timeout=_PLAZO_ANOTAR_S)
     except Exception as err:  # noqa: BLE001
         log.warning("pregunta: no se anotó el costo (%s)", type(err).__name__)
+
+
+async def _anotar_fallo(user: str) -> None:
+    """Un intento que no contó pero costó (solo con la respuesta redactada). Nunca tumba la
+    respuesta: si no se anota, queda un aviso en el log."""
+    try:
+        await asyncio.wait_for(asyncio.shield(_en_hilo(estado_dynamo.pregunta_fallo, user)),
+                               timeout=_PLAZO_ANOTAR_S)
+    except Exception as err:  # noqa: BLE001
+        log.warning("pregunta: no se anotó el intento fallido (%s)", type(err).__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -201,6 +236,8 @@ async def preguntar(request: Request):
 
     # 1 · validar (y que esté encendida: umbrales, clave y catálogo)
     texto = await _texto_pedido(request)
+    if aula_respuesta.encendida():
+        return await _preguntar_redactada(user, texto, inicio)
     try:
         umbrales = aula_pregunta.umbrales()
     except aula_pregunta.UmbralesInvalidos as err:
@@ -287,4 +324,138 @@ async def preguntar(request: Request):
     # 8 · responder (en el log solo números)
     log.info("pregunta: cobertura=%s · lecciones_en_ruta=%d · ms=%d", respuesta["cobertura"],
              len(respuesta["ruta"]), round((time.monotonic() - inicio) * 1000))
+    return JSONResponse({**respuesta, **_vista(usos, est)}, headers=_SIN_CACHE)
+
+
+# ---------------------------------------------------------------------------
+# POST /api/os/pregunta con la respuesta redactada (AULA_PREGUNTA_IA=1)
+
+def _restante(inicio: float) -> float:
+    return aula_respuesta.PRESUPUESTO_S - (time.monotonic() - inicio)
+
+
+async def _preguntar_redactada(user: str, texto: str, inicio: float):
+    if not os.getenv("PINECONE_API_KEY"):
+        log.error("pregunta: falta PINECONE_API_KEY")
+        raise falla("no_disponible")
+    try:
+        lecciones, familias = await _en_hilo(_catalogo)
+    except Exception as err:  # noqa: BLE001
+        log.error("pregunta: el catálogo no carga (%s)", type(err).__name__)
+        raise falla("no_disponible") from None
+    ids = aula_catalogo.ids_buscables(lecciones)
+    if not ids:
+        raise falla("sin_clases")
+
+    # leer el estado (falla cerrado) y los dos topes, antes de gastar nada
+    try:
+        est = await _en_hilo(estado_dynamo.pregunta_estado, user)
+    except Exception as err:  # noqa: BLE001
+        log.error("pregunta: no se pudo leer el consumo (%s)", type(err).__name__)
+        raise falla("no_disponible") from None
+    if est["usos"] >= TOPE:
+        raise falla("tope_diario", **_vista(TOPE, est))
+    if est["fallos"] >= aula_respuesta.MAX_FALLOS_DIARIOS:
+        raise falla("demasiados_intentos", **_vista(est["usos"], est))
+
+    # moderar sin dejar rastro del texto (falla cerrado)
+    try:
+        veredicto = await asyncio.wait_for(
+            moderacion.revisar(texto, falla_cerrado=True, sin_trazas=True),
+            timeout=max(1.0, min(_PLAZO_MODERACION_S, _restante(inicio))))
+    except Exception as err:  # noqa: BLE001
+        log.warning("pregunta: la moderación no respondió (%s)", type(err).__name__)
+        raise falla("no_disponible") from None
+    if not veredicto.permitido:
+        if veredicto.caido:
+            log.warning("pregunta: la moderación está caída; se rechaza (falla cerrado)")
+            raise falla("no_disponible")
+        motivo = coi.motivo_corto(veredicto.motivo, entrada=texto) or moderacion.MENSAJE_BASE
+        raise falla("rechazado", motivo, motivo=motivo)
+
+    # buscar SIN rerank, con plazo
+    try:
+        motor = await _en_hilo(_motor)
+        hallazgos = await asyncio.wait_for(
+            _en_hilo(functools.partial(buscador.buscar, texto, lecciones=ids,
+                                       k=aula_respuesta.K, rerank=None, motor=motor)),
+            timeout=max(1.0, min(aula_respuesta.PLAZO_BUSQUEDA_S, _restante(inicio))))
+    except Exception as err:  # noqa: BLE001 — nunca el texto del error: solo su clase
+        log.warning("pregunta: la búsqueda falló (%s)", type(err).__name__)
+        raise falla("no_disponible") from None
+    frags = aula_respuesta.fragmentos(hallazgos, aula_catalogo.por_id(lecciones))
+
+    fallo = False          # costó (o es «ninguna») y no contó: va contra el tope de intentos
+    pagada = False         # el modelo respondió: se pagó y va al contador, cuente o no
+    costo: float | None = None
+    uso: dict = {}
+    try:
+        if not frags:
+            respuesta = aula_respuesta.vacia()
+        else:
+            plazo = min(aula_respuesta.PLAZO_MODELO_S, _restante(inicio) - aula_respuesta.MARGEN_S)
+            if plazo < aula_respuesta.MIN_MODELO_S:
+                log.warning("pregunta: no quedó tiempo para el modelo")
+                raise falla("no_disponible")
+            try:
+                salida, uso = await asyncio.wait_for(
+                    aula_respuesta.redactar(texto, frags, plazo=plazo), timeout=plazo)
+            except llm.ClaveFaltante:
+                log.error("pregunta: falta OPENAI_API_KEY")
+                raise falla("no_disponible") from None
+            except Exception as err:  # noqa: BLE001 — nunca el texto del error: solo su clase
+                fallo = True
+                log.warning("pregunta: el modelo falló o tardó (%s, estado %s)",
+                            type(err).__name__, getattr(err, "status_code", None))
+                raise falla("no_disponible") from None
+            uso = uso or {}
+            pagada = True
+            costo = coi.costo_usd(uso)
+            if uso.get("fin") != "stop":
+                fallo = True
+                log.warning("pregunta: respuesta incompleta (fin=%s)", uso.get("fin"))
+                raise falla("no_disponible")
+            try:
+                cobertura, parrafos, citados = aula_respuesta.validar(salida, frags)
+            except aula_respuesta.SalidaInvalida:
+                fallo = True
+                log.warning("pregunta: la salida del modelo no tiene el formato; no se entrega")
+                raise falla("no_disponible") from None
+            respuesta = aula_respuesta.armar(cobertura, parrafos, citados, lecciones, familias)
+            json.dumps(respuesta, ensure_ascii=False).encode("utf-8")
+
+        # SOLO si hubo respuesta: sumar 1, condicionado al tope
+        usos = est["usos"]
+        if respuesta["cobertura"] == "ninguna":
+            fallo = True
+        else:
+            try:
+                suma = await _en_hilo(estado_dynamo.pregunta_sumar, user, TOPE)
+            except Exception as err:  # noqa: BLE001
+                log.error("pregunta: no se pudo sumar el uso (%s)", type(err).__name__)
+                raise falla("no_disponible") from None
+            if suma is None:
+                fallo = True
+                raise falla("tope_diario", **_vista(TOPE, est))
+            usos, est = suma["usos"], suma
+    except HTTPException:
+        raise
+    except asyncio.CancelledError:
+        raise
+    except Exception as err:  # noqa: BLE001 — lo inesperado: 503, sin texto en el log
+        log.error("pregunta: error inesperado (%s)", type(err).__name__)
+        raise falla("no_disponible") from None
+    finally:
+        pendientes = [_anotar_costo(user)]                  # la búsqueda: sin precio, como antes
+        if pagada:
+            pendientes.append(_anotar_costo(user, costo))   # el modelo, en dólares
+        if fallo:
+            pendientes.append(_anotar_fallo(user))
+        await asyncio.gather(*pendientes)
+
+    # responder (en el log solo números)
+    log.info("pregunta: redactada · cobertura=%s · fragmentos=%d · fuentes=%d · entrada=%s · "
+             "salida=%s · ms=%d · costo_usd=%s", respuesta["cobertura"], len(frags),
+             len(respuesta["fuentes"]), uso.get("entrada"), uso.get("salida"),
+             round((time.monotonic() - inicio) * 1000), costo)
     return JSONResponse({**respuesta, **_vista(usos, est)}, headers=_SIN_CACHE)

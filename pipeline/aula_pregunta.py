@@ -123,9 +123,17 @@ def responder(hallazgos: list[Hallazgo], lecciones: list[Leccion], familias: lis
              for x in mejores[1:] if x.puntaje >= u.parcial][:MAX_OTRAS]
 
     orden = aula_catalogo.orden_de_lecciones(lecciones, familias)
-    paradas = buscador.ruta_por_curso(hallazgos, orden.llaves, libres=orden.libres,
-                                      corte=u.parcial)
-    ruta = [{"leccion_id": p.leccion_id,
+    r = ruta(hallazgos, catalogo, orden, corte=u.parcial)
+    return {"cobertura": cobertura(h.puntaje, u), "mejor": mejor, "otras": otras,
+            "ruta": r, "antes": antes(lecciones, l.id, orden, r)}
+
+
+def ruta(hallazgos: list[Hallazgo], catalogo: dict, orden, *, corte: float) -> list[dict]:
+    """La ruta del contrato: las lecciones de `hallazgos` (con puntaje ≥ `corte`) en el orden del
+    curso, con sus tramos. `orden` es `aula_catalogo.orden_de_lecciones(...)`. También la usa la
+    respuesta redactada (`pipeline/aula_respuesta.py`) con las fuentes que citó."""
+    paradas = buscador.ruta_por_curso(hallazgos, orden.llaves, libres=orden.libres, corte=corte)
+    return [{"leccion_id": p.leccion_id,
              "familia": orden.familia_de.get(catalogo[p.leccion_id].curso),
              "curso": catalogo[p.leccion_id].curso,
              "orden": catalogo[p.leccion_id].orden,
@@ -136,11 +144,11 @@ def responder(hallazgos: list[Hallazgo], lecciones: list[Leccion], familias: lis
                         for t in p.tramos if not t.mejor.es_resumen]}
             for p in paradas]
 
-    antes = None
-    previa = aula_catalogo.anterior(lecciones, l.id, orden.llaves)
-    if previa is not None and previa.id not in {p["leccion_id"] for p in ruta}:
-        antes = {"leccion_id": previa.id, "orden": previa.orden, "titulo": previa.titulo,
-                 "url": _liga(previa)}
 
-    return {"cobertura": cobertura(h.puntaje, u), "mejor": mejor, "otras": otras,
-            "ruta": ruta, "antes": antes}
+def antes(lecciones: list[Leccion], leccion_id: str, orden, r: list[dict]) -> dict | None:
+    """La lección anterior a `leccion_id` en su curso, si no va ya en la ruta `r`."""
+    previa = aula_catalogo.anterior(lecciones, leccion_id, orden.llaves)
+    if previa is None or previa.id in {p["leccion_id"] for p in r}:
+        return None
+    return {"leccion_id": previa.id, "orden": previa.orden, "titulo": previa.titulo,
+            "url": _liga(previa)}
