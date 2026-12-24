@@ -125,6 +125,8 @@ class ApiStack(Stack):
         # la pregunta sigue como en v1: el template de un entorno apagado no cambia.
         if e.pregunta_ia:
             fn.add_environment("AULA_PREGUNTA_IA", "1")
+            if e.guarda_preguntas:   # las preguntas sin nombre, 30 días (dev sí, prod no)
+                fn.add_environment("AULA_GUARDA_PREGUNTAS", "1")
         # G3 · Grabaciones: con la cola, «procesar», «aprobar» y «retirar» le avisan al worker. Sin
         # ella, procesar responde 503 procesar_apagado. Solo enviar.
         if cola_grabaciones is not None:

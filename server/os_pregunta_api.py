@@ -18,7 +18,9 @@ Reglas:
   - **Solo DynamoDB y con usuario:** el tope diario vive en `pipeline/dynamo/pregunta.py`.
   - **Falla cerrado:** si no se puede leer o sumar el consumo, no hay respuesta.
   - **La pregunta no se guarda:** ni en la base ni en los logs ni en Langfuse (la moderación
-    va `sin_trazas`). El log lleva solo números.
+    va `sin_trazas`). El log lleva solo números. La única excepción es la de abajo: con la
+    respuesta redactada y `AULA_GUARDA_PREGUNTAS=1` (dev sí, prod no), la pregunta se guarda SIN
+    NOMBRE 30 días para mejorar las clases (`pipeline/dynamo/preguntas_clase.py`).
   - **Cada búsqueda va al contador de costos** (D-M4) como «pregunta», con `usd=None`
     mientras Pinecone no tenga precio en `tools/pricing.json`. Anotar nunca tumba la respuesta.
 
@@ -43,7 +45,12 @@ no alcanzan, con conocimiento general; ver `pipeline/aula_respuesta.py`):
   - Todo cabe en `aula_respuesta.PRESUPUESTO_S` (27 s; la Lambda corta a 29): moderación,
     búsqueda y modelo, y se guarda un margen para sumar y responder. Si el modelo falla o tarda:
     `no_disponible`, y no cuenta.
-  - Ni la pregunta ni la respuesta se guardan ni van al log: el log lleva solo números.
+  - Ni la pregunta ni la respuesta van al log: el log lleva solo números. La respuesta nunca se
+    guarda. La pregunta, solo con `AULA_GUARDA_PREGUNTAS=1` (`infra/entornos.py`
+    `guarda_preguntas`: dev sí, prod no): sin nombre, sin hora, con correos, teléfonos y ligas
+    tapados, con su día, cobertura y clases citadas, por 30 días. Solo las que gastaron uso: no lo
+    rechazado por el filtro, ni lo fuera de tema, ni lo que falló. Que no se pueda guardar no
+    tumba la respuesta. `GET /estado` y el 200 llevan `guarda: bool` para que la pantalla lo avise.
 
 Errores: `detail` es {"codigo", "texto", …extras}; el `texto` va listo para mostrarse.
 Códigos: `texto_invalido`, `tope_diario`, `demasiados_intentos` (solo con la respuesta redactada),
@@ -66,6 +73,7 @@ from fastapi.responses import JSONResponse
 from pipeline import aula_catalogo, aula_pregunta, aula_respuesta, buscador, coi, db, llm, moderacion
 from pipeline.dynamo import costos
 from pipeline.dynamo import pregunta as estado_dynamo
+from pipeline.dynamo import preguntas_clase as guardadas
 
 router = APIRouter(prefix="/api/os/pregunta", tags=["os-pregunta"])
 log = logging.getLogger("os_pregunta_api")
@@ -165,8 +173,15 @@ def estado():
     except Exception as err:  # noqa: BLE001
         log.error("pregunta: no se pudo leer el estado (%s)", type(err).__name__)
         raise falla("no_disponible") from None
-    return JSONResponse({**_vista(est["usos"], est), "encendida": _encendida()},
-                        headers=_SIN_CACHE)
+    cuerpo = {**_vista(est["usos"], est), "encendida": _encendida()}
+    if aula_respuesta.encendida():
+        cuerpo["guarda"] = _guarda()
+    return JSONResponse(cuerpo, headers=_SIN_CACHE)
+
+
+def _guarda() -> bool:
+    """¿Se guarda la pregunta (sin nombre)? Solo con la respuesta redactada y el interruptor."""
+    return aula_respuesta.encendida() and guardadas.encendido()
 
 
 def _encendida() -> bool:
@@ -225,6 +240,20 @@ async def _anotar_fallo(user: str) -> None:
                                timeout=_PLAZO_ANOTAR_S)
     except Exception as err:  # noqa: BLE001
         log.warning("pregunta: no se anotó el intento fallido (%s)", type(err).__name__)
+
+
+async def _guardar(texto: str, respuesta: dict) -> bool:
+    """Guarda la pregunta sin nombre (pipeline/dynamo/preguntas_clase.py). Nunca tumba la
+    respuesta: si no se puede, queda un aviso en el log, sin el texto."""
+    clases = [f["leccion_id"] for f in respuesta["fuentes"]]
+    try:
+        await asyncio.wait_for(
+            asyncio.shield(_en_hilo(guardadas.guardar, texto, respuesta["cobertura"], clases)),
+            timeout=_PLAZO_ANOTAR_S)
+        return True
+    except Exception as err:  # noqa: BLE001
+        log.warning("pregunta: no se guardó la pregunta (%s)", type(err).__name__)
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -452,10 +481,16 @@ async def _preguntar_redactada(user: str, texto: str, inicio: float):
             pendientes.append(_anotar_fallo(user))
         await asyncio.gather(*pendientes)
 
+    # guardar la pregunta sin nombre: solo si gastó uso y el entorno lo tiene encendido
+    guarda = _guarda()
+    guardada = False
+    if guarda and not respuesta["fuera_de_tema"]:
+        guardada = await _guardar(texto, respuesta)
+
     # responder (en el log solo números)
     log.info("pregunta: redactada · cobertura=%s · fuera_de_tema=%d · fragmentos=%d · fuentes=%d · "
-             "entrada=%s · salida=%s · ms=%d · costo_usd=%s", respuesta["cobertura"],
+             "entrada=%s · salida=%s · ms=%d · costo_usd=%s · guardada=%d", respuesta["cobertura"],
              int(respuesta["fuera_de_tema"]), len(frags),
              len(respuesta["fuentes"]), uso.get("entrada"), uso.get("salida"),
-             round((time.monotonic() - inicio) * 1000), costo)
-    return JSONResponse({**respuesta, **_vista(usos, est)}, headers=_SIN_CACHE)
+             round((time.monotonic() - inicio) * 1000), costo, int(guardada))
+    return JSONResponse({**respuesta, **_vista(usos, est), "guarda": guarda}, headers=_SIN_CACHE)
