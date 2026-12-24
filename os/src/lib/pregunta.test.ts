@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { RESPUESTA_MUESTRA } from '../data/muestraPregunta';
 import {
-  agruparRuta, faltaTexto, hayMas, interpretar, largo, ligaSegura, limpio, minuto, SIN_SESION, textoCuenta, tramo,
+  agruparRuta, faltaTexto, hayMas, interpretar, largo, ligaSegura, limpio, minuto, NO_CONTESTA, SIN_SESION, sinMuestraFuera, textoCuenta, tramo,
   type Parada, type Respuesta,
 } from './pregunta';
 
@@ -147,3 +147,17 @@ describe('la muestra', () => {
     for (const p of RESPUESTA_MUESTRA.ruta) expect(ligaSegura(p.url)).not.toBeNull();
   });
 });
+
+describe('sinMuestraFuera (la muestra solo en local)', () => {
+  it('en local, sin API se queda como la muestra', () => {
+    expect(sinMuestraFuera({ tipo: 'sin_api' }, true)).toEqual({ tipo: 'sin_api' });
+  });
+  it('fuera de local, sin API es un error con texto para la pantalla', () => {
+    expect(sinMuestraFuera({ tipo: 'sin_api' }, false)).toEqual({ tipo: 'error', codigo: 'sin_api', texto: NO_CONTESTA });
+  });
+  it('lo demás pasa igual', () => {
+    const r = { tipo: 'ok' as const, datos: 1 };
+    expect(sinMuestraFuera(r, false)).toBe(r);
+  });
+});
+

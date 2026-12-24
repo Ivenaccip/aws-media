@@ -10,9 +10,11 @@ import type { Ruta } from '../lib/router';
 import caminosAula from './caminos.json';
 
 export const SKOOL = 'https://www.skool.com/irremplazables';
-/** Nombre de la llama (lo define el dueño). */
-export const LLAMA = '[nombre]';
 export const CAL = 'https://www.skool.com/irremplazables/calendar';
+/** Canal de WhatsApp de la comunidad (la liga la dio el dueño el 23 dic 2026). */
+export const WHATSAPP = 'https://chat.whatsapp.com/CaEsCrYhpFF4TD92DLAPkK?s=cl&p=i&iam=2';
+/** «Invita y gana»: en esta página de Skool cada quien ve su propio enlace de referidos. */
+export const REFERIDOS = 'https://www.skool.com/settings?t=referrals';
 
 /** Miembros de muestra para el buscador de «Entrar». */
 export interface Miembro { n: string; desde: string; correo: string }
@@ -143,17 +145,6 @@ export const PASOS: readonly Paso[] = [
   { s: 4, t: 'Un aviso automático por pedido', m: 40, ent: true, obra: { tipo: 'Entrega', t: 'Tu aviso automático, con tres pedidos reales' } },
 ];
 
-/**
- * «Pregunta del día» de Inicio (MUESTRA). Sale la última cuya clase ya viste:
- * `desde` = pasos hechos a partir de los que aplica; `ok` = índice correcto.
- */
-export interface Pregunta { desde: number; clase: string; q: string; ops: readonly string[]; ok: number; por: string }
-export const PREGUNTAS: readonly Pregunta[] = [
-  { desde: 1, clase: 'COI', q: 'En el COI, ¿qué va en la O?', ops: ['Objetivo', 'Opciones', 'Orden'], ok: 0, por: 'COI es Contexto, Objetivo e Instrucciones. El objetivo es lo que quieres que salga.' },
-  { desde: 2, clase: 'Text Blaze', q: '¿Para qué sirve Text Blaze en tu negocio?', ops: ['Para responder con atajos de texto', 'Para editar fotos', 'Para cobrar en línea'], ok: 0, por: 'Guardas tus respuestas y las pegas con un atajo: contestas el triple de rápido.' },
-  { desde: 6, clase: 'Wispr Flow', q: '¿Cuánto más rápido es dictar que escribir?', ops: ['El doble', '4 veces', '10 veces'], ok: 1, por: 'Hablar es unas 4 veces más rápido que escribir. Por eso Wispr Flow te ahorra tiempo.' },
-];
-
 // ── Herramientas: Central, Marketing y Automatizaciones (sin créditos) ──
 export type Categoria = 'Central' | 'Marketing' | 'Automatizaciones';
 export const CATS: readonly Categoria[] = ['Central', 'Marketing', 'Automatizaciones'];
@@ -162,10 +153,10 @@ export interface Herramienta {
   t: string;
   ico: LucideIcon;
   d: string;
-  /** nota al pie: «Con Blotato, aparte», «Modo prueba»… */
+  /** nota al pie: «Con Blotato, aparte» */
   nota?: string;
   premio?: true;
-  /** la pantalla que abre «Abrir», si ya existe */
+  /** La pantalla que abre «Abrir». Sin ella, la herramienta dice «Próximamente» y no tiene botón. */
   abre?: Ruta;
 }
 export const HERR: readonly Herramienta[] = [
@@ -177,7 +168,7 @@ export const HERR: readonly Herramienta[] = [
   { cat: 'Marketing', t: 'Ver mis métricas', ico: TrendingUp, d: 'Cómo rinden tus publicaciones.', nota: 'Con Blotato, aparte' },
   { cat: 'Marketing', t: 'Publicaciones automáticas', ico: RefreshCw, d: 'Una publicación al día, sola, desde una foto tuya.', nota: 'Con Blotato, aparte' },
   { cat: 'Automatizaciones', t: 'Constructor', ico: Workflow, d: 'Arma tu flujo cuadro por cuadro y descárgalo para n8n.' },
-  { cat: 'Automatizaciones', t: 'Asistente', ico: Sparkles, d: 'Cuéntanos qué quieres automatizar y te armamos el flujo.', nota: 'Modo prueba' },
+  { cat: 'Automatizaciones', t: 'Asistente', ico: Sparkles, d: 'Cuéntanos qué quieres automatizar y te armamos el flujo.' },
 ];
 export const ICONO_ASISTENTE = Bot;
 
@@ -235,30 +226,22 @@ export const NAV: readonly { id: Seccion; t: string; m: string; pronto?: true }[
  *  desde el regalo: lo primero que ves es dónde quedó tu COI. */
 export const TOUR: readonly { id: Seccion; t: string; d: string }[] = [
   { id: 'herramientas', t: 'Aquí está tu COI', d: 'Vive en Herramientas, dentro de Central. Ábrelo cada vez que le vayas a pedir algo a tu IA. Aquí también están Marketing y Automatizaciones.' },
-  { id: 'inicio', t: 'Este es tu inicio', d: 'Aquí ves tu siguiente tarea y lo que ya construiste con IA. Tu perfil, con tu foto y tus medallas, se abre desde tu nombre.' },
+  { id: 'inicio', t: 'Este es tu inicio', d: 'Aquí ves tu siguiente tarea, lo que ya construiste con IA y el canal de WhatsApp. Tu perfil, con tu foto, se abre desde tu nombre.' },
   { id: 'roadmap', t: 'Aquí vive tu temporada', d: 'Tu camino de 4 semanas, paso por paso. Cada paso te dice qué clase del Aula de Skool ver.' },
   { id: 'beneficios', t: 'Aquí, tus beneficios', d: 'Descuentos para lo que construyes. Los que dicen «Plan anual» se abren con ese plan.' },
-  { id: 'miembros', t: 'Y muy pronto, los miembros', d: 'Vas a encontrar a quien va en tu mismo camino para preguntarle cómo lo hizo. Lo estamos terminando.' },
+  { id: 'miembros', t: 'Próximamente, los miembros', d: 'Vas a encontrar a quien va en tu mismo camino para preguntarle cómo lo hizo. Lo estamos terminando.' },
 ];
 
 // ── El rompecabezas ──
-export const ETAPAS: readonly (readonly [string, string])[] = [
-  ['Leí tu ficha', 'tus respuestas'],
-  ['Revisé tu actividad en Skool', '3 publicaciones · 11 comentarios'],
-  ['Busqué en el Aula de Skool', '46 clases revisadas'],
-  ['Elegí las clases de tu camino', '12 clases'],
-  ['Acomodé tus 4 semanas', '16 pasos a tu ritmo'],
-  ['Puse una entrega en cada semana', '4 entregas'],
-  ['Marqué tus herramientas y beneficios', '5 herramientas · 1 beneficio'],
-  ['Desbloqueé tu primera herramienta', 'COI'],
-];
+// Las 8 etapas (dos piezas cada una) y sus cuentas salen de screens/Rompecabezas.tsx, con el
+// roadmap real del camino: aquí no va ningún número fijo.
 export const VOZ: readonly string[] = [
-  'Primero ordeno las piezas: tu ficha y tu Skool.',
+  'Primero ordeno las piezas: tu ficha y tu camino.',
   'Empiezo por las esquinas: de dónde sales y a dónde vas.',
   'Ya están las esquinas. Ahora los bordes.',
   'Los bordes son las clases del Aula que te tocan.',
   'Arriba y abajo, listos. Faltan los lados.',
-  'Una entrega al final de cada semana.',
+  'Ahora las entregas: lo que vas a tener hecho.',
   'Ya cerró el borde. Ahora el centro: tus pasos.',
   'Las últimas piezas: tus herramientas.',
   'Listo: tu rompecabezas ya es tu mapa.',
@@ -266,7 +249,9 @@ export const VOZ: readonly string[] = [
 /** Orden en que la llama pone las 16 piezas: esquinas, bordes y centro. */
 export const ORDEN_PIEZAS = [0, 3, 12, 15, 1, 2, 13, 14, 4, 8, 7, 11, 5, 6, 9, 10] as const;
 
-// ── Medallas de Mi perfil (MUESTRA: las de verdad las define el dueño) ──
+// ── Medallas (MUESTRA: las de verdad las define el dueño) ──
+// Apagadas desde el 24 dic 2026: se contaban con los pasos hechos, no con el uso real. Inicio ya no
+// las muestra y Mi perfil dice «Próximamente». La lista queda para cuando cuenten el uso de verdad.
 // Cada medalla sube de nivel con el uso: bronce → plata → oro → diamante. Para
 // cambiarlas basta con esta lista (nombre, ícono, forma, unidad y los cuatro
 // umbrales). Cuánto lleva cada persona sale de lib/medallas.ts.

@@ -40,7 +40,7 @@ export function Shell({ activa, resalta, children }: { activa: Seccion; resalta?
             >
               <I size={20} aria-hidden />
               <span className="sp">{n.t}</span>
-              {n.pronto && <span className="ni-b">Pronto</span>}
+              {n.pronto && <span className="ni-b">Próximamente</span>}
               {nuevo && <span className="ni-b nuevo">Listo</span>}
             </button>
           );
@@ -98,7 +98,7 @@ export function Shell({ activa, resalta, children }: { activa: Seccion; resalta?
               <button key={n.id} type="button" className={`tab${on ? ' on' : ''}${resalta === n.id ? ' hi' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => ve(n.id)}>
                 <I size={20} aria-hidden />
                 <span>{n.m}</span>
-                {n.pronto && <i className="tab-p" aria-label="pronto" />}
+                {n.pronto && <i className="tab-p" aria-label="próximamente" />}
               </button>
             );
           })}

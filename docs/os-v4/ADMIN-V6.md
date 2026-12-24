@@ -52,8 +52,8 @@ todavía: es fase 3.
 | **Tareas por hacer** de Inicio (conectar Skool, roadmap, primera tarea, presentarse, WhatsApp, primera sesión, primer beneficio) | Activación, debajo del embudo | % que completó cada una y cuál se queda más veces sin hacer |
 | **Medallas** de Mi perfil (6, de bronce a diamante) | Miembro (sus 6 medallas en chico) y Contenido (las medallas y sus 4 umbrales, hoy en `MEDALLAS` de `contenido.ts`) | Cuántas personas tiene cada medalla en cada nivel |
 | **Lo que has construido** (Inicio) | Historia del miembro: «Completó el paso 5 · dejó *La foto de tu pastel estrella*» | Lo que dejó cada paso (`obra` en `PASOS`) |
-| **Pregunta del día** (Inicio) | Contenido | Las preguntas por clase (hoy `PREGUNTAS`) y % de acierto: si casi todos fallan, la clase no se entendió |
-| **Invita y gana** (menú de tu cuenta) | Pulso, una cifra más, o Beneficios y sesiones | Enlaces copiados, personas que entraron con uno y la recompensa (hoy «[recompensa por definir]») |
+| **Pregunta del día** (Inicio; apagada desde el 24 dic 2026) | Contenido | Las preguntas por clase y % de acierto: si casi todos fallan, la clase no se entendió |
+| **Invita y gana** (menú de tu cuenta; desde el 24 dic 2026 abre los referidos de Skool) | Pulso, una cifra más, o Beneficios y sesiones | Personas que entraron con un enlace y la recompensa (hoy «Por cada persona que invites ganas el 50%») |
 | **Cuenta nueva sin conectar** (el aviso «Todavía no vemos tu correo en la comunidad») | Miembros: un estado más, «Sin conectar» | Quién entró al OS con un correo que no está en Skool, para escribirle |
 | **Bajar mi ritmo** (Inicio, cuando se enfría) | Historia del miembro | «Bajó su ritmo de 5 a 3 horas»: explica por qué se frenó sin estar dormido |
 | **Ligas de cada sesión** (`EVENTO_URL`: Onboarding, Creando Contigo, Masterclass) | Beneficios y sesiones | Un lugar para pegar la página de Skool de cada evento, que hoy está en el código |

@@ -11,14 +11,15 @@ import { Llama } from '../components/Llama';
 import { Regalo } from '../components/Regalo';
 import { Shell } from '../components/Shell';
 import { Boton, Insignia, Logo } from '../components/ui';
-import { caminoDe, LLAMA } from '../data/contenido';
+import { caminoDe } from '../data/contenido';
 import { ve } from '../lib/router';
 import { pila, useOS } from '../state/store';
 import { Inicio } from './Inicio';
 
 // Lo que dice la llama, en orden. Al terminar aparece «Empezar mi ficha».
 const DICE = [
-  `Soy la llama ${LLAMA} y te acompañaré en Irremplazables OS.`,
+  // La llama sigue sin nombre (decisión del dueño del 21 dic 2026): no se le pone ninguno.
+  'Soy la llama que te acompañará en Irremplazables OS.',
   'Primero armamos tu ficha en 3 pasos y te enseñaré la plataforma.',
   'Al terminar tu ficha, ¡ganarás tu primera herramienta de IA!',
 ];

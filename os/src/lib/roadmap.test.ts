@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { aPasos, CLASE_SIN_DATOS, eligeCamino, interpretar, minutosDe, NO_RESPONDE, PASOS_MUESTRA, pasosDeSemana, semanaTxt } from './roadmap';
+import { aPasos, CLASE_SIN_DATOS, eligeCamino, etapasArmado, interpretar, minutosDe, NO_RESPONDE, PASOS_MUESTRA, pasosDeSemana, semanaTxt } from './roadmap';
 
 const SKOOL = 'https://www.skool.com/irremplazables/classroom/00fb9fa3?md=9348c7f91f624938b8a3ff00c8a7b303';
 
@@ -136,3 +136,28 @@ describe('la muestra (solo en local)', () => {
     expect(minutosDe(PASOS_MUESTRA)).toBeGreaterThan(0);
   });
 });
+
+describe('etapasArmado (el rompecabezas cuenta con el roadmap real)', () => {
+  it('las cuentas salen de los pasos del camino', () => {
+    const p = aPasos(cuerpo(), 'desde-cero')!;
+    const et = etapasArmado(p, 'Desde cero');
+    expect(et).toHaveLength(8);
+    const n = Object.fromEntries(et);
+    expect(n['Tomé el camino que elegiste']).toBe('Desde cero');
+    expect(n['Traje las clases de tu camino']).toBe('15\u00a0clases');
+    expect(n['Acomodé tus 4 semanas']).toBe('16\u00a0pasos');
+    expect(n['Puse tus entregas']).toBe('1\u00a0entrega');
+    expect(n['Marqué tus herramientas']).toBe('2\u00a0herramientas');
+    expect(n['Sumé el tiempo de cada paso']).toBe(`unas\u00a0${Math.round(minutosDe(p) / 60)}\u00a0horas`);
+  });
+
+  it('sin roadmap todavía no lleva ningún número', () => {
+    for (const [, n] of etapasArmado(null, 'Desde cero')) expect(n).not.toMatch(/\d/);
+  });
+
+  it('ya no habla de tu actividad en Skool ni de beneficios', () => {
+    const t = etapasArmado(PASOS_MUESTRA, 'X').map(([a, b]) => a + ' ' + b).join(' ');
+    expect(t).not.toMatch(/Skool|beneficio|publicaciones|comentarios/);
+  });
+});
+

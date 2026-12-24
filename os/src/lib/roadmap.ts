@@ -65,6 +65,27 @@ export const eligeCamino = (antes: { camino: string; hechos: number }, id: strin
 /** Minutos de toda la temporada. */
 export const minutosDe = (pasos: readonly PasoVista[]): number => pasos.reduce((a, p) => a + p.m, 0);
 
+/**
+ * Las 8 etapas del rompecabezas (dos piezas cada una) con las cuentas del roadmap real del camino.
+ * Sin roadmap todavía (cargando o con error) van sin cuenta: ningún número es fijo ni inventado.
+ */
+export function etapasArmado(pasos: readonly PasoVista[] | null, nombreCamino: string): (readonly [string, string])[] {
+  const cuenta = (n: number, uno: string, varios: string): string => (pasos ? `${n}${NB}${n === 1 ? uno : varios}` : '');
+  const cuantos = (f: (p: PasoVista) => boolean): number => (pasos ? pasos.filter(f).length : 0);
+  const herr = new Set((pasos ?? []).flatMap((p) => (p.h ? [p.h] : []))).size;
+  const horas = Math.max(1, Math.round(minutosDe(pasos ?? []) / 60));
+  return [
+    ['Leí tu ficha', 'tus respuestas'],
+    ['Tomé el camino que elegiste', nombreCamino],
+    ['Traje las clases de tu camino', cuenta(cuantos((p) => !!p.clase), 'clase', 'clases')],
+    ['Acomodé tus 4 semanas', cuenta(pasos?.length ?? 0, 'paso', 'pasos')],
+    ['Puse tus entregas', cuenta(cuantos((p) => !!p.ent), 'entrega', 'entregas')],
+    ['Marqué tus herramientas', cuenta(herr, 'herramienta', 'herramientas')],
+    ['Sumé el tiempo de cada paso', pasos ? `unas${NB}${horas}${NB}${horas === 1 ? 'hora' : 'horas'}` : ''],
+    ['Desbloqueé tu primera herramienta', 'COI'],
+  ];
+}
+
 const texto = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 /** Lo que dice un paso de clase cuando el servidor todavía no trae su título (sin «Ver clase»). */

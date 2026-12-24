@@ -6,7 +6,7 @@
 // barra de avance y se llena mientras contesta.
 import type { LucideIcon } from 'lucide-react';
 import {
-  ArrowLeft, ArrowRight, ArrowUp, Check, Compass, Gauge, Handshake, Info, Lock, Megaphone, Mic, Sparkles, Sprout, Store, Target,
+  ArrowLeft, ArrowRight, ArrowUp, Check, Compass, Gauge, Handshake, Info, Lock, Megaphone, Sparkles, Sprout, Store, Target,
 } from 'lucide-react';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
@@ -49,10 +49,9 @@ export function Ficha({ ruta }: { ruta: PasoFicha }) {
 
 // ── Paso 1 ──
 function Cuentanos() {
-  const { e, set, avisa } = useOS();
+  const { e, set } = useOS();
   const [txt, setTxt] = useState(e.texto);
   const [ej, setEj] = useState(0);
-  const [dicta, setDicta] = useState(false);
   const [err, setErr] = useState('');
   const vacio = !txt.trim();
   const l = lee(txt);
@@ -81,7 +80,7 @@ function Cuentanos() {
       <div className={`comp${err ? ' mal' : ''}`}>
         <label className="oculto" htmlFor="cta">Qué quieres lograr con la IA</label>
         <textarea
-          id="cta" className="ta2" rows={5} value={txt} placeholder={dicta ? 'Te escucho…' : ejemplo[1]}
+          id="cta" className="ta2" rows={5} value={txt} placeholder={ejemplo[1]}
           onChange={(ev) => { setTxt(ev.target.value); setErr(''); }}
           onKeyDown={(ev) => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) sigue(); }}
         />
@@ -96,12 +95,7 @@ function Cuentanos() {
             </span>
           )}
           <span className="sp" />
-          <button
-            type="button" className={`rb${dicta ? ' on' : ''}`} aria-pressed={dicta} aria-label={dicta ? 'Dejar de dictar' : 'Dictar con tu voz'}
-            onClick={() => { setDicta(!dicta); if (!dicta) avisa('El dictado se conecta con la lógica. Por ahora, escríbelo.'); }}
-          >
-            <Mic size={20} aria-hidden />
-          </button>
+          {/* El botón de dictar salió el 24 dic 2026: solo mostraba un aviso. Vuelve cuando el dictado funcione. */}
           <button type="button" className="rb go" aria-label="Continuar" onClick={sigue}>
             <ArrowUp size={20} aria-hidden />
           </button>

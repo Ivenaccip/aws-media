@@ -182,11 +182,11 @@ ficha y el rompecabezas.)
 | Pantalla | Fase 1 | Notas |
 |---|---|---|
 | **Inicio** | ✅ | Lo del día a día (ver abajo). Antes se llamaba «Mi perfil». |
-| **Mi perfil** | ✅ | Separado de Inicio el 3 dic 2026: tu foto y tus medallas (ver abajo). Se abre desde tu nombre y desde «Tus medallas» en Inicio; no va en el menú. |
+| **Mi perfil** | ✅ | Separado de Inicio el 3 dic 2026: tu foto y tus medallas (ver abajo). Se abre desde tu nombre; no va en el menú. Desde el 24 dic las medallas dicen «Próximamente». |
 | **Mi roadmap** | ✅ | Solo la parte de semanas (1 a 4), muy visual. Sin «paso 4» de detalle, sin «5 respuestas listas», sin «Ya lo construyeron». Cada paso tendrá un enlace que llegará del RAG. |
 | **Herramientas** | ✅ | Categorías **Central, Marketing y Automatizaciones** (el dueño las llena). **Sin sistema de créditos**. |
 | **Beneficios** | ✅ | Hostinger VPS, Hostinger, Blotato, Namecheap, Club Anual Irremplazable. Enlaces los entrega el dueño. Distingue mensual vs. anual. |
-| Miembros | ⏭ Fase 2 | En menú como «Pronto». |
+| Miembros | ⏭ Fase 2 | En menú como «Próximamente». |
 | Perfil de otro miembro | ⏭ Fase 2 | |
 | Bóveda | ⏭ Fase 2 | |
 
@@ -239,6 +239,31 @@ copiar mi enlace» ([recompensa por definir]).
 > (`os/src/data/contenido.ts`), con sus 4 umbrales cada una. Los números de
 > cada persona hoy salen de su avance (`cuentas()` en `os/src/lib/medallas.ts`);
 > con el back vendrán de su uso real.
+
+**Sin datos de muestra para los miembros (24 dic 2026, lo pidió el dueño).**
+Lo que no tiene back dice «Próximamente» en vez de un número entre corchetes o
+inventado:
+
+- Inicio: «Tu nivel en Skool» dice «Próximamente» (se queda «Ver la tabla de
+  líderes en Skool»); «Cuántas personas de tu camino la hicieron esta semana»
+  dice «Próximamente», sin caras. Sin la pregunta del día ni las medallas.
+  «Lo que has construido» ya no lleva «[tu imagen]». Nueva tarjeta del **canal
+  de WhatsApp** junto a la de Skool.
+- Tareas por hacer: conectar Skool, armar el roadmap y la primera tarea se
+  marcan solas con los datos; presentarse, WhatsApp, la sesión en vivo y el
+  beneficio se marcan solo al tocar su botón (`os/src/lib/misiones.ts`).
+- Herramientas: las 6 sin pantalla (Agenda, Competencia, Métricas,
+  Publicaciones automáticas, Constructor, Asistente) dicen «Próximamente» y no
+  tienen «Abrir». Sin el pie «Lista de muestra».
+- Invita y gana (menú de tu cuenta): abre los referidos de Skool en otra
+  pestaña. Texto: «Por cada persona que invites ganas el 50%».
+- Mi perfil: «Mis medallas · Próximamente». El código de medallas se queda
+  (`lib/medallas.ts`, `Medalla.tsx`), sin usarse.
+- Rompecabezas: «Cómo lo armé» cuenta del roadmap real de tu camino (clases,
+  pasos, entregas, herramientas, horas); sin la actividad de Skool ni conteos
+  fijos.
+- Fuera de local, COI, Biblioteca y Pregúntale a la clase ya no caen a la
+  vista de muestra: si el API no contesta, dicen que no pudieron conectar.
 
 ### 6 · Inicio en cada momento
 

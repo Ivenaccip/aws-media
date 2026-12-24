@@ -1,49 +1,30 @@
 // Sección 5/6 · Inicio, versión C «Lo que has construido» (el perfil, con la
-// foto y las medallas, es screens/Perfil.tsx). Tu siguiente tarea · lo que ya
-// hiciste con IA · la pregunta del día · tu nivel en Skool · tareas por hacer.
+// foto, es screens/Perfil.tsx). Tu siguiente tarea · lo que ya hiciste con IA ·
+// el canal de WhatsApp · tu nivel en Skool · tareas por hacer.
 // «Invita y gana» vive en el menú de tu cuenta; la siguiente sesión, en el
 // aviso de la esquina.
+// Sin datos de muestra (24 dic 2026): lo que todavía no sale de datos reales (tu nivel y tus
+// puntos de Skool, cuántos de tu camino hicieron la tarea) dice «Próximamente»; la pregunta del
+// día y las medallas no se muestran.
 import type { LucideIcon } from 'lucide-react';
 import {
-  ArrowRight, Check, ChevronDown, ExternalLink, FileText, Flag, FolderOpen, Image, MessageSquareText, Plus, Receipt, Workflow, X,
+  ArrowRight, Check, ChevronDown, ExternalLink, FileText, Flag, FolderOpen, Image, MessageCircle, MessageSquareText, Plus, Receipt, Workflow,
 } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import { Llama } from '../components/Llama';
-import { FormaMedalla, nivelTxt } from '../components/Medalla';
 import { useProximaSesion } from '../components/Sesiones';
 import { SinRoadmap } from '../components/SinRoadmap';
-import { Avatar, Barra, Boton } from '../components/ui';
-import { CAL, caminoDe, MIEMBROS, OFERTA, PREGUNTAS, SKOOL, type TipoObra } from '../data/contenido';
+import { Avatar, Boton, Proximamente } from '../components/ui';
+import { caminoDe, OFERTA, SKOOL, WHATSAPP, type TipoObra } from '../data/contenido';
 import { min } from '../lib/ficha';
-import { medallas } from '../lib/medallas';
+import { misiones, type Mision } from '../lib/misiones';
 import { useRoadmap, type PasoVista } from '../lib/roadmap';
-import { cuando, esDescanso, horaCdmx, type Sesion } from '../lib/sesiones';
 import { ve } from '../lib/router';
-import { pila, useOS, type Estado } from '../state/store';
+import { pila, useOS } from '../state/store';
 
 /** Tabla de líderes de la comunidad en Skool (verificar la ruta con el dueño). */
 const LIDERES = `${SKOOL}/-/leaderboards`;
-
-interface Mision { k: string; t: string; n: string; d: string; ok: boolean; cta: string; url?: string; go?: () => void }
-
-function misiones(e: Estado, avisa: (m: string) => void, ses: Sesion | undefined, ahora: Date, primero: PasoVista | undefined): Mision[] {
-  const h = e.armado ? e.hechos : 0;
-  const vis = e.plan === 'visitante';
-  const base: Omit<Mision, 'ok'>[] = [
-    { k: 'conecta', t: 'Conecta tu cuenta de Skool', n: 'tu cuenta de Skool', d: 'Así vemos tus clases, tus puntos y tu actividad.', cta: 'Conectar', url: SKOOL },
-    { k: 'roadmap', t: 'Arma tu roadmap', n: 'tu roadmap', d: 'La llama arma tu mapa con tu ficha y el Aula.', cta: 'Armarlo', go: () => ve('cuentanos') },
-    { k: 'paso1', t: 'Haz tu primera tarea', n: 'tu primera tarea', d: primero ? `${primero.t} · ${primero.m} min` : 'El primer paso de tu roadmap.', cta: 'Hacerla ahora', go: () => ve('roadmap') },
-    { k: 'presenta', t: 'Preséntate en Skool', n: 'tu presentación en Skool', d: 'En Presentación: quién eres y qué quieres construir.', cta: 'Presentarme', url: SKOOL },
-    { k: 'whats', t: 'Únete al canal de WhatsApp', n: 'el canal de WhatsApp', d: 'Ahí avisamos de las sesiones y los retos.', cta: 'Unirme', go: () => avisa('Aquí se abrirá el canal de WhatsApp de Irremplazables.') },
-    { k: 'sesion', t: 'Entra a tu primera sesión en vivo', n: 'tu primera sesión en vivo', d: ses && !esDescanso(ses) ? `La próxima: ${ses.titulo}, ${min(cuando(ses, ahora))} a las ${horaCdmx(ses)}.` : 'Mira el calendario en Skool.', cta: 'Ver la sesión', url: CAL },
-    { k: 'beneficio', t: 'Canjea tu primer beneficio', n: 'tu primer beneficio', d: 'Descuentos en las herramientas de tu temporada.', cta: 'Ver beneficios', go: () => ve('beneficios') },
-  ];
-  const auto: Record<string, boolean> = {
-    conecta: !vis, roadmap: e.armado, paso1: e.armado && h >= 1, presenta: e.armado && h >= 2, whats: e.armado && h >= 3, sesion: e.armado && h >= 6, beneficio: e.armado && h >= 10,
-  };
-  return base.map((m) => ({ ...m, ok: !!auto[m.k] || !!e.misiones[m.k] }));
-}
 
 /** «A», «A y B», «A, B y 3 más». */
 const faltan = (l: readonly string[]): string =>
@@ -60,7 +41,7 @@ const OBRA: Record<TipoObra, { ico: LucideIcon; tono: '' | 'osc' | 'oro' }> = {
 };
 
 export function Inicio() {
-  const { e, set, avisa } = useOS();
+  const { e, set } = useOS();
   const vis = e.plan === 'visitante';
   const arm = e.armado;
   const h = arm ? Math.min(16, e.hechos) : 0;
@@ -72,10 +53,14 @@ export function Inicio() {
   const PASOS: readonly PasoVista[] = r.tipo === 'listo' ? r.pasos : [];
   const SP = PASOS[Math.min(h, 15)];
   const { s: ses, ahora } = useProximaSesion();
-  const ms = misiones(e, avisa, ses, ahora, PASOS[0]);
+  const ms = misiones(e, ses, ahora, PASOS[0]);
   const listas = ms.filter((m) => m.ok).length;
   const pend = ms.filter((m) => !m.ok);
-  const marca = (m: Mision) => set({ misiones: { ...e.misiones, [m.k]: true } });
+  /** Picar el botón de una tarea la marca, salvo las que se marcan con datos reales. */
+  const marca = (m: Pick<Mision, 'k' | 'sola'>) => {
+    if (!m.sola) set({ misiones: { ...e.misiones, [m.k]: true } });
+  };
+  const wa = ms.find((m) => m.k === 'whats')!;
 
   // Lo que has construido: lo que dejó cada paso terminado, lo más nuevo primero.
   const hechas = PASOS.slice(0, h).flatMap((p) => (p.obra ? [{ ...p.obra, s: p.s }] : [])).reverse();
@@ -83,14 +68,6 @@ export function Inicio() {
   const semanas = h > 0 ? PASOS[h - 1]?.s ?? 1 : 1;
   const [todas, setTodas] = useState(false);
   const vistas = todas ? hechas : hechas.slice(0, 4);
-
-  // Pregunta del día: la de la última clase que ya viste.
-  const preg = [...PREGUNTAS].reverse().find((p) => p.desde <= h);
-  const [elegida, setElegida] = useState<{ q: string; i: number } | null>(null);
-  const resp = elegida && preg && elegida.q === preg.q ? elegida.i : null;
-
-  const meds = medallas(e);
-  const encendidas = meds.filter((a) => a.nivel > 0).length;
   const [verTareas, setVerTareas] = useState(false);
   const idTareas = useId();
 
@@ -152,10 +129,8 @@ export function Inicio() {
             <p className="eb oro">Hola, {pila(e)} · semana {SP.s} de 4 · tu siguiente tarea, {SP.m} min</p>
             <h2 className="sigc-t" id="sigc-t">{SP.t}</h2>
             <div className="gente">
-              <span className="gente-c" aria-hidden>
-                {MIEMBROS.slice(1, 5).map((m) => <Avatar key={m.n} nombre={m.n} tam={34} />)}
-              </span>
-              <span>[N] personas de tu camino la hicieron esta semana</span>
+              <Proximamente oscuro />
+              <span>Cuántas personas de tu camino la hicieron esta semana</span>
             </div>
             {e.sencillo && <p className="cap" style={{ color: 'var(--text-on-inverse-muted)' }}>Versión sencilla: las clases van en el orden del curso.</p>}
           </div>
@@ -187,7 +162,6 @@ export function Inicio() {
                 <li key={o.t} className={`obra${tono ? ' ' + tono : ''}`}>
                   <span className="obra-v" aria-hidden>
                     <I size={36} />
-                    {o.tipo === 'Imagen' && <span className="obra-x">[tu imagen]</span>}
                   </span>
                   <span className="obra-m">{o.tipo} · semana {o.s}</span>
                   <b className="obra-n">{o.t}</b>
@@ -206,36 +180,19 @@ export function Inicio() {
       )}
 
       <div className="ini-2">
-        {preg && (
-          <section className="card preg" aria-labelledby="preg-t">
+        <section className="card wa" aria-labelledby="wa-t">
+          <div className="wa-c">
+            <span className="wa-i" aria-hidden><MessageCircle size={26} /></span>
             <div>
-              <p className="eb">Pregunta del día · de tu clase de {preg.clase}</p>
-              <h2 className="h3" id="preg-t">{preg.q}</h2>
+              <p className="eb">Canal de WhatsApp</p>
+              <h2 className="h3" id="wa-t">{wa.ok ? 'Ya te uniste al canal' : 'Únete al canal de Irremplazables'}</h2>
+              <p className="sm sec" style={{ marginTop: 4 }}>Ahí avisamos de las sesiones en vivo y de los retos.</p>
             </div>
-            <div className="preg-l">
-              {preg.ops.map((o, i) => {
-                const est = resp === null ? '' : i === preg.ok ? ' ok' : i === resp ? ' no' : ' off';
-                return (
-                  <button
-                    key={o} type="button" className={`preg-o${est}`} aria-pressed={resp === i} aria-disabled={resp !== null}
-                    onClick={() => { if (resp === null) setElegida({ q: preg.q, i }); }}
-                  >
-                    {o}
-                    {est === ' ok' && <Check size={18} aria-hidden />}
-                    {est === ' no' && <X size={18} aria-hidden />}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="preg-r" aria-live="polite">
-              {resp === null ? (
-                <span className="cap">Una pregunta al día, de lo que ya viste.</span>
-              ) : (
-                <><b>{resp === preg.ok ? '¡Exacto!' : `Casi: es «${preg.ops[preg.ok]}».`}</b> {preg.por}</>
-              )}
-            </p>
-          </section>
-        )}
+          </div>
+          <a className={`btn ${wa.ok ? 'secondary' : 'inverse'} sm`} href={WHATSAPP} target="_blank" rel="noopener noreferrer" onClick={() => marca(wa)}>
+            {wa.ok ? 'Abrir el canal' : 'Unirme al canal'} <ExternalLink size={16} aria-hidden />
+          </a>
+        </section>
 
         <section className="card skl" aria-labelledby="skl-t">
           {vis ? (
@@ -243,7 +200,7 @@ export function Inicio() {
               <div>
                 <p className="eb">Tu nivel en Skool</p>
                 <h2 className="h3" id="skl-t">Sin cuenta conectada</h2>
-                <p className="sm sec" style={{ marginTop: 4 }}>Únete a Irremplazables en Skool con el mismo correo y aquí aparecen tu nivel y tus puntos.</p>
+                <p className="sm sec" style={{ marginTop: 4 }}>Únete a Irremplazables en Skool con el mismo correo. Tu nivel y tus puntos llegan aquí próximamente.</p>
               </div>
               <Boton v="inverse" tam="sm" icoDer={ExternalLink} href={SKOOL}>Unirme en Skool</Boton>
             </>
@@ -252,23 +209,13 @@ export function Inicio() {
               <div className="skl-c">
                 <span className="skl-av">
                   <Avatar nombre={e.nombre} tam={64} anillo />
-                  <span className="skl-n" aria-hidden>[N]</span>
                 </span>
                 <div>
                   <p className="eb">Tu nivel en Skool</p>
-                  <h2 className="h3" id="skl-t">Nivel [N] · [N] puntos</h2>
-                  <p className="sm sec">Te faltan [N] para el nivel [N+1]</p>
+                  <h2 className="h3" id="skl-t">Próximamente</h2>
+                  <p className="sm sec">Aquí vas a ver tu nivel y tus puntos de la comunidad.</p>
                 </div>
               </div>
-              {/* MUESTRA: el avance real llega de Skool. */}
-              <Barra valor={60} max={100} etiqueta="Avance al siguiente nivel de Skool" />
-              <button type="button" className="skl-md" onClick={() => ve('perfil')}>
-                <span className="skl-mt">Tus medallas · {encendidas} de {meds.length}</span>
-                <span className="skl-mf">
-                  {meds.map((a) => <FormaMedalla key={a.m.k} a={a} tam={30} />)}
-                </span>
-                <span className="oculto">: {meds.map(nivelTxt).join(', ')}. Ver en Mi perfil</span>
-              </button>
               <a className="skl-l" href={LIDERES} target="_blank" rel="noopener noreferrer">
                 Ver la tabla de líderes en Skool <ExternalLink size={16} aria-hidden />
               </a>
@@ -301,7 +248,7 @@ export function Inicio() {
                     <a className="btn secondary sm" href={m.url} target="_blank" rel="noopener noreferrer" onClick={() => marca(m)}>{m.cta}</a>
                   )}
                   {!m.ok && !m.url && (
-                    <Boton tam="sm" onClick={m.go}>{m.cta}</Boton>
+                    <Boton tam="sm" onClick={() => { marca(m); m.go?.(); }}>{m.cta}</Boton>
                   )}
                 </li>
               ))}
