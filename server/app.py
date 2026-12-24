@@ -68,6 +68,8 @@ from server.skool_eventos_api import router as skool_eventos_router
 from server.os_pregunta_api import router as os_pregunta_router
 from server.os_avance_api import router as os_avance_router
 from server.os_roadmap_api import router as os_roadmap_router
+from server.os_llama_api import admin_router as llama_admin_router
+from server.os_llama_api import router as os_llama_router
 from server.os_sesiones_api import router as os_sesiones_router
 from server.os_entrar_api import router as os_entrar_router
 from server import os_web
@@ -187,6 +189,10 @@ app.include_router(os_pregunta_router)
 app.include_router(os_avance_router)
 # Roadmaps A (23 dic 2026): el roadmap revisado de cada camino, GET /api/os/roadmap/{camino}. Antes de static/
 app.include_router(os_roadmap_router)
+# La votación del nombre de la llama (24 dic 2026): /api/os/llama (con sesión) y /api/admin/llama
+# (solo admin), DynamoDB. Antes de static/
+app.include_router(os_llama_router)
+app.include_router(llama_admin_router)
 # Las próximas sesiones en vivo: /api/os/sesiones (con sesión), el calendario de Skool por StickyHive,
 # guardado 3 días en DynamoDB. Antes de static/
 app.include_router(os_sesiones_router)
