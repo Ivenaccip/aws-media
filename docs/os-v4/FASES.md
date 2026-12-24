@@ -295,6 +295,35 @@ dueño; diseño: artefacto «Propuestas para Inicio», Main, Nombre y Gracias).*
   Mientras no esté: en local sin API sale la muestra (se guarda en este
   navegador); fuera de local no sale la ventana y el panel dice que falta el back.
 
+**Pregúntale a la clase con respuesta escrita (24 dic 2026, lo pidió el dueño
+vía «Prod MAIN 2»).**
+
+- `POST /api/os/pregunta {texto}` ahora puede traer `respuesta: {parrafos:
+  [{texto, citas}]} | null` y `fuentes: [{n, leccion_id, curso, titulo, url,
+  inicio_s, fragmento}]` (back de Fase 1, en su PR). La pantalla enseña la
+  pregunta, la respuesta en párrafos con sus citas numeradas y abajo «Clases de
+  donde salió» (curso, título, minuto, fragmento y «Ver la clase»). Tocar una
+  cita lleva el foco a su fuente. Una cita que no está en `fuentes` no se pinta.
+- «parcial»: avisa que las clases lo tocan solo en parte. «ninguna»: «Tus
+  clases no explican esto todavía», sin respuesta, con «Preguntar en Skool».
+- Aviso fijo: «La respuesta la escribe una IA con lo que dicen las clases. Si es
+  algo importante, revisa la clase.»
+- Espera de hasta ~25 s: «Buscando…», «Leyendo lo que dicen las clases…» y
+  «Escribiendo tu respuesta…». Si falla, la pregunta se queda escrita y hay
+  «Intentar otra vez».
+- 3 preguntas de ejemplo para tocar (llenan la caja, no la mandan).
+- Si el back no manda `respuesta` ni `fuentes` (el de prod al 24 dic), la
+  pantalla sigue como antes: la clase y el minuto, sin IA.
+- Todo se pinta como texto (nunca HTML) y la pregunta no se guarda en el
+  navegador.
+
+**Otros cambios del 24 dic 2026.** COI sube a 5 al día (el tope lo manda el
+API; la muestra local dice 5). Biblioteca ya no promete la medalla Prompts (las
+medallas siguen en «Próximamente»); la misión de guardar 3 prompts se queda.
+Ficha: sale «La afinidad es de muestra.». Los íconos de los botones ya no se
+encogen (en 390 px la flecha de «Continúa con tu clase pendiente» se veía como
+un punto).
+
 ### 6 · Inicio en cada momento
 
 > Desde el 24 dic 2026 Inicio va en 3 niveles (arriba): sin «Tareas por hacer» ni

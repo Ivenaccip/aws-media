@@ -915,6 +915,23 @@ details[open] > .grb-curso-cab::before { transform: rotate(45deg); }
 .pq-tramos { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .pq-tramos li { display: flex; align-items: baseline; gap: 10px; }
 .pq-t { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--ink-100); font-family: var(--font-mono); font-size: 13px; font-weight: 500; }
+/* la respuesta escrita (24 dic 2026) */
+.pq-ej { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.pq-ej-b { max-width: 100%; padding: 8px 14px; border: 1.5px solid var(--border-subtle); border-radius: 16px; background: #fff; color: var(--text-primary); font: inherit; font-size: 14px; line-height: 1.35; text-align: left; cursor: pointer; transition: border-color .15s var(--ease-out), background .15s var(--ease-out); }
+.pq-ej-b:hover:not(:disabled) { border-color: var(--gold-600); background: var(--gold-50); }
+.pq-ej-b:disabled { opacity: .5; cursor: default; }
+.pq-txt { display: flex; flex-direction: column; gap: 12px; font-size: 17px; line-height: 1.6; color: var(--ink-900); overflow-wrap: anywhere; white-space: pre-line; }
+.pq-n { display: inline-grid; place-items: center; min-width: 24px; height: 24px; margin-left: 4px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--gold-100); color: var(--gold-900); font: inherit; font-family: var(--font-mono); font-size: 12px; font-weight: 700; line-height: 1; vertical-align: 2px; cursor: pointer; }
+.pq-n:hover { background: var(--gold-300); }
+.pq-ia { display: flex; align-items: flex-start; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-subtle); font-size: 14px; color: var(--text-secondary); }
+.pq-ia svg { flex: none; margin-top: 2px; color: var(--gold-700); }
+.pq-fuentes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.pq-f { display: flex; align-items: flex-start; gap: 14px; scroll-margin: 24px; transition: box-shadow .3s var(--ease-out); }
+.pq-f:focus { outline: none; }
+.pq-f:focus-visible, .pq-f.on { box-shadow: 0 0 0 2px var(--gold-600); }
+.pq-fn { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--ink-950); color: var(--gold-300); font-family: var(--font-mono); font-size: 13px; font-weight: 700; }
+.pq-f-c { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; overflow-wrap: anywhere; }
+.pq-f-c .eb { margin: 0; }
 .vacio h2:focus { outline: none; }
 @media (max-width: 640px) {
   .pq-tramos li { flex-direction: column; gap: 4px; }
