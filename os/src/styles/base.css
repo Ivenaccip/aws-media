@@ -85,6 +85,7 @@ a:hover { color: var(--ink-600); }
 /* ── Botones (Button del sistema) ── */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 1.5px solid transparent; border-radius: 999px; font-size: 15px; line-height: 1; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background-color var(--dur-fast, 120ms) ease, border-color var(--dur-fast, 120ms) ease, transform var(--dur-fast, 120ms) ease; }
 .btn:active:not(:disabled) { transform: translateY(1px); }
+.btn > svg { flex: none; } /* el ícono no se encoge cuando el texto llena el botón */
 .btn.sm { min-height: 36px; padding: 0 14px; font-size: 14px; gap: 6px; }
 .btn.lg { min-height: 54px; padding: 0 24px; font-size: 16px; }
 .btn.primary { background: var(--btn-primary-bg); color: var(--btn-primary-fg); }

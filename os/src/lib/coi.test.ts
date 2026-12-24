@@ -20,9 +20,9 @@ describe('lo que se escribe', () => {
 
 describe('el contador', () => {
   it('dice cuántos quedan hoy', () => {
-    expect(contadorTexto(3, 3)).toBe('Te quedan 3 de 3 COI hoy.');
-    expect(contadorTexto(1, 3)).toBe('Te queda 1 COI de 3 hoy.');
-    expect(contadorTexto(0, 3)).toBe('Ya usaste tus 3 COI de hoy.');
+    expect(contadorTexto(5, 5)).toBe('Te quedan 5 de 5 COI hoy.');
+    expect(contadorTexto(1, 5)).toBe('Te queda 1 COI de 5 hoy.');
+    expect(contadorTexto(0, 5)).toBe('Ya usaste tus 5 COI de hoy.');
   });
 
   it('cuánto falta para que se renueven, redondeando los minutos hacia arriba', () => {
@@ -33,8 +33,8 @@ describe('el contador', () => {
   });
 
   it('un 429 trae los usos y cuándo se renuevan', () => {
-    const r = interpretar(429, { detail: { codigo: 'agotado', texto: 'Ya usaste tus 3 de hoy.', tope: 3, usos: 3, quedan: 0, renueva_en_s: 900, se_renueva: 'x' } });
-    expect(r).toMatchObject({ tipo: 'error', codigo: 'agotado', cuenta: { tope: 3, usos: 3, quedan: 0 } });
+    const r = interpretar(429, { detail: { codigo: 'agotado', texto: 'Ya usaste tus 5 de hoy.', tope: 5, usos: 5, quedan: 0, renueva_en_s: 900, se_renueva: 'x' } });
+    expect(r).toMatchObject({ tipo: 'error', codigo: 'agotado', cuenta: { tope: 5, usos: 5, quedan: 0 } });
     expect(r.tipo === 'error' && renuevaDe(r.extra)).toBe(900);
     expect(renuevaDe(undefined)).toBeNull();
   });

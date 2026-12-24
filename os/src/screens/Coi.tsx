@@ -1,5 +1,5 @@
 // Herramientas · COI (Contexto · Objetivo · Instrucciones): la persona escribe una vez lo que necesita y
-// recibe un prompt armado en tres bloques. Gratis, 3 al día (los cuenta el servidor). Lo puede copiar o
+// recibe un prompt armado en tres bloques. Gratis, 5 al día desde el 24 dic 2026 (el tope lo manda el servidor). Lo puede copiar o
 // guardar en «Míos» de su Biblioteca. Es el COI del Estudio (server/coi_api.py), ahora dentro del OS.
 //
 // Estados: revisando · sin sesión (401) · no disponible · lista para escribir · armando · resultado

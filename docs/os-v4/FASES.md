@@ -295,6 +295,50 @@ dueño; diseño: artefacto «Propuestas para Inicio», Main, Nombre y Gracias).*
   Mientras no esté: en local sin API sale la muestra (se guarda en este
   navegador); fuera de local no sale la ventana y el panel dice que falta el back.
 
+**Pregúntale a la clase con respuesta escrita (24 dic 2026, lo pidió el dueño
+vía «Prod MAIN 2»; ese mismo día decidió que contesta SIEMPRE).**
+
+- `POST /api/os/pregunta {texto}` ahora puede traer `respuesta: {parrafos:
+  [{texto, citas}]} | null`, `fuentes: [{n, leccion_id, curso, titulo, url,
+  inicio_s, fragmento}]`, `fuera_de_tema` y `guarda` (back de Fase 1, en su PR).
+- La pantalla enseña la pregunta, «Tu respuesta» en párrafos y abajo «Clases de
+  donde salió» (curso, título, minuto, fragmento y «Ver la clase»). Un párrafo
+  con citas lleva sus números (tocarlos lleva el foco a su fuente); uno con
+  `citas: []` es información general y se marca «Información general».
+- alta: la respuesta con sus fuentes. parcial: aviso arriba «Tus clases lo
+  explican en parte; lo demás es información general.». ninguna: aviso arriba
+  «Esto no viene en tus clases. Te contesto con información general: revísala
+  antes de decidir.», sin lista de fuentes ni citas.
+- `fuera_de_tema: true`: solo la línea amable del back (de `respuesta.parrafos`),
+  sin aviso ni fuentes.
+- «ninguna» sin párrafos (el back de Ivenaccip/aws-media#262 manda `respuesta: null`
+  y ahí no gasta uso): la tarjeta de siempre, «No encontramos esto en las clases».
+- 429 `demasiados_intentos` (#262, tras 20 «ninguna» o fallos en el día): el texto
+  del servidor, sin «Intentar otra vez».
+- `guarda: true` (en GET /estado o en la respuesta): debajo del cuadro, «Guardamos
+  tu pregunta sin tu nombre para mejorar las clases. No escribas datos
+  personales.». Si es false o no viene, no se dice nada de guardar.
+- Aviso al pie (alta y parcial): «La respuesta la escribe una IA con lo que dicen
+  las clases. Si es algo importante, revisa la clase.» Sin botón grande de «Ver
+  esta clase» por ahora.
+- Espera de hasta ~25 s: «Buscando…», «Leyendo lo que dicen las clases…» y
+  «Escribiendo tu respuesta…». Si falla, la pregunta se queda escrita y hay
+  «Intentar otra vez».
+- 3 preguntas de ejemplo para tocar (llenan la caja, no la mandan).
+- Junto al contador: «Si algo falla, esa pregunta no cuenta.» (con el back nuevo
+  toda respuesta gasta uso, también «ninguna»).
+- Si el back no manda `respuesta` ni `fuentes` (el de prod al 24 dic), la
+  pantalla sigue como antes: la clase y el minuto, sin IA.
+- Todo se pinta como texto (nunca HTML) y la pantalla no guarda la pregunta en
+  el navegador.
+
+**Otros cambios del 24 dic 2026.** COI sube a 5 al día (el tope lo manda el
+API; la muestra local dice 5). Biblioteca ya no promete la medalla Prompts (las
+medallas siguen en «Próximamente»); la misión de guardar 3 prompts se queda.
+Ficha: sale «La afinidad es de muestra.». Los íconos de los botones ya no se
+encogen (en 390 px la flecha de «Continúa con tu clase pendiente» se veía como
+un punto).
+
 ### 6 · Inicio en cada momento
 
 > Desde el 24 dic 2026 Inicio va en 3 niveles (arriba): sin «Tareas por hacer» ni
