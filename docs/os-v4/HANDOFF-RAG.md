@@ -359,12 +359,15 @@ Responde `202 {"id": "…", "estado": "armando"}`.
 
 Lo pidió el dueño para probarlo en dev. Se enciende por entorno en `infra/entornos.py` (`pregunta_ia`:
 dev sí, prod no); con el interruptor apagado todo sigue como arriba. Código: `pipeline/aula_respuesta.py`,
-el prompt en `prompts/pregunta_system.md`.
+el prompt en `prompts/pregunta_system.md`. **Contesta siempre** (decisión del dueño, el mismo día):
+primero con las clases y, si no alcanzan, con conocimiento general del modelo.
 
 ```json
 {
   "cobertura": "parcial",
-  "respuesta": { "parrafos": [ { "texto": "…", "citas": [1, 2] } ] },
+  "fuera_de_tema": false,
+  "respuesta": { "parrafos": [ { "texto": "…", "citas": [1, 2] },
+                               { "texto": "Esto no viene en las clases, pero…", "citas": [] } ] },
   "fuentes": [ { "n": 1, "leccion_id": "claude-101-05", "curso": "Claude 101", "titulo": "…",
                  "url": "…", "inicio_s": 312, "fragmento": "…" } ],
   "mejor": { … }, "otras": [ … ], "ruta": [ … ], "antes": { … } | null,
@@ -373,25 +376,34 @@ el prompt en `prompts/pregunta_system.md`.
 ```
 
 - **Búsqueda:** los 20 fragmentos más parecidos SIN el rerank de Pinecone (su plan gratis da 500
-  al mes). Solo lo que se dijo: los resúmenes de lección y las lecciones ocultas no entran.
+  al mes). Solo lo que se dijo: los resúmenes de lección y las lecciones ocultas no entran. Sin
+  fragmentos también se llama al modelo.
 - **El modelo:** el de COI (`coi.modelo()`, gpt-6-luna), razonamiento «low», sin trazas, con salida
   estructurada (`json_schema` estricto). La pregunta y los fragmentos van como UN JSON de datos.
-- **Lo que valida el servidor:** cada cita apunta a un fragmento entregado; un párrafo sin cita válida
-  se tira; si no queda ninguno, es `ninguna`. Las fuentes se renumeran 1, 2, 3… por su primera cita.
-  Título, curso, liga y minuto salen del catálogo y del fragmento, nunca del modelo.
-- **`ninguna`:** `respuesta` null, `fuentes` vacía y lo de v1 vacío. `parcial`: las clases lo tocan
-  pero no lo contestan completo, y el último párrafo lo dice.
+- **Párrafos:** uno con `citas` sale de las clases; uno con `citas: []` es conocimiento general. En
+  precios, trámites, leyes, impuestos y salud, el prompt pide orientación corta, sin cifras que no
+  vengan en un fragmento, y mandar a la fuente oficial.
+- **Lo que valida el servidor:** quita las citas a fragmentos que no se entregaron (el párrafo se queda
+  como general), las ligas del texto y los párrafos vacíos; sin ningún párrafo, no se entrega. Las
+  fuentes se renumeran 1, 2, 3… por su primera cita. Título, curso, liga y minuto salen del catálogo y
+  del fragmento, nunca del modelo.
+- **`cobertura` la fija el servidor:** `ninguna` sin citas válidas (`fuentes` vacía y lo de v1 vacío);
+  `parcial` con citas y además párrafos generales, o si el modelo dijo `parcial` o `ninguna`; si no, `alta`.
+- **`fuera_de_tema: true`:** la pregunta no es de IA, negocio, marketing o herramientas digitales. Va con
+  `cobertura` `ninguna`, `fuentes` vacía y UN párrafo con una línea fija del servidor
+  (`aula_respuesta.FUERA_DE_TEMA`), sin contestar.
 - **`mejor`, `otras`, `ruta` y `antes`** se arman con las fuentes citadas (la primera es `mejor`), para
   la pantalla vieja.
-- **Topes:** 20 respuestas al día, como v1. «ninguna» y los fallos del modelo no gastan una, pero cuentan
-  contra su propio tope de 20 intentos al día (`MAX_FALLOS_DIARIOS`, columna `fallos`); al llegar, 429
-  `demasiados_intentos` antes de moderar.
+- **Topes:** 20 respuestas al día, como v1. Toda respuesta gasta una, `ninguna` incluida.
+  `fuera_de_tema` y los fallos del modelo no gastan, pero cuentan contra su propio tope de 20 intentos
+  al día (`MAX_FALLOS_DIARIOS`, columna `fallos`); al llegar, 429 `demasiados_intentos` antes de moderar.
 - **Plazo:** moderación, búsqueda y modelo caben en 27 s (`PRESUPUESTO_S`); si el modelo falla o tarda,
   `no_disponible` y no cuenta.
 - **Costo:** la búsqueda va al contador sin precio, como v1; el modelo, en dólares con
   `tools/pricing.json`.
 - **Medición:** `python tools/medir_pregunta.py` (ensayo sin red) y `--confirmar` para gastar, con las
-  preguntas de `media/library/aula/preguntas-respuesta.json`.
+  preguntas de `media/library/aula/preguntas-respuesta.json`. `aula-dev` tiene las 96 clases desde el
+  24 dic: `--indice aula-dev`.
 
 ### 5.3 Errores
 

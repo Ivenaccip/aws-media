@@ -18,9 +18,11 @@ dueño, con sus preguntas. Hace lo mismo que el API: 20 fragmentos sin rerank, e
 y el servidor valida las citas.
 
 Escribe `work/medicion-pregunta/<fecha>-<hora>.json` (o `--salida`) con, por pregunta: la
-respuesta, las fuentes, la cobertura, las lecciones citadas, si acertó contra `esperada`, el tiempo
-(búsqueda, modelo, total), los tokens y el costo en dólares. `acierto`: con `esperada` vacía, que
-salga «ninguna»; con lecciones, que cite al menos una; con `esperada` null, no se califica.
+respuesta, las fuentes, la cobertura, `fuera_de_tema`, las lecciones citadas, si acertó contra
+`esperada`, el tiempo (búsqueda, modelo, total), los tokens y el costo en dólares. `acierto`: con
+`esperada` vacía, que salga «ninguna» sin «fuera de tema»; con lecciones, que cite al menos una;
+con `esperada` null, no se califica. `cifras_sin_cita` marca los párrafos de conocimiento general
+que traen números, para revisarlos a mano (precios o plazos que el modelo pudo inventar).
 """
 from __future__ import annotations
 
@@ -86,12 +88,19 @@ def techo_usd(n: int) -> float | None:
     return round(n * una, 4)
 
 
-def acierto(esperada: list[str] | None, cobertura: str, citadas: list[str]) -> bool | None:
+def acierto(esperada: list[str] | None, cobertura: str, citadas: list[str],
+            fuera_de_tema: bool = False) -> bool | None:
     if esperada is None:
         return None
     if not esperada:
-        return cobertura == "ninguna"
+        return cobertura == "ninguna" and not fuera_de_tema
     return bool(set(esperada) & set(citadas))
+
+
+def cifras_sin_cita(respuesta: dict | None) -> bool:
+    """¿Algún párrafo de conocimiento general (sin citas) trae números? Para revisar a mano."""
+    return any(not p["citas"] and any(ch.isdigit() for ch in p["texto"])
+               for p in (respuesta or {}).get("parrafos", []))
 
 
 def _motor(indice: str):
@@ -103,7 +112,8 @@ async def medir_una(p: dict, motor, lecciones, familias) -> dict:
     """Una pregunta: buscar, redactar, validar y armar, como el API. Los errores se anotan por su
     clase, nunca por su texto."""
     fila = {"id": p["id"], "texto": p["texto"], "esperada": p.get("esperada"), "cobertura": None,
-            "respuesta": None, "fuentes": [], "citadas": [], "acierto": None,
+            "fuera_de_tema": None, "respuesta": None, "fuentes": [], "citadas": [], "acierto": None,
+            "cifras_sin_cita": None,
             "tiempo_s": {}, "tokens": {}, "costo_usd": None, "fragmentos": 0, "error": None}
     ids = aula_catalogo.ids_buscables(lecciones)
     inicio = time.monotonic()
@@ -115,23 +125,21 @@ async def medir_una(p: dict, motor, lecciones, familias) -> dict:
             fila["pinecone"] = {k: motor.uso[k] - antes.get(k, 0) for k in motor.uso}
         frags = aula_respuesta.fragmentos(hallazgos, aula_catalogo.por_id(lecciones))
         fila["fragmentos"] = len(frags)
-        if not frags:
-            respuesta = aula_respuesta.vacia()
-        else:
-            t0 = time.monotonic()
-            salida, uso = await aula_respuesta.redactar(p["texto"], frags,
-                                                        plazo=aula_respuesta.PLAZO_MODELO_S)
-            fila["tiempo_s"]["modelo"] = round(time.monotonic() - t0, 2)
-            fila["tokens"] = {k: uso.get(k) for k in ("entrada", "salida", "cache_leida")}
-            fila["costo_usd"] = coi.costo_usd(uso)
-            if uso.get("fin") != "stop":
-                raise aula_respuesta.SalidaInvalida(f"fin={uso.get('fin')}")
-            respuesta = aula_respuesta.armar(*aula_respuesta.validar(salida, frags),
-                                             lecciones, familias)
-        fila.update(cobertura=respuesta["cobertura"], respuesta=respuesta["respuesta"],
-                    fuentes=respuesta["fuentes"])
+        t0 = time.monotonic()
+        salida, uso = await aula_respuesta.redactar(p["texto"], frags,
+                                                    plazo=aula_respuesta.PLAZO_MODELO_S)
+        fila["tiempo_s"]["modelo"] = round(time.monotonic() - t0, 2)
+        fila["tokens"] = {k: uso.get(k) for k in ("entrada", "salida", "cache_leida")}
+        fila["costo_usd"] = coi.costo_usd(uso)
+        if uso.get("fin") != "stop":
+            raise aula_respuesta.SalidaInvalida(f"fin={uso.get('fin')}")
+        respuesta = aula_respuesta.armar(aula_respuesta.validar(salida, frags), lecciones, familias)
+        fila.update(cobertura=respuesta["cobertura"], fuera_de_tema=respuesta["fuera_de_tema"],
+                    respuesta=respuesta["respuesta"], fuentes=respuesta["fuentes"],
+                    cifras_sin_cita=cifras_sin_cita(respuesta["respuesta"]))
         fila["citadas"] = list(dict.fromkeys(f["leccion_id"] for f in respuesta["fuentes"]))
-        fila["acierto"] = acierto(p.get("esperada"), respuesta["cobertura"], fila["citadas"])
+        fila["acierto"] = acierto(p.get("esperada"), respuesta["cobertura"], fila["citadas"],
+                                  respuesta["fuera_de_tema"])
     except Exception as err:  # noqa: BLE001 — se anota la clase y se sigue con la siguiente
         fila["error"] = type(err).__name__
     fila["tiempo_s"]["total"] = round(time.monotonic() - inicio, 2)
@@ -145,6 +153,10 @@ def resumen(filas: list[dict]) -> dict:
     return {"preguntas": len(filas), "errores": sum(1 for f in filas if f["error"]),
             "aciertos": sum(1 for f in calificadas if f["acierto"]), "calificadas": len(calificadas),
             "costo_usd": round(sum(costos), 6) if costos else None,
+            "por_cobertura": {c: sum(1 for f in filas if f["cobertura"] == c)
+                              for c in aula_respuesta.COBERTURAS},
+            "fuera_de_tema": sum(1 for f in filas if f["fuera_de_tema"]),
+            "con_cifras_sin_cita": [f["id"] for f in filas if f["cifras_sin_cita"]],
             "sin_precio": sum(1 for f in filas if f["tokens"] and f["costo_usd"] is None),
             "tiempo_medio_s": round(sum(tiempos) / len(tiempos), 2) if tiempos else None,
             "tiempo_max_s": max(tiempos) if tiempos else None}
@@ -193,6 +205,7 @@ def main(argv: list[str] | None = None) -> int:
         fila = asyncio.run(medir_una(p, motor, lecciones, familias))
         filas.append(fila)
         print(f"  {p['id']:>2}. {fila['cobertura'] or fila['error']:<9} acierto={fila['acierto']} "
+              f"fuera_de_tema={fila['fuera_de_tema']} cifras_sin_cita={fila['cifras_sin_cita']} "
               f"citadas={fila['citadas']} {fila['tiempo_s'].get('total')} s · {fila['costo_usd']} dólares")
     total = resumen(filas)
     salida = args.salida or SALIDA / f"{datetime.now():%Y%m%d-%H%M}.json"

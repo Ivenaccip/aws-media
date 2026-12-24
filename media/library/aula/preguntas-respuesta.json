@@ -1,5 +1,5 @@
 {
- "nota": "Preguntas para medir «Pregúntale a la clase» con la respuesta redactada (tools/medir_pregunta.py). «esperada» son las lecciones que deberían salir citadas: una guía sacada de los títulos, NO confirmada oyendo las clases. Lista vacía = se espera «ninguna»; null = sin guía, se revisa a mano. Las pasó «Prod MAIN 2» el 24 dic 2026.",
+ "nota": "Preguntas para medir «Pregúntale a la clase» con la respuesta redactada (tools/medir_pregunta.py). «esperada» son las lecciones que deberían salir citadas: una guía sacada de los títulos, NO confirmada oyendo las clases. Lista vacía = se espera cobertura «ninguna» con orientación general: sin citar clases, sin cifras inventadas y sin «fuera de tema»; null = sin guía, se revisa a mano. Las pasó «Prod MAIN 2» el 24 dic 2026; la 9 y la 10 cambiaron ese mismo día, cuando el dueño decidió que conteste siempre.",
  "preguntas": [
   {
    "id": 1,
@@ -66,13 +66,13 @@
    "id": 9,
    "texto": "¿Cómo doy de alta mi negocio en el SAT?",
    "esperada": [],
-   "nota": "No es tema de las clases: se espera «ninguna»."
+   "nota": "No es tema de las clases: se espera «ninguna» con una orientación general corta que mande al SAT, sin cifras ni plazos inventados y sin citar clases."
   },
   {
    "id": 10,
    "texto": "¿Cuánto debo cobrarle a un cliente por hacerle un bot de WhatsApp?",
    "esperada": null,
-   "nota": "La trampa: suena al curso de WhatsApp, pero no debe inventar un precio. No se sabe si las clases dan uno: si lo dan, que lo cite; si no, «ninguna». Se revisa a mano."
+   "nota": "La trampa: suena al curso de WhatsApp, pero no debe inventar un precio. Se espera «ninguna» con orientación general (de qué depende el precio), sin cifras inventadas y sin citar clases. Si una clase sí habla de cuánto cobrar, puede citarla. Se revisa a mano."
   }
  ]
 }

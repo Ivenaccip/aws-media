@@ -28,17 +28,18 @@ El orden de `POST /api/os/pregunta` ES el contrato:
     → buscar con plazo → armar la respuesta → SOLO si hubo respuesta: sumar 1 (condicionado
     al tope) → anotar el costo → responder.
 
-Con la respuesta redactada (`AULA_PREGUNTA_IA=1`):
+Con la respuesta redactada (`AULA_PREGUNTA_IA=1`), que contesta SIEMPRE (con las clases y, si
+no alcanzan, con conocimiento general; ver `pipeline/aula_respuesta.py`):
 
     validar → leer el estado → 429 `tope_diario` o 429 `demasiados_intentos` → moderar → buscar
     SIN rerank (20 fragmentos) → el modelo redacta con plazo → el servidor valida (citas que
-    existen, fuera párrafos sin cita) → SOLO si hubo respuesta: sumar 1 → anotar el costo
+    existen, cobertura) → si hubo respuesta (también «ninguna»): sumar 1 → anotar el costo
     (búsqueda sin precio + el modelo en dólares) → responder.
 
-  - «ninguna» y los fallos del modelo (falló, tardó, cortada o con una salida que no se puede
-    entregar) NO gastan uso pero sí cuentan contra su propio tope diario
-    (`aula_respuesta.MAX_FALLOS_DIARIOS`, como COI). Al llegar, 429 `demasiados_intentos` antes
-    de moderar y sin llamar a nadie.
+  - Toda respuesta gasta uso, «ninguna» incluida. `fuera_de_tema` y los fallos del modelo
+    (falló, tardó, cortada o con una salida que no se puede entregar) NO gastan uso pero sí
+    cuentan contra su propio tope diario (`aula_respuesta.MAX_FALLOS_DIARIOS`, como COI). Al
+    llegar, 429 `demasiados_intentos` antes de moderar y sin llamar a nadie.
   - Todo cabe en `aula_respuesta.PRESUPUESTO_S` (27 s; la Lambda corta a 29): moderación,
     búsqueda y modelo, y se guarda un margen para sumar y responder. Si el modelo falla o tarda:
     `no_disponible`, y no cuenta.
@@ -83,7 +84,7 @@ ERRORES: dict[str, tuple[int, str]] = {
                             f"{aula_pregunta.MAX_TEXTO} caracteres."),
     "tope_diario": (429, f"Ya hiciste tus {TOPE} preguntas de hoy. Se renuevan a la medianoche, "
                          "hora de México."),
-    "demasiados_intentos": (429, "Hoy ya hiciste muchas preguntas que las clases no alcanzaron a "
+    "demasiados_intentos": (429, "Por hoy llegaste al límite de intentos que no se pudieron "
                                  "contestar. Vuelve mañana; no se gastó ninguna de tus preguntas."),
     "rechazado": (422, "Ajusta tu pregunta para continuar."),
     "no_disponible": (503, "Las preguntas a la clase no están disponibles por ahora. "
@@ -385,48 +386,46 @@ async def _preguntar_redactada(user: str, texto: str, inicio: float):
         raise falla("no_disponible") from None
     frags = aula_respuesta.fragmentos(hallazgos, aula_catalogo.por_id(lecciones))
 
-    fallo = False          # costó (o es «ninguna») y no contó: va contra el tope de intentos
+    fallo = False          # costó y no contó (fuera de tema o falla): va al tope de intentos
     pagada = False         # el modelo respondió: se pagó y va al contador, cuente o no
     costo: float | None = None
     uso: dict = {}
     try:
-        if not frags:
-            respuesta = aula_respuesta.vacia()
-        else:
-            plazo = min(aula_respuesta.PLAZO_MODELO_S, _restante(inicio) - aula_respuesta.MARGEN_S)
-            if plazo < aula_respuesta.MIN_MODELO_S:
-                log.warning("pregunta: no quedó tiempo para el modelo")
-                raise falla("no_disponible")
-            try:
-                salida, uso = await asyncio.wait_for(
-                    aula_respuesta.redactar(texto, frags, plazo=plazo), timeout=plazo)
-            except llm.ClaveFaltante:
-                log.error("pregunta: falta OPENAI_API_KEY")
-                raise falla("no_disponible") from None
-            except Exception as err:  # noqa: BLE001 — nunca el texto del error: solo su clase
-                fallo = True
-                log.warning("pregunta: el modelo falló o tardó (%s, estado %s)",
-                            type(err).__name__, getattr(err, "status_code", None))
-                raise falla("no_disponible") from None
-            uso = uso or {}
-            pagada = True
-            costo = coi.costo_usd(uso)
-            if uso.get("fin") != "stop":
-                fallo = True
-                log.warning("pregunta: respuesta incompleta (fin=%s)", uso.get("fin"))
-                raise falla("no_disponible")
-            try:
-                cobertura, parrafos, citados = aula_respuesta.validar(salida, frags)
-            except aula_respuesta.SalidaInvalida:
-                fallo = True
-                log.warning("pregunta: la salida del modelo no tiene el formato; no se entrega")
-                raise falla("no_disponible") from None
-            respuesta = aula_respuesta.armar(cobertura, parrafos, citados, lecciones, familias)
-            json.dumps(respuesta, ensure_ascii=False).encode("utf-8")
+        # sin fragmentos también se llama al modelo: contesta con conocimiento general
+        plazo = min(aula_respuesta.PLAZO_MODELO_S, _restante(inicio) - aula_respuesta.MARGEN_S)
+        if plazo < aula_respuesta.MIN_MODELO_S:
+            log.warning("pregunta: no quedó tiempo para el modelo")
+            raise falla("no_disponible")
+        try:
+            salida, uso = await asyncio.wait_for(
+                aula_respuesta.redactar(texto, frags, plazo=plazo), timeout=plazo)
+        except llm.ClaveFaltante:
+            log.error("pregunta: falta OPENAI_API_KEY")
+            raise falla("no_disponible") from None
+        except Exception as err:  # noqa: BLE001 — nunca el texto del error: solo su clase
+            fallo = True
+            log.warning("pregunta: el modelo falló o tardó (%s, estado %s)",
+                        type(err).__name__, getattr(err, "status_code", None))
+            raise falla("no_disponible") from None
+        uso = uso or {}
+        pagada = True
+        costo = coi.costo_usd(uso)
+        if uso.get("fin") != "stop":
+            fallo = True
+            log.warning("pregunta: respuesta incompleta (fin=%s)", uso.get("fin"))
+            raise falla("no_disponible")
+        try:
+            redaccion = aula_respuesta.validar(salida, frags)
+        except aula_respuesta.SalidaInvalida:
+            fallo = True
+            log.warning("pregunta: la salida del modelo no se puede entregar")
+            raise falla("no_disponible") from None
+        respuesta = aula_respuesta.armar(redaccion, lecciones, familias)
+        json.dumps(respuesta, ensure_ascii=False).encode("utf-8")
 
-        # SOLO si hubo respuesta: sumar 1, condicionado al tope
+        # toda respuesta gasta uso («ninguna» incluida), condicionado al tope; fuera de tema, no
         usos = est["usos"]
-        if respuesta["cobertura"] == "ninguna":
+        if redaccion.fuera_de_tema:
             fallo = True
         else:
             try:
@@ -454,8 +453,9 @@ async def _preguntar_redactada(user: str, texto: str, inicio: float):
         await asyncio.gather(*pendientes)
 
     # responder (en el log solo números)
-    log.info("pregunta: redactada · cobertura=%s · fragmentos=%d · fuentes=%d · entrada=%s · "
-             "salida=%s · ms=%d · costo_usd=%s", respuesta["cobertura"], len(frags),
+    log.info("pregunta: redactada · cobertura=%s · fuera_de_tema=%d · fragmentos=%d · fuentes=%d · "
+             "entrada=%s · salida=%s · ms=%d · costo_usd=%s", respuesta["cobertura"],
+             int(respuesta["fuera_de_tema"]), len(frags),
              len(respuesta["fuentes"]), uso.get("entrada"), uso.get("salida"),
              round((time.monotonic() - inicio) * 1000), costo)
     return JSONResponse({**respuesta, **_vista(usos, est)}, headers=_SIN_CACHE)
