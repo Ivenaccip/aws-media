@@ -57,7 +57,7 @@ y no se migran. El plazo de borrado sigue sin decidir (`plazo_peticion` en
 | Mensajes R1 a R7: por aprobar e historial | `os-actividad` |
 | El último resultado del panel de administrador (se calcula al abrir, sin tarea programada: D-H5 en `HANDOFF-ADMIN.md`) | `os-sistema` |
 | `temporadas` (planeada en `HANDOFF-RAG.md`, paso R6) | `os-herramientas` |
-| Las preguntas de «Pregúntale a la clase», sin nombre y 30 días (24 dic 2026, solo con `AULA_GUARDA_PREGUNTAS=1`: dev sí, prod no; `pipeline/dynamo/preguntas_clase.py`) | `os-sistema`, con caducidad automática |
+| Las preguntas de «Pregúntale a la clase», sin nombre y 30 días (24 dic 2026, solo con `AULA_GUARDA_PREGUNTAS=1`: dev y prod; `pipeline/dynamo/preguntas_clase.py`) | `os-sistema`, con caducidad automática |
 
 ---
 

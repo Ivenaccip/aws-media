@@ -358,7 +358,7 @@ Responde `202 {"id": "…", "estado": "armando"}`.
 #### 5.2.1 Con la respuesta redactada (24 dic 2026, `AULA_PREGUNTA_IA=1`)
 
 Lo pidió el dueño para probarlo en dev. Se enciende por entorno en `infra/entornos.py` (`pregunta_ia`:
-dev sí, prod no); con el interruptor apagado todo sigue como arriba. Código: `pipeline/aula_respuesta.py`,
+dev y prod); con el interruptor apagado todo sigue como arriba. Código: `pipeline/aula_respuesta.py`,
 el prompt en `prompts/pregunta_system.md`. **Contesta siempre** (decisión del dueño, el mismo día):
 primero con las clases y, si no alcanzan, con conocimiento general del modelo.
 
@@ -367,7 +367,7 @@ primero con las clases y, si no alcanzan, con conocimiento general del modelo.
   "cobertura": "parcial",
   "fuera_de_tema": false,
   "respuesta": { "parrafos": [ { "texto": "…", "citas": [1, 2] },
-                               { "texto": "Esto no viene en las clases, pero…", "citas": [] } ] },
+                               { "texto": "No lo encontré en las clases, pero…", "citas": [] } ] },
   "fuentes": [ { "n": 1, "leccion_id": "claude-101-05", "curso": "Claude 101", "titulo": "…",
                  "url": "…", "inicio_s": 312, "fragmento": "…" } ],
   "mejor": { … }, "otras": [ … ], "ruta": [ … ], "antes": { … } | null,
@@ -403,13 +403,19 @@ primero con las clases y, si no alcanzan, con conocimiento general del modelo.
   `tools/pricing.json`.
 - **Medición:** `python tools/medir_pregunta.py` (ensayo sin red) y `--confirmar` para gastar, con las
   preguntas de `media/library/aula/preguntas-respuesta.json`. `aula-dev` tiene las 96 clases desde el
-  24 dic: `--indice aula-dev`.
+  24 dic: `--indice aula-dev`. Cada fila trae `encontrados` (número, `leccion_id` y puntaje de los 20
+  fragmentos, sin texto) y `esperadas_entre_fragmentos`, para separar «la búsqueda no la trajo» de «el
+  modelo no la citó». Todas las preguntas van en un solo event loop: con un `asyncio.run()` por pregunta,
+  5 de 10 dieron APIConnectionError el 24 dic (conexiones del cliente sin trazas atadas a un loop
+  cerrado; en el API no pasa porque Mangum reusa el loop).
+- **Lo que no puede prometer:** el modelo solo ve 20 pedazos, así que nunca dice que algo «no viene en las
+  clases»: dice «No lo encontré en las clases, pero en general…» (regla 3 de `prompts/pregunta_system.md`).
 
 #### 5.2.2 Las preguntas guardadas sin nombre (24 dic 2026, `AULA_GUARDA_PREGUNTAS=1`)
 
 El dueño quiere usarlas para clasificarlas, dar recursos extra y mejorar las respuestas. Interruptor por
-entorno en `infra/entornos.py` (`guarda_preguntas`: dev sí, prod NO hasta publicar el aviso de privacidad
-nuevo con su permiso; solo vale con `pregunta_ia`). Código: `pipeline/dynamo/preguntas_clase.py`.
+entorno en `infra/entornos.py` (`guarda_preguntas`: dev y prod; el aviso de privacidad lo dice
+desde la versión 2026-12-24; solo vale con `pregunta_ia`). Código: `pipeline/dynamo/preguntas_clase.py`.
 
 - **Qué se guarda:** el texto con correos, teléfonos y ligas tapados (`[correo]`, `[teléfono]`, `[liga]`),
   el día de México, la cobertura y los `leccion_id` citados. **Qué no:** quién la hizo (ni sub, ni correo,
@@ -432,6 +438,11 @@ nuevo con su permiso; solo vale con `pregunta_ia`). Código: `pipeline/dynamo/pr
 `{codigo, texto}`, como el resto del repo. Códigos: `texto_invalido`, `tope_diario`, `rechazado`
 (moderación), `no_disponible` (sin clave, sin umbrales o apagado), `sin_clases`, `una_en_curso`. Con la
 respuesta redactada, además `demasiados_intentos` (429, con los mismos extras que `tope_diario`).
+
+`no_disponible` también sale si la moderación no contesta en su plazo (8 s, falla cerrado). Desde el 24 dic
+2026 el SDK de OpenAI y el prompt de la moderación se cargan antes, fuera de ese plazo
+(`moderacion.calentar`; ver «El precalentado» en `docs/OPERACION.md`), y el log deja `calentar_ms` y
+`moderacion_ms` de cada pregunta.
 
 ---
 

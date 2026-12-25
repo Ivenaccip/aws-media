@@ -33,7 +33,7 @@ def salida(cobertura="alta", parrafos=None, fuera_de_tema=False) -> str:
                        "parrafos": parrafos}, ensure_ascii=False)
 
 
-GENERAL = "Esto no viene en las clases, pero en general conviene empezar por lo simple."
+GENERAL = "No lo encontré en las clases, pero en general conviene empezar por lo simple."
 
 
 def frags_de(*hallazgos):
@@ -186,6 +186,13 @@ def test_el_texto_se_limpia_de_numeros_de_cita_ligas_y_caracteres_invisibles():
                          "citas": [1]}])
     r = aula_respuesta.validar(s, F3)
     assert r.parrafos[0]["texto"] == "Dile quién eres y qué quieres. Listo. Entra a o a ya."
+
+
+def test_las_negritas_de_markdown_no_llegan_a_la_pantalla():
+    """La pantalla pinta texto plano: en la medición del 24 dic salió «**Schedule**»."""
+    s = salida("alta", [{"texto": "Entra a **Schedule** y elige **cada día**. 2 ** 3 se queda.", "citas": [1]}])
+    r = aula_respuesta.validar(s, F3)
+    assert r.parrafos[0]["texto"] == "Entra a Schedule y elige cada día. 2 ** 3 se queda."
 
 
 def test_a_lo_mas_max_parrafos():
@@ -625,9 +632,9 @@ def test_con_el_interruptor_apagado_es_como_hoy(ia, monkeypatch, valor):
 # ---------------------------------------------------------------------------
 # el interruptor por entorno
 
-def test_encendida_solo_en_dev():
+def test_encendida_en_dev_y_en_prod():
     from infra.entornos import DEV, PROD
-    assert DEV.pregunta_ia is True and PROD.pregunta_ia is False
+    assert DEV.pregunta_ia is True and PROD.pregunta_ia is True
 
 
 def test_el_api_lee_el_interruptor(monkeypatch):

@@ -69,6 +69,8 @@ MARGEN_S = 3.0
 
 _CITA_EN_TEXTO = re.compile(r"\s*\[\s*\d+(?:\s*[,;y]\s*\d+)*\s*\]")
 _LIGA = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+# La pantalla pinta texto plano: las negritas de Markdown saldrían como asteriscos.
+_NEGRITAS = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]")
 
 ESQUEMA = {
@@ -167,6 +169,7 @@ async def redactar(pregunta: str, frags: list[Fragmento], *, plazo: float) -> tu
 
 def _limpio(texto: str) -> str:
     texto = _LIGA.sub("", _CITA_EN_TEXTO.sub("", _CONTROL.sub("", texto)))
+    texto = _NEGRITAS.sub(r"\1", texto)
     return " ".join(texto.split())
 
 

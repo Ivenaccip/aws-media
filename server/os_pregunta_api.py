@@ -9,7 +9,7 @@ Contrato: §5.2 y §5.3 de `docs/os-v4/HANDOFF-RAG.md`, con la ruta de la decisi
 Reglas:
 
   - **Dos modos, por entorno.** Con `AULA_PREGUNTA_IA=1` (lo pone el CDK desde
-    `infra/entornos.py`, `pregunta_ia`: dev sí, prod no) la respuesta la REDACTA el modelo con los
+    `infra/entornos.py`, `pregunta_ia`: dev y prod) la respuesta la REDACTA el modelo con los
     fragmentos de la búsqueda (`pipeline/aula_respuesta.py`, más abajo). Sin él, como en v1: la
     respuesta sale solo de la búsqueda (Pinecone + rerank) y de los umbrales.
   - **Apagada sin umbrales (v1):** sin `AULA_UMBRALES` (se calibran en R7) o sin
@@ -19,7 +19,7 @@ Reglas:
   - **Falla cerrado:** si no se puede leer o sumar el consumo, no hay respuesta.
   - **La pregunta no se guarda:** ni en la base ni en los logs ni en Langfuse (la moderación
     va `sin_trazas`). El log lleva solo números. La única excepción es la de abajo: con la
-    respuesta redactada y `AULA_GUARDA_PREGUNTAS=1` (dev sí, prod no), la pregunta se guarda SIN
+    respuesta redactada y `AULA_GUARDA_PREGUNTAS=1` (dev y prod), la pregunta se guarda SIN
     NOMBRE 30 días para mejorar las clases (`pipeline/dynamo/preguntas_clase.py`).
   - **Cada búsqueda va al contador de costos** (D-M4) como «pregunta», con `usd=None`
     mientras Pinecone no tenga precio en `tools/pricing.json`. Anotar nunca tumba la respuesta.
@@ -47,7 +47,7 @@ no alcanzan, con conocimiento general; ver `pipeline/aula_respuesta.py`):
     `no_disponible`, y no cuenta.
   - Ni la pregunta ni la respuesta van al log: el log lleva solo números. La respuesta nunca se
     guarda. La pregunta, solo con `AULA_GUARDA_PREGUNTAS=1` (`infra/entornos.py`
-    `guarda_preguntas`: dev sí, prod no): sin nombre, sin hora, con correos, teléfonos y ligas
+    `guarda_preguntas`: dev y prod): sin nombre, sin hora, con correos, teléfonos y ligas
     tapados, con su día, cobertura y clases citadas, por 30 días. Solo las que gastaron uso: no lo
     rechazado por el filtro, ni lo fuera de tema, ni lo que falló. Que no se pueda guardar no
     tumba la respuesta. `GET /estado` y el 200 llevan `guarda: bool` para que la pantalla lo avise.
@@ -174,9 +174,48 @@ def estado():
         log.error("pregunta: no se pudo leer el estado (%s)", type(err).__name__)
         raise falla("no_disponible") from None
     cuerpo = {**_vista(est["usos"], est), "encendida": _encendida()}
+    if cuerpo["encendida"]:
+        _calentar_en_fondo()
     if aula_respuesta.encendida():
         cuerpo["guarda"] = _guarda()
     return JSONResponse(cuerpo, headers=_SIN_CACHE)
+
+
+def _calentar_en_fondo() -> None:
+    """Al abrir la pantalla, el SDK de OpenAI y el prompt de la moderación empiezan a cargarse en un
+    hilo, sin esperarlos (24 dic 2026). Nunca tumba /estado."""
+    if not os.getenv("OPENAI_API_KEY"):
+        return
+    try:
+        moderacion.calentar_en_fondo()
+    except Exception as err:  # noqa: BLE001
+        log.warning("pregunta: no se pudo precalentar (%s)", type(err).__name__)
+
+
+def _ms(desde: float) -> int:
+    return round((time.monotonic() - desde) * 1000)
+
+
+async def _moderar(texto: str, inicio: float | None = None):
+    """Modera sin dejar rastro del texto (falla cerrado). Antes, el SDK y el prompt se cargan FUERA
+    del plazo de la moderación (24 dic 2026: la primera pregunta de dev dio 503 porque esa carga
+    caía adentro). Con `inicio` (la respuesta redactada) el plazo sale de lo que queda del
+    presupuesto, calculado DESPUÉS de precalentar: el precalentado cuenta en el presupuesto, no en
+    el plazo de la moderación. Deja en el log cuánto tardó cada cosa, solo números. Un error o el
+    plazo vencido dan `no_disponible`."""
+    calentar_ms = await moderacion.calentar()
+    plazo = (_PLAZO_MODERACION_S if inicio is None
+             else max(1.0, min(_PLAZO_MODERACION_S, _restante(inicio))))
+    t_mod = time.monotonic()
+    try:
+        veredicto = await asyncio.wait_for(
+            moderacion.revisar(texto, falla_cerrado=True, sin_trazas=True), timeout=plazo)
+    except Exception as err:  # noqa: BLE001
+        log.warning("pregunta: la moderación no respondió (%s) · calentar_ms=%d · moderacion_ms=%d",
+                    type(err).__name__, calentar_ms, _ms(t_mod))
+        raise falla("no_disponible") from None
+    log.info("pregunta: moderación · calentar_ms=%d · moderacion_ms=%d", calentar_ms, _ms(t_mod))
+    return veredicto
 
 
 def _guarda() -> bool:
@@ -298,13 +337,7 @@ async def preguntar(request: Request):
         raise falla("tope_diario", **_vista(TOPE, est))
 
     # 4 · moderar sin dejar rastro del texto (falla cerrado)
-    try:
-        veredicto = await asyncio.wait_for(
-            moderacion.revisar(texto, falla_cerrado=True, sin_trazas=True),
-            timeout=_PLAZO_MODERACION_S)
-    except Exception as err:  # noqa: BLE001
-        log.warning("pregunta: la moderación no respondió (%s)", type(err).__name__)
-        raise falla("no_disponible") from None
+    veredicto = await _moderar(texto)
     if not veredicto.permitido:
         if veredicto.caido:
             log.warning("pregunta: la moderación está caída; se rechaza (falla cerrado)")
@@ -389,13 +422,7 @@ async def _preguntar_redactada(user: str, texto: str, inicio: float):
         raise falla("demasiados_intentos", **_vista(est["usos"], est))
 
     # moderar sin dejar rastro del texto (falla cerrado)
-    try:
-        veredicto = await asyncio.wait_for(
-            moderacion.revisar(texto, falla_cerrado=True, sin_trazas=True),
-            timeout=max(1.0, min(_PLAZO_MODERACION_S, _restante(inicio))))
-    except Exception as err:  # noqa: BLE001
-        log.warning("pregunta: la moderación no respondió (%s)", type(err).__name__)
-        raise falla("no_disponible") from None
+    veredicto = await _moderar(texto, inicio)
     if not veredicto.permitido:
         if veredicto.caido:
             log.warning("pregunta: la moderación está caída; se rechaza (falla cerrado)")
