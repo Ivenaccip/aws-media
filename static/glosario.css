@@ -60,9 +60,13 @@ noscript p{position:absolute;inset:0;margin:auto;height:max-content;max-width:42
 #resultados small{display:block;font-size:14px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #resultados p{padding:10px 14px}
 #botones{position:fixed;z-index:3;right:28px;bottom:28px;display:flex;gap:14px;transition:right .55s cubic-bezier(.2,.8,.2,1)}
-#marca{position:fixed;z-index:3;left:28px;bottom:32px;display:flex;align-items:center;gap:10px;text-decoration:none;font-size:18px;letter-spacing:-.02em;padding:6px 0}
-#marca b{font-weight:800}
-body[data-familia] #marca img{display:none}
+#marca{position:fixed;z-index:3;left:18px;bottom:18px;padding:8px 10px;border-radius:12px}
+#marca img{display:block;width:auto;height:56px}
+/* El nombre va en blanco sobre los colores oscuros y en negro sobre los claros. */
+#marca .en-claro,body:is([data-familia="3"],[data-familia="5"],[data-familia="6"],[data-familia="8"]) #marca .en-oscuro{display:none}
+body:is([data-familia="3"],[data-familia="5"],[data-familia="6"],[data-familia="8"]) #marca .en-claro{display:block}
+/* Sobre amarillo y naranja las barras doradas no se ven: ahí va todo en negro. */
+body:is([data-familia="3"],[data-familia="5"]) #marca .en-claro{filter:brightness(0)}
 
 /* la hoja de la palabra */
 #panel{position:fixed;z-index:4;inset:0 0 0 auto;width:var(--hoja);display:flex;flex-direction:column;background:var(--panel);
@@ -128,7 +132,8 @@ dialog .redondo{border-color:currentColor}
 @media(max-width:640px),(max-width:860px) and (max-aspect-ratio:4/3){
   :root{--hoja:100vw}
   #caja{left:16px;right:16px;top:16px;width:auto;max-width:420px}
-  #marca{left:16px;bottom:22px}
+  #marca{left:6px;bottom:8px}
+  #marca img{height:48px}
   #botones,body[data-familia] #botones{right:16px;bottom:16px}
   body[data-familia] #botones,body[data-familia] #marca{display:none}
   #panel{inset:auto 0 0;height:60dvh;border-left:0;border-top:1px solid color-mix(in srgb,var(--tinta) 25%,transparent);transform:translateY(100%)}

@@ -153,6 +153,13 @@ function acomodar() {
 
 // ── el tamaño y el hueco que deja la hoja ───────────────────────────────────
 
+let marca = {width: 0};
+// 0 detrás del logo, 1 lejos de él: lo que pasa por ahí se desvanece para que se lea.
+function despejado(x, y, rx, ry = rx) {
+  if (!marca.width) return 1;
+  const dx = Math.max(marca.left - x, x - marca.right, 0) - rx, dy = Math.max(marca.top - y, y - marca.bottom, 0) - ry;
+  return limitar(Math.max(dx, dy) / 16, 0, 1);
+}
 function medir() {
   const abierta = Boolean(elegida), telefono = TELEFONO.matches;
   const hoja = document.getElementById('panel').getBoundingClientRect();
@@ -162,6 +169,7 @@ function medir() {
     lienzo.width = Math.round(ancho * densidad); lienzo.height = Math.round(alto * densidad);
   }
   c.setTransform(densidad, 0, 0, densidad, 0, 0);
+  marca = document.getElementById('marca').getBoundingClientRect();
   const w = abierta && !telefono ? ancho - hoja.width : ancho, h = abierta && telefono ? alto - hoja.height : alto;
   const arriba = telefono ? 74 : 84, abajo = abierta && telefono ? 8 : 80, lado = telefono ? 8 : 28;
   zona = {w: w / 2 - lado, h: (h - arriba - abajo) / 2, cx: w / 2, cy: arriba + (h - arriba - abajo) / 2};
@@ -216,6 +224,8 @@ function pintar(t) {
   for (const n of orden) {
     const [x, y] = aPantalla(n), r = radio(n);
     if (r < 0.3) continue;
+    c.globalAlpha = n === elegida || elegida?.junto.has(n) ? 1 : despejado(x, y, r);
+    if (!c.globalAlpha) continue;
     const mezcla = n.tono.map((v, i) => fondo[i] + (v - fondo[i]) * n.luz);
     c.fillStyle = css(mezcla);
     c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
@@ -229,6 +239,7 @@ function pintar(t) {
       c.beginPath(); c.moveTo(x - r * 0.4, y + r * 0.02); c.lineTo(x - r * 0.1, y + r * 0.32); c.lineTo(x + r * 0.42, y - r * 0.28); c.stroke();
     }
   }
+  c.globalAlpha = 1;
 
   // Los nombres: el que no cabe se apaga, empezando por los menos importantes.
   const peso = n => (n === encima ? 1e6 : 0) + (n === elegida ? 1e5 : 0) + (elegida?.junto.has(n) ? 1e4 : 0) + n.p.veces;
@@ -239,7 +250,7 @@ function pintar(t) {
     // junto a la orilla, el nombre se corre hacia adentro para leerse completo
     const x = nx > 0 && nx < ancho ? limitar(nx, w + 4, Math.max(w + 4, zona.cx * 2 - w - 4)) : nx;
     const toca = !elegida || n === elegida || n === encima || elegida.junto.has(n);
-    const cabe = toca && !puestos.some(p => Math.abs(p.x - x) < p.w + w && Math.abs(p.y - base) < (p.f + f) / 2 + 2);
+    const cabe = toca && (elegida || Math.min(despejado(nx, y, radio(n)), despejado(x, base - f / 2, w, f / 2)) > 0.5) && !puestos.some(p => Math.abs(p.x - x) < p.w + w && Math.abs(p.y - base) < (p.f + f) / 2 + 2);
     if (cabe) puestos.push({x, y: base, w, f, id: n.id});
     n.rotulo += ((cabe ? 1 : 0) - n.rotulo) * (QUIETO ? 1 : 0.12);
     if (n.rotulo < 0.02) continue;

@@ -74,7 +74,7 @@ def test_las_otras_direcciones_llevan_a_la_limpia_con_su_palabra(nube, ruta):
 def test_todo_lo_que_pide_la_pagina_sale(nube):
     pide = set(re.findall(r'(?:src|href)="(/[\w./-]+\.\w+)"', HTML)) | set(re.findall(r"url\('(/[^']+)'\)", CSS + JS)) | set(re.findall(r"\.src = '(/[^']+)'", JS))
     assert {"/glosario.css", "/glosario.js", "/glosario-mapa.js", "/glosario-datos.js", "/glosario-grano.png"} <= pide
-    assert len(pide) == 8
+    assert len(pide) == 10
     for archivo in pide:
         assert nube.get(archivo).status_code == 200, archivo
     for fuente in (a for a in pide if a.endswith(".woff2")):
@@ -175,3 +175,11 @@ def test_los_colores_solo_se_escriben_en_el_css():
     for nombre in CON_SU_PALETA - {"glosario.css"}:
         texto = re.sub(r"&#\w*", "", (STATIC / nombre).read_text(encoding="utf-8"))
         assert _colores(texto) <= {"#0b0b0c"}, nombre       # theme-color, antes de que corra el JS
+
+
+def test_el_logo_lleva_a_la_comunidad_en_skool():
+    """Dueño, 26-dic-2026: tocar el logo abre la comunidad."""
+    marca = re.search(r'<a id="marca".*?</a>', HTML, re.S).group(0)
+    assert 'href="https://www.skool.com/irremplazables"' in marca
+    assert 'rel="noopener"' in marca and "aria-label=" in marca
+    assert {"/glosario-irremplazables-blanco.png", "/glosario-irremplazables-negro.png"} == set(re.findall(r'src="([^"]+)"', marca))
