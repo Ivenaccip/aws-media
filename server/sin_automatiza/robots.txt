@@ -9,8 +9,7 @@ Allow: /glosario$
 Allow: /glosario?
 Allow: /glosario.css
 Allow: /glosario.js
-Allow: /glosario-datos.js
-Allow: /glosario-logo.png
+Allow: /glosario-
 Allow: /carta.css
 Allow: /enlaces.js
 Allow: /fuentes/

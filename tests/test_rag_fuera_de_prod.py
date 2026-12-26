@@ -41,7 +41,7 @@ LEGALES = ("privacidad.html", "terminos.html")
 HUELLAS_PRODUCCION = {
     "privacidad.html": "7c998de123e7cec9ced1ea5239b45117c3bf5c5ad0c12d622dc9405ca22007ff",
     "terminos.html": "1dafbb0ecf072e31f2270afaf89cbab4acde9aa24e2f51e95e8f178c1be1b736",
-    "robots.txt": "552f559a53a40136ce70c16048a61137642ed14e5737880e1ab37c93adbd8afd",
+    "robots.txt": "a088026c0148c8fc165de1c210154f932584a3225cf9ae72a18a71ab86df7b12",
 }
 # La versión que dice cada legal de producción arriba. La de privacidad es la misma que
 # AVISO_VERSION de la plantilla (2026-12-22): sus secciones 1 a 13 dicen lo mismo.

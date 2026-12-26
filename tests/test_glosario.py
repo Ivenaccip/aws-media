@@ -3,8 +3,8 @@
   · abre sin sesión en dev y en producción: con la app vieja apagada y sin /automatiza;
   · cabe en la CSP de lo público (nada en línea) y sus archivos salen;
   · las palabras están completas y sus enlaces llevan a palabras que existen;
-  · sus colores salen de los tokens del OS (decisión del dueño, 22-dic-2026), no de la
-    paleta que vigila tests/test_m20_paleta.py.
+  · cada grupo tiene su color (dueño, 26-dic-2026), escrito solo en glosario.css, y todo lo
+    que se lee encima contrasta lo suficiente.
 """
 import json
 import re
@@ -14,12 +14,13 @@ from urllib.parse import urlparse
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.test_m20_paleta import CON_PALETA_DEL_OS, _colores
+from tests.test_m20_paleta import CON_SU_PALETA, _colores
 
 RAIZ = Path(__file__).resolve().parent.parent
 STATIC = RAIZ / "static"
 HTML = (STATIC / "glosario.html").read_text(encoding="utf-8")
-JS = (STATIC / "glosario.js").read_text(encoding="utf-8")
+JS = "\n".join((STATIC / n).read_text(encoding="utf-8") for n in ("glosario.js", "glosario-mapa.js"))
+CSS = (STATIC / "glosario.css").read_text(encoding="utf-8")
 
 
 def _glosario() -> dict:
@@ -71,9 +72,9 @@ def test_las_otras_direcciones_llevan_a_la_limpia_con_su_palabra(nube, ruta):
 
 
 def test_todo_lo_que_pide_la_pagina_sale(nube):
-    css = (STATIC / "glosario.css").read_text(encoding="utf-8")
-    pide = set(re.findall(r'(?:src|href)="(/[\w./-]+\.\w+)"', HTML)) | set(re.findall(r"url\('(/[^']+)'\)", css))
-    assert {"/glosario.css", "/glosario.js", "/glosario-datos.js"} <= pide and len(pide) == 6
+    pide = set(re.findall(r'(?:src|href)="(/[\w./-]+\.\w+)"', HTML)) | set(re.findall(r"url\('(/[^']+)'\)", CSS + JS)) | set(re.findall(r"\.src = '(/[^']+)'", JS))
+    assert {"/glosario.css", "/glosario.js", "/glosario-mapa.js", "/glosario-datos.js", "/glosario-grano.png"} <= pide
+    assert len(pide) == 8
     for archivo in pide:
         assert nube.get(archivo).status_code == 200, archivo
     for fuente in (a for a in pide if a.endswith(".woff2")):
@@ -96,7 +97,7 @@ def test_nada_en_linea():
 @pytest.mark.parametrize("copia", ["static/robots.txt", "server/sin_automatiza/robots.txt"])
 def test_los_buscadores_pueden_leerlo(copia):
     reglas = (RAIZ / copia).read_text(encoding="utf-8").splitlines()
-    for r in ("/glosario$", "/glosario?", "/glosario.css", "/glosario.js", "/glosario-datos.js"):
+    for r in ("/glosario$", "/glosario?", "/glosario.css", "/glosario.js", "/glosario-"):
         assert f"Allow: {r}" in reglas, r
 
 
@@ -124,23 +125,53 @@ def test_ninguna_familia_se_queda_sin_palabras():
     assert {p["familia"] for p in PALABRAS} == set(range(len(GLOSARIO["familias"])))
 
 
-def test_los_enlaces_dentro_de_las_definiciones_existen():
-    cruces = re.search(r"const CRUCES = \[(.*?)\n\];", JS, re.S).group(1)
-    destinos = re.findall(r"\['[^']+', '([^']+)'\]", cruces)
-    assert destinos and set(destinos) <= IDS
-
-
 # ---------------------------------------------------------------------------
 # los colores
 
-def test_los_colores_salen_de_los_tokens_del_os():
-    tokens = _colores((RAIZ / "os" / "src" / "styles" / "tokens.css").read_text(encoding="utf-8"))
-    opacos = {c for c in tokens if c.startswith("#")}
-    tonos = {tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in opacos}
-    for nombre in CON_PALETA_DEL_OS:
-        # los &#…; de las entidades no son colores
-        for c in _colores(re.sub(r"&#\w*", "", (STATIC / nombre).read_text(encoding="utf-8"))):
-            if c.startswith("#"):
-                assert c in opacos, f"{nombre}: {c} no es un color del OS"
-            else:       # sombras y brillos: un tono del OS, más claro
-                assert tuple(int(x) for x in c[5:-1].split(",")[:3]) in tonos, f"{nombre}: {c}"
+def _lum(h: str) -> float:
+    canales = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    r, g, b = (v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in canales)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contraste(a: str, b: str) -> float:
+    claro, oscuro = sorted((_lum(a), _lum(b)), reverse=True)
+    return (claro + 0.05) / (oscuro + 0.05)
+
+
+def _mezcla(encima: str, debajo: str, alfa: float) -> str:
+    return "#" + "".join(f"{round(int(encima[i:i + 2], 16) * alfa + int(debajo[i:i + 2], 16) * (1 - alfa)):02x}"
+                         for i in (1, 3, 5))
+
+
+def _temas() -> dict[str, dict[str, str]]:
+    bloques = re.findall(r'^body(?:\[data-familia="(\d)"\])?\{(--mapa[^}]+)\}', CSS, re.M)
+    return {f or "todo": dict(re.findall(r"--(\w+):(#[0-9a-f]{6})", cuerpo)) for f, cuerpo in bloques}
+
+
+def test_cada_grupo_tiene_su_color_y_ninguno_se_repite():
+    grupos = [str(i) for i in range(len(GLOSARIO["familias"]))]
+    temas = _temas()
+    assert sorted(temas) == sorted([*grupos, "todo"])
+    assert len({t["panel"] for t in temas.values()}) == len(temas)
+    puntos = dict(re.findall(r"--punto-(\d):(#[0-9a-f]{6})", CSS))
+    assert sorted(puntos) == grupos and len(set(puntos.values())) == len(grupos)
+    for f, color in puntos.items():      # las bolitas del mapa completo, sobre negro
+        assert _contraste(color, temas["todo"]["mapa"]) >= 4.5, f
+
+
+@pytest.mark.parametrize("grupo", sorted(_temas()))
+def test_todo_se_puede_leer_en_cada_color(grupo):
+    """WCAG AA. Los rótulos chicos van a .86 de opacidad: se miden así."""
+    tema = _temas()[grupo]
+    assert set(re.findall(r"opacity:(\.\d+)", CSS)) == {".86"}
+    for fondo in (tema["mapa"], tema["panel"]):
+        assert _contraste(tema["tinta"], fondo) >= 4.5
+        assert _contraste(_mezcla(tema["tinta"], fondo, 0.86), fondo) >= 4.5
+
+
+def test_los_colores_solo_se_escriben_en_el_css():
+    """El mapa los lee de ahí: un color suelto en el JS se quedaría atrás al cambiar uno."""
+    for nombre in CON_SU_PALETA - {"glosario.css"}:
+        texto = re.sub(r"&#\w*", "", (STATIC / nombre).read_text(encoding="utf-8"))
+        assert _colores(texto) <= {"#0b0b0c"}, nombre       # theme-color, antes de que corra el JS

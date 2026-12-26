@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="es">
-<!-- El glosario público: las palabras técnicas que salen en las clases, con un mapa
-     y una tarjeta por palabra. Sin sesión. La sirve server/app.py con la CSP de lo
-     público, así que aquí no va nada en línea. Las palabras viven en
-     glosario-datos.js y ?termino=token abre una. -->
+<!-- El glosario público: las palabras técnicas que salen en las clases, en un mapa que
+     se mueve. Al abrir una palabra la página toma el color de su grupo. Sin sesión. La
+     sirve server/app.py con la CSP de lo público, así que aquí no va nada en línea. Las
+     palabras viven en glosario-datos.js y ?termino=token abre una. -->
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Glosario de IA en español · Irremplazables</title>
 <meta name="description" content="Las palabras técnicas de la inteligencia artificial y la automatización, explicadas en español sencillo y con un ejemplo cada una.">
-<meta name="theme-color" content="#eeede8">
+<meta name="theme-color" content="#0b0b0c">
 <link rel="canonical" href="https://irremplazables.xyz/glosario">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_MX">
@@ -20,42 +20,68 @@
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" href="/glosario-logo.png">
 <link rel="preload" href="/fuentes/jakarta-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fuentes/jetbrains-mono-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/glosario.css">
 </head>
 <body>
-<a class="salto" href="#tarjeta">Saltar a la palabra</a>
-<div class="ancho">
-  <header class="cabeza">
-    <a class="marca" href="/"><img src="/glosario-logo.png" alt="" width="35" height="30"><b>Irremplazables</b></a>
-    <p class="sec"><span>¿Ya eres parte? </span><a class="entrar" href="/">Entrar</a></p>
-  </header>
-  <main>
-    <noscript><p>El glosario necesita JavaScript para mostrarte las palabras. Actívalo en tu navegador y vuelve a cargar la página.</p></noscript>
-    <div class="arriba">
-      <h1>¿Qué palabra no entendiste?</h1>
-      <div class="caja" role="search">
-        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l4.5 4.5"/></svg>
-        <input id="buscador" type="search" placeholder="Búscala: token, API, prompt…" aria-label="Busca una palabra" autocomplete="off">
-        <div id="resultados" hidden></div>
-      </div>
-    </div>
-    <div class="dos">
-      <article id="tarjeta" aria-live="polite"></article>
-      <section id="panel" aria-label="Mapa de palabras">
-        <div class="fam">
-          <label><span class="eb">Familia</span><select id="familia"></select></label>
-          <p id="cuantas"></p>
-        </div>
-        <div id="ventana"><div id="mapa"></div></div>
-      </section>
-    </div>
-  </main>
-  <footer class="pie">
-    <p>Las palabras que marcas se guardan solo en este navegador.</p>
-    <nav aria-label="Legales"><a href="/privacidad">Aviso de privacidad</a><a href="/terminos">Términos</a></nav>
-  </footer>
+<h1 class="oculto">Glosario de inteligencia artificial en español</h1>
+<canvas id="mapa" aria-hidden="true"></canvas>
+<noscript><p>El glosario necesita JavaScript para mostrarte las palabras. Actívalo en tu navegador y vuelve a cargar la página.</p></noscript>
+
+<div id="caja" role="search">
+  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l4.5 4.5"/></svg>
+  <input id="buscador" type="search" placeholder="¿Qué palabra no entendiste?" aria-label="Busca una palabra" autocomplete="off">
+  <div id="resultados" hidden></div>
 </div>
+
+<div id="botones">
+  <button class="redondo" id="ver-grupos" type="button" aria-label="Ver todas las palabras por grupo" title="Todas las palabras">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.5 0 2-1 1.600-2.100-.6-1.700.4-2.900 2-2.900h2.200c1.700 0 2.700-1.300 2.700-3.300 0-4.900-3.800-8.700-8.5-8.700ZM7.5 12.5h.01M9.5 8h.01M14.5 8h.01"/></svg>
+  </button>
+  <button class="redondo" id="ver-info" type="button" aria-label="Acerca del glosario" title="Acerca del glosario">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v6M12 7.5h.01"/></svg>
+  </button>
+</div>
+
+<a id="marca" href="/"><img src="/glosario-logo.png" alt="" width="30" height="26"><b>Irremplazables</b></a>
+
+<aside id="panel" aria-label="Significado" inert>
+  <div class="hoja">
+    <div class="cabeza">
+      <p id="familia" class="rotulo"></p>
+      <p id="numero"></p>
+      <button class="redondo" id="cerrar" type="button" aria-label="Cerrar y ver todo el mapa">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <h2 id="palabra" tabindex="-1"></h2>
+    <p id="significado"></p>
+    <section><h3 class="rotulo">Por ejemplo</h3><p id="ejemplo"></p></section>
+    <section><h3 class="rotulo">Sigue con</h3><ul id="sigue"></ul></section>
+    <section><h3 class="rotulo">En las clases</h3>
+      <a id="clase" target="_blank" rel="noopener"><b></b><span></span></a>
+    </section>
+    <button id="ya" type="button"></button>
+  </div>
+  <nav class="pasos" aria-label="Otras palabras">
+    <a id="anterior"><span class="redondo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></span><span><small class="rotulo">Anterior</small><b></b></span></a>
+    <a id="siguiente"><span><small class="rotulo">Siguiente</small><b></b></span><span class="redondo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></span></a>
+  </nav>
+</aside>
+
+<dialog id="grupos" aria-label="Todas las palabras por grupo">
+  <form method="dialog"><h2>Todas las palabras</h2><button class="redondo" aria-label="Cerrar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
+  <div id="lista"></div>
+</dialog>
+<dialog id="info" aria-label="Acerca del glosario">
+  <form method="dialog"><h2>Glosario de IA</h2><button class="redondo" aria-label="Cerrar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
+  <p>Las palabras técnicas que salen en las clases de Irremplazables, explicadas fácil. Cada color es un grupo y cada línea une palabras que se entienden mejor juntas.</p>
+  <p>Toca una bolita para abrirla. Puedes arrastrar el mapa y acercarte.</p>
+  <p>Las palabras que marcas como aprendidas se guardan solo en este navegador.</p>
+  <p class="ligas"><a href="/">Entrar a Irremplazables</a><a href="/privacidad">Aviso de privacidad</a><a href="/terminos">Términos</a></p>
+</dialog>
 <script src="/glosario-datos.js"></script>
+<script src="/glosario-mapa.js"></script>
 <script src="/glosario.js"></script>
 </body>
 </html>
