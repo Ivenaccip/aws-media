@@ -2,7 +2,8 @@
 //
 // Se dibuja en un <canvas>. Un cálculo de fuerzas (como el de d3-force, aquí sin
 // librería: son 76 bolitas) decide dónde va cada una; en pantalla, cada bolita llega
-// a su lugar jalada por un resorte. Hay dos acomodos: el mapa completo y el de una
+// a su lugar jalada por un resorte. Cada una tiene además su profundidad (z): las
+// cercanas son más grandes y se mueven más al girar la cámara. Hay dos acomodos: el mapa completo y el de una
 // palabra abierta, con ella al centro y las suyas alrededor.
 //
 // No sabe nada de la hoja ni de la dirección: glosario.js le dice qué abrir con
@@ -33,6 +34,7 @@ const nodos = palabras.map((p, i) => ({
   p, id: p.id, texto: p.nombre.toUpperCase(), color: PUNTOS[p.familia],
   x: 0, y: 0, vx: 0, vy: 0, r: 0,             // lo que se ve
   mx: 0, my: 0, mr: 0, casa: [0, 0],          // a dónde va
+  z: 0, mz: 0,                                // qué tan cerca está: 1 enfrente, -2 al fondo
   luz: 1, rotulo: 0,                          // qué tan encendida está, y su nombre
   fase: i * 2.4, ritmo: 0.35 + (i * 7 % 10) / 30,
 }));
@@ -44,6 +46,13 @@ const centralisima = nodos.reduce((a, b) => (b.junto.size * 4 + b.p.veces > a.ju
 
 let ancho = 0, alto = 0, zona = null, elegida = null, encima = null;
 const vista = {x: 0, y: 0, k: 1}, centro = {x: 0, y: 0};
+
+// La cámara: se asoma hacia donde está el puntero y, sola, se mece despacio.
+const camara = {x: 0, y: 0}, mira = {x: 0, y: 0};
+let foco3d = 800;                              // qué tan lejos está la cámara
+const HONDO = 0.26;                            // cuánto mide z = 1, en distancias de cámara
+const escalaDe = z => 1 / (1 - z * HONDO);
+const revuelto = n => (n.fase * 0.618 + n.p.veces * 0.13) % 1;   // 0 a 1, siempre igual para cada una
 
 const letra = n => (n.id === elegida?.id ? 14 : limitar(n.mr * 0.42 + 5.5, 10, 13));
 const ANCHO_LETRA = 0.66;                      // JetBrains Mono: 0.6 em más el espaciado
@@ -115,8 +124,15 @@ function acomodarTodo() {
     const f = limitar(medio * 1.84 / (b - a), 1, chico ? 2.6 : 1.2);
     for (const n of nodos) n[eje] = (n[eje] - (a + b) / 2) * f;
   }
+  // como un globo: el centro viene hacia uno y las orillas se van al fondo
+  for (const n of nodos) {
+    const orilla = Math.min(1, Math.hypot(n.mx / zona.w, n.my / zona.h));
+    n.mz = (0.75 - 1.4 * orilla * orilla) * 0.55 + (revuelto(n) * 2 - 1) * 0.6;
+    n.mr *= escalaDe(n.mz);
+    n.caja = cajaDe(n, !chico);
+  }
   for (let v = 0; v < 160; v++) { separar(nodos); nodos.forEach(encerrar); }
-  for (const n of nodos) n.casa = [n.mx, n.my, n.mr];
+  for (const n of nodos) n.casa = [n.mx, n.my, n.mr, n.mz];
 }
 
 // Una palabra abierta: ella al centro, las suyas alrededor y las demás se apartan.
@@ -126,16 +142,18 @@ function acomodarElegida() {
   for (const n of nodos) {
     const [x, y, r] = n.casa, [ex, ey] = e.casa;
     n.mx = (x - ex * 0.25) * 1.3; n.my = (y - ey * 0.25) * 1.3;
-    n.mr = r * (n === e || e.junto.has(n) ? crece : 1.15);
-    if (n === e || e.junto.has(n)) n.mr = Math.max(n.mr, minimo);
+    const plano = r / escalaDe(n.casa[3]);
+    if (n === e || e.junto.has(n)) n.mr = Math.max(plano * crece, minimo);
+    else { n.mz = -1 - revuelto(n); n.mr = plano * 1.3 * escalaDe(n.mz); }
   }
-  e.mx = 0; e.my = 0; e.mr = Math.max(e.mr, chico ? 13 : 26);
+  e.mx = 0; e.my = 0; e.mz = 0.9; e.mr = Math.max(e.mr, chico ? 12 : 24) * escalaDe(e.mz);
   // conservan el lado por el que venían, pero repartidas en toda la vuelta
   suyas.sort((a, b) => Math.atan2(a.casa[1] - e.casa[1], a.casa[0] - e.casa[0]) - Math.atan2(b.casa[1] - e.casa[1], b.casa[0] - e.casa[0]));
   suyas.forEach((n, i) => {
     const antes = Math.atan2(suyas[0].casa[1] - e.casa[1], suyas[0].casa[0] - e.casa[0]);
     const a = antes + i / suyas.length * 2 * Math.PI, lejos = suyas.length > 5 ? [0.86, 0.56, 0.74][i % 3] : [0.7, 0.54][i % 2];
     n.mx = Math.cos(a) * zona.w * lejos; n.my = Math.sin(a) * zona.h * lejos;
+    n.mz = [0.55, -0.5, 0.1][i % 3]; n.mr *= escalaDe(n.mz);
   });
   const grupo = [e, ...suyas];
   for (const n of grupo) n.caja = cajaDe(n, true);
@@ -148,7 +166,7 @@ function acomodarElegida() {
 function acomodar() {
   vista.x = vista.y = 0; vista.k = 1;
   if (elegida) return acomodarElegida();
-  for (const n of nodos) { [n.mx, n.my, n.mr] = n.casa; }
+  for (const n of nodos) { [n.mx, n.my, n.mr, n.mz] = n.casa; }
 }
 
 // ── el tamaño y el hueco que deja la hoja ───────────────────────────────────
@@ -172,6 +190,7 @@ function medir() {
   marca = document.getElementById('marca').getBoundingClientRect();
   const w = abierta && !telefono ? ancho - hoja.width : ancho, h = abierta && telefono ? alto - hoja.height : alto;
   const arriba = telefono ? 74 : 84, abajo = abierta && telefono ? 8 : 80, lado = telefono ? 8 : 28;
+  foco3d = Math.max(w, h) * 0.6;
   zona = {w: w / 2 - lado, h: (h - arriba - abajo) / 2, cx: w / 2, cy: arriba + (h - arriba - abajo) / 2};
 }
 function recalcular() {
@@ -187,8 +206,76 @@ GRANO.src = '/glosario-grano.png';
 let trama = null;
 GRANO.onload = () => { trama = c.createPattern(GRANO, 'repeat'); };
 
-const aPantalla = n => [centro.x + vista.x + n.x * vista.k, centro.y + vista.y + n.y * vista.k];
-const radio = n => n.r * Math.sqrt(vista.k);
+// De su lugar en el mapa a la pantalla. Con la cámara de frente cada bolita cae justo
+// donde la puso el acomodo; al girarla, las cercanas y las lejanas se separan.
+function proyectar(n) {
+  const e0 = escalaDe(n.z), X = n.x / e0, Y = n.y / e0, Z = n.z * HONDO * foco3d;
+  const e = foco3d / Math.max(foco3d * 0.4, foco3d - Z - X * camara.x * 0.07 - Y * camara.y * 0.07);
+  return {x: (X - Z * camara.x * 0.24) * e, y: (Y - Z * camara.y * 0.24) * e, e: e / e0};
+}
+function aPantalla(n) {
+  const p = proyectar(n);
+  return [centro.x + vista.x + p.x * vista.k, centro.y + vista.y + p.y * vista.k];
+}
+const radio = n => n.r * proyectar(n).e * Math.sqrt(vista.k);
+
+const mezclar = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
+const BLANCO = [255, 255, 255];
+const claro = () => fondo[0] * 0.3 + fondo[1] * 0.59 + fondo[2] * 0.11 > 130;
+
+// Motas de polvo a varias distancias: casi no se ven, pero al moverse dan el espacio.
+const POLVO = Array.from({length: 70}, (_, i) => ({
+  x: (i * 0.618034) % 1 - 0.5, y: (i * 0.754877) % 1 - 0.5, z: -2.6 + (i * 0.569840) % 1 * 3.6, fase: i * 1.7,
+}));
+function empolvar(t) {
+  for (const m of POLVO) {
+    const e = escalaDe(m.z), Z = m.z * HONDO * foco3d * 0.24;
+    const x = centro.x + (m.x * ancho * 1.5 + Math.sin(t * 0.09 + m.fase) * 14 - Z * camara.x) * e + vista.x * e * 0.5;
+    const y = centro.y + (m.y * alto * 1.6 + Math.cos(t * 0.07 + m.fase) * 14 - Z * camara.y) * e + vista.y * e * 0.5;
+    c.fillStyle = css(tinta, 0.1 + 0.07 * (m.z + 2.6));
+    c.beginPath(); c.arc(x, y, 0.9 * e * e, 0, 7); c.fill();
+  }
+}
+
+// Una esfera: su sombra al fondo, la luz desde arriba a la izquierda y el borde oscuro.
+// Se dibuja una vez en su propia hojita y se reutiliza: repintar 76 luces y sombras en
+// cada cuadro traba los teléfonos. Solo se rehace si cambia de color, foco o tamaño.
+function esfera(n, x, y, r, color) {
+  const borroso = Math.round(limitar(-n.z - 1, 0, 1) * 20) / 20, alzada = Math.round((0.3 + 0.22 * (n.z + 1)) * 20) / 20;
+  const talla = Math.ceil(Math.log(Math.max(r, 2)) / 0.18), sombreada = n.luz > 0.25 && borroso < 0.7;
+  const clave = [talla, borroso, alzada, sombreada, Boolean(trama), claro(), ...color.map(v => v >> 2)].join();
+  if (n.clave !== clave) { n.clave = clave; dibujarEsfera(n, Math.exp(talla * 0.18), borroso, alzada, sombreada, color); }
+  const e = r / n.hojaR, lado = n.hoja.width / n.hojaD * e;
+  c.drawImage(n.hoja, x - n.hojaC * e, y - n.hojaC * e, lado, lado);
+}
+function dibujarEsfera(n, r, borroso, alzada, sombreada, color) {
+  const d = Math.min(devicePixelRatio || 1, 2), sr = r * (1.25 + alzada * 0.5), x = r * 1.3 + 1, y = x;
+  const sx = x + r * alzada * 0.8 + 3, sy = y + r * alzada * 1.5 + 5;
+  n.hoja ||= document.createElement('canvas');
+  n.hoja.width = n.hoja.height = Math.ceil((Math.max(sy + sr, x + r * 1.3) + 1) * d);
+  n.hojaR = r; n.hojaC = x; n.hojaD = d;
+  const h = n.hoja.getContext('2d');
+  h.scale(d, d);
+  const bola = (px, py, pr, relleno) => { h.fillStyle = relleno; h.beginPath(); h.arc(px, py, pr, 0, 7); h.fill(); };
+  if (sombreada) {
+    const s = h.createRadialGradient(sx, sy, r * 0.35, sx, sy, sr);
+    s.addColorStop(0, css([0, 0, 0], (claro() ? 0.26 : 0.5) * (1 - borroso))); s.addColorStop(1, css([0, 0, 0], 0));
+    bola(sx, sy, sr, s);
+  }
+  const R = r * (1 + borroso * 0.25);
+  if (borroso > 0.05) {
+    // fuera de foco: sin brillo y con la orilla deshecha
+    const g = h.createRadialGradient(x, y, R * (0.85 - borroso * 0.5), x, y, R);
+    g.addColorStop(0, css(color)); g.addColorStop(1, css(color, 0));
+    bola(x, y, R, g);
+  } else {
+    const brillo = mezclar(color, BLANCO, 0.12 + 0.4 * n.luz), sombra = color.map((v, i) => v * 0.5 + fondo[i] * 0.08);
+    const g = h.createRadialGradient(x - R * 0.36, y - R * 0.42, R * 0.04, x - R * 0.12, y - R * 0.14, R * 1.16);
+    g.addColorStop(0, css(brillo)); g.addColorStop(0.38, css(color)); g.addColorStop(0.72, css(mezclar(color, sombra, 0.35))); g.addColorStop(1, css(sombra));
+    bola(x, y, R, g);
+  }
+  if (trama && borroso < 0.3) { bola(x, y, r, trama); bola(x, y, r, trama); }
+}
 
 function curva({a, b}, t) {
   const [x1, y1] = aPantalla(a), [x2, y2] = aPantalla(b);
@@ -200,11 +287,19 @@ function pintar(t) {
   c.clearRect(0, 0, ancho, alto);
   const foco = encima || elegida || centralisima;
 
-  c.lineWidth = 1;
+  empolvar(t);
+
   for (const l of lineas) {
     if (l.luz < 0.01) continue;
     const [x1, y1, qx, qy, x2, y2] = curva(l, t);
-    c.strokeStyle = css(tinta, l.luz);
+    // la punta cercana va más gruesa y más clara que la lejana
+    const ea = escalaDe(l.a.z), eb = escalaDe(l.b.z);
+    if (l.luz > 0.3) {
+      const g = c.createLinearGradient(x1, y1, x2, y2);
+      g.addColorStop(0, css(tinta, Math.min(1, l.luz * ea ** 1.6))); g.addColorStop(1, css(tinta, Math.min(1, l.luz * eb ** 1.6)));
+      c.strokeStyle = g;
+    } else c.strokeStyle = css(tinta, l.luz * ea * eb);
+    c.lineWidth = (ea + eb) / 2 * (l.luz > 0.3 ? 1.25 : 1);
     c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(qx, qy, x2, y2); c.stroke();
     if (QUIETO || l.luz < 0.3) continue;
     c.fillStyle = css(tinta, Math.min(1, l.luz * 1.7));
@@ -214,22 +309,20 @@ function pintar(t) {
       if (haciaA) u = 1 - u;
       const v = 1 - u;
       c.beginPath();
-      c.arc(v * v * x1 + 2 * v * u * qx + u * u * x2, v * v * y1 + 2 * v * u * qy + u * u * y2, 1.3 + (i % 3) * 0.45, 0, 7);
+      c.arc(v * v * x1 + 2 * v * u * qx + u * u * x2, v * v * y1 + 2 * v * u * qy + u * u * y2, (1.3 + (i % 3) * 0.45) * (v * ea + u * eb) ** 1.5, 0, 7);
       c.fill();
     }
   }
 
-  // primero las apagadas, al final las del foco
-  const orden = [...nodos].sort((a, b) => a.luz - b.luz || a.r - b.r);
+  // del fondo hacia el frente
+  const orden = [...nodos].sort((a, b) => a.z - b.z);
   for (const n of orden) {
     const [x, y] = aPantalla(n), r = radio(n);
     if (r < 0.3) continue;
     c.globalAlpha = n === elegida || elegida?.junto.has(n) ? 1 : despejado(x, y, r);
     if (!c.globalAlpha) continue;
-    const mezcla = n.tono.map((v, i) => fondo[i] + (v - fondo[i]) * n.luz);
-    c.fillStyle = css(mezcla);
-    c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-    if (trama) { c.save(); c.translate(x, y); c.fillStyle = trama; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.fill(); c.restore(); }
+    // la distancia también apaga un poco, como neblina
+    esfera(n, x, y, r, mezclar(fondo, n.tono, n.luz * (1 - 0.22 * limitar(-n.z, 0, 1))));
     if (n === elegida || n === encima) {
       c.strokeStyle = css(n.tono); c.lineWidth = 1.2;
       c.beginPath(); c.arc(x, y, r + 4, 0, 7); c.stroke();
@@ -271,6 +364,11 @@ function mover(t) {
   fondo = fondo.map((v, i) => v + (fondoMeta[i] - v) * paso);
   tinta = tinta.map((v, i) => v + (tintaMeta[i] - v) * paso);
   const foco = encima || elegida;
+  if (!QUIETO) {
+    const solo = TELEFONO.matches ? 0.75 : 0.4;       // sin puntero, se mece más
+    camara.x += (mira.x + Math.sin(t * 0.32) * solo - camara.x) * 0.05;
+    camara.y += (mira.y + Math.cos(t * 0.25) * solo * 0.7 - camara.y) * 0.05;
+  }
   for (const n of nodos) {
     // en el mapa completo cada bolita lleva el color de su grupo; con una abierta, todas la tinta
     const tono = elegida ? tintaMeta : n.color;
@@ -278,6 +376,7 @@ function mover(t) {
     const luz = !foco || n === foco || foco.junto.has(n) || n === elegida || elegida?.junto.has(n) ? 1 : elegida ? 0.36 : 0.3;
     n.luz += (luz - n.luz) * (QUIETO ? 1 : 0.1);
     n.r += (n.mr * (n === encima ? 1.12 : 1) - n.r) * (QUIETO ? 1 : 0.1);
+    n.z += (n.mz + (n === encima && n !== elegida ? 0.35 : 0) - n.z) * (QUIETO ? 1 : 0.08);
     if (n === jalada) continue;
     let mx = n.mx, my = n.my;
     if (!QUIETO) {
@@ -323,6 +422,9 @@ function senalar(n) {
   lienzo.classList.toggle('sobre', Boolean(n));
 }
 
+const mirar = e => { mira.x = limitar(e.clientX / ancho * 2 - 1, -1, 1); mira.y = limitar(e.clientY / alto * 2 - 1, -1, 1); };
+addEventListener('pointermove', e => { if (!jalada) mirar(e); });
+document.addEventListener('pointerleave', () => { mira.x = mira.y = 0; });
 lienzo.addEventListener('pointerdown', e => {
   dedos.set(e.pointerId, [e.clientX, e.clientY]);
   lienzo.setPointerCapture(e.pointerId);
@@ -351,8 +453,10 @@ lienzo.addEventListener('pointermove', e => {
   lienzo.classList.add('jala');
   if (inicio.n) {
     jalada = inicio.n;
-    jalada.x = (e.clientX - centro.x - vista.x) / vista.k;
-    jalada.y = (e.clientY - centro.y - vista.y) / vista.k;
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = aPantalla(jalada);
+      jalada.x += (e.clientX - x) / vista.k; jalada.y += (e.clientY - y) / vista.k;
+    }
     jalada.vx = jalada.vy = 0;
   } else { vista.x = inicio.vx + dx; vista.y = inicio.vy + dy; }
 });
@@ -361,6 +465,7 @@ for (const fin of ['pointerup', 'pointercancel']) lienzo.addEventListener(fin, e
   dedos.delete(e.pointerId);
   lienzo.classList.remove('jala');
   jalada = null; inicio = null;
+  if (e.pointerType === 'touch') mira.x = mira.y = 0;
   if (fin === 'pointerup' && !movio && n) { senalar(null); alTocar(n.id); }
 });
 lienzo.addEventListener('pointerleave', () => senalar(null));

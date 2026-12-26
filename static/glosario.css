@@ -42,7 +42,13 @@ a{color:inherit}
 .redondo:hover,a:hover>.redondo{border-color:var(--tinta);background:color-mix(in srgb,var(--tinta) 12%,transparent)}
 noscript p{position:absolute;inset:0;margin:auto;height:max-content;max-width:420px;padding:24px;text-align:center}
 
-#mapa{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#mapa{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
+  /* el cuarto donde flotan: luz al centro y las orillas en sombra */
+  --luz:0;--orilla:.3;--medio:50%;
+  background:radial-gradient(ellipse 60% 70% at var(--medio) 44%,rgb(255 255 255/var(--luz)),transparent),radial-gradient(ellipse 85% 90% at var(--medio) 46%,transparent 45%,rgb(0 0 0/var(--orilla)) 130%)}
+body:not([data-familia]) #mapa{--luz:.1;--orilla:.6}
+body[data-familia] #mapa{--medio:calc((100vw - var(--hoja))/2)}
+body:is([data-familia="3"],[data-familia="5"],[data-familia="6"],[data-familia="8"]) #mapa{--luz:.22;--orilla:.16}
 #mapa.sobre{cursor:pointer}
 #mapa.jala{cursor:grabbing}
 
@@ -133,6 +139,7 @@ dialog .redondo{border-color:currentColor}
   :root{--hoja:100vw}
   #caja{left:16px;right:16px;top:16px;width:auto;max-width:420px}
   #marca{left:6px;bottom:8px}
+  body[data-familia] #mapa{--medio:50%}
   #marca img{height:48px}
   #botones,body[data-familia] #botones{right:16px;bottom:16px}
   body[data-familia] #botones,body[data-familia] #marca{display:none}
