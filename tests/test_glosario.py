@@ -191,3 +191,10 @@ def test_la_entrada_dice_el_nombre_y_no_estorba_sin_javascript():
     assert "<p>Diccionario de la IA</p>" in HTML and '<div id="entrada" aria-hidden="true">' in HTML
     # sin JS nadie la quita: taparía el aviso de <noscript>
     assert "@media(scripting:none){#entrada{display:none}}" in CSS
+
+
+def test_para_la_gente_se_llama_diccionario():
+    """Dueño, 27-dic-2026. «glosario» queda solo en la dirección y en los nombres de archivo."""
+    visible = re.sub(r"<!--.*?-->|/glosario[\w./-]*", "", HTML, flags=re.S)
+    assert "<title>Diccionario de la IA en español" in visible
+    assert "glosario" not in visible.lower()
