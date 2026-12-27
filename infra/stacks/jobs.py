@@ -113,8 +113,13 @@ class JobsStack(Stack):
         )
         # max_concurrency=2: pocos workers a la vez (la cuota de la cuenta es 10
         # y preparar pega a APIs con rate limits)
+        # Donde el worker descarta todos sus trabajos (app vieja y créditos
+        # apagados) la conexión va apagada: aunque esté vacía, Lambda consulta la cola
+        # ~8,640 veces al día y cada consulta cuenta en la capa gratuita de SQS.
+        # None y no True: así la plantilla de prod no cambia.
         worker.add_event_source(event_sources.SqsEventSource(
-            self.queue, batch_size=1, max_concurrency=2))
+            self.queue, batch_size=1, max_concurrency=2,
+            enabled=None if (entorno.app_vieja or entorno.creditos) else False))
         dar_permisos(worker.role)
         # add_event_source solo da permiso de CONSUMIR. El reloj de MIX escribe.
         self.queue.grant_send_messages(worker)
@@ -357,7 +362,10 @@ class JobsStack(Stack):
         # RAG·12. 2 es el mínimo que acepta SQS; se sube en RAG·30 con el
         # tope diario ya decidido, sabiendo cuánto cuesta cada hueco.
         worker.add_event_source(event_sources.SqsEventSource(
-            cola, batch_size=1, max_concurrency=2))
+            cola, batch_size=1, max_concurrency=2,
+            # apagada con la app vieja, igual que la de Jobs (worker/publico.py
+            # ignora todo): una cola vacía también gasta solicitudes
+            enabled=None if entorno.app_vieja else False))
         dar_acceso(cluster_db, worker)
         media_bucket.grant_put(worker, "automatiza/*")
         media_bucket.grant_read(worker, "automatiza/*")

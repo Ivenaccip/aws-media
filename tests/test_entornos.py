@@ -1421,6 +1421,24 @@ def test_dev_tiene_cola_y_worker_de_grabaciones(dev):
     assert fuentes[0]["ScalingConfig"]["MaximumConcurrency"] == 2
 
 
+def _conexiones_de_colas(template):
+    """{cola: Enabled} de cada conexión SQS → Lambda; None si la plantilla no lo dice."""
+    return {r["Properties"]["EventSourceArn"]["Fn::GetAtt"][0].rstrip("0123456789ABCDEF"):
+            r["Properties"].get("Enabled")
+            for r in _de_tipo(template, "AWS::Lambda::EventSourceMapping").values()}
+
+
+def test_dev_no_consulta_las_colas_que_su_worker_descarta(dev, prod):
+    """Cada conexión encendida consulta su cola ~8,640 veces al día aunque esté
+    vacía. En dev, Jobs y Publico tiran todo lo que reciben (app vieja y créditos
+    apagados): sus conexiones van apagadas. Grabaciones sí trabaja. Y en prod
+    ninguna lleva `Enabled`: su plantilla no se mueve."""
+    assert _conexiones_de_colas(dev["aws-media-jobs-dev"]) == {
+        "Jobs": False, "Publico": False, "Grabaciones": None}
+    assert _conexiones_de_colas(prod["aws-media-jobs"]) == {
+        "Jobs": None, "Grabaciones": None}
+
+
 def test_worker_de_grabaciones_con_los_permisos_justos(dev):
     import json
     jobs = dev["aws-media-jobs-dev"]
