@@ -80,8 +80,8 @@ def test_las_palabras_de_la_direccion_de_antes_llevan_a_la_nueva(nube, ruta, va)
 
 def test_todo_lo_que_pide_la_pagina_sale(nube):
     pide = set(re.findall(r'(?:src|href)="(/[\w./-]+\.\w+)"', HTML)) | set(re.findall(r"url\('(/[^']+)'\)", CSS + JS)) | set(re.findall(r"\.src = '(/[^']+)'", JS))
-    assert {"/glosario.css", "/glosario.js", "/glosario-mapa.js", "/glosario-datos.js", "/glosario-grano.png"} <= pide
-    assert len(pide) == 12
+    assert {"/glosario.css", "/glosario.js", "/glosario-mapa.js", "/glosario-datos.js", "/glosario-grano.png", "/llms.txt", "/temario/palabras.md"} <= pide
+    assert len(pide) == 14
     for archivo in pide:
         assert nube.get(archivo).status_code == 200, archivo
     for fuente in (a for a in pide if a.endswith(".woff2")):
@@ -107,6 +107,64 @@ def test_los_buscadores_pueden_leerlo(copia):
     for r in ("/temario$", "/temario?", "/temario/", "/sitemap.xml$", "/glosario$", "/glosario?", "/glosario/", "/glosario.css", "/glosario.js", "/glosario-"):
         assert f"Allow: {r}" in reglas, r
     assert "Sitemap: https://irremplazables.xyz/sitemap.xml" in reglas
+
+
+# Los nombres que publica cada quien (27-dic-2026): OpenAI, Anthropic, Perplexity, Google, Bing y Apple.
+ASISTENTES = ["OAI-SearchBot", "ChatGPT-User", "GPTBot", "Claude-SearchBot", "Claude-User", "ClaudeBot", "PerplexityBot",
+              "Perplexity-User", "Googlebot", "Google-Extended", "Bingbot", "Applebot", "Applebot-Extended"]
+
+
+@pytest.mark.parametrize("copia", ["static/robots.txt", "server/sin_automatiza/robots.txt"])
+def test_los_asistentes_tienen_las_reglas_de_todos(copia):
+    """Un solo grupo: un bot con grupo propio ignora el de «*» y se quedaría sin el Disallow."""
+    lineas = [r for r in (RAIZ / copia).read_text(encoding="utf-8").splitlines() if r and not r.startswith("#")]
+    agentes = [r.split(": ", 1)[1] for r in lineas if r.startswith("User-agent:")]
+    assert agentes == ["*", *ASISTENTES] and all(r.startswith("User-agent:") for r in lineas[:len(agentes)])
+    assert {"Allow: /llms.txt$", "Allow: /llms-full.txt$", "Allow: /temario/", "Disallow: /"} <= set(lineas)
+
+
+@pytest.mark.parametrize("con_automatiza", [False, True])
+def test_robots_no_se_queda_guardado_cuatro_horas(nube, monkeypatch, con_automatiza):
+    monkeypatch.setattr("pipeline.publico.publicado", lambda: con_automatiza)
+    r = nube.get("/robots.txt")
+    assert ("/automatiza$" in r.text) is con_automatiza
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache" and r.headers["cloudflare-cdn-cache-control"] == "max-age=60"
+
+
+@pytest.mark.parametrize("ruta,tipo", [("/llms.txt", "text/plain"), ("/llms-full.txt", "text/plain"),
+                                       ("/temario/token.md", "text/markdown"), ("/temario/palabras.md", "text/markdown")])
+def test_lo_de_los_asistentes_abre_sin_sesion(nube, ruta, tipo):
+    r = nube.get(ruta, headers={"host": "irremplazables.xyz"})
+    assert r.status_code == 200 and r.headers["content-type"] == f"{tipo}; charset=utf-8" and "x-robots-tag" not in r.headers
+    assert nube.head(ruta).status_code == 200 and nube.get(ruta).headers["x-robots-tag"] == "noindex, nofollow"
+    assert nube.get(ruta, headers={"if-none-match": r.headers["etag"]}).status_code == 304
+    if ruta.endswith(".md"):     # la original, para el buscador, es la página
+        assert r.headers["link"] == f'<https://irremplazables.xyz{ruta[:-3]}>; rel="canonical"'
+
+
+def test_llms_txt_trae_las_76_y_todo_lo_que_enlaza_abre(nube):
+    texto = nube.get("/llms.txt").text
+    lineas = texto.splitlines()
+    assert lineas[0].startswith("# ") and lineas[2].startswith("> ") and texto.count("\n# ") == 0      # llmstxt.org
+    assert [l[3:] for l in lineas if l.startswith("## ")] == [*GLOSARIO["familias"], "Todo junto"]
+    enlaces = re.findall(r"^- \[[^\]]+\]\(https://irremplazables\.xyz([^)]+)\): .", texto, re.M)
+    assert {f"/temario/{i}.md" for i in IDS} | {"/llms-full.txt", "/temario/palabras", "/temario"} == set(enlaces) and len(enlaces) == 79
+    for ruta in enlaces:
+        assert nube.get(ruta, follow_redirects=False).status_code == 200, ruta
+
+
+@pytest.mark.parametrize("p", PALABRAS, ids=lambda p: p["id"])
+def test_cada_palabra_en_texto_dice_lo_mismo(p):
+    texto, completo, pagina = diccionario.texto(p["id"]), diccionario.llms_completo(), diccionario.pagina(p["id"])
+    assert texto.startswith(f"# {p['nombre']}\n\n> {p['significado']}\n") and p["ejemplo"] in texto
+    assert f"## {p['nombre']}\n\n> {p['significado']}\n" in completo and "[[" not in texto + completo
+    assert "miembros" not in texto and "skool.com" not in texto
+    assert f'<link rel="alternate" type="text/markdown" href="/temario/{p["id"]}.md">' in pagina
+    assert '<link rel="describedby" type="text/plain" href="/llms.txt">' in pagina
+
+
+def test_lo_que_no_existe_en_texto_es_404(nube):
+    assert nube.get("/temario/nada.md").status_code == nube.get("/temario/.md").status_code == 404
 
 
 def test_el_sitemap_trae_el_mapa_la_lista_y_las_76(nube):
@@ -316,6 +374,9 @@ def test_la_ficha_de_cada_palabra_dice_lo_mismo_que_la_pagina(p):
     ficha = _ficha(html)
     url = f"https://irremplazables.xyz/temario/{p['id']}"
     assert ficha["DefinedTerm"]["name"] == p["nombre"] and ficha["DefinedTerm"]["description"] == p["significado"]
+    assert "alternateName" not in ficha["DefinedTerm"]       # `tambien` son pistas del buscador, no sinónimos
+    assert ficha["Article"]["about"]["@id"] == ficha["DefinedTerm"]["@id"] and ficha["Article"]["mainEntityOfPage"] == url
+    assert ficha["Article"]["publisher"]["sameAs"] == ["https://www.skool.com/irremplazables"]
     assert ficha["DefinedTerm"]["url"] == url == ficha["BreadcrumbList"]["itemListElement"][-1]["item"]
     assert len(re.search(r"<title>(.*?)</title>", html).group(1)) <= 60
     assert '<meta property="og:image" content="https://irremplazables.xyz/glosario-og.png">' in html

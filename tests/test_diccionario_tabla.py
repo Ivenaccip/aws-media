@@ -33,6 +33,11 @@ def cargar(*args) -> int:
     return diccionario_a_tabla.main([*args, "--confirmar"])
 
 
+def sin_dia() -> tuple:
+    familias, palabras = datos.foto().crudo
+    return familias, [{k: v for k, v in p.items() if k != "dia"} for p in palabras]
+
+
 def cambiar(d, id_: str, **campos) -> None:
     """Como si alguien la corrigiera en la tabla."""
     d._tabla().put_item(Item={**d._tabla().get_item(Key={"pk": d.PK, "sk": d.SK_PALABRA + id_})["Item"], **campos})
@@ -43,8 +48,10 @@ def test_la_tabla_cargada_da_lo_mismo_que_el_repo(d, capsys):
     antes = {id_: diccionario.pagina(id_) for id_ in ("token", "zip", "pasarela-de-pagos")}
     assert datos.foto().origen == "copia"                    # vacía: la página ya abre
     assert cargar() == 0 and "creadas 76" in capsys.readouterr().out
-    assert datos.foto().origen == "tabla" and datos.foto().crudo == datos.copia()
-    assert {id_: diccionario.pagina(id_) for id_ in antes} == antes
+    assert datos.foto().origen == "tabla" and sin_dia() == datos.copia()
+    # la única diferencia: la fecha en que se escribió, que en la copia no se sabe
+    dia = datos.foto().por_id["token"]["dia"]
+    assert {id_: diccionario.pagina(id_).replace(f', "dateModified": "{dia}"', "") for id_ in antes} == antes
     assert len(diccionario.foto().palabras) == 76
 
 
@@ -54,6 +61,26 @@ def test_un_cambio_en_la_tabla_se_ve_en_todos_lados(d):
     assert "<h1>Token nuevo</h1>" in diccionario.pagina("token") and "Token nuevo" in diccionario.lista()
     assert '"nombre": "Token nuevo"' in diccionario.js()[0]
     assert diccionario.en_textos(["un token"]) == [{"id": "token", "nombre": "Token nuevo", "significado": "Otra cosa."}]
+
+
+def test_el_sitemap_dice_cuando_cambio_cada_palabra(d):
+    assert "<lastmod>" not in diccionario.sitemap()                # la copia no sabe cuándo
+    cargar()
+    cambiar(d, "token", actualizado="2031-05-02 10:00:00.000000")
+    mapa = diccionario.sitemap()
+    assert "/temario/token</loc><lastmod>2031-05-02</lastmod>" in mapa and mapa.count("<lastmod>") == 78
+    assert "/temario</loc><lastmod>2031-05-02</lastmod>" in mapa      # la portada, la más nueva
+    assert '"dateModified": "2031-05-02"' in diccionario.pagina("token")
+    cambiar(d, "token", actualizado="ayer")
+    assert "/temario/token</loc></url>" in diccionario.sitemap()
+
+
+def test_los_asistentes_leen_lo_que_dice_la_tabla(d):
+    cargar()
+    cambiar(d, "token", nombre="Token nuevo", significado="Otra cosa.")
+    renglon = "- [Token nuevo](https://irremplazables.xyz/temario/token.md): Otra cosa."
+    assert renglon in diccionario.llms() and "## Token nuevo\n\n> Otra cosa." in diccionario.llms_completo()
+    assert diccionario.texto("token").startswith("# Token nuevo\n\n> Otra cosa.") and renglon in diccionario.texto("llm") + diccionario.texto("contexto")
 
 
 def test_una_palabra_nueva_en_medio_tiene_pagina_y_sale_en_el_sitemap(d):
@@ -121,7 +148,7 @@ def test_volver_a_cargar_no_pisa_lo_que_se_corrigio_en_la_tabla(d, capsys):
     salida = capsys.readouterr().out
     assert "no se tocan (1): token" in salida and "creadas 0 · reescritas 0" in salida
     assert datos.foto().por_id["token"]["nombre"] == "Corregido"
-    assert cargar("--pisar", "token") == 0 and datos.foto().crudo == datos.copia()
+    assert cargar("--pisar", "token") == 0 and sin_dia() == datos.copia()
     assert cargar("--pisar", "no-existe") == 2
 
 

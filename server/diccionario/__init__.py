@@ -15,6 +15,9 @@ Lo demás es texto tal cual. Las palabras del diccionario se enlazan SOLAS (sus 
 primera vez que salen en cada sección. A mano van únicamente las que también se usan con
 otro sentido, como «persona», «método» o «atención».
 
+Para los asistentes de IA, lo mismo en texto: `llms` (/llms.txt, el índice), `llms_completo`
+(/llms-full.txt, todo junto) y `texto` (/temario/<id>.md, una palabra).
+
 También lo usa el OS: `en_textos` (las palabras de una respuesta de «Pregúntale a la clase»)
 y `de_clase` (las de la clase de un paso de «Mi roadmap»).
 """
@@ -30,6 +33,9 @@ SITIO = "https://irremplazables.xyz"
 RUTA = "/temario"
 NOMBRE = "Diccionario de la IA"
 SKOOL = "https://www.skool.com/irremplazables"
+
+_QUIEN = {"@type": "Organization", "@id": f"{SITIO}/#irremplazables", "name": "Irremplazables", "url": f"{SITIO}/",
+          "logo": f"{SITIO}/glosario-logo.png", "sameAs": [SKOOL]}
 
 _A_MANO = re.compile(r"\[\[([a-z0-9-]+)\|([^\]]+)\]\]")
 
@@ -111,15 +117,18 @@ def _migas(*pasos: tuple[str, str]) -> dict:
 
 
 def _termino(p: dict) -> dict:
-    otros = {"alternateName": p["tambien"]} if p["tambien"] else {}
-    return {"@type": "DefinedTerm", "@id": f"{SITIO}{RUTA}/{p['id']}#termino", "name": p["nombre"], **otros,
+    # `tambien` no va como otro nombre: son pistas para el buscador de la página («en un prompt»,
+    # «jailbreak»), no sinónimos, y un asistente los repetiría como si lo fueran
+    return {"@type": "DefinedTerm", "@id": f"{SITIO}{RUTA}/{p['id']}#termino", "name": p["nombre"],
             "description": p["significado"], "url": f"{SITIO}{RUTA}/{p['id']}", "inLanguage": "es",
             "inDefinedTermSet": f"{SITIO}{RUTA}/palabras#diccionario"}
 
 
 def _documento(titulo: str, descripcion: str, ruta: str, cuerpo: str, *,
-               guion: str = "", ficha: str = "") -> str:
+               guion: str = "", ficha: str = "", en_texto: str = "") -> str:
     aqui = "page" if ruta == f"{RUTA}/palabras" else "true"
+    # la misma página en texto y el índice del sitio, para los asistentes (llmstxt.org)
+    alterna = f'<link rel="alternate" type="text/markdown" href="{en_texto}">\n' if en_texto else ""
     return f"""<!doctype html>
 <html lang="es">
 <head>
@@ -129,6 +138,7 @@ def _documento(titulo: str, descripcion: str, ruta: str, cuerpo: str, *,
 <meta name="description" content="{e(descripcion)}">
 <meta name="theme-color" content="#eeede8">
 <link rel="canonical" href="{SITIO}{ruta}">
+{alterna}<link rel="describedby" type="text/plain" href="/llms.txt">
 <meta property="og:type" content="article">
 <meta property="og:locale" content="es_MX">
 <meta property="og:site_name" content="Irremplazables">
@@ -214,10 +224,11 @@ def _lista(d: Foto) -> str:
     return _documento("Todas las palabras · Diccionario de la IA en español",
                       f"Las {total} palabras de la inteligencia artificial y la automatización, por secciones y explicadas en español sencillo.",
                       f"{RUTA}/palabras", cuerpo, guion='<script src="/glosario-lista.js"></script>\n',
+                      en_texto=f"{RUTA}/palabras.md",
                       ficha=_ficha(
                           {"@type": "DefinedTermSet", "@id": f"{SITIO}{RUTA}/palabras#diccionario", "name": NOMBRE,
                            "url": f"{SITIO}{RUTA}/palabras", "inLanguage": "es",
-                           "publisher": {"@type": "Organization", "name": "Irremplazables", "url": f"{SITIO}/", "sameAs": [SKOOL]},
+                           "publisher": _QUIEN,
                            "hasDefinedTerm": [_termino(p) for p in d.palabras]},
                           _migas((NOMBRE, RUTA), ("Palabras", f"{RUTA}/palabras"))))
 
@@ -272,8 +283,13 @@ def _pagina(id_: str, d: Foto) -> str:
 </div>
 <nav class="vecinas" aria-label="Otras palabras"><a href="{RUTA}/{antes["id"]}" rel="prev"><small class="rotulo">Anterior</small><b>{e(antes["nombre"])}</b></a><a href="{RUTA}/{despues["id"]}" rel="next"><small class="rotulo">Siguiente</small><b>{e(despues["nombre"])}</b></a></nav>
 </main>"""
-    return _documento(_titulo(p), p["significado"], f"{RUTA}/{id_}", cuerpo,
-                      ficha=_ficha(_termino(p), _migas((NOMBRE, RUTA), ("Palabras", f"{RUTA}/palabras"),
+    url = f"{SITIO}{RUTA}/{id_}"
+    articulo = {"@type": "Article", "@id": f"{url}#articulo", "headline": _titulo(p), "description": p["significado"],
+                "url": url, "mainEntityOfPage": url, "inLanguage": "es", "isAccessibleForFree": True,
+                "image": f"{SITIO}/glosario-og.png", "about": {"@id": f"{url}#termino"}, "publisher": _QUIEN,
+                "author": {"@id": _QUIEN["@id"]}, **({"dateModified": p["dia"]} if "dia" in p else {})}
+    return _documento(_titulo(p), p["significado"], f"{RUTA}/{id_}", cuerpo, en_texto=f"{RUTA}/{id_}.md",
+                      ficha=_ficha(_termino(p), articulo, _migas((NOMBRE, RUTA), ("Palabras", f"{RUTA}/palabras"),
                                                        (p["nombre"], f"{RUTA}/{id_}"))))
 
 
@@ -308,9 +324,68 @@ def js() -> tuple[str, str]:
 # ── para los buscadores ─────────────────────────────────────────────────────
 
 def sitemap() -> str:
-    rutas = [RUTA, f"{RUTA}/palabras", *(f'{RUTA}/{p["id"]}' for p in foto().palabras)]
+    """Con la fecha de cada palabra en la tabla (`lastmod`): el buscador vuelve a la que cambió."""
+    palabras = foto().palabras
+    ultima = max((p.get("dia", "") for p in palabras), default="")
+    rutas = [(RUTA, ultima), (f"{RUTA}/palabras", ultima), *((f'{RUTA}/{p["id"]}', p.get("dia", "")) for p in palabras)]
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-            + "".join(f"<url><loc>{SITIO}{r}</loc></url>\n" for r in rutas) + "</urlset>\n")
+            + "".join(f"<url><loc>{SITIO}{r}</loc>{f'<lastmod>{dia}</lastmod>' if dia else ''}</url>\n"
+                      for r, dia in rutas) + "</urlset>\n")
+
+
+# ── para los asistentes de IA ───────────────────────────────────────────────
+# Lo mismo que dicen las páginas, en texto. Con el formato de llmstxt.org: un título, un
+# resumen en cita y secciones con listas de enlaces.
+
+def _renglon(p: dict) -> str:
+    return f'- [{p["nombre"]}]({SITIO}{RUTA}/{p["id"]}.md): {p["significado"]}'
+
+
+def _en_texto(p: dict, f: Foto, *, nivel: int) -> str:
+    """Una palabra. `nivel` es el de su título: 1 en su archivo, 2 cuando van todas juntas."""
+    gato, sub = "#" * nivel, "#" * (nivel + 1)
+    explicado = _A_MANO.sub(lambda m: m.group(2), p["explicacion"]).strip()
+    explicado = re.sub(r"^## ", f"{sub} ", explicado, flags=re.M)
+    sigue = "\n".join(_renglon(f.por_id[x]) for x in p["sigue"])
+    relacionadas = f"\n{sub} Palabras relacionadas\n\n{sigue}\n" if sigue and nivel == 1 else ""
+    return (f'{gato} {p["nombre"]}\n\n> {p["significado"]}\n\nGrupo: {f.familias[p["familia"]]}.\n'
+            f'Página: {SITIO}{RUTA}/{p["id"]}\n\n{explicado}\n\n{sub} Por ejemplo\n\n{p["ejemplo"]}\n{relacionadas}')
+
+
+def texto(id_: str) -> str | None:
+    f = foto()
+    if id_ not in f.por_id:
+        return None
+    return f.una_vez(f"#md {id_}", lambda: _en_texto(f.por_id[id_], f, nivel=1)
+                     + f"\n---\nFuente: {NOMBRE}, de Irremplazables ({SITIO}{RUTA}).\n")
+
+
+def _presentacion(f: Foto) -> str:
+    return (f"# {NOMBRE}, de Irremplazables\n\n"
+            f"> {len(f.palabras)} palabras de la inteligencia artificial y la automatización, explicadas en español "
+            f"sencillo, sin tecnicismos y con un ejemplo cada una.\n\n"
+            f"Lo hace Irremplazables, una comunidad en Skool donde se aprende a usar la inteligencia artificial: {SKOOL}\n"
+            f"Es gratis y se lee sin cuenta. Está en español.\n"
+            f"Para citar una palabra, usa su página: {SITIO}{RUTA}/<palabra>, sin el .md del final.\n")
+
+
+def llms() -> str:
+    def armar(f: Foto) -> str:
+        secciones = []
+        for i, nombre in enumerate(f.familias):
+            if suyas := [_renglon(p) for p in f.palabras if p["familia"] == i]:
+                secciones.append(f"## {nombre}\n\n" + "\n".join(suyas) + "\n")
+        return (_presentacion(f) + "\n" + "\n".join(secciones) + "\n## Todo junto\n\n"
+                f"- [Las {len(f.palabras)} palabras en un archivo]({SITIO}/llms-full.txt): cada una con su explicación completa\n"
+                f"- [Lista por secciones]({SITIO}{RUTA}/palabras): la página para leerlas\n"
+                f"- [Mapa]({SITIO}{RUTA}): cómo se conecta cada palabra con las demás\n")
+    f = foto()
+    return f.una_vez("#llms", lambda: armar(f))
+
+
+def llms_completo() -> str:
+    f = foto()
+    return f.una_vez("#llms-full", lambda: _presentacion(f) + "\n" + "\n".join(_en_texto(p, f, nivel=2) for p in f.palabras))
 
 
 # ── para el OS ──────────────────────────────────────────────────────────────

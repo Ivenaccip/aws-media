@@ -3,12 +3,30 @@
 # resultados que llevan a un login. Lo público nuevo (p. ej. /automatiza) se
 # agrega aquí con su Allow.
 User-agent: *
+# Los asistentes de IA, por su nombre: las mismas reglas que todos. Buscan y citan (los de
+# OpenAI, Claude, Perplexity, Google, Bing y Apple); GPTBot, ClaudeBot, Google-Extended y
+# Applebot-Extended son los de entrenar. El resumen para ellos está en /llms.txt.
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: ClaudeBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Googlebot
+User-agent: Google-Extended
+User-agent: Bingbot
+User-agent: Applebot
+User-agent: Applebot-Extended
 Allow: /$
 Allow: /entrar$
 Allow: /temario$
 Allow: /temario?
 Allow: /temario/
 Allow: /sitemap.xml$
+Allow: /llms.txt$
+Allow: /llms-full.txt$
 Allow: /glosario$
 Allow: /glosario?
 Allow: /glosario/
