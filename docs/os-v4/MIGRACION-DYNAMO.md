@@ -58,6 +58,7 @@ y no se migran. El plazo de borrado sigue sin decidir (`plazo_peticion` en
 | El último resultado del panel de administrador (se calcula al abrir, sin tarea programada: D-H5 en `HANDOFF-ADMIN.md`) | `os-sistema` |
 | `temporadas` (planeada en `HANDOFF-RAG.md`, paso R6) | `os-herramientas` |
 | Las preguntas de «Pregúntale a la clase», sin nombre y 30 días (24 dic 2026, solo con `AULA_GUARDA_PREGUNTAS=1`: dev y prod; `pipeline/dynamo/preguntas_clase.py`) | `os-sistema`, con caducidad automática |
+| Las palabras del «Diccionario de la IA» de `/temario` (27 dic 2026; `pipeline/dynamo/diccionario.py`). Se cargan con `tools/diccionario_a_tabla.py`; en el repo queda una copia de respaldo | `os-sistema` |
 
 ---
 
@@ -74,7 +75,7 @@ la app.
 | `os-actividad` | correo | fecha + tipo | `2026-12-06T18:02Z#INVITACION#0`, `…#PASO#4`, `…#MENSAJE#R3` |
 | `os-herramientas` | sub de Cognito | tipo + id | `COI`, `PROMPT#<id>`, `PROMPT_CLAVE#<clave>`, `FIJADOS`, `TEMPORADA#<id>` |
 | `os-clases` | id | — | `cl-1a2b3c4d`, más las filas candado `NUMERO#5`, `CLAVE#<clave>` y `CONFIG#<clave>` |
-| `os-sistema` | tipo | fecha o id | `INTERRUPTOR#invitaciones`, `CARGA`, `IP#<hash>#<día>`, `CUPO#<día>`, `RESUMEN`, `PREGUNTA_CLASE` + `<día>#<azar>` |
+| `os-sistema` | tipo | fecha o id | `INTERRUPTOR#invitaciones`, `CARGA`, `IP#<hash>#<día>`, `CUPO#<día>`, `RESUMEN`, `PREGUNTA_CLASE` + `<día>#<azar>`, `DICCIONARIO` + `PALABRA#<id>` o `FAMILIAS` |
 
 **Índices extra** (para preguntar por algo que no es la llave):
 

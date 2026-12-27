@@ -1,5 +1,5 @@
 // /temario · el buscador, la hoja de la palabra y la dirección (?termino=token).
-// Las palabras vienen de glosario-datos.js y el mapa lo dibuja glosario-mapa.js.
+// Las palabras vienen de /glosario-datos.js (de la tabla: server/diccionario) y el mapa lo dibuja glosario-mapa.js.
 (() => {
 'use strict';
 

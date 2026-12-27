@@ -1614,9 +1614,21 @@ def _diccionario_otras(request: Request):
 @app.api_route("/glosario/{palabra}", methods=["GET", "HEAD"], include_in_schema=False)
 @app.api_route("/glosario/{palabra}/", methods=["GET", "HEAD"], include_in_schema=False)
 def _diccionario_palabra_otras(request: Request, palabra: str):
-    if palabra != "palabras" and palabra not in diccionario.datos()["por_id"]:
+    if palabra != "palabras" and not diccionario.existe(palabra):
         return _responder_publica(request, diccionario.no_esta(), indexable=False, status=404)
     return RedirectResponse(f"{diccionario.RUTA}/{palabra}", status_code=301, headers=_NO_GUARDAR)
+
+
+# Las palabras para el mapa. Salen de la tabla (server/diccionario/datos.py), con las mismas
+# reglas de caché que el resto del JS. X-Diccionario dice si salieron de la tabla o de la copia.
+@app.api_route("/glosario-datos.js", methods=["GET", "HEAD"], include_in_schema=False)
+def _diccionario_datos(request: Request):
+    cuerpo, origen = diccionario.js()
+    etag = '"' + hashlib.sha256(cuerpo.encode()).hexdigest()[:32] + '"'
+    cabeceras = {**_REVALIDA_BORDE, "ETag": etag, "X-Diccionario": origen}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=cabeceras)
+    return Response(cuerpo, media_type="text/javascript", headers=cabeceras)
 
 
 @app.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)

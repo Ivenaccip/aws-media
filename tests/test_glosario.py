@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from server import diccionario
+from server.diccionario import datos
 from tests.test_m20_paleta import CON_SU_PALETA, _colores
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -24,12 +25,7 @@ JS = "\n".join((STATIC / n).read_text(encoding="utf-8") for n in ("glosario.js",
 CSS = (STATIC / "glosario.css").read_text(encoding="utf-8")
 
 
-def _glosario() -> dict:
-    texto = (STATIC / "glosario-datos.js").read_text(encoding="utf-8")
-    return json.loads(texto.split("const GLOSARIO =", 1)[1].rstrip().rstrip(";"))
-
-
-GLOSARIO = _glosario()
+GLOSARIO = json.loads(diccionario.js()[0].removeprefix("const GLOSARIO = ").rstrip().rstrip(";"))
 PALABRAS = GLOSARIO["palabras"]
 IDS = {p["id"] for p in PALABRAS}
 
@@ -268,8 +264,10 @@ def test_cada_palabra_tiene_su_pagina_con_enlaces_que_existen(nube, p):
 
 
 def test_los_textos_y_las_formas_son_los_de_las_76():
-    assert {a.stem for a in (diccionario.AQUI / "palabras").glob("*.md")} == IDS == set(diccionario.FORMAS)
-    for a in (diccionario.AQUI / "palabras").glob("*.md"):
+    textos = list((datos.AQUI / "palabras").glob("*.md"))
+    assert {a.stem for a in textos} == IDS
+    assert all(x in IDS for p in datos.copia()[1] for x in p["sin_enlazar"])
+    for a in textos:
         assert {id_ for id_, _ in diccionario._A_MANO.findall(a.read_text(encoding="utf-8"))} <= IDS - {a.stem}, a.name
 
 
