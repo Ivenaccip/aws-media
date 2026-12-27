@@ -1,12 +1,12 @@
-// /glosario · la entrada: el logo, «Diccionario de la IA» y, al terminar, el mapa.
+// /temario · la entrada: el logo, «Diccionario de la IA» y, al terminar, el mapa.
 //
 // El dibujo son animaciones de glosario.css (.corre). Aquí van los tiempos: cuándo
 // empieza, cuánto se queda el logo completo y cómo se va. Un toque o una tecla la salta.
 'use strict';
 
-// Quien vuelve de leer una palabra (/glosario/…), o con «atrás», ya la vio: entra directo.
+// Quien vuelve de leer una palabra (/temario/…), o con «atrás», ya la vio: entra directo.
 const yaEntro = () => performance.getEntriesByType('navigation')[0]?.type === 'back_forward'
-  || document.referrer.startsWith(`${location.origin}/glosario/`);
+  || document.referrer.startsWith(`${location.origin}/temario/`);
 
 const entrar = async ({preparar, empezar}) => {
   const DIBUJO = 1200, COMPLETO = 1250;          // ms: dibujarse, y quedarse a la vista

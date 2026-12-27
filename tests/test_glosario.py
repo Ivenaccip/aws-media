@@ -1,4 +1,4 @@
-"""/glosario — la página pública con las palabras técnicas de las clases.
+"""/temario — el «Diccionario de la IA», la página pública con las palabras técnicas de las clases.
 
   · abre sin sesión en dev y en producción: con la app vieja apagada y sin /automatiza;
   · cabe en la CSP de lo público (nada en línea) y sus archivos salen;
@@ -51,7 +51,7 @@ def nube(monkeypatch):
 # la página
 
 @pytest.mark.parametrize("metodo", ["get", "head"])
-@pytest.mark.parametrize("ruta", ["/glosario", "/glosario?termino=token", "/glosario/palabras", "/glosario/token"])
+@pytest.mark.parametrize("ruta", ["/temario", "/temario?termino=token", "/temario/palabras", "/temario/token"])
 def test_abre_sin_sesion_y_con_su_csp(nube, metodo, ruta):
     r = getattr(nube, metodo)(ruta, follow_redirects=False)
     assert r.status_code == 200
@@ -61,15 +61,25 @@ def test_abre_sin_sesion_y_con_su_csp(nube, metodo, ruta):
 
 
 def test_solo_se_indexa_en_el_dominio(nube):
-    assert nube.get("/glosario").headers["x-robots-tag"] == "noindex, nofollow"
-    r = nube.get("/glosario", headers={"host": "irremplazables.xyz"})
+    assert nube.get("/temario").headers["x-robots-tag"] == "noindex, nofollow"
+    r = nube.get("/temario", headers={"host": "irremplazables.xyz"})
     assert "x-robots-tag" not in r.headers
 
 
-@pytest.mark.parametrize("ruta", ["/glosario/", "/glosario.html"])
+@pytest.mark.parametrize("ruta", ["/temario/", "/glosario", "/glosario/", "/glosario.html"])
 def test_las_otras_direcciones_llevan_a_la_limpia_con_su_palabra(nube, ruta):
     r = nube.get(f"{ruta}?termino=token", follow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"] == "/glosario?termino=token"
+    assert r.status_code == 301 and r.headers["location"] == "/temario?termino=token"
+    assert r.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("ruta, va", [("/glosario/token", "/temario/token"), ("/glosario/palabras", "/temario/palabras"),
+                                      ("/glosario/token/", "/temario/token"), ("/temario/token/", "/temario/token"),
+                                      ("/temario/palabras/", "/temario/palabras")])
+def test_las_palabras_de_la_direccion_de_antes_llevan_a_la_nueva(nube, ruta, va):
+    r = nube.get(ruta, follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == va
+    assert nube.get("/glosario/nada", follow_redirects=False).status_code == 404
 
 
 def test_todo_lo_que_pide_la_pagina_sale(nube):
@@ -98,8 +108,19 @@ def test_nada_en_linea():
 @pytest.mark.parametrize("copia", ["static/robots.txt", "server/sin_automatiza/robots.txt"])
 def test_los_buscadores_pueden_leerlo(copia):
     reglas = (RAIZ / copia).read_text(encoding="utf-8").splitlines()
-    for r in ("/glosario$", "/glosario?", "/glosario/", "/glosario.css", "/glosario.js", "/glosario-"):
+    for r in ("/temario$", "/temario?", "/temario/", "/sitemap.xml$", "/glosario$", "/glosario?", "/glosario/", "/glosario.css", "/glosario.js", "/glosario-"):
         assert f"Allow: {r}" in reglas, r
+    assert "Sitemap: https://irremplazables.xyz/sitemap.xml" in reglas
+
+
+def test_el_sitemap_trae_el_mapa_la_lista_y_las_76(nube):
+    r = nube.get("/sitemap.xml", headers={"host": "irremplazables.xyz"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/xml") and "x-robots-tag" not in r.headers
+    urls = re.findall(r"<loc>https://irremplazables\.xyz([^<]+)</loc>", r.text)
+    assert urls[:2] == ["/temario", "/temario/palabras"] and set(urls[2:]) == {f"/temario/{i}" for i in IDS} and len(urls) == 78
+    for u in urls:
+        assert nube.get(u, follow_redirects=False).status_code == 200, u
+    assert nube.get("/sitemap.xml").headers["x-robots-tag"] == "noindex, nofollow"
 
 
 # ---------------------------------------------------------------------------
@@ -210,8 +231,8 @@ def test_la_entrada_dice_el_nombre_y_no_estorba_sin_javascript():
 
 
 def test_para_la_gente_se_llama_diccionario():
-    """Dueño, 27-dic-2026. «glosario» queda solo en la dirección y en los nombres de archivo."""
-    visible = re.sub(r"<!--.*?-->|/glosario[\w./-]*", "", HTML, flags=re.S)
+    """Dueño, 27-dic-2026. «glosario» queda solo en los nombres de archivo."""
+    visible = re.sub(r"<!--.*?-->|(?:https://irremplazables\.xyz)?/glosario[\w./-]*", "", HTML, flags=re.S)
     assert "<title>Diccionario de la IA en español" in visible
     assert "glosario" not in visible.lower()
 
@@ -220,11 +241,11 @@ def test_para_la_gente_se_llama_diccionario():
 # la lista y la página de cada palabra (dueño, 27-dic-2026)
 
 def _enlaces(html: str) -> set[str]:
-    return set(re.findall(r'href="/glosario/([a-z0-9-]+)["#]', html)) - {"palabras"}
+    return set(re.findall(r'href="/temario/([a-z0-9-]+)["#]', html)) - {"palabras"}
 
 
 def test_la_lista_lleva_a_las_76_por_seccion(nube):
-    html = nube.get("/glosario/palabras").text
+    html = nube.get("/temario/palabras").text
     assert _enlaces(html) == IDS
     for f, familia in enumerate(GLOSARIO["familias"]):
         seccion = html.split(f'<section id="g{f}"', 1)[1].split("</section>", 1)[0]
@@ -233,9 +254,9 @@ def test_la_lista_lleva_a_las_76_por_seccion(nube):
 
 @pytest.mark.parametrize("p", PALABRAS, ids=lambda p: p["id"])
 def test_cada_palabra_tiene_su_pagina_con_enlaces_que_existen(nube, p):
-    r = nube.get(f"/glosario/{p['id']}", headers={"host": "irremplazables.xyz"})
+    r = nube.get(f"/temario/{p['id']}", headers={"host": "irremplazables.xyz"})
     assert r.status_code == 200 and "x-robots-tag" not in r.headers
-    assert f'<link rel="canonical" href="https://irremplazables.xyz/glosario/{p["id"]}">' in r.text
+    assert f'<link rel="canonical" href="https://irremplazables.xyz/temario/{p["id"]}">' in r.text
     articulo = r.text.split("<article>", 1)[1].split("</article>", 1)[0]
     assert len(re.sub(r"<[^>]+>", "", articulo).split()) > 110, "la explicación larga"
     assert "[[" not in articulo and "\n## " not in articulo
@@ -243,7 +264,7 @@ def test_cada_palabra_tiene_su_pagina_con_enlaces_que_existen(nube, p):
     assert en_texto and p["id"] not in en_texto
     assert _enlaces(r.text) <= IDS
     assert not re.search(r"<a\b[^>]*>(?:(?!</a>).)*<a\b", r.text, re.S), "un enlace dentro de otro"
-    assert not re.search(r"\sstyle=|\son[a-z]+=|<script(?![^>]*\bsrc=)", r.text), "algo en línea"
+    assert not re.search(r'\sstyle=|\son[a-z]+=|<script(?! type="application/ld\+json">)(?![^>]*\bsrc=)', r.text), "algo en línea"
 
 
 def test_los_textos_y_las_formas_son_los_de_las_76():
@@ -254,7 +275,7 @@ def test_los_textos_y_las_formas_son_los_de_las_76():
 
 def test_enlaza_sola_cada_palabra_y_no_se_equivoca():
     def enlaces(texto, propia="lead"):
-        return re.findall(r'href="/glosario/([a-z0-9-]+)">([^<]+)<', diccionario.enlazar(texto, propia))
+        return re.findall(r'href="/temario/([a-z0-9-]+)">([^<]+)<', diccionario.enlazar(texto, propia))
     assert enlaces("La ventana de contexto y los tokens.") == [("ventana-de-contexto", "ventana de contexto"), ("token", "tokens")]
     assert enlaces("Prompts para Veo") == [("prompt", "Prompts"), ("veo", "Veo")]
     assert enlaces("te veo en api.mitienda.com/token, persona") == []      # «veo», direcciones, uso común
@@ -264,17 +285,83 @@ def test_enlaza_sola_cada_palabra_y_no_se_equivoca():
 
 
 def test_palabra_que_no_existe_es_404(nube):
-    r = nube.get("/glosario/<b>nada", headers={"host": "irremplazables.xyz"})
+    r = nube.get("/temario/<b>nada", headers={"host": "irremplazables.xyz"})
     assert r.status_code == 404 and r.headers["x-robots-tag"] == "noindex, nofollow"
-    assert "/glosario/palabras" in r.text and "<b>nada" not in r.text
+    assert "/temario/palabras" in r.text and "<b>nada" not in r.text
 
 
 def test_lo_que_piden_la_lista_y_las_palabras_sale(nube):
-    for ruta in ("/glosario/palabras", "/glosario/token"):
+    for ruta in ("/temario/palabras", "/temario/token"):
         for archivo in set(re.findall(r'(?:src|href)="(/[\w./-]+\.\w+)"', nube.get(ruta).text)):
             assert nube.get(archivo).status_code == 200, archivo
 
 
 def test_el_mapa_lleva_a_la_lista_y_a_la_explicacion():
-    assert 'id="ver-lista" href="/glosario/palabras"' in HTML and 'id="completa"' in HTML
-    assert "$('#completa').href = `/glosario/${p.id}`" in JS
+    assert 'id="ver-lista" href="/temario/palabras"' in HTML and 'id="completa"' in HTML
+    assert "$('#completa').href = `/temario/${p.id}`" in JS
+
+
+# ---------------------------------------------------------------------------
+# buscadores, asistentes y redes
+
+def _ficha(html: str) -> dict[str, dict]:
+    bloques = re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
+    assert len(bloques) == 1
+    datos = json.loads(bloques[0])
+    assert datos["@context"] == "https://schema.org"
+    return {x["@type"]: x for x in datos["@graph"]}
+
+
+@pytest.mark.parametrize("p", PALABRAS, ids=lambda p: p["id"])
+def test_la_ficha_de_cada_palabra_dice_lo_mismo_que_la_pagina(p):
+    html = diccionario.pagina(p["id"])
+    ficha = _ficha(html)
+    url = f"https://irremplazables.xyz/temario/{p['id']}"
+    assert ficha["DefinedTerm"]["name"] == p["nombre"] and ficha["DefinedTerm"]["description"] == p["significado"]
+    assert ficha["DefinedTerm"]["url"] == url == ficha["BreadcrumbList"]["itemListElement"][-1]["item"]
+    assert len(re.search(r"<title>(.*?)</title>", html).group(1)) <= 60
+    assert '<meta property="og:image" content="https://irremplazables.xyz/glosario-og.png">' in html
+
+
+def test_la_ficha_de_la_lista_trae_las_76():
+    conjunto = _ficha(diccionario.lista())["DefinedTermSet"]
+    assert [t["name"] for t in conjunto["hasDefinedTerm"]] == [p["nombre"] for p in PALABRAS]
+    assert {t["inDefinedTermSet"] for t in conjunto["hasDefinedTerm"]} == {conjunto["@id"]}
+
+
+def test_la_imagen_para_compartir_mide_lo_que_dice():
+    png = (STATIC / "glosario-og.png").read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n" and len(png) < 300_000
+    assert (int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")) == (1200, 630)
+    assert 'content="https://irremplazables.xyz/glosario-og.png"' in HTML
+
+
+# ---------------------------------------------------------------------------
+# lo que usa el OS
+
+def test_ninguna_palabra_lleva_a_una_clase_sin_liga():
+    """Dos salen de una lección que todavía no está en Skool: dicen la clase, sin enlace."""
+    for p in PALABRAS:
+        assert "POR-LLENAR" not in diccionario.pagina(p["id"]), p["id"]
+    assert '<p class="clase"><b>Claude 101' in diccionario.pagina("scraping")
+    assert "includes('POR-LLENAR')" in JS
+
+
+def test_cada_palabra_lleva_a_preguntarle_a_la_clase():
+    assert 'href="/os/#/herramientas/pregunta?palabra=Semilla%20%28seed%29"' in diccionario.pagina("semilla")
+
+
+def test_las_palabras_de_una_respuesta():
+    r = diccionario.en_textos(["Cada token cuenta en la ventana de contexto.", "Los tokens y el prompt."])
+    assert [p["id"] for p in r] == ["token", "ventana-de-contexto", "prompt"]
+    assert set(r[0]) == {"id", "nombre", "significado"}
+    assert len(diccionario.en_textos(["token, prompt, API, JSON, CSV, n8n, bot y HTML"])) == 6
+    assert [p["id"] for p in diccionario.en_textos(["La IA lee tu prompt."])] == ["prompt"]   # «IA» sale en casi todas
+    assert diccionario.en_textos(["nada que ver"]) == [] == diccionario.en_textos([])
+
+
+def test_las_palabras_de_una_clase():
+    token = next(p for p in PALABRAS if p["id"] == "token")
+    ids = {p["id"] for p in diccionario.de_clase(token["clase"]["url"])}
+    assert ids == {p["id"] for p in PALABRAS if p["clase"]["url"] == token["clase"]["url"]} and len(ids) > 1
+    assert diccionario.de_clase(None) == [] == diccionario.de_clase("https://www.skool.com/POR-LLENAR-claude-101-03")

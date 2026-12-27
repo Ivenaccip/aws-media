@@ -45,6 +45,8 @@ no alcanzan, con conocimiento general; ver `pipeline/aula_respuesta.py`):
   - Todo cabe en `aula_respuesta.PRESUPUESTO_S` (27 s; la Lambda corta a 29): moderación,
     búsqueda y modelo, y se guarda un margen para sumar y responder. Si el modelo falla o tarda:
     `no_disponible`, y no cuenta.
+  - `palabras`: hasta 6 palabras del «Diccionario de la IA» que salen en la respuesta, con su
+    significado y su id (la página es /temario/<id>). Sale de un archivo del repo, sin costo.
   - Ni la pregunta ni la respuesta van al log: el log lleva solo números. La respuesta nunca se
     guarda. La pregunta, solo con `AULA_GUARDA_PREGUNTAS=1` (`infra/entornos.py`
     `guarda_preguntas`: dev y prod): sin nombre, sin hora, con correos, teléfonos y ligas
@@ -74,6 +76,7 @@ from pipeline import aula_catalogo, aula_pregunta, aula_respuesta, buscador, coi
 from pipeline.dynamo import costos
 from pipeline.dynamo import pregunta as estado_dynamo
 from pipeline.dynamo import preguntas_clase as guardadas
+from server import diccionario
 
 router = APIRouter(prefix="/api/os/pregunta", tags=["os-pregunta"])
 log = logging.getLogger("os_pregunta_api")
@@ -477,6 +480,8 @@ async def _preguntar_redactada(user: str, texto: str, inicio: float):
             log.warning("pregunta: la salida del modelo no se puede entregar")
             raise falla("no_disponible") from None
         respuesta = aula_respuesta.armar(redaccion, lecciones, familias)
+        respuesta["palabras"] = ([] if redaccion.fuera_de_tema else
+                                 diccionario.en_textos([p["texto"] for p in redaccion.parrafos]))
         json.dumps(respuesta, ensure_ascii=False).encode("utf-8")
 
         # toda respuesta gasta uso («ninguna» incluida), condicionado al tope; fuera de tema, no

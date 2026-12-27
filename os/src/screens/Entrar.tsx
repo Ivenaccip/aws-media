@@ -27,6 +27,7 @@ import {
   type Persona,
   type Resultado,
 } from '../lib/entrar';
+import { preguntaPendiente } from '../lib/diccionario';
 import { corto, llano, nombra } from '../lib/ficha';
 import { ve, type Ruta } from '../lib/router';
 import { guardarTokens, modo as modoDeLaPagina, type Modo, type Tokens } from '../lib/sesion';
@@ -227,7 +228,8 @@ function EntrarReal({ ruta }: { ruta: RutaEntrar }) {
     const nombre = yo?.nombre ?? '';
     guardaPersona(null);
     const destino = await abrir(nombre);
-    ve(destino);
+    // quien venía del diccionario a preguntar sigue ahí; a quien le falta la bienvenida, primero eso
+    ve(destino === 'inicio' && preguntaPendiente() ? 'pregunta' : destino);
   };
 
   const onClave = async (ev: FormEvent) => {

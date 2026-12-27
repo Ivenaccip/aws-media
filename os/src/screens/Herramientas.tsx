@@ -101,6 +101,8 @@ export function Herramientas({ destaca }: { destaca?: string } = {}) {
                     <div className="pie2">
                       {pronto ? (
                         <Proximamente />
+                      ) : st.tipo === 'pagina' ? (
+                        <Boton tam="sm" icoDer={ExternalLink} href={st.url}>Abrir</Boton>
                       ) : st.tipo === 'bloqueada' ? (
                         <span className="cap row" style={{ gap: 6 }}>
                           <Lock size={14} aria-hidden />

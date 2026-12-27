@@ -9,6 +9,7 @@ import { SinRoadmap } from '../components/SinRoadmap';
 import { Ayuda, Barra, Boton, Insignia } from '../components/ui';
 import { caminoDe, HERR } from '../data/contenido';
 import { lee } from '../lib/ficha';
+import { paginaDe } from '../lib/diccionario';
 import { ALTO, ANCHO, NX, NY, semanaDe, trazo } from '../lib/mapa';
 import { semanaTxt, useRoadmap } from '../lib/roadmap';
 import { ve } from '../lib/router';
@@ -173,6 +174,17 @@ export function Roadmap() {
                           )}
                           {actual && <span className="bdg sm brand">Vas aquí</span>}
                         </div>
+                        {p.palabras && (
+                          <p className="cap sem-pal">
+                            Palabras de esta clase:{' '}
+                            {p.palabras.map((x, i) => (
+                              <span key={x.id}>
+                                {i > 0 && ', '}
+                                <a href={paginaDe(x)} target="_blank" rel="noopener noreferrer" title={x.significado}>{x.nombre}</a>
+                              </span>
+                            ))}
+                          </p>
+                        )}
                       </div>
                     </li>
                   );

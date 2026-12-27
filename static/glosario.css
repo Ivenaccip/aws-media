@@ -1,4 +1,4 @@
-/* /glosario · el mapa de palabras a pantalla completa.
+/* /temario · el mapa de palabras a pantalla completa.
    Cada grupo tiene su color (dueño, 26-dic-2026): al abrir una palabra, body lleva
    data-familia y la página entera cambia. --mapa es el fondo del mapa, --panel el de la
    hoja y --tinta todo lo que va encima. --punto-N es el color de sus bolitas en el mapa

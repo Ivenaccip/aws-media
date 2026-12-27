@@ -5,7 +5,7 @@
 //
 //   GET /api/os/roadmap/{camino} → {camino, version, pasos: [16 × paso]}
 //     paso = {s, t, m, leccion?, h?, ent?, premio?, obra?: {tipo, t},
-//             clase: {leccion_id, titulo, curso, url | null, inicio_s} | null}
+//             clase: {leccion_id, titulo, curso, url | null, inicio_s, palabras} | null}
 //     (back: server/os_roadmap_api.py y pipeline/aula_roadmaps.py de Fase 1)
 //   401 (por el estado, sin mirar el cuerpo) · 404 {codigo} camino que no existe · 503 no_disponible
 //
@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { HERR, PASOS as MUESTRA, type TipoObra } from '../data/contenido';
+import { palabrasDe, type Palabra } from './diccionario';
 import { ligaSegura } from './pregunta';
 import { modo, refrescar, type Modo } from './sesion';
 
@@ -43,6 +44,8 @@ export interface PasoVista {
   clase?: string;
   /** La liga de la clase, solo si se puede abrir (http/https y no de relleno). */
   liga?: string;
+  /** Palabras del diccionario que se explican en la clase. */
+  palabras?: readonly Palabra[];
 }
 
 /** Espacio que no corta renglón: cada parte de la etiqueta se queda junta («pasos 13 al 16»). */
@@ -92,14 +95,15 @@ const texto = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 export const CLASE_SIN_DATOS = 'Clase del Aula';
 
 /** Una clase del API → «Curso · Título» y su liga (si es abrible). */
-function deClase(v: unknown): Pick<PasoVista, 'clase' | 'liga'> {
+function deClase(v: unknown): Pick<PasoVista, 'clase' | 'liga' | 'palabras'> {
   if (!v || typeof v !== 'object') return {};
   const c = v as Record<string, unknown>;
   const titulo = texto(c.titulo);
   const curso = texto(c.curso);
   const clase = [curso, titulo].filter(Boolean).join(' · ');
   const liga = ligaSegura(typeof c.url === 'string' ? c.url : null);
-  return { ...(clase ? { clase } : {}), ...(liga ? { liga } : {}) };
+  const palabras = palabrasDe(c.palabras);
+  return { ...(clase ? { clase } : {}), ...(liga ? { liga } : {}), ...(palabras.length ? { palabras } : {}) };
 }
 
 /**

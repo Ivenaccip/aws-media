@@ -1,4 +1,4 @@
-// /glosario/palabras · filtra las tarjetas, marca en el índice la sección que se está
+// /temario/palabras · filtra las tarjetas, marca en el índice la sección que se está
 // leyendo y pone ✓ en las palabras que la persona marcó en el mapa. Sin JS la lista
 // se lee igual: la arma server/diccionario.
 (() => {

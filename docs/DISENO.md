@@ -20,12 +20,12 @@ una página con su dirección y su `<title>`, las fichas, tarjetas y migas son
 enlaces, «Atrás» del navegador sube un nivel y la caja es una página con tres
 direcciones. El aspecto de cada paso no cambió.
 
-**Excepción del 2026-12-26 (dueño): `/glosario` tiene su propia paleta.** Cada grupo de
+**Excepción del 2026-12-26 (dueño): `/temario` tiene su propia paleta.** Cada grupo de
 palabras lleva su color y la página entera lo toma al abrir una; el mapa completo va sobre
 negro. Las letras son las del OS (Plus Jakarta Sans y JetBrains Mono). Los colores viven
 solo en `static/glosario.css`; `tests/test_glosario.py` revisa que se lean. Eso vale
-para el mapa. La lista (`/glosario/palabras`) y la página de cada palabra
-(`/glosario/<palabra>`) llevan el sistema de diseño Irremplazables, el mismo del OS
+para el mapa. La lista (`/temario/palabras`) y la página de cada palabra
+(`/temario/<palabra>`) llevan el sistema de diseño Irremplazables, el mismo del OS
 (dueño, 27-dic-2026): lienzo crema, tarjetas blancas sin sombra, tinta y un solo acento
 ámbar, con los valores de `os/src/styles/tokens.css`. Ahí el color del grupo queda solo en
 la bolita junto a su nombre.

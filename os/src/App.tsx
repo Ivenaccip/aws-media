@@ -4,6 +4,7 @@ import { Escenarios } from './components/Escenarios';
 import { Recorrido } from './components/Recorrido';
 import { Shell } from './components/Shell';
 import { ConVotoLlama } from './components/VotoLlama';
+import { guardaPregunta } from './lib/diccionario';
 import { PUERTA, SIN_SESION_DEMO, useRuta, ve } from './lib/router';
 import { Admin } from './screens/Admin';
 import { Beneficios } from './screens/Beneficios';
@@ -28,7 +29,9 @@ function Pantalla() {
   // El panel de administrador no depende de la sesión de la demo.
   const fuera = !e.sesion && !PUERTA.includes(r) && !SIN_SESION_DEMO.includes(r);
   useEffect(() => {
-    if (fuera) ve('entrar');
+    if (!fuera) return;
+    guardaPregunta(window.location.hash);
+    ve('entrar');
   }, [fuera]);
 
   const vista = (() => {

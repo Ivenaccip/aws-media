@@ -1,4 +1,4 @@
-// /glosario · el buscador, la hoja de la palabra y la dirección (?termino=token).
+// /temario · el buscador, la hoja de la palabra y la dirección (?termino=token).
 // Las palabras vienen de glosario-datos.js y el mapa lo dibuja glosario-mapa.js.
 (() => {
 'use strict';
@@ -81,14 +81,16 @@ function pintarHoja(p) {
   $('#palabra').textContent = p.nombre;
   $('#palabra').classList.toggle('largo', p.nombre.length > 14);
   $('#significado').textContent = p.significado;
-  $('#completa').href = `/glosario/${p.id}`;
+  $('#completa').href = `/temario/${p.id}`;
   $('#ejemplo').textContent = p.ejemplo;
   $('#sigue').replaceChildren(...p.sigue.map(id => {
     const li = document.createElement('li');
     li.append(enlace(POR_ID[id]));
     return li;
   }));
-  $('#clase').href = p.clase.url;
+  // la liga de relleno (la lección aún no está en Skool) no se vuelve enlace
+  if (p.clase.url.includes('POR-LLENAR')) $('#clase').removeAttribute('href');
+  else $('#clase').href = p.clase.url;
   $('#clase b').textContent = p.clase.nombre;
   $('#clase span').textContent = `Minuto ${p.clase.minuto} · para miembros`;
   for (const [boton, otra] of [['#anterior', PALABRAS[(n + total - 1) % total]], ['#siguiente', PALABRAS[(n + 1) % total]]]) {

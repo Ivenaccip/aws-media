@@ -1,4 +1,4 @@
-// Las palabras del glosario público (/glosario). Una por renglón, para corregir una sin tocar las demás.
+// Las palabras del diccionario público (/temario). Una por renglón, para corregir una sin tocar las demás.
 //   familia  número de su familia en «familias» (la primera es 0)
 //   sigue    los id de las palabras con las que sigue; en el mapa son las líneas doradas
 //   tambien  otras formas de buscarla

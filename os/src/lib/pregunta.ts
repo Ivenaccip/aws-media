@@ -89,6 +89,8 @@ export interface Respuesta extends Cuenta {
   /** La respuesta escrita (back nuevo). Sin la llave, el back es el de antes. */
   respuesta?: unknown;
   fuentes?: unknown;
+  /** Palabras del diccionario que salen en la respuesta (lib/diccionario.ts las revisa). */
+  palabras?: unknown;
   /** La pregunta no es de las clases: solo la línea amable del back, sin aviso ni fuentes. */
   fuera_de_tema?: boolean;
   guarda?: boolean;

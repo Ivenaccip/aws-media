@@ -1,4 +1,4 @@
-// /glosario · el mapa: bolitas que flotan, líneas curvas y puntitos que las recorren.
+// /temario · el mapa: bolitas que flotan, líneas curvas y puntitos que las recorren.
 //
 // Se dibuja en un <canvas>. Un cálculo de fuerzas (como el de d3-force, aquí sin
 // librería: son 76 bolitas) decide dónde va cada una; en pantalla, cada bolita llega

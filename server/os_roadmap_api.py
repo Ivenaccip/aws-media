@@ -3,13 +3,16 @@
     GET /api/os/roadmap/{camino} → {"camino": "desde-cero", "version": 1,
                                     "pasos": [{s, t, m, leccion?, h?, ent?, premio?, obra?,
                                                "clase": {"leccion_id", "titulo", "curso",
-                                                         "url" | null, "inicio_s": null} | null}]}
+                                                         "url" | null, "inicio_s": null,
+                                                         "palabras": [{id, nombre, significado}]}
+                                               | null}]}
 
 Los pasos salen de `media/library/aula/roadmaps.json` (`pipeline/aula_roadmaps.py`, que lo valida al
 cargarlo). La clase de cada paso sale del catálogo vivo, el mismo de «Pregúntale a la clase»: la tabla
 `clases` con un minuto de caché (`os_pregunta_api._catalogo`). `url` es null si la lección no está en
 línea o si su liga no es real (http(s) y sin el relleno «POR-LLENAR»): el front esconde «Ver clase».
-`clase` es null en un paso sin clase o si la lección ya no está viva en la tabla.
+`palabras` son las del «Diccionario de la IA» que se explican en esa clase (server/diccionario; la
+página de cada una es /temario/<id>). `clase` es null en un paso sin clase o si la lección ya no está viva en la tabla.
 
 Reglas:
   - **Con login de miembro:** la exige el middleware de `server/auth.py` para todo /api. Su 401 trae
@@ -29,6 +32,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 
 from pipeline import aula_roadmaps, db
+from server import diccionario
 
 router = APIRouter(prefix="/api/os/roadmap", tags=["os-roadmap"])
 log = logging.getLogger("os_roadmap_api")
@@ -58,7 +62,11 @@ def _lecciones() -> list:
 
 
 def _armar(camino: str) -> dict | None:
-    return aula_roadmaps.armar(camino, _roadmaps(), _lecciones())
+    datos = aula_roadmaps.armar(camino, _roadmaps(), _lecciones())
+    for paso in datos["pasos"] if datos else []:
+        if paso["clase"]:
+            paso["clase"]["palabras"] = diccionario.de_clase(paso["clase"]["url"])
+    return datos
 
 
 @router.get("/{camino}")

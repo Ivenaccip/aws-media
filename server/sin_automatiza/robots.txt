@@ -5,6 +5,10 @@
 User-agent: *
 Allow: /$
 Allow: /entrar$
+Allow: /temario$
+Allow: /temario?
+Allow: /temario/
+Allow: /sitemap.xml$
 Allow: /glosario$
 Allow: /glosario?
 Allow: /glosario/
@@ -16,3 +20,5 @@ Allow: /enlaces.js
 Allow: /fuentes/
 Allow: /favicon.svg
 Disallow: /
+
+Sitemap: https://irremplazables.xyz/sitemap.xml

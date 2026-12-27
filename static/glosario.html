@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es">
-<!-- El «Diccionario de la IA» (así se llama para la gente; la dirección sigue siendo
-     /glosario): las palabras técnicas que salen en las clases, en un mapa que
+<!-- El «Diccionario de la IA» (así se llama para la gente; la dirección es
+     /temario): las palabras técnicas que salen en las clases, en un mapa que
      se mueve. Al abrir una palabra la página toma el color de su grupo. Sin sesión. La
      sirve server/app.py con la CSP de lo público, así que aquí no va nada en línea. Las
      palabras viven en glosario-datos.js y ?termino=token abre una. -->
@@ -11,14 +11,18 @@
 <title>Diccionario de la IA en español · Irremplazables</title>
 <meta name="description" content="Las palabras técnicas de la inteligencia artificial y la automatización, explicadas en español sencillo y con un ejemplo cada una.">
 <meta name="theme-color" content="#0b0b0c">
-<link rel="canonical" href="https://irremplazables.xyz/glosario">
+<link rel="canonical" href="https://irremplazables.xyz/temario">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_MX">
 <meta property="og:site_name" content="Irremplazables">
 <meta property="og:title" content="Diccionario de la IA en español">
 <meta property="og:description" content="Las palabras técnicas de la inteligencia artificial y la automatización, explicadas en español sencillo.">
-<meta property="og:url" content="https://irremplazables.xyz/glosario">
-<meta name="twitter:card" content="summary">
+<meta property="og:url" content="https://irremplazables.xyz/temario">
+<meta property="og:image" content="https://irremplazables.xyz/glosario-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Diccionario de la IA, de Irremplazables: 76 palabras en español sencillo">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="/glosario-logo.png">
 <link rel="preload" href="/fuentes/jakarta-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fuentes/jetbrains-mono-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
@@ -44,7 +48,7 @@
   </div>
 </div>
 <canvas id="mapa" aria-hidden="true"></canvas>
-<noscript><p>El mapa necesita JavaScript. Actívalo en tu navegador y vuelve a cargar la página, o mira <a href="/glosario/palabras">la lista completa</a>.</p></noscript>
+<noscript><p>El mapa necesita JavaScript. Actívalo en tu navegador y vuelve a cargar la página, o mira <a href="/temario/palabras">la lista completa</a>.</p></noscript>
 
 <div id="caja" role="search">
   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l4.5 4.5"/></svg>
@@ -53,7 +57,7 @@
 </div>
 
 <div id="botones">
-  <a id="ver-lista" href="/glosario/palabras">
+  <a id="ver-lista" href="/temario/palabras">
     <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/></svg>Lista
   </a>
   <button class="redondo" id="ver-info" type="button" aria-label="Acerca del diccionario" title="Acerca del diccionario">

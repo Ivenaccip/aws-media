@@ -21,6 +21,7 @@ import {
   MAX_TEXTO, minuto, pedirEstado, preguntar, SIN_REINTENTO, textoCuenta, textoEspera, tramo, vista,
   type Cuenta, type Escrita, type EstadoPregunta, type Respuesta, type Resultado,
 } from '../lib/pregunta';
+import { olvidaPregunta, paginaDe, palabrasDe, preguntaDe, preguntaPendiente } from '../lib/diccionario';
 import { ve } from '../lib/router';
 
 /** A dónde vuelve después de entrar: /entrar solo acepta rutas de este dominio y no «/»; /os/ lleva al OS en los dos modos. */
@@ -38,7 +39,7 @@ const cuentaDe = (c: Cuenta): Cuenta => ({ tope: c.tope, usos: c.usos, quedan: c
 export function Pregunta() {
   const [estado, setEstado] = useState<Resultado<EstadoPregunta> | null>(null);
   const [cuenta, setCuenta] = useState<Cuenta | null>(null);
-  const [txt, setTxt] = useState('');
+  const [txt, setTxt] = useState(() => preguntaDe(window.location.hash) || preguntaPendiente()); // desde el diccionario llega escrita, no enviada
   const [aviso, setAviso] = useState('');
   const [envio, setEnvio] = useState<Envio>({ fase: 'nada' });
   const pedido = useRef<AbortController | null>(null);
@@ -47,6 +48,8 @@ export function Pregunta() {
   const [espera, setEspera] = useState(0);
   /** Lo dice el back (GET /estado y cada respuesta); sin el dato, la pantalla no habla de guardar. */
   const [guarda, setGuarda] = useState(false);
+
+  useEffect(olvidaPregunta, []);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -276,6 +279,7 @@ function RespuestaEscrita({ r, e, pregunta, muestra, titulo }: { r: Respuesta; e
   const [on, setOn] = useState<number | null>(null);
   const porN = new Map(e.fuentes.map((f) => [f.n, f]));
   const cob = r.cobertura;
+  const palabras = palabrasDe(r.palabras);
   // con «ninguna» no se listan fuentes: tampoco se pintan citas que lleven a ellas
   const conFuentes = cob !== 'ninguna' && e.fuentes.length > 0;
   const hayGeneral = cob !== 'ninguna' && e.parrafos.some((p) => !p.citas.length);
@@ -386,6 +390,22 @@ function RespuestaEscrita({ r, e, pregunta, muestra, titulo }: { r: Respuesta; e
             })}
           </ol>
           <Ayuda>Al abrir la clase, adelanta el video al minuto que te marcamos.</Ayuda>
+        </section>
+      )}
+
+      {palabras.length > 0 && (
+        <section className="grupo" aria-labelledby="pq-p-t">
+          <h2 className="h3" id="pq-p-t">Palabras de esta respuesta</h2>
+          <ul className="pq-pal">
+            {palabras.map((p) => (
+              <li key={p.id}>
+                <a href={paginaDe(p)} target="_blank" rel="noopener noreferrer">
+                  <b>{p.nombre}<ArrowUpRight size={14} aria-hidden /></b>
+                  <span className="cap">{p.significado}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </section>

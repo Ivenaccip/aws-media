@@ -354,13 +354,22 @@ def costo_modelo():
     return round((3000 * 0.1 + 300 * 0.5) / 1_000_000, 6)
 
 
+def test_trae_las_palabras_del_diccionario_que_salen_en_la_respuesta(ia, monkeypatch):
+    from server import os_pregunta_api as api
+    vistos = []
+    monkeypatch.setattr(api.diccionario, "en_textos", lambda t: vistos.append(t) or [{"id": "token"}])
+    assert pedir(ia).json()["palabras"] == [{"id": "token"}]
+    assert vistos == [["Dile quién eres."]]           # los párrafos, no la pregunta
+
+
 def test_camino_feliz_redactado(ia):
     r = pedir(ia)
     assert r.status_code == 200, r.text
     c = r.json()
     assert set(c) == {"cobertura", "fuera_de_tema", "respuesta", "fuentes", "mejor", "otras",
                       "ruta", "antes", "tope", "usos", "quedan", "renueva_en_s", "se_renueva",
-                      "guarda"}
+                      "guarda", "palabras"}
+    assert c["palabras"] == []                     # «Dile quién eres.» no trae ninguna
     assert c["guarda"] is False                    # sin AULA_GUARDA_PREGUNTAS (PR C)
     assert (c["cobertura"], c["fuera_de_tema"]) == ("alta", False)
     assert c["respuesta"] == {"parrafos": [{"texto": "Dile quién eres.", "citas": [1, 2]}]}
