@@ -197,9 +197,8 @@ _LUPA = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a
 
 
 def _documento(titulo: str, descripcion: str, ruta: str, cuerpo: str, *,
-               familia: int | None = None, guion: str = "") -> str:
-    color = "" if familia is None else f' data-familia="{familia}"'
-    aqui = ' aria-current="page"' if ruta == "/glosario/palabras" else ""
+               guion: str = "") -> str:
+    aqui = "page" if ruta == "/glosario/palabras" else "true"
     return f"""<!doctype html>
 <html lang="es">
 <head>
@@ -207,7 +206,7 @@ def _documento(titulo: str, descripcion: str, ruta: str, cuerpo: str, *,
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(titulo)}</title>
 <meta name="description" content="{e(descripcion)}">
-<meta name="theme-color" content="#0b0b0c">
+<meta name="theme-color" content="#eeede8">
 <link rel="canonical" href="{SITIO}{ruta}">
 <meta property="og:type" content="article">
 <meta property="og:locale" content="es_MX">
@@ -221,10 +220,10 @@ def _documento(titulo: str, descripcion: str, ruta: str, cuerpo: str, *,
 <link rel="stylesheet" href="/glosario.css">
 <link rel="stylesheet" href="/glosario-paginas.css">
 </head>
-<body class="pagina"{color}>
+<body class="pagina">
 <header class="barra">
-  <a class="logo-fai" href="{SKOOL}" target="_blank" rel="noopener" aria-label="Irremplazables by FAI: ir a la comunidad en Skool"><img src="/glosario-irremplazables-blanco.png" alt="" width="656" height="180"></a>
-  <nav aria-label="Diccionario"><a href="/glosario/palabras"{aqui}>Palabras</a><a href="/glosario">Mapa</a></nav>
+  <a class="logo-fai" href="{SKOOL}" target="_blank" rel="noopener" aria-label="Irremplazables by FAI: ir a la comunidad en Skool"><img src="/glosario-irremplazables-negro.png" alt="" width="656" height="180"></a>
+  <nav aria-label="Diccionario"><a href="/glosario/palabras" aria-current="{aqui}">Palabras</a><a href="/glosario">Mapa</a></nav>
 </header>
 {cuerpo}
 <footer class="pie"><p>Diccionario de la IA</p><p><a href="/">Entrar a Irremplazables</a><a href="/privacidad">Aviso de privacidad</a><a href="/terminos">Términos</a></p></footer>
@@ -268,7 +267,7 @@ def lista() -> str:
 <div class="portadilla">
   <div>
     <p class="rotulo">Diccionario de la IA</p>
-    <h1>El vocabulario de la IA, <em>en español sencillo.</em></h1>
+    <h1>El vocabulario de la IA, en español sencillo</h1>
     <p class="entradilla">{total} palabras que salen en las clases, explicadas sin tecnicismos. Toca una para leer su explicación completa.</p>
   </div>
   <a class="al-mapa" href="/glosario">{_mapita()}<span>Abrir el mapa {_FLECHA}</span></a>
@@ -300,26 +299,27 @@ def _pagina(id_: str) -> str:
     sigue = "".join(f'<li><a href="/glosario/{o["id"]}"><i class="f{o["familia"]}"></i><b>{e(o["nombre"])}</b>'
                     f'<span>{e(o["significado"])}</span></a></li>' for o in (d["por_id"][x] for x in p["sigue"]))
     cuerpo = f"""<main>
-<div class="franja"><div>
-  <p class="migas"><a href="/glosario/palabras#g{p["familia"]}">{e(d["familias"][p["familia"]])}</a><span>{n + 1} / {total}</span></p>
+<div class="cabecera">
+  <nav class="migas" aria-label="Dónde estás"><a href="/glosario/palabras">Palabras</a><span aria-hidden="true">›</span><a href="/glosario/palabras#g{p["familia"]}"><i class="f{p["familia"]}"></i>{e(d["familias"][p["familia"]])}</a></nav>
+  <p class="rotulo">Palabra {n + 1} de {total}</p>
   <h1>{e(p["nombre"])}</h1>
   <p class="corta">{enlazar(p["significado"], id_)}</p>
   <a class="boton" href="/glosario?termino={id_}">Ver en el mapa {_FLECHA}</a>
-</div></div>
+</div>
 <div class="lectura">
   <article>
-    <aside class="ejemplo"><h2>Por ejemplo</h2><p>{enlazar(p["ejemplo"], id_)}</p></aside>
+    <aside class="ejemplo"><h2 class="rotulo">Por ejemplo</h2><p>{enlazar(p["ejemplo"], id_)}</p></aside>
 {explicacion(id_)}
   </article>
   <div class="lado">
-    <section><h2>Sigue con</h2><ul>{sigue}</ul></section>
-    <section><h2>En las clases</h2><a class="clase" href="{e(p["clase"]["url"])}" target="_blank" rel="noopener"><b>{e(p["clase"]["nombre"])}</b><span>Minuto {e(p["clase"]["minuto"])} · para miembros</span></a></section>
+    <section><h2 class="rotulo">Sigue con</h2><ul>{sigue}</ul></section>
+    <section><h2 class="rotulo">En las clases</h2><a class="clase" href="{e(p["clase"]["url"])}" target="_blank" rel="noopener"><b>{e(p["clase"]["nombre"])}</b><span>Minuto {e(p["clase"]["minuto"])} · para miembros</span></a></section>
   </div>
 </div>
-<nav class="vecinas" aria-label="Otras palabras"><a href="/glosario/{antes["id"]}" rel="prev"><small>Anterior</small><b>{e(antes["nombre"])}</b></a><a href="/glosario/{despues["id"]}" rel="next"><small>Siguiente</small><b>{e(despues["nombre"])}</b></a></nav>
+<nav class="vecinas" aria-label="Otras palabras"><a href="/glosario/{antes["id"]}" rel="prev"><small class="rotulo">Anterior</small><b>{e(antes["nombre"])}</b></a><a href="/glosario/{despues["id"]}" rel="next"><small class="rotulo">Siguiente</small><b>{e(despues["nombre"])}</b></a></nav>
 </main>"""
     return _documento(f'{p["nombre"]}: qué es y para qué sirve · Diccionario de la IA',
-                      p["significado"], f"/glosario/{id_}", cuerpo, familia=p["familia"])
+                      p["significado"], f"/glosario/{id_}", cuerpo)
 
 
 def pagina(id_: str) -> str | None:

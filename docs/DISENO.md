@@ -23,9 +23,12 @@ direcciones. El aspecto de cada paso no cambió.
 **Excepción del 2026-12-26 (dueño): `/glosario` tiene su propia paleta.** Cada grupo de
 palabras lleva su color y la página entera lo toma al abrir una; el mapa completo va sobre
 negro. Las letras son las del OS (Plus Jakarta Sans y JetBrains Mono). Los colores viven
-solo en `static/glosario.css`; `tests/test_glosario.py` revisa que se lean. La lista
-(`/glosario/palabras`) y la página de cada palabra (`/glosario/<palabra>`) usan esos mismos
-colores: fondo negro, y arriba una franja del color del grupo.
+solo en `static/glosario.css`; `tests/test_glosario.py` revisa que se lean. Eso vale
+para el mapa. La lista (`/glosario/palabras`) y la página de cada palabra
+(`/glosario/<palabra>`) llevan el sistema de diseño Irremplazables, el mismo del OS
+(dueño, 27-dic-2026): lienzo crema, tarjetas blancas sin sombra, tinta y un solo acento
+ámbar, con los valores de `os/src/styles/tokens.css`. Ahí el color del grupo queda solo en
+la bolita junto a su nombre.
 
 Esta carta manda sobre cualquier gusto de agente. Si algo no está aquí, se
 decide con el dueño y se agrega aquí antes de usarlo.

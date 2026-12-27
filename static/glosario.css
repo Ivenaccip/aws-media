@@ -10,6 +10,10 @@
   --punto-0:#7d88ff;--punto-1:#ff5964;--punto-2:#b388ff;--punto-3:#ffd23e;--punto-4:#2fd49a;
   --punto-5:#ff8a3d;--punto-6:#9bd4ff;--punto-7:#d6ff5c;--punto-8:#ff9fcd;
   --noche:#0b0b0c;--claro:#ffffff;
+  /* la lista y la página de cada palabra: el sistema de diseño Irremplazables, copiado de
+     os/src/styles/tokens.css. El ámbar es el único acento: botón principal, sección activa y foco. */
+  --lienzo:#eeede8;--tarjeta:#ffffff;--apagado:#f6f5f1;--filo:#e1e0db;--letra:#0b0b0c;--letra-2:#55555c;
+  --ambar:#b8822f;--ambar-claro:#d39a43;--ambar-suave:#fbf6ec;--ambar-filo:#edd6a3;
   --sans:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;
   --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
   --hoja:max(400px,33.4vw);

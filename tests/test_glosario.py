@@ -171,6 +171,21 @@ def test_todo_se_puede_leer_en_cada_color(grupo):
         assert _contraste(_mezcla(tema["tinta"], fondo, 0.86), fondo) >= 4.5
 
 
+def test_la_lista_y_las_palabras_llevan_los_colores_del_sistema_de_diseno():
+    """Dueño, 27-dic-2026: «in the style of irremplazables design system». Los valores son los
+    del OS; si allá cambia la marca, esto avisa."""
+    os_ = dict(re.findall(r"--([\w-]+): (#[0-9a-f]{6});", (RAIZ / "os/src/styles/tokens.css").read_text(encoding="utf-8")))
+    aqui = dict(re.findall(r"--([\w-]+):(#[0-9a-f]{6})", CSS))
+    for nuestro, suyo in {"lienzo": "ink-100", "tarjeta": "white", "apagado": "ink-50", "filo": "ink-200", "letra": "ink-950",
+                          "letra-2": "ink-600", "ambar": "gold-600", "ambar-claro": "gold-500", "ambar-suave": "gold-50",
+                          "ambar-filo": "gold-200"}.items():
+        assert aqui[nuestro] == os_[suyo], nuestro
+    for letra, fondo in (("letra", "lienzo"), ("letra-2", "lienzo"), ("letra-2", "tarjeta"), ("letra-2", "apagado"),
+                         ("letra-2", "ambar-suave"), ("letra", "ambar"), ("letra", "ambar-claro"), ("tarjeta", "letra")):
+        assert _contraste(aqui[letra], aqui[fondo]) >= 4.5, (letra, fondo)
+    assert f'<meta name="theme-color" content="{aqui["lienzo"]}">' in diccionario.lista()
+
+
 def test_los_colores_solo_se_escriben_en_el_css():
     """El mapa los lee de ahí: un color suelto en el JS se quedaría atrás al cambiar uno."""
     for nombre in CON_SU_PALETA - {"glosario.css"}:
