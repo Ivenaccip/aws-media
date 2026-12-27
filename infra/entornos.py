@@ -174,9 +174,9 @@ class Entorno:
     pregunta_ia: bool = False
     # Guardar las preguntas de «Pregúntale a la clase» SIN NOMBRE 30 días, para mejorar las clases
     # (pedido del dueño, 24 dic 2026; pipeline/dynamo/preguntas_clase.py). Con True el CDK pone
-    # AULA_GUARDA_PREGUNTAS=1 en la Lambda del API. El aviso de privacidad publicado promete que la
-    # pregunta no se guarda: en prod NO se enciende hasta publicar el aviso nuevo con el permiso del
-    # dueño. Solo vale con `pregunta_ia` (lo fija `__post_init__`).
+    # AULA_GUARDA_PREGUNTAS=1 en la Lambda del API. El aviso de privacidad lo dice desde la
+    # versión 2026-12-24: con un aviso anterior no se enciende. Solo vale con `pregunta_ia` (lo fija
+    # `__post_init__`).
     guarda_preguntas: bool = False
     # OS·81 (M6): ¿el entorno todavía tiene Aurora? Con False el API, los jobs y el invitador no
     # reciben la base: sin DB_CLUSTER_ARN/DB_SECRET_ARN, sin STATE_BACKEND=postgres y sin permiso de
@@ -232,6 +232,12 @@ PROD = Entorno(
     # aws-media-jobs y le pasa la cola al API. Las claves de Loom y Pinecone ya están en
     # /media-ivenaccip/env (las copió el dueño de dev ese día).
     grabaciones=True,
+    # «Pregúntale a la clase» en prod (lo pidió el dueño el 24 dic 2026, después de probarla en dev):
+    # contesta con los fragmentos de aula-v1 y guarda las preguntas sin nombre 30 días. Va junto con
+    # el aviso de privacidad 2026-12-24, que se anuncia en la comunidad ANTES del deploy (sección 12).
+    # Fusionarlo no cambia prod; el deploy sí.
+    pregunta_ia=True,
+    guarda_preguntas=True,
 )
 
 # Sin dominio público a propósito: con el de prod, el correo de invitación de

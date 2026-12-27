@@ -303,12 +303,22 @@ def test_la_ruta_vive_en_la_app_con_la_puerta(os_dynamo, monkeypatch):
 # ---------------------------------------------------------------------------
 # el interruptor por entorno
 
-def test_se_guarda_solo_en_dev_y_solo_con_la_respuesta_redactada():
+def test_se_guarda_en_dev_y_prod_y_solo_con_la_respuesta_redactada():
     import dataclasses
     from infra.entornos import DEV, PROD
-    assert DEV.guarda_preguntas is True and PROD.guarda_preguntas is False
+    assert DEV.guarda_preguntas is True and PROD.guarda_preguntas is True
     with pytest.raises(ValueError, match="guarda_preguntas"):
-        dataclasses.replace(PROD, guarda_preguntas=True)
+        dataclasses.replace(PROD, pregunta_ia=False)
+
+
+@pytest.mark.parametrize("ruta", ["static/privacidad.html", "server/sin_automatiza/privacidad.html"])
+def test_el_aviso_dice_lo_que_se_guarda(ruta):
+    """Prod guarda las preguntas: las dos copias del aviso lo dicen, con el plazo del código."""
+    from pathlib import Path
+    texto = (Path(__file__).resolve().parents[1] / ruta).read_text(encoding="utf-8")
+    assert "guardamos tu pregunta sin tu nombre" in texto
+    assert f"<dt>Tus preguntas a la clase</dt><dd>{guardadas.DIAS} días;" in texto
+    assert "para escribir la respuesta con los pedazos de las clases" in texto
 
 
 def test_el_interruptor_no_viaja_a_ssm():

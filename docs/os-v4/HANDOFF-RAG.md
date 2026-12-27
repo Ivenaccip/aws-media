@@ -358,7 +358,7 @@ Responde `202 {"id": "…", "estado": "armando"}`.
 #### 5.2.1 Con la respuesta redactada (24 dic 2026, `AULA_PREGUNTA_IA=1`)
 
 Lo pidió el dueño para probarlo en dev. Se enciende por entorno en `infra/entornos.py` (`pregunta_ia`:
-dev sí, prod no); con el interruptor apagado todo sigue como arriba. Código: `pipeline/aula_respuesta.py`,
+dev y prod); con el interruptor apagado todo sigue como arriba. Código: `pipeline/aula_respuesta.py`,
 el prompt en `prompts/pregunta_system.md`. **Contesta siempre** (decisión del dueño, el mismo día):
 primero con las clases y, si no alcanzan, con conocimiento general del modelo.
 
@@ -414,8 +414,8 @@ primero con las clases y, si no alcanzan, con conocimiento general del modelo.
 #### 5.2.2 Las preguntas guardadas sin nombre (24 dic 2026, `AULA_GUARDA_PREGUNTAS=1`)
 
 El dueño quiere usarlas para clasificarlas, dar recursos extra y mejorar las respuestas. Interruptor por
-entorno en `infra/entornos.py` (`guarda_preguntas`: dev sí, prod NO hasta publicar el aviso de privacidad
-nuevo con su permiso; solo vale con `pregunta_ia`). Código: `pipeline/dynamo/preguntas_clase.py`.
+entorno en `infra/entornos.py` (`guarda_preguntas`: dev y prod; el aviso de privacidad lo dice
+desde la versión 2026-12-24; solo vale con `pregunta_ia`). Código: `pipeline/dynamo/preguntas_clase.py`.
 
 - **Qué se guarda:** el texto con correos, teléfonos y ligas tapados (`[correo]`, `[teléfono]`, `[liga]`),
   el día de México, la cobertura y los `leccion_id` citados. **Qué no:** quién la hizo (ni sub, ni correo,
