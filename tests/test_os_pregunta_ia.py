@@ -188,6 +188,13 @@ def test_el_texto_se_limpia_de_numeros_de_cita_ligas_y_caracteres_invisibles():
     assert r.parrafos[0]["texto"] == "Dile quién eres y qué quieres. Listo. Entra a o a ya."
 
 
+def test_las_negritas_de_markdown_no_llegan_a_la_pantalla():
+    """La pantalla pinta texto plano: en la medición del 24 dic salió «**Schedule**»."""
+    s = salida("alta", [{"texto": "Entra a **Schedule** y elige **cada día**. 2 ** 3 se queda.", "citas": [1]}])
+    r = aula_respuesta.validar(s, F3)
+    assert r.parrafos[0]["texto"] == "Entra a Schedule y elige cada día. 2 ** 3 se queda."
+
+
 def test_a_lo_mas_max_parrafos():
     s = salida("alta", [{"texto": f"Párrafo {i}.", "citas": [1]} for i in range(9)])
     assert len(aula_respuesta.validar(s, F3).parrafos) == aula_respuesta.MAX_PARRAFOS
@@ -347,13 +354,22 @@ def costo_modelo():
     return round((3000 * 0.1 + 300 * 0.5) / 1_000_000, 6)
 
 
+def test_trae_las_palabras_del_diccionario_que_salen_en_la_respuesta(ia, monkeypatch):
+    from server import os_pregunta_api as api
+    vistos = []
+    monkeypatch.setattr(api.diccionario, "en_textos", lambda t: vistos.append(t) or [{"id": "token"}])
+    assert pedir(ia).json()["palabras"] == [{"id": "token"}]
+    assert vistos == [["Dile quién eres."]]           # los párrafos, no la pregunta
+
+
 def test_camino_feliz_redactado(ia):
     r = pedir(ia)
     assert r.status_code == 200, r.text
     c = r.json()
     assert set(c) == {"cobertura", "fuera_de_tema", "respuesta", "fuentes", "mejor", "otras",
                       "ruta", "antes", "tope", "usos", "quedan", "renueva_en_s", "se_renueva",
-                      "guarda"}
+                      "guarda", "palabras"}
+    assert c["palabras"] == []                     # «Dile quién eres.» no trae ninguna
     assert c["guarda"] is False                    # sin AULA_GUARDA_PREGUNTAS (PR C)
     assert (c["cobertura"], c["fuera_de_tema"]) == ("alta", False)
     assert c["respuesta"] == {"parrafos": [{"texto": "Dile quién eres.", "citas": [1, 2]}]}
@@ -625,9 +641,9 @@ def test_con_el_interruptor_apagado_es_como_hoy(ia, monkeypatch, valor):
 # ---------------------------------------------------------------------------
 # el interruptor por entorno
 
-def test_encendida_solo_en_dev():
+def test_encendida_en_dev_y_en_prod():
     from infra.entornos import DEV, PROD
-    assert DEV.pregunta_ia is True and PROD.pregunta_ia is False
+    assert DEV.pregunta_ia is True and PROD.pregunta_ia is True
 
 
 def test_el_api_lee_el_interruptor(monkeypatch):

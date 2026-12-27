@@ -34,7 +34,7 @@ from pipeline.config import settings
 from pipeline.storage import media_root, videos_root
 from pipeline import creditos, db, jobs, media_sync
 from pipeline import publico as freno
-from server import app_vieja, auth, aviso, imagen_cola, migracion, publico_api, web
+from server import app_vieja, auth, aviso, diccionario, imagen_cola, migracion, publico_api, web
 from server.admin_api import router as admin_router
 from server.agenda_api import router as agenda_router
 from server.metricas_api import router as metricas_router
@@ -1222,7 +1222,7 @@ def archivo(id_: str, nombre: str):
 # nombre (.v1.woff2) y pesan 30-40 KB cada una.
 INMUTABLES = {"orbe-gpu.v1.js", "orbe.v1.wgsl",
               "geist-latin.v1.woff2", "bricolage-latin.v1.woff2",
-              # las del OS, para /glosario
+              # las del OS, para /temario
               "jakarta-latin.v1.woff2", "jetbrains-mono-latin.v1.woff2"}
 # python:3.10-slim no trae /etc/mime.types y la tabla interna de Python no
 # conoce .woff2: sin esto la fuente saldría como text/plain.
@@ -1252,7 +1252,7 @@ def _es_html(resp) -> bool:
 # sirven llenas, por su ruta limpia
 PLANTILLAS = {"automatiza.html": "/automatiza", "privacidad.html": "/privacidad",
               "terminos.html": "/terminos", "acceso.html": "/acceso",
-              "glosario.html": "/glosario",
+              "glosario.html": "/temario",
               # RAG·35: las de la baja solo existen con un token; crudas, a /automatiza
               "baja.html": "/automatiza", "baja-hecha.html": "/automatiza"}
 # 14-oct-2026 · donde /automatiza no se sirve (pipeline/publico.py `publicado`,
@@ -1413,6 +1413,11 @@ def _pagina_publica(request: Request, nombre: str, *, indexable: bool = True,
         return HTMLResponse("<!doctype html><title>No encontrada</title>"
                             "<p>Esta página no existe.</p>", status_code=404,
                             headers={**_CABECERAS_PUBLICAS, **_NO_INDEXAR})
+    return _responder_publica(request, cuerpo, indexable=indexable, status=status)
+
+
+def _responder_publica(request: Request, cuerpo: str, *, indexable: bool = True,
+                       status: int = 200):
     cabeceras = dict(_CABECERAS_PUBLICAS)
     if not (indexable and _se_indexa(request)):
         cabeceras.update(_NO_INDEXAR)
@@ -1571,18 +1576,65 @@ def _acceso(request: Request):
     return _pagina_publica(request, "acceso.html")
 
 
-# El glosario público (pedido del dueño, 22-dic-2026): las palabras técnicas de las clases,
-# sin sesión y sin tocar ninguna base. No depende de /automatiza ni de la app vieja.
-# ?termino=token abre una palabra; lo lee static/glosario.js.
-@app.api_route("/glosario", methods=["GET", "HEAD"], include_in_schema=False)
-def _glosario(request: Request):
+# El «Diccionario de la IA» (pedido del dueño, 22-dic-2026): las palabras técnicas de las clases,
+# sin sesión y sin tocar ninguna base. No depende de /automatiza ni de la app vieja. Vive en
+# /temario desde el 27-dic-2026 (dueño): el mapa en /temario (?termino=token abre una palabra;
+# lo lee static/glosario.js), la lista en /temario/palabras y una página por palabra. Las
+# dos últimas las arma server/diccionario con server/diccionario/palabras/<palabra>.md.
+@app.api_route("/temario", methods=["GET", "HEAD"], include_in_schema=False)
+def _diccionario_mapa(request: Request):
     return _pagina_publica(request, "glosario.html")
 
 
+@app.api_route("/temario/palabras", methods=["GET", "HEAD"], include_in_schema=False)
+def _diccionario_lista(request: Request):
+    return _responder_publica(request, diccionario.lista())
+
+
+@app.api_route("/temario/{palabra}", methods=["GET", "HEAD"], include_in_schema=False)
+def _diccionario_palabra(request: Request, palabra: str):
+    cuerpo = diccionario.pagina(palabra)
+    if cuerpo is None:
+        return _responder_publica(request, diccionario.no_esta(), indexable=False, status=404)
+    return _responder_publica(request, cuerpo)
+
+
+# Las direcciones de antes (/glosario salió en producción el 24-dic-2026) y las que traen barra
+# al final. 301 y no 302, como en las demás, para que el buscador pase a la dirección nueva lo
+# que ya sabía de la vieja. El no-store evita que un navegador se lo guarde para siempre.
+@app.api_route("/temario/", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/glosario", methods=["GET", "HEAD"], include_in_schema=False)
 @app.api_route("/glosario/", methods=["GET", "HEAD"], include_in_schema=False)
 @app.api_route("/glosario.html", methods=["GET", "HEAD"], include_in_schema=False)
-def _glosario_otras(request: Request):
-    return RedirectResponse(_con_query("/glosario", request), status_code=302)
+def _diccionario_otras(request: Request):
+    return RedirectResponse(_con_query(diccionario.RUTA, request), status_code=301, headers=_NO_GUARDAR)
+
+
+@app.api_route("/temario/{palabra}/", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/glosario/{palabra}", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/glosario/{palabra}/", methods=["GET", "HEAD"], include_in_schema=False)
+def _diccionario_palabra_otras(request: Request, palabra: str):
+    if palabra != "palabras" and not diccionario.existe(palabra):
+        return _responder_publica(request, diccionario.no_esta(), indexable=False, status=404)
+    return RedirectResponse(f"{diccionario.RUTA}/{palabra}", status_code=301, headers=_NO_GUARDAR)
+
+
+# Las palabras para el mapa. Salen de la tabla (server/diccionario/datos.py), con las mismas
+# reglas de caché que el resto del JS. X-Diccionario dice si salieron de la tabla o de la copia.
+@app.api_route("/glosario-datos.js", methods=["GET", "HEAD"], include_in_schema=False)
+def _diccionario_datos(request: Request):
+    cuerpo, origen = diccionario.js()
+    etag = '"' + hashlib.sha256(cuerpo.encode()).hexdigest()[:32] + '"'
+    cabeceras = {**_REVALIDA_BORDE, "ETag": etag, "X-Diccionario": origen}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=cabeceras)
+    return Response(cuerpo, media_type="text/javascript", headers=cabeceras)
+
+
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
+def _sitemap(request: Request):
+    return Response(diccionario.sitemap(), media_type="application/xml",
+                    headers={**_SIN_CACHE, **({} if _se_indexa(request) else _NO_INDEXAR)})
 
 
 # El montaje «/» de abajo sirve cualquier archivo de static/, y estas tres son

@@ -56,6 +56,10 @@ export const RESPUESTA_MUESTRA: Respuesta = {
       url: 'https://www.skool.com/irremplazables/classroom/00fb9fa3?md=3d01892105f943bb83e2001c1c147029', inicio_s: 40, fragmento: FRAG,
     },
   ],
+  palabras: [
+    { id: 'prompt', nombre: 'Prompt', significado: 'La instrucción o pregunta que le escribes a la IA. «Prompting» es saber escribirlas.' },
+    { id: 'contexto', nombre: 'Contexto', significado: 'La información que la IA tiene a la mano para responderte: lo que le contaste, tus archivos y lo ya platicado.' },
+  ],
   tope: 20,
   usos: 3,
   quedan: 17,

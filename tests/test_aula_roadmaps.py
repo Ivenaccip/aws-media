@@ -245,7 +245,7 @@ def test_get_devuelve_los_16_pasos(api, camino):
     for p in d["pasos"]:
         assert "clase" in p
         if p["clase"] is not None:
-            assert set(p["clase"]) == {"leccion_id", "titulo", "curso", "url", "inicio_s"}
+            assert set(p["clase"]) == {"leccion_id", "titulo", "curso", "url", "inicio_s", "palabras"}
             assert p["clase"]["leccion_id"] == p["leccion"]
 
 

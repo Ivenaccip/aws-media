@@ -1,4 +1,5 @@
-// Router mínimo por hash: #/inicio, #/ficha/camino… Sin dependencias.
+// Router mínimo por hash: #/inicio, #/ficha/camino… Sin dependencias. Lo que vaya después de un «?»
+// no cambia la pantalla: lo lee cada una (#/herramientas/pregunta?palabra=Token).
 import { useEffect, useState } from 'react';
 
 export type Ruta =
@@ -52,7 +53,7 @@ const RUTA: Record<string, Ruta> = {
 const HASH: Record<Ruta, string> = Object.fromEntries(Object.entries(RUTA).filter(([k]) => k).map(([k, v]) => [v, k])) as Record<Ruta, string>;
 
 export const hashDe = (r: Ruta): string => '#/' + HASH[r];
-const leer = (): Ruta => RUTA[window.location.hash.replace(/^#\/?/, '').replace(/\/$/, '')] ?? 'entrar';
+const leer = (): Ruta => RUTA[window.location.hash.replace(/\?.*$/, '').replace(/^#\/?/, '').replace(/\/$/, '')] ?? 'entrar';
 
 export function ve(r: Ruta): void {
   if (leer() === r) return;

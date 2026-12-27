@@ -44,7 +44,9 @@ from pipeline import publico as freno
 # 2026-12-22: Loom, StickyHive (avisos de altas y bajas, lecciones y anuncios de
 # las clases grabadas) y las clases grabadas en AssemblyAI y OpenAI, que aprobó
 # el dueño (docs/os-v4/BORRADOR-AVISO-LOOM-STICKYHIVE.md).
-AVISO_VERSION = "2026-12-22"
+# 2026-12-24: «Pregúntale a la clase» en prod: OpenAI escribe la respuesta y la
+# pregunta se guarda sin nombre 30 días (secciones 2, 4, 5, 6 y 8).
+AVISO_VERSION = "2026-12-24"
 RECONTACTO_TEXTO = ("Quiero recibir por correo nuevas automatizaciones y "
                     "tutoriales de Irremplazables.")
 
@@ -73,7 +75,7 @@ DATOS = {
                          "correo, pero aún no lo entrega a ningún servicio de envío. "
                          "Cuando lo haya, lo nombraremos aquí y publicaremos una versión "
                          "nueva de este aviso."),
-    "fecha_aviso": "22 de diciembre de 2026",
+    "fecha_aviso": "24 de diciembre de 2026",
     "aviso_version": AVISO_VERSION,
     "recontacto_texto": RECONTACTO_TEXTO,
     # los topes de largo salen del freno (RAG·7): la página y el servidor no

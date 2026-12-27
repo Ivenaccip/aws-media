@@ -180,13 +180,15 @@ function MisHerramientas() {
                 <b>{x.t}</b>
                 <span className="cap">{st.tipo === 'bloqueada' ? st.motivo : st.tipo === 'pronto' ? 'Próximamente' : x.corta ?? x.d}</span>
               </span>
-              {st.tipo === 'abre' ? <ArrowRight size={18} aria-hidden /> : <Lock size={16} aria-hidden />}
+              {st.tipo === 'abre' ? <ArrowRight size={18} aria-hidden /> : st.tipo === 'pagina' ? <ExternalLink size={18} aria-hidden /> : <Lock size={16} aria-hidden />}
             </>
           );
           return (
             <li key={x.t}>
               {st.tipo === 'abre' ? (
                 <button type="button" className="mh-c" onClick={() => ve(st.ruta)}>{dentro}</button>
+              ) : st.tipo === 'pagina' ? (
+                <a className="mh-c" href={st.url} target="_blank" rel="noopener noreferrer">{dentro}</a>
               ) : (
                 <div className="mh-c off">{dentro}</div>
               )}

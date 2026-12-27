@@ -6,7 +6,7 @@
          "preguntas": [{"texto", "dia", "cobertura", "clases": [{"leccion_id", "titulo"}]}],
          "siguiente": "<cursor>" | null}
 
-Solo admin. Lo guarda `server/os_pregunta_api.py` con `AULA_GUARDA_PREGUNTAS=1` (dev sí, prod no);
+Solo admin. Lo guarda `server/os_pregunta_api.py` con `AULA_GUARDA_PREGUNTAS=1` (dev y prod);
 la forma y las reglas viven en `pipeline/dynamo/preguntas_clase.py`:
 
   - Solo los últimos `preguntas_clase.DIAS` días (30), de lo más nuevo a lo más viejo, aunque el

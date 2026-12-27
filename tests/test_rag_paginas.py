@@ -155,6 +155,9 @@ HUELLAS_AVISO = {
     # Loom, StickyHive y las clases grabadas, que aprobó el dueño el 22-dic-2026:
     # docs/os-v4/BORRADOR-AVISO-LOOM-STICKYHIVE.md
     "2026-12-22": "3b8155d9c73c42a3b534259c992977ecece9c1ef044b823e31929298693d970a",
+    # «Pregúntale a la clase» en prod: OpenAI escribe la respuesta y la pregunta se guarda sin
+    # nombre 30 días (24-dic-2026)
+    "2026-12-24": "fcbe0f9da5cb91a1c33dd71cb36df0a7c20ce30dff474acd1a160708deb6ee0f",
 }
 
 

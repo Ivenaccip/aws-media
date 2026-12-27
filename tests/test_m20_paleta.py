@@ -114,14 +114,15 @@ def _web(*patrones: str) -> list[Path]:
             if not {"node_modules", "dist", "playwright-report", "test-results"} & set(p.relative_to(web).parts)]
 
 
-# Las páginas de static/ que llevan la paleta del OS (os/src/styles/tokens.css), no esta:
-# decisión del dueño, 22-dic-2026. No quedan sin vigilar: tests/test_glosario.py exige que sus
-# colores salgan de esos tokens. Agregar una aquí obliga a vigilarla allá.
-CON_PALETA_DEL_OS = {"glosario.html", "glosario.css", "glosario.js", "glosario-datos.js"}
+# El glosario público no lleva esta paleta: cada grupo de palabras tiene su color (dueño,
+# 26-dic-2026). No queda sin vigilar: tests/test_glosario.py fija dónde se escriben esos
+# colores y que cada pareja se lea. Agregar un archivo aquí obliga a vigilarlo allá.
+CON_SU_PALETA = {"glosario.html", "glosario.css", "glosario.js", "glosario-mapa.js", "glosario-entrada.js",
+                 "glosario-paginas.css", "glosario-lista.js"}
 
 ARCHIVOS = sorted(
     [p for patron in ("*.html", "*.js", "*.css")    # UI·10: la carta de diseño hecha CSS también se vigila
-     for p in ESTATICOS.glob(patron) if p.name not in CON_PALETA_DEL_OS]
+     for p in ESTATICOS.glob(patron) if p.name not in CON_SU_PALETA]
     + list((RAIZ / "tools" / "editor").glob("*.html"))
     # UI·1: y las pantallas nuevas, antes de que exista la primera
     + _web("**/*.html", "src/**/*.ts", "src/**/*.tsx", "src/**/*.css")

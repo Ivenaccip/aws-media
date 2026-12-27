@@ -3,9 +3,10 @@
 // corchetes — [DESCUENTO], [fecha], [Clase de COI]… — lo llena el dueño.
 import type { LucideIcon } from 'lucide-react';
 import {
-  Bot, CalendarClock, Eye, FileText, Flame, GraduationCap, Library, MessageCircle, RefreshCw, Sparkles, TrendingUp, Video, Workflow,
+  BookA, Bot, CalendarClock, Eye, FileText, Flame, GraduationCap, Library, MessageCircle, RefreshCw, Sparkles, TrendingUp, Video, Workflow,
 } from 'lucide-react';
 
+import { DICCIONARIO } from '../lib/diccionario';
 import type { Ruta } from '../lib/router';
 import caminosAula from './caminos.json';
 
@@ -160,6 +161,8 @@ export interface Herramienta {
   premio?: true;
   /** La pantalla que abre «Abrir». Sin ella, la herramienta dice «Próximamente» y no tiene botón. */
   abre?: Ruta;
+  /** Abre una página del sitio que no pide cuenta, en otra pestaña (el diccionario). */
+  pagina?: string;
   /** Lo que dice en «Mis herramientas» de Inicio (más corto que `d`). */
   corta?: string;
 }
@@ -167,6 +170,7 @@ export const HERR: readonly Herramienta[] = [
   { cat: 'Central', t: 'COI', ico: FileText, d: 'Diseña un prompt: Contexto, Objetivo e Instrucciones.', premio: true, abre: 'coi', corta: 'Arma un prompt en segundos' },
   { cat: 'Central', t: 'Biblioteca de prompts', ico: Library, d: 'Prompts listos para copiar, usar y fijar.', abre: 'biblioteca', corta: 'Listos para copiar y usar' },
   { cat: 'Central', t: 'Pregúntale a la clase', ico: MessageCircle, d: 'Pregunta algo y te responde con la clase y el minuto. También vive en cada paso de tu roadmap.', abre: 'pregunta', corta: 'Te responde con la clase y el minuto' },
+  { cat: 'Central', t: 'Diccionario de la IA', ico: BookA, d: 'Las palabras técnicas de las clases, en español sencillo y con un ejemplo.', pagina: DICCIONARIO, corta: 'Las palabras técnicas, fáciles' },
   { cat: 'Marketing', t: 'Agenda tus publicaciones', ico: CalendarClock, d: 'Programa tus posts en todas tus redes.', nota: 'Con Blotato, aparte' },
   { cat: 'Marketing', t: 'Investiga tu competencia', ico: Eye, d: 'Qué le está funcionando a quien vigilas.', nota: 'Con Blotato, aparte' },
   { cat: 'Marketing', t: 'Ver mis métricas', ico: TrendingUp, d: 'Cómo rinden tus publicaciones.', nota: 'Con Blotato, aparte' },

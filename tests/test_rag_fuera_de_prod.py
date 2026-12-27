@@ -30,22 +30,25 @@ PID = "AbCdEfGhIjKlMn_-"
 LEGALES = ("privacidad.html", "terminos.html")
 # sha256 de server/sin_automatiza/: static/terminos.html y static/robots.txt de
 # main en 98548db (versión 2026-10-03, PR 174), lo que producción publica desde
-# el 3-oct-2026, y privacidad.html en su versión 2026-12-22 (Loom, StickyHive y las
-# clases grabadas, que aprobó el dueño el 22-dic-2026; la 2026-12-17 era
+# el 3-oct-2026, y privacidad.html en su versión 2026-12-24 (las respuestas de «Pregúntale a la
+# clase»; la 2026-12-22 era
+# 7c998de123e7cec9ced1ea5239b45117c3bf5c5ad0c12d622dc9405ca22007ff, la 2026-12-17
 # f48532a1518a0fdf07979ba86fddfcc92fb6271c462173db5bd827c7206626e7 y la 2026-10-03
 # 56dbde79635c7f7a6bd8d9be01bf69d2557439e2ecda5b542f94a65b092f1afc). Cambiar la
 # huella de una legal es cambiar el texto legal de producción: se anuncia en la
 # comunidad antes de que valga (términos §11, privacidad §12) y luego se cambia
 # aquí. robots.txt suma /glosario desde el 22-dic-2026 (página pública que pidió el
-# dueño; antes era e704c957708d31e9c3fe351e27165d4ccc14461e435c74f6d634863b4266847e).
+# dueño; antes era e704c957708d31e9c3fe351e27165d4ccc14461e435c74f6d634863b4266847e) y /glosario/ desde el
+# 27-dic-2026 (una página por palabra; antes a088026c0148c8fc165de1c210154f932584a3225cf9ae72a18a71ab86df7b12). Ese mismo día
+# la dirección pasó a /temario (lo pidió el dueño) y se sumó /sitemap.xml.
 HUELLAS_PRODUCCION = {
-    "privacidad.html": "7c998de123e7cec9ced1ea5239b45117c3bf5c5ad0c12d622dc9405ca22007ff",
+    "privacidad.html": "83bf54bfc38ce1797cef474130918861f24024ff2b3192113b6c1baebf623847",
     "terminos.html": "1dafbb0ecf072e31f2270afaf89cbab4acde9aa24e2f51e95e8f178c1be1b736",
-    "robots.txt": "552f559a53a40136ce70c16048a61137642ed14e5737880e1ab37c93adbd8afd",
+    "robots.txt": "dca0892e0ed3d8c967c2487e2f0a6c6ffcc9865c04fa6115353dfe0760033f33",
 }
 # La versión que dice cada legal de producción arriba. La de privacidad es la misma que
-# AVISO_VERSION de la plantilla (2026-12-22): sus secciones 1 a 13 dicen lo mismo.
-VERSIONES_PRODUCCION = {"privacidad.html": "2026-12-22", "terminos.html": "2026-10-03"}
+# AVISO_VERSION de la plantilla (2026-12-24): sus secciones 1 a 13 dicen lo mismo.
+VERSIONES_PRODUCCION = {"privacidad.html": "2026-12-24", "terminos.html": "2026-10-03"}
 
 
 def _como_produccion(monkeypatch):
@@ -192,7 +195,7 @@ def test_en_produccion_robots_es_el_de_siempre(produccion):
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/plain")
     assert hashlib.sha256(r.content).hexdigest() == HUELLAS_PRODUCCION["robots.txt"]
     assert "automatiza" not in r.text.split("User-agent:")[1]
-    assert "Allow: /privacidad" not in r.text and r.text.rstrip().endswith("Disallow: /")
+    assert "Allow: /privacidad" not in r.text and "\nDisallow: /\n\nSitemap: https://irremplazables.xyz/sitemap.xml" in r.text
 
 
 def test_en_dev_robots_es_el_de_static(dev):

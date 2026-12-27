@@ -11,12 +11,16 @@
 User-agent: *
 Allow: /$
 Allow: /entrar$
+Allow: /temario$
+Allow: /temario?
+Allow: /temario/
+Allow: /sitemap.xml$
 Allow: /glosario$
 Allow: /glosario?
+Allow: /glosario/
 Allow: /glosario.css
 Allow: /glosario.js
-Allow: /glosario-datos.js
-Allow: /glosario-logo.png
+Allow: /glosario-
 Allow: /automatiza$
 Allow: /automatiza?
 Allow: /privacidad$
@@ -31,3 +35,5 @@ Allow: /automatiza-og.png
 Allow: /fuentes/
 Allow: /favicon.svg
 Disallow: /
+
+Sitemap: https://irremplazables.xyz/sitemap.xml

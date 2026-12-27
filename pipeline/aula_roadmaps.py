@@ -46,7 +46,8 @@ MAX_MINUTOS = 240
 PATRON_CAMINO = re.compile(r"[a-z0-9-]{1,40}")
 
 # Copias de os/src/data/contenido.ts (HERR[].t y TipoObra): el front pinta con estos valores.
-HERRAMIENTAS = ("COI", "Biblioteca de prompts", "Pregúntale a la clase", "Agenda tus publicaciones",
+HERRAMIENTAS = ("COI", "Biblioteca de prompts", "Pregúntale a la clase", "Diccionario de la IA",
+                "Agenda tus publicaciones",
                 "Investiga tu competencia", "Ver mis métricas", "Publicaciones automáticas",
                 "Constructor", "Asistente")
 TIPOS_OBRA = ("COI", "Texto", "Proyecto", "Imagen", "Entrega", "Cotización", "Automatización")
