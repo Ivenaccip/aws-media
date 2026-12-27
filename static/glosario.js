@@ -171,8 +171,8 @@ document.addEventListener('keydown', e => {
 });
 addEventListener('popstate', mostrar);
 
-// Los nombres del mapa se dibujan con su letra: primero la fuente, luego el mapa.
+// Primero la entrada con el logo; el mapa se calcula mientras se ve y arranca al abrirse.
 leerDireccion();
-document.fonts.load('500 12px "JetBrains Mono"').catch(() => {}).then(() => mapa.empezar(abierta));
+entrar({preparar: () => mapa.preparar(abierta), empezar: () => mapa.empezar()});
 window.mapaDelGlosario = mapa;        // para las pruebas de navegador
 })();

@@ -357,8 +357,11 @@ function pintar(t) {
 
 // ── mover ───────────────────────────────────────────────────────────────────
 
-let jalada = null;
+let jalada = null, nacio = 0;
 function mover(t) {
+  nacio ||= t;
+  // al nacer salen despacio del centro; en dos segundos ya responden como siempre
+  const brio = 0.25 + 0.75 * limitar((t - nacio) / 2, 0, 1);
   const paso = QUIETO ? 1 : 0.07;
   for (const eje of ['x', 'y']) centro[eje] += (zona[`c${eje}`] - centro[eje]) * (QUIETO ? 1 : 0.11);
   fondo = fondo.map((v, i) => v + (fondoMeta[i] - v) * paso);
@@ -375,7 +378,7 @@ function mover(t) {
     n.tono = (n.tono || tono).map((v, i) => v + (tono[i] - v) * paso);
     const luz = !foco || n === foco || foco.junto.has(n) || n === elegida || elegida?.junto.has(n) ? 1 : elegida ? 0.36 : 0.3;
     n.luz += (luz - n.luz) * (QUIETO ? 1 : 0.1);
-    n.r += (n.mr * (n === encima ? 1.12 : 1) - n.r) * (QUIETO ? 1 : 0.1);
+    n.r += (n.mr * (n === encima ? 1.12 : 1) - n.r) * (QUIETO ? 1 : 0.1 * brio);
     n.z += (n.mz + (n === encima && n !== elegida ? 0.35 : 0) - n.z) * (QUIETO ? 1 : 0.08);
     if (n === jalada) continue;
     let mx = n.mx, my = n.my;
@@ -386,8 +389,8 @@ function mover(t) {
     }
     if (jalada?.junto.has(n)) { mx += (jalada.x - jalada.mx) * 0.35; my += (jalada.y - jalada.my) * 0.35; }
     if (QUIETO) { n.x = mx; n.y = my; continue; }
-    n.vx = (n.vx + (mx - n.x) * 0.022) * 0.82;
-    n.vy = (n.vy + (my - n.y) * 0.022) * 0.82;
+    n.vx = (n.vx + (mx - n.x) * 0.022 * brio) * 0.82;
+    n.vy = (n.vy + (my - n.y) * 0.022 * brio) * 0.82;
     n.x += n.vx; n.y += n.vy;
   }
   for (const l of lineas) {
@@ -497,12 +500,17 @@ const api = {
     tintaMeta = variable(document.body, '--tinta');
     medir(); acomodar();
   },
-  empezar(id) {
+  // Dos tiempos: preparar() hace el cálculo pesado y empezar() suelta las bolitas, que
+  // nacen al centro y al fondo.
+  preparar(id) {
     elegida = id ? POR_ID[id] : null;
     fondo = fondoMeta = variable(document.body, '--mapa');
     tinta = tintaMeta = variable(document.body, '--tinta');
     recalcular();
     Object.assign(centro, {x: zona.cx, y: zona.cy});
+    for (const n of nodos) n.z = -2;
+  },
+  empezar() {
     requestAnimationFrame(cuadro);
   },
 };

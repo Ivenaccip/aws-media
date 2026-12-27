@@ -167,4 +167,37 @@ dialog .redondo{border-color:currentColor}
   .pasos b{font-size:13px}
   .pasos .redondo{width:36px;height:36px}
 }
+
+/* La entrada. Todo se mide con --ancho, el del logo. Siempre es sobre negro. */
+#entrada{position:fixed;inset:0;z-index:10;display:grid;place-items:center;color:#ffffff;--ancho:min(74vw,560px);--sale:cubic-bezier(.2,.8,.2,1)}
+#entrada .telon{position:absolute;inset:0;background:radial-gradient(ellipse 60% 70% at 50% 44%,rgb(255 255 255/.1),transparent),#0b0b0c url('/glosario-grano.png')}
+.portada{position:relative;width:var(--ancho)}
+.logo{position:relative;aspect-ratio:1338/367;transform-origin:0 0}
+.logo img{position:absolute;inset:0;width:100%;height:100%;clip-path:inset(100% 0 0 0)}
+.portada p{margin:calc(var(--ancho)*.075) calc(var(--ancho)*-.02) 0 0;font:500 calc(var(--ancho)*.05)/1 var(--mono);letter-spacing:.416em;text-transform:uppercase;white-space:nowrap;opacity:0}
+.hilo{position:relative;display:flex;justify-content:space-between;align-items:center;margin-top:calc(var(--ancho)*.085)}
+.hilo::before{content:'';position:absolute;inset:50% 0 auto;height:1px;background:#ffffff66;transform:scaleX(0);transform-origin:0 50%}
+.hilo i{position:relative;width:calc(6px + var(--ancho)*.018);aspect-ratio:1;border-radius:50%;box-shadow:inset -2px -3px 4px rgb(0 0 0/.45),inset 1px 1px 2px rgb(255 255 255/.5),2px 4px 8px rgb(0 0 0/.6);transform:scale(0)}
+.corre .logo img{animation:sube .62s var(--sale) both}
+.corre .logo img:nth-child(1){--izq:0%;--der:93.5%}
+.corre .logo img:nth-child(2){--izq:6.7%;--der:84.3%;animation-delay:.1s}
+.corre .logo img:nth-child(3){--izq:15.7%;--der:76.2%;animation-delay:.2s}
+.corre .logo img:nth-child(4){--izq:23.8%;--der:66%;animation-delay:.3s}
+.corre .logo img:nth-child(5){animation:abre .7s var(--sale) .5s both}
+.corre p{animation:asoma .6s var(--sale) .75s both}
+.corre .hilo::before{animation:crece 1.15s cubic-bezier(.4,0,.4,1) .85s both}
+.corre .hilo i{animation:brota .4s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(.85s + var(--n)*.115s)}
+.hilo i:nth-child(1){--n:0}.hilo i:nth-child(2){--n:1}.hilo i:nth-child(3){--n:2}.hilo i:nth-child(4){--n:3}.hilo i:nth-child(5){--n:4}
+.hilo i:nth-child(6){--n:5}.hilo i:nth-child(7){--n:6}.hilo i:nth-child(8){--n:7}.hilo i:nth-child(9){--n:8}
+@keyframes sube{from{clip-path:inset(100% var(--der) 0 var(--izq))}to{clip-path:inset(0 var(--der) 0 var(--izq))}}
+@keyframes abre{from{clip-path:inset(0 65.6% 0 34.4%);transform:translateX(-2%)}to{clip-path:inset(0 0 0 34.4%);transform:none}}
+@keyframes asoma{from{opacity:0;transform:translateY(60%)}to{opacity:1;transform:none}}
+@keyframes crece{to{transform:none}}
+@keyframes brota{to{transform:none}}
+/* Mientras dura, lo demás espera; al salir, aparece. */
+#entrada~:is(#caja,#botones,#panel,#marca){transition:opacity .6s}
+#entrada:not(.sale)~:is(#caja,#botones,#panel),#entrada:not(.sale)~#marca,#entrada.vuela~#marca{opacity:0}
+#entrada.sale{pointer-events:none}
+@media(scripting:none){#entrada{display:none}}
+@media(prefers-reduced-motion:reduce){.corre *,.corre .hilo::before{animation-duration:.01s!important;animation-delay:0s!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}

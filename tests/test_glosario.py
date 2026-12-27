@@ -19,7 +19,7 @@ from tests.test_m20_paleta import CON_SU_PALETA, _colores
 RAIZ = Path(__file__).resolve().parent.parent
 STATIC = RAIZ / "static"
 HTML = (STATIC / "glosario.html").read_text(encoding="utf-8")
-JS = "\n".join((STATIC / n).read_text(encoding="utf-8") for n in ("glosario.js", "glosario-mapa.js"))
+JS = "\n".join((STATIC / n).read_text(encoding="utf-8") for n in ("glosario.js", "glosario-mapa.js", "glosario-entrada.js"))
 CSS = (STATIC / "glosario.css").read_text(encoding="utf-8")
 
 
@@ -74,7 +74,7 @@ def test_las_otras_direcciones_llevan_a_la_limpia_con_su_palabra(nube, ruta):
 def test_todo_lo_que_pide_la_pagina_sale(nube):
     pide = set(re.findall(r'(?:src|href)="(/[\w./-]+\.\w+)"', HTML)) | set(re.findall(r"url\('(/[^']+)'\)", CSS + JS)) | set(re.findall(r"\.src = '(/[^']+)'", JS))
     assert {"/glosario.css", "/glosario.js", "/glosario-mapa.js", "/glosario-datos.js", "/glosario-grano.png"} <= pide
-    assert len(pide) == 10
+    assert len(pide) == 12
     for archivo in pide:
         assert nube.get(archivo).status_code == 200, archivo
     for fuente in (a for a in pide if a.endswith(".woff2")):
@@ -183,3 +183,11 @@ def test_el_logo_lleva_a_la_comunidad_en_skool():
     assert 'href="https://www.skool.com/irremplazables"' in marca
     assert 'rel="noopener"' in marca and "aria-label=" in marca
     assert {"/glosario-irremplazables-blanco.png", "/glosario-irremplazables-negro.png"} == set(re.findall(r'src="([^"]+)"', marca))
+
+
+def test_la_entrada_dice_el_nombre_y_no_estorba_sin_javascript():
+    """Dueño, 27-dic-2026: al entrar se ve el logo con «Diccionario de la IA» y luego el mapa."""
+    assert HTML.index('id="entrada"') < HTML.index('id="mapa"')
+    assert "<p>Diccionario de la IA</p>" in HTML and '<div id="entrada" aria-hidden="true">' in HTML
+    # sin JS nadie la quita: taparía el aviso de <noscript>
+    assert "@media(scripting:none){#entrada{display:none}}" in CSS
