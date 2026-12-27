@@ -44,7 +44,7 @@
   </div>
 </div>
 <canvas id="mapa" aria-hidden="true"></canvas>
-<noscript><p>El diccionario necesita JavaScript para mostrarte las palabras. Actívalo en tu navegador y vuelve a cargar la página.</p></noscript>
+<noscript><p>El mapa necesita JavaScript. Actívalo en tu navegador y vuelve a cargar la página, o mira <a href="/glosario/palabras">la lista completa</a>.</p></noscript>
 
 <div id="caja" role="search">
   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l4.5 4.5"/></svg>
@@ -53,9 +53,9 @@
 </div>
 
 <div id="botones">
-  <button class="redondo" id="ver-grupos" type="button" aria-label="Ver todas las palabras por grupo" title="Todas las palabras">
-    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.5 0 2-1 1.600-2.100-.6-1.700.4-2.900 2-2.900h2.200c1.700 0 2.700-1.300 2.700-3.300 0-4.900-3.800-8.700-8.5-8.700ZM7.5 12.5h.01M9.5 8h.01M14.5 8h.01"/></svg>
-  </button>
+  <a id="ver-lista" href="/glosario/palabras">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/></svg>Lista
+  </a>
   <button class="redondo" id="ver-info" type="button" aria-label="Acerca del diccionario" title="Acerca del diccionario">
     <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v6M12 7.5h.01"/></svg>
   </button>
@@ -77,6 +77,7 @@
     </div>
     <h2 id="palabra" tabindex="-1"></h2>
     <p id="significado"></p>
+    <a id="completa">Leer la explicación completa</a>
     <section><h3 class="rotulo">Por ejemplo</h3><p id="ejemplo"></p></section>
     <section><h3 class="rotulo">Sigue con</h3><ul id="sigue"></ul></section>
     <section><h3 class="rotulo">En las clases</h3>
@@ -90,10 +91,6 @@
   </nav>
 </aside>
 
-<dialog id="grupos" aria-label="Todas las palabras por grupo">
-  <form method="dialog"><h2>Todas las palabras</h2><button class="redondo" aria-label="Cerrar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
-  <div id="lista"></div>
-</dialog>
 <dialog id="info" aria-label="Acerca del diccionario">
   <form method="dialog"><h2>Diccionario de la IA</h2><button class="redondo" aria-label="Cerrar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
   <p>Las palabras técnicas que salen en las clases de Irremplazables, explicadas fácil. Cada color es un grupo y cada línea une palabras que se entienden mejor juntas.</p>

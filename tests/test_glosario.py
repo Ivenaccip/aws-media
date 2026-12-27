@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 import pytest
 from fastapi.testclient import TestClient
 
+from server import diccionario
 from tests.test_m20_paleta import CON_SU_PALETA, _colores
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -50,7 +51,7 @@ def nube(monkeypatch):
 # la página
 
 @pytest.mark.parametrize("metodo", ["get", "head"])
-@pytest.mark.parametrize("ruta", ["/glosario", "/glosario?termino=token"])
+@pytest.mark.parametrize("ruta", ["/glosario", "/glosario?termino=token", "/glosario/palabras", "/glosario/token"])
 def test_abre_sin_sesion_y_con_su_csp(nube, metodo, ruta):
     r = getattr(nube, metodo)(ruta, follow_redirects=False)
     assert r.status_code == 200
@@ -97,7 +98,7 @@ def test_nada_en_linea():
 @pytest.mark.parametrize("copia", ["static/robots.txt", "server/sin_automatiza/robots.txt"])
 def test_los_buscadores_pueden_leerlo(copia):
     reglas = (RAIZ / copia).read_text(encoding="utf-8").splitlines()
-    for r in ("/glosario$", "/glosario?", "/glosario.css", "/glosario.js", "/glosario-"):
+    for r in ("/glosario$", "/glosario?", "/glosario/", "/glosario.css", "/glosario.js", "/glosario-"):
         assert f"Allow: {r}" in reglas, r
 
 
@@ -198,3 +199,67 @@ def test_para_la_gente_se_llama_diccionario():
     visible = re.sub(r"<!--.*?-->|/glosario[\w./-]*", "", HTML, flags=re.S)
     assert "<title>Diccionario de la IA en español" in visible
     assert "glosario" not in visible.lower()
+
+
+# ---------------------------------------------------------------------------
+# la lista y la página de cada palabra (dueño, 27-dic-2026)
+
+def _enlaces(html: str) -> set[str]:
+    return set(re.findall(r'href="/glosario/([a-z0-9-]+)["#]', html)) - {"palabras"}
+
+
+def test_la_lista_lleva_a_las_76_por_seccion(nube):
+    html = nube.get("/glosario/palabras").text
+    assert _enlaces(html) == IDS
+    for f, familia in enumerate(GLOSARIO["familias"]):
+        seccion = html.split(f'<section id="g{f}"', 1)[1].split("</section>", 1)[0]
+        assert familia in seccion and _enlaces(seccion) == {p["id"] for p in PALABRAS if p["familia"] == f}
+
+
+@pytest.mark.parametrize("p", PALABRAS, ids=lambda p: p["id"])
+def test_cada_palabra_tiene_su_pagina_con_enlaces_que_existen(nube, p):
+    r = nube.get(f"/glosario/{p['id']}", headers={"host": "irremplazables.xyz"})
+    assert r.status_code == 200 and "x-robots-tag" not in r.headers
+    assert f'<link rel="canonical" href="https://irremplazables.xyz/glosario/{p["id"]}">' in r.text
+    articulo = r.text.split("<article>", 1)[1].split("</article>", 1)[0]
+    assert len(re.sub(r"<[^>]+>", "", articulo).split()) > 110, "la explicación larga"
+    assert "[[" not in articulo and "\n## " not in articulo
+    en_texto = _enlaces(articulo)
+    assert en_texto and p["id"] not in en_texto
+    assert _enlaces(r.text) <= IDS
+    assert not re.search(r"<a\b[^>]*>(?:(?!</a>).)*<a\b", r.text, re.S), "un enlace dentro de otro"
+    assert not re.search(r"\sstyle=|\son[a-z]+=|<script(?![^>]*\bsrc=)", r.text), "algo en línea"
+
+
+def test_los_textos_y_las_formas_son_los_de_las_76():
+    assert {a.stem for a in (diccionario.AQUI / "palabras").glob("*.md")} == IDS == set(diccionario.FORMAS)
+    for a in (diccionario.AQUI / "palabras").glob("*.md"):
+        assert {id_ for id_, _ in diccionario._A_MANO.findall(a.read_text(encoding="utf-8"))} <= IDS - {a.stem}, a.name
+
+
+def test_enlaza_sola_cada_palabra_y_no_se_equivoca():
+    def enlaces(texto, propia="lead"):
+        return re.findall(r'href="/glosario/([a-z0-9-]+)">([^<]+)<', diccionario.enlazar(texto, propia))
+    assert enlaces("La ventana de contexto y los tokens.") == [("ventana-de-contexto", "ventana de contexto"), ("token", "tokens")]
+    assert enlaces("Prompts para Veo") == [("prompt", "Prompts"), ("veo", "Veo")]
+    assert enlaces("te veo en api.mitienda.com/token, persona") == []      # «veo», direcciones, uso común
+    assert enlaces("Un lead y otro lead en el CRM, el CRM") == [("crm", "CRM")]    # ni a sí misma ni dos veces
+    assert enlaces("actúa como [[persona|persona]]") == [("persona", "persona")]
+    assert "&lt;b&gt;" in diccionario.enlazar("<b>", "lead")
+
+
+def test_palabra_que_no_existe_es_404(nube):
+    r = nube.get("/glosario/<b>nada", headers={"host": "irremplazables.xyz"})
+    assert r.status_code == 404 and r.headers["x-robots-tag"] == "noindex, nofollow"
+    assert "/glosario/palabras" in r.text and "<b>nada" not in r.text
+
+
+def test_lo_que_piden_la_lista_y_las_palabras_sale(nube):
+    for ruta in ("/glosario/palabras", "/glosario/token"):
+        for archivo in set(re.findall(r'(?:src|href)="(/[\w./-]+\.\w+)"', nube.get(ruta).text)):
+            assert nube.get(archivo).status_code == 200, archivo
+
+
+def test_el_mapa_lleva_a_la_lista_y_a_la_explicacion():
+    assert 'id="ver-lista" href="/glosario/palabras"' in HTML and 'id="completa"' in HTML
+    assert "$('#completa').href = `/glosario/${p.id}`" in JS

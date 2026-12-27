@@ -34,7 +34,7 @@ from pipeline.config import settings
 from pipeline.storage import media_root, videos_root
 from pipeline import creditos, db, jobs, media_sync
 from pipeline import publico as freno
-from server import app_vieja, auth, aviso, imagen_cola, migracion, publico_api, web
+from server import app_vieja, auth, aviso, diccionario, imagen_cola, migracion, publico_api, web
 from server.admin_api import router as admin_router
 from server.agenda_api import router as agenda_router
 from server.metricas_api import router as metricas_router
@@ -1413,6 +1413,11 @@ def _pagina_publica(request: Request, nombre: str, *, indexable: bool = True,
         return HTMLResponse("<!doctype html><title>No encontrada</title>"
                             "<p>Esta página no existe.</p>", status_code=404,
                             headers={**_CABECERAS_PUBLICAS, **_NO_INDEXAR})
+    return _responder_publica(request, cuerpo, indexable=indexable, status=status)
+
+
+def _responder_publica(request: Request, cuerpo: str, *, indexable: bool = True,
+                       status: int = 200):
     cabeceras = dict(_CABECERAS_PUBLICAS)
     if not (indexable and _se_indexa(request)):
         cabeceras.update(_NO_INDEXAR)
@@ -1583,6 +1588,21 @@ def _glosario(request: Request):
 @app.api_route("/glosario.html", methods=["GET", "HEAD"], include_in_schema=False)
 def _glosario_otras(request: Request):
     return RedirectResponse(_con_query("/glosario", request), status_code=302)
+
+
+# La lista por secciones y una página por palabra (dueño, 27-dic-2026): las arma
+# server/diccionario con los textos de server/diccionario/palabras/<palabra>.md.
+@app.api_route("/glosario/palabras", methods=["GET", "HEAD"], include_in_schema=False)
+def _glosario_lista(request: Request):
+    return _responder_publica(request, diccionario.lista())
+
+
+@app.api_route("/glosario/{palabra}", methods=["GET", "HEAD"], include_in_schema=False)
+def _glosario_palabra(request: Request, palabra: str):
+    cuerpo = diccionario.pagina(palabra)
+    if cuerpo is None:
+        return _responder_publica(request, diccionario.no_esta(), indexable=False, status=404)
+    return _responder_publica(request, cuerpo)
 
 
 # El montaje «/» de abajo sirve cualquier archivo de static/, y estas tres son

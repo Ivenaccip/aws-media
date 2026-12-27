@@ -7,6 +7,7 @@ Allow: /$
 Allow: /entrar$
 Allow: /glosario$
 Allow: /glosario?
+Allow: /glosario/
 Allow: /glosario.css
 Allow: /glosario.js
 Allow: /glosario-

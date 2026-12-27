@@ -81,6 +81,7 @@ function pintarHoja(p) {
   $('#palabra').textContent = p.nombre;
   $('#palabra').classList.toggle('largo', p.nombre.length > 14);
   $('#significado').textContent = p.significado;
+  $('#completa').href = `/glosario/${p.id}`;
   $('#ejemplo').textContent = p.ejemplo;
   $('#sigue').replaceChildren(...p.sigue.map(id => {
     const li = document.createElement('li');
@@ -108,25 +109,10 @@ $('#ya').addEventListener('click', () => {
   pintarSabida();
 });
 
-// ── todas las palabras, por grupo ───────────────────────────────────────────
+// ── acerca de ───────────────────────────────────────────────────────────────
 
-$('#ver-grupos').addEventListener('click', () => {
-  $('#lista').replaceChildren(...FAMILIAS.map((familia, f) => {
-    const seccion = document.createElement('section'), titulo = crear('h3', familia);
-    titulo.prepend(crear('i', '', {className: `f${f}`}));
-    seccion.append(titulo, ...PALABRAS.filter(p => p.familia === f).map(p => {
-      const a = enlace(p);
-      a.classList.toggle('sabida', sabidas.has(p.id));
-      return a;
-    }));
-    return seccion;
-  }));
-  $('#grupos').showModal();
-});
 $('#ver-info').addEventListener('click', () => $('#info').showModal());
-for (const d of document.querySelectorAll('dialog')) {
-  d.addEventListener('click', e => { if (e.target === d) d.close(); });     // tocar afuera
-}
+$('#info').addEventListener('click', e => { if (e.target.id === 'info') e.target.close(); });     // tocar afuera
 
 // ── la dirección ────────────────────────────────────────────────────────────
 
@@ -156,7 +142,6 @@ document.addEventListener('click', e => {
   e.preventDefault();
   const enPasos = a.closest('.pasos');
   cerrarBuscador();
-  a.closest('dialog')?.close();
   ir(new URLSearchParams(a.search).get('termino'));
   // el enlace tocado pudo desaparecer: quien va con teclado sigue en la palabra
   if (!enPasos) $('#palabra').focus({preventScroll: true});

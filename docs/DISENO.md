@@ -23,7 +23,9 @@ direcciones. El aspecto de cada paso no cambió.
 **Excepción del 2026-12-26 (dueño): `/glosario` tiene su propia paleta.** Cada grupo de
 palabras lleva su color y la página entera lo toma al abrir una; el mapa completo va sobre
 negro. Las letras son las del OS (Plus Jakarta Sans y JetBrains Mono). Los colores viven
-solo en `static/glosario.css`; `tests/test_glosario.py` revisa que se lean.
+solo en `static/glosario.css`; `tests/test_glosario.py` revisa que se lean. La lista
+(`/glosario/palabras`) y la página de cada palabra (`/glosario/<palabra>`) usan esos mismos
+colores: fondo negro, y arriba una franja del color del grupo.
 
 Esta carta manda sobre cualquier gusto de agente. Si algo no está aquí, se
 decide con el dueño y se agrega aquí antes de usarlo.

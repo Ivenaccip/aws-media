@@ -4,9 +4,14 @@
 // empieza, cuánto se queda el logo completo y cómo se va. Un toque o una tecla la salta.
 'use strict';
 
+// Quien vuelve de leer una palabra (/glosario/…), o con «atrás», ya la vio: entra directo.
+const yaEntro = () => performance.getEntriesByType('navigation')[0]?.type === 'back_forward'
+  || document.referrer.startsWith(`${location.origin}/glosario/`);
+
 const entrar = async ({preparar, empezar}) => {
   const DIBUJO = 1200, COMPLETO = 1250;          // ms: dibujarse, y quedarse a la vista
   const cortina = document.getElementById('entrada'), logo = cortina.querySelector('.logo');
+  if (yaEntro()) { cortina.remove(); preparar(); empezar(); return; }
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const esperar = ms => new Promise(r => setTimeout(r, ms));
   const salto = new Promise(r => { for (const que of ['pointerdown', 'keydown']) addEventListener(que, r, {once: true}); });

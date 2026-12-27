@@ -117,7 +117,8 @@ def _web(*patrones: str) -> list[Path]:
 # El glosario público no lleva esta paleta: cada grupo de palabras tiene su color (dueño,
 # 26-dic-2026). No queda sin vigilar: tests/test_glosario.py fija dónde se escriben esos
 # colores y que cada pareja se lea. Agregar un archivo aquí obliga a vigilarlo allá.
-CON_SU_PALETA = {"glosario.html", "glosario.css", "glosario.js", "glosario-mapa.js", "glosario-entrada.js", "glosario-datos.js"}
+CON_SU_PALETA = {"glosario.html", "glosario.css", "glosario.js", "glosario-mapa.js", "glosario-entrada.js", "glosario-datos.js",
+                 "glosario-paginas.css", "glosario-lista.js"}
 
 ARCHIVOS = sorted(
     [p for patron in ("*.html", "*.js", "*.css")    # UI·10: la carta de diseño hecha CSS también se vigila

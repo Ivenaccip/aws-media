@@ -37,11 +37,12 @@ LEGALES = ("privacidad.html", "terminos.html")
 # huella de una legal es cambiar el texto legal de producción: se anuncia en la
 # comunidad antes de que valga (términos §11, privacidad §12) y luego se cambia
 # aquí. robots.txt suma /glosario desde el 22-dic-2026 (página pública que pidió el
-# dueño; antes era e704c957708d31e9c3fe351e27165d4ccc14461e435c74f6d634863b4266847e).
+# dueño; antes era e704c957708d31e9c3fe351e27165d4ccc14461e435c74f6d634863b4266847e) y /glosario/ desde el
+# 27-dic-2026 (una página por palabra; antes a088026c0148c8fc165de1c210154f932584a3225cf9ae72a18a71ab86df7b12).
 HUELLAS_PRODUCCION = {
     "privacidad.html": "7c998de123e7cec9ced1ea5239b45117c3bf5c5ad0c12d622dc9405ca22007ff",
     "terminos.html": "1dafbb0ecf072e31f2270afaf89cbab4acde9aa24e2f51e95e8f178c1be1b736",
-    "robots.txt": "a088026c0148c8fc165de1c210154f932584a3225cf9ae72a18a71ab86df7b12",
+    "robots.txt": "910f644c6c12bf46277d70b77204157ab0d52d2b0856040f526cdc9081d0e24f",
 }
 # La versión que dice cada legal de producción arriba. La de privacidad es la misma que
 # AVISO_VERSION de la plantilla (2026-12-22): sus secciones 1 a 13 dicen lo mismo.
