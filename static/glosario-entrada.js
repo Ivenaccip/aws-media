@@ -26,7 +26,7 @@ const entrar = async ({preparar, empezar}) => {
   preparar();
   await Promise.race([esperar(COMPLETO), salto]);
 
-  const lugar = document.querySelector('#marca .en-oscuro').getBoundingClientRect();
+  const lugar = document.querySelector('#marca img').getBoundingClientRect();
   const vuela = !quieto && lugar.width > 0 && !('familia' in document.body.dataset);
   cortina.classList.toggle('vuela', vuela);
   cortina.classList.add('sale');

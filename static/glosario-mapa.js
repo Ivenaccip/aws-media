@@ -189,9 +189,12 @@ function medir() {
   c.setTransform(densidad, 0, 0, densidad, 0, 0);
   marca = document.getElementById('marca').getBoundingClientRect();
   const w = abierta && !telefono ? ancho - hoja.width : ancho, h = abierta && telefono ? alto - hoja.height : alto;
-  const arriba = telefono ? 74 : 84, abajo = abierta && telefono ? 8 : 80, lado = telefono ? 8 : 28;
+  // en el teléfono, lo de abajo es el logo, que va a la orilla de la hoja
+  const arriba = telefono ? 74 : 84, abajo = abierta && telefono ? 30 : 80, lado = telefono ? 8 : 28;
   foco3d = Math.max(w, h) * 0.6;
-  zona = {w: w / 2 - lado, h: (h - arriba - abajo) / 2, cx: w / 2, cy: arriba + (h - arriba - abajo) / 2};
+  // con el teclado abierto casi no queda alto: nunca menos que esto, o las cuentas dan NaN
+  const libre = Math.max(h - arriba - abajo, 40);
+  zona = {w: Math.max(w / 2 - lado, 20), h: libre / 2, cx: w / 2, cy: arriba + libre / 2};
 }
 function recalcular() {
   const abierta = elegida;
@@ -425,7 +428,8 @@ function senalar(n) {
   lienzo.classList.toggle('sobre', Boolean(n));
 }
 
-const mirar = e => { mira.x = limitar(e.clientX / ancho * 2 - 1, -1, 1); mira.y = limitar(e.clientY / alto * 2 - 1, -1, 1); };
+// innerWidth y no `ancho`: durante la entrada todavía no se mide, y 0 / 0 congela el mapa
+const mirar = e => { mira.x = limitar(e.clientX / innerWidth * 2 - 1, -1, 1); mira.y = limitar(e.clientY / innerHeight * 2 - 1, -1, 1); };
 addEventListener('pointermove', e => { if (!jalada) mirar(e); });
 document.addEventListener('pointerleave', () => { mira.x = mira.y = 0; });
 lienzo.addEventListener('pointerdown', e => {

@@ -11,13 +11,14 @@ html{height:auto;scroll-behavior:smooth;scroll-padding-top:96px}
 .pagina .rotulo{font:500 12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--letra-2);opacity:1}
 .pagina .ico{width:20px;height:20px;stroke-width:1.75}
 
-.barra{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;height:72px;padding:0 var(--lados);background:var(--lienzo);border-bottom:1px solid var(--filo)}
+/* La barra va en tinta para llevar el mismo logo que el mapa, el de letras blancas. */
+.barra{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;height:72px;padding:0 var(--lados);background:var(--letra)}
 .logo-fai{border-radius:10px}
 .logo-fai img{display:block;width:auto;height:42px}
-.barra nav{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--tarjeta)}
-.barra nav a{display:flex;align-items:center;min-height:40px;padding:0 18px;border-radius:999px;font-size:14px;font-weight:600;text-decoration:none;color:var(--letra-2)}
-.barra nav a:hover{background:var(--apagado);color:var(--letra)}
-.barra nav a[aria-current]{background:var(--letra);color:var(--tarjeta)}
+.barra nav{display:flex;gap:4px;padding:4px;border-radius:999px;background:color-mix(in srgb,var(--tarjeta) 14%,transparent)}
+.barra nav a{display:flex;align-items:center;min-height:40px;padding:0 18px;border-radius:999px;font-size:14px;font-weight:600;text-decoration:none;color:var(--tarjeta)}
+.barra nav a:hover{background:color-mix(in srgb,var(--tarjeta) 14%,transparent)}
+.barra nav a[aria-current]{background:var(--tarjeta);color:var(--letra)}
 .pie{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 32px;padding:32px var(--lados) 48px;border-top:1px solid var(--filo);color:var(--letra-2);font-size:14px}
 .pie a{display:inline-block;padding:6px 0;margin-right:24px;text-underline-offset:3px}
 .pie a:hover{color:var(--letra)}

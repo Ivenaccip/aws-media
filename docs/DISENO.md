@@ -28,7 +28,9 @@ para el mapa. La lista (`/temario/palabras`) y la página de cada palabra
 (`/temario/<palabra>`) llevan el sistema de diseño Irremplazables, el mismo del OS
 (dueño, 27-dic-2026): lienzo crema, tarjetas blancas sin sombra, tinta y un solo acento
 ámbar, con los valores de `os/src/styles/tokens.css`. Ahí el color del grupo queda solo en
-la bolita junto a su nombre.
+la bolita junto a su nombre. El logo es siempre el de letras blancas (dueño,
+28-dic-2026): en el mapa, sobre los colores claros va todo en blanco; en la lista y las
+palabras, la barra de arriba va en tinta.
 
 Esta carta manda sobre cualquier gusto de agente. Si algo no está aquí, se
 decide con el dueño y se agrega aquí antes de usarlo.

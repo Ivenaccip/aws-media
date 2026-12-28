@@ -127,7 +127,7 @@ def _documento(titulo: str, descripcion: str, ruta: str, cuerpo: str, *,
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(titulo)}</title>
 <meta name="description" content="{e(descripcion)}">
-<meta name="theme-color" content="#eeede8">
+<meta name="theme-color" content="#0b0b0c">
 <link rel="canonical" href="{SITIO}{ruta}">
 <meta property="og:type" content="article">
 <meta property="og:locale" content="es_MX">
@@ -147,7 +147,7 @@ def _documento(titulo: str, descripcion: str, ruta: str, cuerpo: str, *,
 {ficha}</head>
 <body class="pagina">
 <header class="barra">
-  <a class="logo-fai" href="{SKOOL}" target="_blank" rel="noopener" aria-label="Irremplazables by FAI: ir a la comunidad en Skool"><img src="/glosario-irremplazables-negro.png" alt="" width="656" height="180"></a>
+  <a class="logo-fai" href="{SKOOL}" target="_blank" rel="noopener" aria-label="Irremplazables by FAI: ir a la comunidad en Skool"><img src="/glosario-irremplazables-blanco.png" alt="" width="656" height="180"></a>
   <nav aria-label="Diccionario"><a href="{RUTA}/palabras" aria-current="{aqui}">Palabras</a><a href="{RUTA}">Mapa</a></nav>
 </header>
 {cuerpo}

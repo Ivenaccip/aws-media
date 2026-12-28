@@ -81,7 +81,7 @@ def test_las_palabras_de_la_direccion_de_antes_llevan_a_la_nueva(nube, ruta, va)
 def test_todo_lo_que_pide_la_pagina_sale(nube):
     pide = set(re.findall(r'(?:src|href)="(/[\w./-]+\.\w+)"', HTML)) | set(re.findall(r"url\('(/[^']+)'\)", CSS + JS)) | set(re.findall(r"\.src = '(/[^']+)'", JS))
     assert {"/glosario.css", "/glosario.js", "/glosario-mapa.js", "/glosario-datos.js", "/glosario-grano.png"} <= pide
-    assert len(pide) == 12
+    assert len(pide) == 11
     for archivo in pide:
         assert nube.get(archivo).status_code == 200, archivo
     for fuente in (a for a in pide if a.endswith(".woff2")):
@@ -200,7 +200,7 @@ def test_la_lista_y_las_palabras_llevan_los_colores_del_sistema_de_diseno():
     for letra, fondo in (("letra", "lienzo"), ("letra-2", "lienzo"), ("letra-2", "tarjeta"), ("letra-2", "apagado"),
                          ("letra-2", "ambar-suave"), ("letra", "ambar"), ("letra", "ambar-claro"), ("tarjeta", "letra")):
         assert _contraste(aqui[letra], aqui[fondo]) >= 4.5, (letra, fondo)
-    assert f'<meta name="theme-color" content="{aqui["lienzo"]}">' in diccionario.lista()
+    assert f'<meta name="theme-color" content="{aqui["letra"]}">' in diccionario.lista()      # la barra va en tinta
 
 
 def test_los_colores_solo_se_escriben_en_el_css():
@@ -215,7 +215,21 @@ def test_el_logo_lleva_a_la_comunidad_en_skool():
     marca = re.search(r'<a id="marca".*?</a>', HTML, re.S).group(0)
     assert 'href="https://www.skool.com/irremplazables"' in marca
     assert 'rel="noopener"' in marca and "aria-label=" in marca
-    assert {"/glosario-irremplazables-blanco.png", "/glosario-irremplazables-negro.png"} == set(re.findall(r'src="([^"]+)"', marca))
+
+
+def test_el_logo_es_siempre_el_de_letras_blancas():
+    """Dueño, 28-dic-2026: «always have the white letter logo in the corner, do not switch it»."""
+    marca = re.search(r'<a id="marca".*?</a>', HTML, re.S).group(0)
+    paginas = [diccionario.lista(), diccionario.pagina("token"), diccionario.no_esta()]
+    for trozo in (marca, *(p.split('class="logo-fai"', 1)[1].split("</a>", 1)[0] for p in paginas)):
+        assert re.findall(r'src="([^"]+)"', trozo) == ["/glosario-irremplazables-blanco.png"]
+    # donde el blanco no se lee solo, va todo en blanco y con la esquina del mapa más oscura
+    claros = {f for f, t in _temas().items() if _contraste("#ffffff", t["mapa"]) < 4.5}
+    for regla in (r"#marca img\{filter:brightness\(0\) invert\(1\)\}", r"#mapa\{[^}]*--esquina:color-mix\(in srgb,var\(--tinta\) 52%,var\(--mapa\)\)\}"):
+        selector = re.search(r"^body:is\(([^)]*)\) " + regla, CSS, re.M).group(1)
+        assert set(re.findall(r"\d", selector)) == claros
+    for f in claros:
+        assert _contraste("#ffffff", _mezcla(_temas()[f]["tinta"], _temas()[f]["mapa"], 0.52)) >= 4.5, f
 
 
 def test_la_entrada_dice_el_nombre_y_no_estorba_sin_javascript():

@@ -49,11 +49,11 @@ noscript p{position:absolute;inset:0;margin:auto;height:max-content;max-width:42
 
 #mapa{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
   /* el cuarto donde flotan: luz al centro y las orillas en sombra */
-  --luz:0;--orilla:.3;--medio:50%;
-  background:radial-gradient(ellipse 60% 70% at var(--medio) 44%,rgb(255 255 255/var(--luz)),transparent),radial-gradient(ellipse 85% 90% at var(--medio) 46%,transparent 45%,rgb(0 0 0/var(--orilla)) 130%)}
+  --luz:0;--orilla:.3;--medio:50%;--esquina:transparent;--alto:calc(100% - 54px);--mancha:430px 230px;
+  background:radial-gradient(ellipse var(--mancha) at 110px var(--alto),var(--esquina) 10%,color-mix(in srgb,var(--esquina) 62%,transparent) 38%,color-mix(in srgb,var(--esquina) 20%,transparent) 70%,transparent),radial-gradient(ellipse 60% 70% at var(--medio) 44%,rgb(255 255 255/var(--luz)),transparent),radial-gradient(ellipse 85% 90% at var(--medio) 46%,transparent 45%,rgb(0 0 0/var(--orilla)) 130%)}
 body:not([data-familia]) #mapa{--luz:.1;--orilla:.6}
 body[data-familia] #mapa{--medio:calc((100vw - var(--hoja))/2)}
-body:is([data-familia="3"],[data-familia="5"],[data-familia="6"],[data-familia="8"]) #mapa{--luz:.22;--orilla:.16}
+body:is([data-familia="3"],[data-familia="5"],[data-familia="6"],[data-familia="8"]) #mapa{--luz:.22;--orilla:.16;--esquina:color-mix(in srgb,var(--tinta) 52%,var(--mapa))}
 #mapa.sobre{cursor:pointer}
 #mapa.jala{cursor:grabbing}
 
@@ -73,11 +73,9 @@ body:is([data-familia="3"],[data-familia="5"],[data-familia="6"],[data-familia="
 #botones{position:fixed;z-index:3;right:28px;bottom:28px;display:flex;gap:14px;transition:right .55s cubic-bezier(.2,.8,.2,1)}
 #marca{position:fixed;z-index:3;left:18px;bottom:18px;padding:8px 10px;border-radius:12px}
 #marca img{display:block;width:auto;height:56px}
-/* El nombre va en blanco sobre los colores oscuros y en negro sobre los claros. */
-#marca .en-claro,body:is([data-familia="3"],[data-familia="5"],[data-familia="6"],[data-familia="8"]) #marca .en-oscuro{display:none}
-body:is([data-familia="3"],[data-familia="5"],[data-familia="6"],[data-familia="8"]) #marca .en-claro{display:block}
-/* Sobre amarillo y naranja las barras doradas no se ven: ahí va todo en negro. */
-body:is([data-familia="3"],[data-familia="5"]) #marca .en-claro{filter:brightness(0)}
+/* El logo es siempre el mismo (dueño, 28-dic-2026): barras doradas y letras blancas. Sobre los
+   colores claros el dorado se pierde: ahí va todo en blanco y #mapa oscurece esa esquina. */
+body:is([data-familia="3"],[data-familia="5"],[data-familia="6"],[data-familia="8"]) #marca img{filter:brightness(0) invert(1)}
 
 /* la hoja de la palabra */
 #panel{position:fixed;z-index:4;inset:0 0 0 auto;width:var(--hoja);display:flex;flex-direction:column;background:var(--panel);
@@ -141,7 +139,11 @@ dialog .redondo{border-color:currentColor}
   body[data-familia] #mapa{--medio:50%}
   #marca img{height:48px}
   #botones,body[data-familia] #botones{right:16px;bottom:16px}
-  body[data-familia] #botones,body[data-familia] #marca{display:none}
+  body[data-familia] #botones{display:none}
+  /* con una palabra abierta, el logo sube a la orilla de la hoja */
+  body[data-familia] #marca{bottom:calc(60dvh + 4px)}
+  body[data-familia] #marca img{height:36px}
+  body[data-familia] #mapa{--alto:calc(40dvh - 26px);--mancha:250px 92px}
   #panel{inset:auto 0 0;height:60dvh;border-left:0;border-top:1px solid color-mix(in srgb,var(--tinta) 25%,transparent);transform:translateY(100%)}
   .hoja{padding:14px 20px 24px}
   .cabeza{padding-bottom:12px}
@@ -156,7 +158,9 @@ dialog .redondo{border-color:currentColor}
 @media(max-height:560px) and (min-aspect-ratio:4/3){
   :root{--hoja:clamp(330px,46vw,480px)}
   #caja{left:16px;top:16px;width:min(320px,calc(100vw - var(--hoja) - 32px))}
-  body[data-familia] #marca{display:none}
+  body[data-familia] #marca{left:6px;bottom:6px}
+  body[data-familia] #marca img{height:36px}
+  body[data-familia] #mapa{--alto:calc(100% - 32px);--mancha:250px 100px}
   .hoja{padding:14px 20px 20px}
   .cabeza{padding-bottom:12px}
   #palabra,#palabra.largo{margin-top:16px;font-size:34px}
