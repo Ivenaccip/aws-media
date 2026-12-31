@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+<!-- COI para cualquiera (dueño, 31-dic-2026): 3 al día sin cuenta, sin límite con cuenta. La sirve
+     server/app.py en /coi con la CSP de lo público, así que aquí no va nada en línea. Todo el texto
+     está en el HTML para que lo lean los buscadores; coi-publica.js solo enseña y esconde. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>COI: convierte tu idea en un buen prompt, gratis · Irremplazables</title>
+<meta name="description" content="Escribe con tus palabras lo que necesitas y COI te devuelve un prompt con Contexto, Objetivo e Instrucciones, listo para ChatGPT, Claude o Gemini. Gratis y sin cuenta.">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="canonical" href="https://irremplazables.xyz/coi">
+<link rel="describedby" type="text/plain" href="/llms.txt">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_MX">
+<meta property="og:site_name" content="Irremplazables">
+<meta property="og:title" content="COI: convierte tu idea en un buen prompt">
+<meta property="og:description" content="Escribe lo que necesitas y recibe un prompt con Contexto, Objetivo e Instrucciones. Gratis y sin cuenta.">
+<meta property="og:url" content="https://irremplazables.xyz/coi">
+<meta property="og:image" content="https://irremplazables.xyz/coi-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="COI, de Irremplazables: convierte tu idea en un buen prompt">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="/glosario-logo.png">
+<link rel="preload" href="/fuentes/jakarta-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/coi-publica.css">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [
+  {"@type": "WebApplication", "@id": "https://irremplazables.xyz/coi#app", "name": "COI",
+   "url": "https://irremplazables.xyz/coi", "inLanguage": "es", "applicationCategory": "ProductivityApplication",
+   "operatingSystem": "Cualquiera, en el navegador", "isAccessibleForFree": true,
+   "description": "Convierte lo que necesitas pedirle a la IA en un prompt con Contexto, Objetivo e Instrucciones.",
+   "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+   "publisher": {"@type": "Organization", "@id": "https://irremplazables.xyz/#irremplazables", "name": "Irremplazables",
+                 "url": "https://irremplazables.xyz/", "logo": "https://irremplazables.xyz/glosario-logo.png",
+                 "sameAs": ["https://www.skool.com/irremplazables"]} },
+  {"@type": "FAQPage", "@id": "https://irremplazables.xyz/coi#preguntas", "inLanguage": "es", "mainEntity": [
+    {"@type": "Question", "name": "¿Cuántos COI puedo armar?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Sin cuenta, 3 al día en cada dispositivo. Se renuevan a la medianoche, hora de México. Con tu cuenta de Irremplazables no hay límite."} },
+    {"@type": "Question", "name": "¿Con qué IA lo puedo usar?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Con la que quieras: ChatGPT, Claude, Gemini u otra. Cópialo y pégalo en tu chat."} },
+    {"@type": "Question", "name": "¿Qué pasa con lo que escribo?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Se envía a OpenAI para armar tu respuesta. Nosotros no lo guardamos. Para contar tus 3 del día dejamos una cookie con un número al azar, que se borra a la medianoche."} },
+    {"@type": "Question", "name": "¿Quién puede tener cuenta?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Los miembros de la comunidad Irremplazables en Skool."} } ] } ] }
+</script>
+</head>
+<body>
+<header class="barra">
+  <a class="logo" href="https://www.skool.com/irremplazables" target="_blank" rel="noopener" aria-label="Irremplazables by FAI: ir a la comunidad en Skool"><img src="/glosario-irremplazables-blanco.png" alt="" width="656" height="180"></a>
+  <nav aria-label="Tu cuenta">
+    <a class="b hueco" href="/entrar?volver=/coi" data-ve="visita" data-entrar>Entrar</a>
+    <a class="b hueco" href="/" data-ve="cuenta" hidden>Ir a mi cuenta</a>
+  </nav>
+</header>
+
+<main>
+<section class="taller">
+  <div class="presenta">
+    <p class="rotulo">COI · Herramienta gratis</p>
+    <h1>Convierte tu idea en un buen prompt</h1>
+    <p class="entradilla">Escribe con tus palabras lo que necesitas. COI lo ordena en Contexto, Objetivo e Instrucciones, listo para pegar en la IA que uses.</p>
+  </div>
+
+  <div class="mesa">
+    <form id="forma" novalidate>
+      <div class="caja">
+        <label for="texto">¿Qué necesitas pedirle a la IA?</label>
+        <textarea id="texto" rows="4" maxlength="2000" placeholder="Por ejemplo: un guion para presentar un producto en 30 segundos." aria-describedby="aviso cuenta"></textarea>
+        <div class="caja-pie">
+          <span class="letras" id="letras">0 / 2000</span>
+          <button class="b oro" id="armar" type="submit">Armar COI</button>
+        </div>
+      </div>
+      <p class="aviso" id="aviso" role="alert"></p>
+      <div class="cuenta" data-ve="visita">
+        <span id="cuenta"><span class="fichas" id="fichas" aria-hidden="true"><i></i><i></i><i></i></span><span id="quedan">3 al día, gratis</span></span>
+        <a href="/entrar?volver=/coi" data-entrar>Con tu cuenta no hay límite</a>
+      </div>
+      <p class="cuenta" data-ve="cuenta" hidden><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Sin límite con tu cuenta</span></p>
+      <div class="ejemplos" id="ejemplos">
+        <p id="ejemplos-t">Empieza con un ejemplo</p>
+        <ul aria-labelledby="ejemplos-t">
+          <li><button type="button">Un guion para presentar un producto en 30 segundos</button></li>
+          <li><button type="button">Un prompt para resumir un artículo largo en 5 ideas</button></li>
+          <li><button type="button">Ideas de imágenes para una campaña de verano</button></li>
+          <li><button type="button">Investigar a la competencia de mi negocio</button></li>
+        </ul>
+      </div>
+      <noscript><p class="aviso">Para armar tu COI, activa JavaScript en tu navegador.</p></noscript>
+    </form>
+
+    <p class="armando" id="armando" role="status" hidden>Armando tu COI… Puede tardar hasta medio minuto.</p>
+
+    <section class="resultado" id="resultado" aria-labelledby="resultado-t" hidden>
+      <h2 id="resultado-t" tabindex="-1">Tu COI</h2>
+      <div class="hoja" id="hoja"></div>
+      <div class="botones">
+        <button class="b tinta" id="copiar" type="button">Copiar todo</button>
+        <a class="b linea" href="/entrar?volver=/coi" data-ve="visita" data-entrar>Entrar para guardarlo</a>
+        <button class="b linea" id="guardar" type="button" data-ve="cuenta" hidden>Guardar en mi Biblioteca</button>
+      </div>
+      <p class="aviso" id="aviso-guardar" role="alert"></p>
+    </section>
+
+    <section class="acabado" id="acabado" aria-labelledby="acabado-t" hidden>
+      <img src="/coi-llama.webp" alt="La llama de Irremplazables te saluda" width="300" height="259" loading="lazy">
+      <div>
+        <h2 id="acabado-t">Ya usaste tus 3 COI de hoy</h2>
+        <p><span id="renueva">Se renuevan a la medianoche, hora de México.</span> Si ya eres miembro, entra y sigue sin límite.</p>
+        <div class="botones">
+          <a class="b oro" href="/entrar?volver=/coi" data-entrar>Entrar con mi cuenta</a>
+          <a class="b hueco" href="https://www.skool.com/irremplazables" target="_blank" rel="noopener">Conocer la comunidad</a>
+        </div>
+      </div>
+    </section>
+
+    <p class="privado" data-ve="visita">No guardamos lo que escribes ni lo que te responde. Una cookie cuenta tus 3 de hoy y se borra a la medianoche.</p>
+    <p class="privado" data-ve="cuenta" hidden>No guardamos lo que escribes. Solo se queda el COI que tú guardes en tu Biblioteca.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Qué trae un COI</h2>
+  <div class="partes">
+    <div><h3>Contexto</h3><p>Quién eres, para quién es y de dónde partes. Sin esto, la IA adivina.</p></div>
+    <div><h3>Objetivo</h3><p>Qué quieres tener al final, dicho en una frase.</p></div>
+    <div><h3>Instrucciones</h3><p>Cómo lo quieres: pasos, tono, largo y qué evitar.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Preguntas frecuentes</h2>
+  <div class="preguntas">
+    <details open><summary>¿Cuántos COI puedo armar?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Sin cuenta, 3 al día en cada dispositivo. Se renuevan a la medianoche, hora de México. Con tu cuenta de Irremplazables no hay límite.</p></details>
+    <details><summary>¿Con qué IA lo puedo usar?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Con la que quieras: ChatGPT, Claude, Gemini u otra. Cópialo y pégalo en tu chat.</p></details>
+    <details><summary>¿Qué pasa con lo que escribo?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Se envía a OpenAI para armar tu respuesta. Nosotros no lo guardamos. Para contar tus 3 del día dejamos una cookie con un número al azar, que se borra a la medianoche.</p></details>
+    <details><summary>¿Quién puede tener cuenta?<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary><p>Los miembros de la comunidad Irremplazables en Skool.</p></details>
+  </div>
+</section>
+</main>
+
+<footer class="pie"><a href="/temario">Diccionario de la IA</a><a href="/privacidad">Aviso de privacidad</a><a href="/terminos">Términos</a></footer>
+<script src="/coi-publica.js" defer></script>
+</body>
+</html>

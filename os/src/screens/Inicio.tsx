@@ -172,7 +172,7 @@ function MisHerramientas() {
       </div>
       <ul className="mh-l">
         {MIAS.map((x) => {
-          const st = estadoHerr(x, { visitante: vis, armado: e.armado });
+          const st = estadoHerr(x, { visitante: vis });
           const dentro = (
             <>
               <span className={`mh-i${x.premio ? ' osc' : ''}`} aria-hidden><x.ico size={22} /></span>

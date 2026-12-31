@@ -11,7 +11,7 @@ from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from pipeline import coi, llm, moderacion
+from pipeline import coi, db, llm, moderacion
 from server import coi_api
 from test_coi_mundo import COI_ES, SECRETO, TEXTO, Mundo, cliente, esperar, mundo  # noqa: F401
 
@@ -19,7 +19,15 @@ from test_coi_mundo import COI_ES, SECRETO, TEXTO, Mundo, cliente, esperar, mund
 COI_EN = COI_ES.replace("#CONTEXTO", "#CONTEXT").replace("#OBJETIVO", "#OBJECTIVE") \
                .replace("#INSTRUCCIONES", "#INSTRUCTIONS")
 
-T = coi.TOPE_DIARIO            # 5 desde el 24-dic-2026 (antes 3)
+T = 5
+
+
+@pytest.fixture
+def con_tope(monkeypatch):
+    """Con cuenta no hay tope desde el 31-dic-2026 (`coi.TOPE_DIARIO` es None). Estas pruebas ponen
+    uno porque el contrato con tope es el mismo que usa quien entra sin cuenta, y aquí el doble en
+    memoria deja mover el reloj y cruzar peticiones. Lo de verdad, en tests/test_coi_visita.py."""
+    monkeypatch.setattr(coi, "TOPE_DIARIO", T)
 
 
 def detalle(r):
@@ -40,15 +48,16 @@ def test_estado_de_quien_no_ha_usado_nada(cliente, mundo):
     r = cliente.get("/api/coi/estado")
     assert r.status_code == 200
     cuerpo = r.json()
-    assert cuerpo["tope"] == T == 5 and cuerpo["usos"] == 0 and cuerpo["quedan"] == T
+    assert cuerpo["ilimitado"] is True and cuerpo["usos"] == 0
     assert cuerpo["en_curso"] is False and cuerpo["gratis"] is True
     assert isinstance(cuerpo["renueva_en_s"], int) and 0 < cuerpo["renueva_en_s"] <= 86400
     assert cuerpo["se_renueva"].endswith("T00:00:00-06:00")
-    assert set(cuerpo) == {"tope", "usos", "quedan", "renueva_en_s", "se_renueva", "en_curso", "gratis"}
+    # sin `tope` ni `quedan`: una pestaña abierta de antes no debe leer «quedan: 0» ni null
+    assert set(cuerpo) == {"ilimitado", "usos", "renueva_en_s", "se_renueva", "en_curso", "gratis"}
     assert r.headers["cache-control"] == "no-store"
 
 
-def test_estado_cuenta_los_usos_y_las_que_quedan(cliente, mundo):
+def test_estado_cuenta_los_usos_y_las_que_quedan(cliente, mundo, con_tope):
     mundo.poner_usos(T - 1)
     assert cliente.get("/api/coi/estado").json()["quedan"] == 1
     mundo.poner_usos(T)
@@ -82,14 +91,14 @@ def test_camino_feliz_forma_de_la_respuesta(cliente, mundo):
     r = pedir(cliente)
     assert r.status_code == 200
     cuerpo = r.json()
-    assert set(cuerpo) == {"coi", "idioma", "tope", "usos", "quedan", "renueva_en_s", "se_renueva"}
+    assert set(cuerpo) == {"coi", "idioma", "ilimitado", "usos", "renueva_en_s", "se_renueva"}
     assert set(cuerpo["coi"]) == {"contexto", "objetivo", "instrucciones", "completo", "estructura_ok"}
     assert cuerpo["coi"]["estructura_ok"] is True
     assert cuerpo["coi"]["contexto"].startswith("Eres un estratega")
     assert cuerpo["coi"]["objetivo"].startswith("Diseñar un plan")
     assert cuerpo["coi"]["instrucciones"].startswith("1. Definición")
     assert cuerpo["coi"]["completo"] == COI_ES
-    assert (cuerpo["idioma"], cuerpo["tope"], cuerpo["usos"], cuerpo["quedan"]) == ("es", T, 1, T - 1)
+    assert (cuerpo["idioma"], cuerpo["ilimitado"], cuerpo["usos"]) == ("es", True, 1)
     assert r.headers["cache-control"] == "no-store"
 
 
@@ -158,7 +167,15 @@ def test_sin_los_tres_encabezados_cuenta_igual_y_los_bloques_van_null(cliente, m
     assert r.json()["usos"] == 1 and mundo.usos() == 1      # fue una respuesta terminada
 
 
-def test_las_del_tope_y_la_siguiente_es_429(cliente, mundo):
+def test_con_cuenta_no_hay_tope(cliente, mundo):
+    """31-dic-2026 (dueño): con cuenta, COI sin límite. Eran 5 al día."""
+    assert coi.TOPE_DIARIO is None
+    mundo.poner_usos(40)
+    assert [pedir(cliente).json()["usos"] for _ in range(3)] == [41, 42, 43]
+    assert mundo.usos() == 43
+
+
+def test_las_del_tope_y_la_siguiente_es_429(cliente, mundo, con_tope):
     for n in range(1, T + 1):
         r = pedir(cliente)
         assert r.status_code == 200 and (r.json()["usos"], r.json()["quedan"]) == (n, T - n)
@@ -171,16 +188,6 @@ def test_las_del_tope_y_la_siguiente_es_429(cliente, mundo):
     assert d["texto"] == "Ya usaste tus 5 de hoy. Se renuevan a la medianoche, hora de México."
     assert mundo.nombres() == ["estado"]                    # ni candado, ni moderación, ni modelo
     assert len(mundo.llamadas_modelo) == T
-
-
-def test_quien_ya_uso_3_hoy_puede_usar_2_mas(cliente, mundo):
-    """24-dic-2026: el tope pasó de 3 a 5. Quien ese día ya había gastado los 3 de antes sigue
-    con 2 más el mismo día: el contador es de usos, no de «agotado»."""
-    mundo.poner_usos(3)
-    est = cliente.get("/api/coi/estado").json()
-    assert (est["tope"], est["usos"], est["quedan"]) == (5, 3, 2)
-    assert [pedir(cliente).status_code for _ in range(3)] == [200, 200, 429]
-    assert mundo.usos() == 5
 
 
 # ---------------------------------------------------------------------------
@@ -389,7 +396,7 @@ def test_el_candado_caducado_deja_pasar(cliente, mundo):
 
 def test_el_candado_se_toma_con_el_tope_y_la_caducidad_del_contrato(cliente, mundo):
     pedir(cliente)
-    assert mundo.tope_visto == [T] and mundo.tope_fallos_visto == [coi.MAX_FALLOS_DIARIOS]
+    assert mundo.tope_visto == [db._SIN_TOPE] and mundo.tope_fallos_visto == [coi.MAX_FALLOS_DIARIOS]
     assert coi.CADUCA_CANDADO_S == 60 and coi.PLAZO_MODELO_S == 24
 
 
@@ -410,7 +417,7 @@ def test_ocho_peticiones_simultaneas_a_lo_mucho_una_en_curso(mundo):
     assert len(mundo.llamadas_modelo) == 1 and mundo.usos() == 1 and not mundo.candado_puesto()
 
 
-def test_nunca_mas_del_tope_aunque_lleguen_en_rondas_simultaneas(mundo):
+def test_nunca_mas_del_tope_aunque_lleguen_en_rondas_simultaneas(mundo, con_tope):
     from server.app import app
     mundo.modelo_demora = 0.15
     estados = []
@@ -432,7 +439,7 @@ def test_nunca_mas_del_tope_aunque_lleguen_en_rondas_simultaneas(mundo):
     assert set(estados) <= {200, 409, 429} and len(mundo.llamadas_modelo) == T
 
 
-def test_en_el_limite_dos_simultaneas_solo_una_cuenta(mundo):
+def test_en_el_limite_dos_simultaneas_solo_una_cuenta(mundo, con_tope):
     from server.app import app
     mundo.poner_usos(T - 1)
     mundo.modelo_demora = 0.3
@@ -463,7 +470,7 @@ def test_el_modelo_falla(cliente, mundo):
     r = pedir(cliente)
     d = detalle(r)
     assert r.status_code == 502 and d["codigo"] == "modelo"
-    assert d["texto"] == "No pudimos armar tu COI ahora. No se gastó ninguno de tus usos."
+    assert d["texto"] == "No pudimos armar tu COI ahora. Inténtalo de nuevo."
     assert TEXTO not in r.text
     _nada_sumo(mundo)
 
@@ -482,8 +489,7 @@ def test_la_moderacion_rechaza(cliente, mundo):
     r = pedir(cliente, f"{SECRETO} " + TEXTO)
     d = detalle(r)
     assert r.status_code == 422 and d["codigo"] == "moderacion"
-    assert d["texto"] == "Eso pide violencia explícita; cámbialo por una escena sin sangre. No se gastó ninguno de tus usos."
-    assert d["motivo"].startswith("Eso pide violencia")
+    assert d["texto"] == d["motivo"] == "Eso pide violencia explícita; cámbialo por una escena sin sangre."
     assert SECRETO not in r.text                                    # nunca el texto de la persona
     assert mundo.llamadas_modelo == []                              # el modelo ni se llamó
     _nada_sumo(mundo)
@@ -492,7 +498,7 @@ def test_la_moderacion_rechaza(cliente, mundo):
 def test_la_moderacion_sin_motivo_usa_el_mensaje_general(cliente, mundo):
     mundo.moderacion_veredicto = moderacion.Veredicto(permitido=False, motivo="")
     d = detalle(pedir(cliente))
-    assert d["texto"].startswith(moderacion.MENSAJE_BASE) and d["texto"].endswith("No se gastó ninguno de tus usos.")
+    assert d["texto"] == moderacion.MENSAJE_BASE
 
 
 def test_el_motivo_que_cita_lo_que_escribio_la_persona_se_cambia_por_el_mensaje_general(cliente, mundo):
@@ -504,8 +510,7 @@ def test_el_motivo_que_cita_lo_que_escribio_la_persona_se_cambia_por_el_mensaje_
     d = detalle(r)
     assert r.status_code == 422 and d["codigo"] == "moderacion"
     assert SECRETO not in r.text and "destroza un auto" not in r.text
-    assert d["motivo"] == moderacion.MENSAJE_BASE
-    assert d["texto"] == f"{moderacion.MENSAJE_BASE} No se gastó ninguno de tus usos."
+    assert d["motivo"] == d["texto"] == moderacion.MENSAJE_BASE
     assert mundo.llamadas_modelo == []
 
 
@@ -536,7 +541,7 @@ def test_el_modelo_pasa_su_plazo(cliente, mundo, monkeypatch):
     mundo.modelo_demora = 5
     r = pedir(cliente)
     d = detalle(r)
-    assert r.status_code == 504 and d["codigo"] == "tardo" and "No se gastó ninguno" in d["texto"]
+    assert r.status_code == 504 and d["codigo"] == "tardo"
     _nada_sumo(mundo)
 
 
@@ -661,7 +666,7 @@ def test_un_intento_que_termina_bien_no_anota_fallos(cliente, mundo):
     assert (mundo.usos(), mundo.fallos()) == (1, 0)
 
 
-def test_los_fallos_llegan_al_tope_y_el_siguiente_es_429_sin_llamar_a_nadie(cliente, mundo):
+def test_los_fallos_llegan_al_tope_y_el_siguiente_es_429_sin_llamar_a_nadie(cliente, mundo, con_tope):
     mundo.modelo_error = RuntimeError("boom")
     for _ in range(coi.MAX_FALLOS_DIARIOS):
         assert pedir(cliente).status_code == 502
@@ -672,8 +677,7 @@ def test_los_fallos_llegan_al_tope_y_el_siguiente_es_429_sin_llamar_a_nadie(clie
     r = pedir(cliente)
     d = detalle(r)
     assert r.status_code == 429 and d["codigo"] == "demasiados_intentos"
-    assert d["texto"] == ("Hoy ya intentaste armar tu COI muchas veces sin lograrlo. "
-                          "Vuelve mañana; no se gastó ninguno de tus usos.")
+    assert d["texto"] == "Hoy ya intentaste armar tu COI muchas veces sin lograrlo. Vuelve mañana."
     # los mismos extras que `agotado`, con los usos reales: todavía tiene los suyos
     assert (d["tope"], d["usos"], d["quedan"]) == (T, 0, T)
     assert isinstance(d["renueva_en_s"], int) and d["renueva_en_s"] > 0 and d["se_renueva"].endswith("-06:00")
@@ -686,7 +690,7 @@ def test_el_tope_de_intentos_es_20(mundo):
     assert coi.MAX_FALLOS_DIARIOS == 20
 
 
-def test_los_fallos_no_gastan_los_usos_buenos(cliente, mundo):
+def test_los_fallos_no_gastan_los_usos_buenos(cliente, mundo, con_tope):
     mundo.modelo_error = RuntimeError("boom")
     for _ in range(coi.MAX_FALLOS_DIARIOS - 1):
         pedir(cliente)
@@ -695,7 +699,7 @@ def test_los_fallos_no_gastan_los_usos_buenos(cliente, mundo):
     assert mundo.usos() == T
 
 
-def test_el_agotado_gana_sobre_los_intentos_cuando_pasan_las_dos_cosas(cliente, mundo):
+def test_el_agotado_gana_sobre_los_intentos_cuando_pasan_las_dos_cosas(cliente, mundo, con_tope):
     mundo.poner_usos(T, fallos=coi.MAX_FALLOS_DIARIOS)
     assert detalle(pedir(cliente))["codigo"] == "agotado"
 
@@ -836,7 +840,7 @@ def test_las_instrucciones_que_no_se_pueden_leer_son_no_disponible_y_no_suman(cl
 # ---------------------------------------------------------------------------
 # el día de México
 
-def test_el_cambio_de_dia_reinicia_el_contador_en_1(cliente, mundo):
+def test_el_cambio_de_dia_reinicia_el_contador_en_1(cliente, mundo, con_tope):
     mundo.poner_usos(T, dia=mundo.dia() - timedelta(days=1))        # ayer usó todas
     assert cliente.get("/api/coi/estado").json()["quedan"] == T
     r = pedir(cliente)
@@ -861,7 +865,7 @@ def test_a_las_6_de_la_tarde_en_mexico_no_se_renueva_es_la_medianoche_de_mexico(
 # ---------------------------------------------------------------------------
 # aislamiento entre personas
 
-def test_el_tope_y_el_candado_son_de_cada_persona(cliente, mundo):
+def test_el_tope_y_el_candado_son_de_cada_persona(cliente, mundo, con_tope):
     for _ in range(T):
         assert pedir(cliente).status_code == 200
     assert pedir(cliente).status_code == 429
@@ -935,6 +939,7 @@ def test_ningun_log_lleva_el_texto_de_la_persona_ni_la_respuesta(cliente, mundo,
     elif escenario == "estado_falla":
         mundo.fallas["coi_estado"] = RuntimeError("eco: " + texto)
     elif escenario == "agotado":
+        monkeypatch.setattr(coi, "TOPE_DIARIO", T)
         mundo.poner_usos(T)
     elif escenario == "en_curso":
         mundo._coi_tomar("u1", "otra", 3, 60)

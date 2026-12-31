@@ -85,7 +85,7 @@ export function etapasArmado(pasos: readonly PasoVista[] | null, nombreCamino: s
     ['Puse tus entregas', cuenta(cuantos((p) => !!p.ent), 'entrega', 'entregas')],
     ['Marqué tus herramientas', cuenta(herr, 'herramienta', 'herramientas')],
     ['Sumé el tiempo de cada paso', pasos ? `unas${NB}${horas}${NB}${horas === 1 ? 'hora' : 'horas'}` : ''],
-    ['Desbloqueé tu primera herramienta', 'COI'],
+    ['Preparé tu regalo', 'COI sin límite'],
   ];
 }
 

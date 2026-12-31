@@ -170,7 +170,7 @@ app.include_router(editar_router)
 app.include_router(edicion_router)
 app.include_router(mix_router)
 app.include_router(trabajos_router)
-# Ajustes 3: COI (gratis, 5 al día, sin trazas del texto) y la Biblioteca de prompts
+# Ajustes 3: COI (gratis, sin límite con cuenta y 3 al día sin ella, sin trazas del texto) y la Biblioteca de prompts
 app.include_router(coi_router)
 # Asistente de Automatizaciones (Fase A, modo «prueba», gasto 0): /api/automatiza/*, con sesión
 app.include_router(automatiza_router)
@@ -1252,7 +1252,7 @@ def _es_html(resp) -> bool:
 # sirven llenas, por su ruta limpia
 PLANTILLAS = {"automatiza.html": "/automatiza", "privacidad.html": "/privacidad",
               "terminos.html": "/terminos", "acceso.html": "/acceso",
-              "glosario.html": "/temario",
+              "glosario.html": "/temario", "coi-publica.html": "/coi",
               # RAG·35: las de la baja solo existen con un token; crudas, a /automatiza
               "baja.html": "/automatiza", "baja-hecha.html": "/automatiza"}
 # 14-oct-2026 · donde /automatiza no se sirve (pipeline/publico.py `publicado`,
@@ -1293,7 +1293,7 @@ class _StaticCacheado(StaticFiles):
         if path in SOLO_CON_AUTOMATIZA and not freno.publicado():
             raise HTTPException(status_code=404)
         if path == "robots.txt" and not freno.publicado():
-            return FileResponse(aviso.SIN_AUTOMATIZA / "robots.txt")
+            return FileResponse(aviso.SIN_AUTOMATIZA / "robots.txt", headers=_REVALIDA_BORDE)
         if path in PLANTILLAS:
             return RedirectResponse(PLANTILLAS[path], status_code=302)
         return await super().get_response(path, scope)
@@ -1304,7 +1304,8 @@ class _StaticCacheado(StaticFiles):
             resp.headers["Cache-Control"] = "public, max-age=86400"
         elif args and Path(str(args[0])).name in INMUTABLES:
             resp.headers["Cache-Control"] = "public, max-age=604800, immutable"
-        elif _es_codigo(resp):
+        elif _es_codigo(resp) or (args and Path(str(args[0])).name == "robots.txt"):
+            # robots.txt: sin cabecera, Cloudflare lo guardaba 4 horas (medido el 27-dic-2026)
             resp.headers.update(_REVALIDA_BORDE)
         elif _es_html(resp):
             resp.headers.update(_SIN_CACHE)
@@ -1577,10 +1578,11 @@ def _acceso(request: Request):
 
 
 # El «Diccionario de la IA» (pedido del dueño, 22-dic-2026): las palabras técnicas de las clases,
-# sin sesión y sin tocar ninguna base. No depende de /automatiza ni de la app vieja. Vive en
+# sin sesión. Las palabras salen de la tabla `sistema` del OS, con una copia en el repo por si
+# falla (server/diccionario/datos.py). No depende de /automatiza ni de la app vieja. Vive en
 # /temario desde el 27-dic-2026 (dueño): el mapa en /temario (?termino=token abre una palabra;
 # lo lee static/glosario.js), la lista en /temario/palabras y una página por palabra. Las
-# dos últimas las arma server/diccionario con server/diccionario/palabras/<palabra>.md.
+# dos últimas las arma server/diccionario.
 @app.api_route("/temario", methods=["GET", "HEAD"], include_in_schema=False)
 def _diccionario_mapa(request: Request):
     return _pagina_publica(request, "glosario.html")
@@ -1591,12 +1593,61 @@ def _diccionario_lista(request: Request):
     return _responder_publica(request, diccionario.lista())
 
 
+# Lo mismo en texto, para los asistentes de IA (dueño, 27-dic-2026): el índice y todo junto en la
+# raíz, donde los buscan, y cada palabra en su dirección con .md. Van antes que
+# /temario/{palabra}, que si no se queda con «token.md».
+def _para_asistentes(request: Request, cuerpo: str, tipo: str = "text/plain", canonica: str = ""):
+    etag = '"' + hashlib.sha256(cuerpo.encode()).hexdigest()[:32] + '"'
+    cabeceras = {**_REVALIDA_BORDE, "ETag": etag, "X-Content-Type-Options": "nosniff"}
+    if canonica:      # para el buscador, la original es la página
+        cabeceras["Link"] = f'<{diccionario.SITIO}{canonica}>; rel="canonical"'
+    if not _se_indexa(request):
+        cabeceras.update(_NO_INDEXAR)
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=cabeceras)
+    return Response(cuerpo, media_type=tipo, headers=cabeceras)
+
+
+@app.api_route("/llms.txt", methods=["GET", "HEAD"], include_in_schema=False)
+def _llms(request: Request):
+    return _para_asistentes(request, diccionario.llms())
+
+
+@app.api_route("/llms-full.txt", methods=["GET", "HEAD"], include_in_schema=False)
+def _llms_completo(request: Request):
+    return _para_asistentes(request, diccionario.llms_completo())
+
+
+@app.api_route("/temario/{palabra}.md", methods=["GET", "HEAD"], include_in_schema=False)
+def _diccionario_texto(request: Request, palabra: str):
+    cuerpo = diccionario.llms() if palabra == "palabras" else diccionario.texto(palabra)
+    if cuerpo is None:
+        return _responder_publica(request, diccionario.no_esta(), indexable=False, status=404)
+    return _para_asistentes(request, cuerpo, "text/markdown", f"{diccionario.RUTA}/{palabra}")
+
+
 @app.api_route("/temario/{palabra}", methods=["GET", "HEAD"], include_in_schema=False)
 def _diccionario_palabra(request: Request, palabra: str):
     cuerpo = diccionario.pagina(palabra)
     if cuerpo is None:
         return _responder_publica(request, diccionario.no_esta(), indexable=False, status=404)
     return _responder_publica(request, cuerpo)
+
+
+# COI para cualquiera (dueño, 31-dic-2026): 3 al día sin cuenta, sin límite con cuenta. Quien trae
+# sesión puede tener que renovarla, y eso es una petición a Cognito: solo esta página la permite.
+@app.api_route("/coi", methods=["GET", "HEAD"], include_in_schema=False)
+def _coi_publico(request: Request):
+    resp = _pagina_publica(request, "coi-publica.html")
+    if dominio := os.getenv("COGNITO_DOMINIO"):
+        resp.headers["Content-Security-Policy"] = _CSP_PUBLICA.replace(
+            "connect-src 'self'", f"connect-src 'self' https://{dominio}")
+    return resp
+
+
+@app.api_route("/coi/", methods=["GET", "HEAD"], include_in_schema=False)
+def _coi_publico_barra(request: Request):
+    return RedirectResponse(_con_query("/coi", request), status_code=301, headers=_NO_GUARDAR)
 
 
 # Las direcciones de antes (/glosario salió en producción el 24-dic-2026) y las que traen barra
@@ -1634,7 +1685,7 @@ def _diccionario_datos(request: Request):
 @app.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
 def _sitemap(request: Request):
     return Response(diccionario.sitemap(), media_type="application/xml",
-                    headers={**_SIN_CACHE, **({} if _se_indexa(request) else _NO_INDEXAR)})
+                    headers={**_REVALIDA_BORDE, **({} if _se_indexa(request) else _NO_INDEXAR)})
 
 
 # El montaje «/» de abajo sirve cualquier archivo de static/, y estas tres son

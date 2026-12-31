@@ -95,14 +95,15 @@ def fila_de(correo: str) -> dict | None:
 # ---------------------------------------------------------------------------
 # contadores
 
-def sumar(pk: str, tope: int, ahora: datetime | None = None) -> bool:
-    """Suma uno al contador de hoy de `pk` si aún no llega a `tope`. True si cupo."""
+def sumar(pk: str, tope: int, ahora: datetime | None = None, dia: str | None = None) -> bool:
+    """Suma uno al contador de hoy de `pk` si aún no llega a `tope`. True si cupo. El día es el de
+    UTC, salvo que quien llama traiga el suyo en `dia` (COI cuenta por día de México)."""
     ahora = ahora or base.ahora()
     if tope <= 0:
         return False
     try:
         base.tabla("sistema").update_item(
-            Key={"pk": pk, "sk": _dia(ahora)},
+            Key={"pk": pk, "sk": dia or _dia(ahora)},
             UpdateExpression="ADD n :uno SET caduca = :caduca",
             ConditionExpression="attribute_not_exists(n) OR n < :tope",
             ExpressionAttributeValues={":uno": 1, ":tope": tope, ":caduca": _caduca_manana(ahora)})
@@ -113,12 +114,12 @@ def sumar(pk: str, tope: int, ahora: datetime | None = None) -> bool:
     return True
 
 
-def devolver(pk: str, ahora: datetime | None = None) -> None:
+def devolver(pk: str, ahora: datetime | None = None, dia: str | None = None) -> None:
     """Resta uno al contador de hoy (un envío que Resend no aceptó no cuenta para el tope)."""
     ahora = ahora or base.ahora()
     try:
         base.tabla("sistema").update_item(
-            Key={"pk": pk, "sk": _dia(ahora)}, UpdateExpression="ADD n :menos",
+            Key={"pk": pk, "sk": dia or _dia(ahora)}, UpdateExpression="ADD n :menos",
             ConditionExpression="n > :cero",
             ExpressionAttributeValues={":menos": -1, ":cero": 0})
     except Exception as err:  # noqa: BLE001

@@ -657,7 +657,7 @@ function Puerta({ children, privacidad = false }: { children: ReactNode; privaci
           </div>
           <div className="stack" style={{ gap: 24 }}>
             <Valor ico={Route} t="Una temporada de 4 semanas" d="Las clases del Aula de Skool que te tocan, en orden y con minutos." />
-            <Valor ico={Gift} t="Tu primera herramienta, de premio" d="Termina tu registro y desbloqueas COI, para que tu IA te conozca." />
+            <Valor ico={Gift} t="COI sin límite, de regalo" d="Escribes lo que necesitas y te lo devuelve como un buen prompt." />
             <Valor ico={Wrench} t="Tu perfil, tus herramientas y tus beneficios" d="Tu siguiente tarea, las sesiones en vivo y tus descuentos en un solo lugar." />
           </div>
           <div className="row" style={{ color: 'var(--text-on-inverse-muted)', fontSize: 14 }}>

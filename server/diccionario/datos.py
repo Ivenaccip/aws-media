@@ -27,6 +27,7 @@ _ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 # espacios y «?» = «la letra de antes es opcional» («tokens?» vale para token y tokens).
 _FORMA = re.compile(r"\w[\w ?]{0,59}")
 _LIGA = "https://www.skool.com/"
+_FECHA = re.compile(r"\d{4}-\d\d-\d\d")
 _TEXTOS = {"nombre": 80, "significado": 600, "ejemplo": 600, "explicacion": 8000}
 _LISTAS = ("sigue", "tambien", "formas", "sin_enlazar")
 
@@ -54,8 +55,10 @@ def validar(p: dict, grupos: int) -> dict:
     c = p.get("clase")
     exige(isinstance(c, dict) and all(isinstance(c.get(k), str) and c[k] for k in ("nombre", "minuto", "url")), "clase")
     exige(c["url"].startswith(_LIGA), "la liga de la clase no es de Skool")
+    # cuándo se escribió en la tabla: para el sitemap. La copia del repo no la tiene.
+    dia = _FECHA.match(str(p.get("actualizado") or ""))
     return {"id": p["id"], **{k: p[k] for k in (*_TEXTOS, *_LISTAS, "familia", "veces")},
-            "clase": {k: c[k] for k in ("nombre", "minuto", "url")}}
+            "clase": {k: c[k] for k in ("nombre", "minuto", "url")}, **({"dia": dia.group(0)} if dia else {})}
 
 
 def validar_familias(familias) -> list[str]:

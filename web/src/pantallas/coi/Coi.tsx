@@ -1,7 +1,7 @@
 // /estudio/central/distrito/coi/ — COI: Contexto · Objetivo · Instrucciones (dirección A del lienzo, «Conversación»: una columna, un
 // cuadro grande y tres tarjetas plegables). Un chat de UNA sola entrada: la persona escribe una vez y la IA responde una vez con el COI.
 //
-// Gratis por ahora, con un tope de 5 al día (día de México; eran 3 hasta el 24-dic-2026). Lo cuenta el SERVIDOR (`GET /api/coi/estado`): la web solo lo enseña, y
+// Gratis. Con cuenta no hay tope desde el 31-dic-2026 (eran 5 al día); si el servidor vuelve a mandar uno, se cuenta como antes. Lo cuenta el SERVIDOR (`GET /api/coi/estado`): la web solo lo enseña, y
 // «Faltan X h Y min» sale de `renueva_en_s`, nunca del reloj del navegador. Solo cuentan las respuestas terminadas.
 //
 // Privacidad: lo que la persona escribe y lo que responde la IA NO se guardan, ni aquí (nada de localStorage ni sessionStorage: el
@@ -125,6 +125,7 @@ export function Coi() {
     if (!a || a === document.body || entrada.current?.contains(a)) tituloRes.current?.focus();
   }, [numero]);
 
+  const sinTope = estado?.ilimitado === true;
   const tope = estado?.tope ?? 3;
   const quedan = estado?.quedan ?? tope;
   const agotado = estado !== null && estado.quedan <= 0;
@@ -240,7 +241,7 @@ export function Coi() {
       setResultado({ coi: r.coi, idioma: r.idioma, n: contados.current, clave: claveAleatoria() });
       setGuardado(null);
       setCopiado(false);
-      poner({ tope: r.tope, usos: r.usos, quedan: r.quedan, renueva_en_s: r.renueva_en_s, se_renueva: r.se_renueva, en_curso: false });
+      poner({ ilimitado: r.ilimitado, tope: r.tope, usos: r.usos, quedan: r.quedan, renueva_en_s: r.renueva_en_s, se_renueva: r.se_renueva, en_curso: false });
       decir(
         r.coi.estructura_ok
           ? 'Tu COI está listo, en un solo texto: contexto, objetivo e instrucciones.'
@@ -398,7 +399,9 @@ export function Coi() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p id="coi-cont" aria-live="polite" aria-atomic="true" className="m-0 flex items-center gap-2.5 text-sm font-medium">
-                {estado ? (
+                {sinTope ? (
+                  <span>Sin límite con tu cuenta</span>
+                ) : estado ? (
                   <>
                     <span aria-hidden="true" className="inline-flex gap-[5px]">
                       {puntitos(quedan, tope).map((lleno, i) => (
@@ -411,7 +414,7 @@ export function Coi() {
                   <span className="text-secundario">Revisando cuántos te quedan…</span>
                 )}
               </p>
-              {estado && (
+              {estado && !sinTope && (
                 <p className="m-0 text-xs text-secundario">
                   {agotado
                     ? 'Se renuevan a la medianoche, hora de México.'
@@ -483,7 +486,7 @@ export function Coi() {
           abierto={hojaAbierta}
           alCerrar={() => setHojaAbierta(false)}
           clave={resultado.clave}
-          tope={tope}
+          tope={sinTope ? null : tope}
           alGuardado={titulo => {
             // el guardado de un COI que ya no es el de la pantalla (llegó otro mientras volaba) no marca nada como guardado
             if (contados.current !== resultado.n) return;

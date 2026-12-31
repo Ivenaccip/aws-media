@@ -21,7 +21,7 @@ const DICE = [
   // La llama sigue sin nombre (decisión del dueño del 21 dic 2026): no se le pone ninguno.
   'Soy la llama que te acompañará en Irremplazables OS.',
   'Primero armamos tu ficha en 3 pasos y te enseñaré la plataforma.',
-  'Al terminar tu ficha, ¡ganarás tu primera herramienta de IA!',
+  'Al terminar tu ficha te doy tu regalo: ¡COI sin límite!',
 ];
 
 export function Bienvenida() {
@@ -47,7 +47,7 @@ export function Bienvenida() {
 
 // Lo que dice la llama al entregar el regalo. Al terminar aparece el botón.
 const DICE_PREMIO = [
-  '¡Ganaste tu primera herramienta!\nCOI significa Contexto, Objetivo e Instrucciones.',
+  '¡Tu regalo es COI sin límite!\nCOI significa Contexto, Objetivo e Instrucciones.',
   '¡Esta herramienta te ayudará a hacer buenos prompts para que la IA construya lo que quieres lograr!',
   'Encontrarás esta herramienta en la sección de Herramientas.',
 ];
@@ -87,17 +87,17 @@ export function Premio() {
         </button>
         <Regalo pasos={3} />
         <p className="eb go">Ficha completa · tu regalo</p>
-        <h2 className="pop-h" id="pop-t">¡Ganaste tu primera herramienta, {pila(e)}!</h2>
+        <h2 className="pop-h" id="pop-t">Tu regalo es COI sin límite, {pila(e)}</h2>
         <div className="gana">
           <span className="gi"><FileText size={30} aria-hidden /></span>
           <div className="sp">
-            <p className="eb oro">Herramienta desbloqueada</p>
-            <b>COI</b>
+            <p className="eb oro">Con tu cuenta</p>
+            <b>COI sin límite</b>
             <p className="sm" style={{ color: 'var(--text-on-inverse-muted)' }}>
               Contexto, Objetivo e Instrucciones. Escribes una vez quién eres y qué necesitas, lo guardas en tu Biblioteca y lo pegas en tu IA cuando haga falta.
             </p>
             <div className="wrapx" style={{ marginTop: 14 }}>
-              <Insignia tono="brand" ico={Check}>Tuya desde hoy</Insignia>
+              <Insignia tono="brand" ico={Check}>Todos los que quieras</Insignia>
               <Insignia tono="glass" ico={Route}>Paso 1 de tu temporada · {cam.nm}</Insignia>
             </div>
           </div>

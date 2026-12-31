@@ -17,7 +17,13 @@ import re
 # ---------------------------------------------------------------------------
 # constantes del contrato (un solo lugar; la web lee `tope` del API, no de aquí)
 
-TOPE_DIARIO = 5              # respuestas terminadas por persona y día (hora de México); 3 hasta el 24-dic-2026
+# COI es público desde el 31-dic-2026 (dueño): con cuenta, sin tope; sin cuenta, 3 al día por dispositivo.
+TOPE_DIARIO: int | None = None   # con cuenta: respuestas terminadas por persona y día de México. None = sin tope
+TOPE_VISITA = 3              # sin cuenta: respuestas terminadas por dispositivo (una cookie) y día de México
+# La cookie se puede borrar, así que el gasto lo cuidan estos dos. Cuentan INTENTOS, terminen o no: cada uno cuesta
+TOPE_CONEXION = 30           # sin cuenta: por conexión a internet (la IP, en hash) y día de México
+TOPE_VISITAS = 500           # sin cuenta: entre todos los visitantes, por día de México
+VISITAS_A_LA_VEZ = 4         # la cuenta de AWS corre 10 Lambdas a la vez: el resto es de los miembros
 MAX_TEXTO = 2000             # caracteres de lo que escribe la persona
 CADUCA_CANDADO_S = 60        # la «una en curso» caduca sola por si la Lambda muere
 PLAZO_MODELO_S = 24          # la Lambda corta a 29 s y la puerta a 30 s

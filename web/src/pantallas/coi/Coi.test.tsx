@@ -131,6 +131,18 @@ describe('coi', () => {
     }
   });
 
+  it('con cuenta no hay tope: lo dice, y ni se apaga ni cuenta', async () => {
+    // lo que manda el servidor desde el 31-dic-2026: `ilimitado` en vez de `tope` y `quedan`
+    const sinTope = { ilimitado: true, usos: 40, renueva_en_s: 19200, se_renueva: SE_RENUEVA };
+    coi({ estado: () => json({ ...sinTope, en_curso: false, gratis: true }), armar: () => json({ coi: MUESTRA, idioma: 'es', ...sinTope }) });
+    render(<Coi />);
+    await esperarContador('Sin límite con tu cuenta');
+    await armarConTexto(userEvent.setup());
+    await screen.findByText(/Tu COI/, { selector: 'h2, h3' });
+    expect(contador()).toHaveTextContent(/^Sin límite con tu cuenta$/);
+    expect(boton()).toBeEnabled();
+  });
+
   it('coi.contador.el_faltan_sale_de_renueva_en_s_del_servidor_y_no_del_reloj_del_navegador', async () => {
     // el reloj del navegador dice que faltan 10 minutos para la medianoche local: el texto no lo mira
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-10-16T23:50:00-06:00') });

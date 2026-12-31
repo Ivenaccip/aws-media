@@ -8,6 +8,8 @@ import { ErrorApi, pedir } from '../../nucleo/api';
 /** Lo que dice `GET /api/coi/estado`. `renueva_en_s` lo calcula el SERVIDOR (hasta la medianoche de México): la web nunca lo
  *  saca del reloj ni de la zona horaria del navegador. */
 export interface EstadoUso {
+  /** Con cuenta no hay tope (31-dic-2026): el servidor manda esto y ya no `tope` ni `quedan`. */
+  ilimitado?: boolean | undefined;
   tope: number;
   usos: number;
   quedan: number;
@@ -30,6 +32,7 @@ export interface Coi {
 export interface RespuestaCoi {
   coi: Coi;
   idioma: 'es' | 'en';
+  ilimitado?: boolean | undefined;
   tope: number;
   usos: number;
   quedan: number;

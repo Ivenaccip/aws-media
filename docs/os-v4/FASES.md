@@ -89,7 +89,7 @@ ficha y el rompecabezas.)
   bienvenida, {nombre}» y, abajo, la llama hablando en **un solo globo cuyo
   texto cambia** (no se apilan; cambio del 3 dic 2026): (1) se presenta,
   (2) primero armamos tu ficha en 3 pasos y te enseña la plataforma, (3) al
-  terminar ganas tu primera herramienta de IA. Ver «Cómo habla la llama» abajo.
+  terminar te da tu regalo, COI sin límite (31 dic 2026). Ver «Cómo habla la llama» abajo.
   Con la tercera frase aparece «Empezar mi ficha». El nombre de la llama vive en
   `LLAMA` (`os/src/data/contenido.ts`) y **falta definirlo**.
 - Recorrido **reducido a las paradas prioritarias de la columna izquierda**.
@@ -139,10 +139,10 @@ ficha y el rompecabezas.)
   ficha y se va llenando mientras la persona escribe y contesta.
 - **Tu premio: COI** después del rompecabezas, como ventana sobre Inicio.
   Lleva (revisión del 3 dic 2026): la barra de regalo al 100 %, el título
-  **a todo lo ancho** «¡Ganaste tu primera herramienta, {nombre}!», la tarjeta
+  **a todo lo ancho** «Tu regalo es COI sin límite, {nombre}», la tarjeta
   negra del COI (con «Paso 1 de tu temporada · {camino}») y, abajo, **la llama
   celebrando con un globo** cuyo texto cambia en tres frases:
-  1. «¡Ganaste tu primera herramienta! COI significa Contexto, Objetivo e
+  1. «¡Tu regalo es COI sin límite! COI significa Contexto, Objetivo e
      Instrucciones.»
   2. «¡Esta herramienta te ayudará a hacer buenos prompts para que la IA
      construya lo que quieres lograr!»
@@ -331,6 +331,10 @@ vía «Prod MAIN 2»; ese mismo día decidió que contesta SIEMPRE).**
   pantalla sigue como antes: la clase y el minuto, sin IA.
 - Todo se pinta como texto (nunca HTML) y la pantalla no guarda la pregunta en
   el navegador.
+
+**COI público (31 dic 2026).** COI abre siempre, con o sin ficha, y con cuenta no
+tiene límite. El regalo de la ficha pasa a ser «COI sin límite». Sin cuenta, la
+tarjeta de COI abre la página pública `/coi`, con 3 al día.
 
 **Otros cambios del 24 dic 2026.** COI sube a 5 al día (el tope lo manda el
 API; la muestra local dice 5). Biblioteca ya no promete la medalla Prompts (las

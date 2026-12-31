@@ -23,7 +23,7 @@ import pytest
 from pipeline import coi, db, llm, moderacion
 from test_coi_mundo import casa_de_prueba  # noqa: F401 — «De la casa» de prueba para el API
 
-T = coi.TOPE_DIARIO            # 5 desde el 24-dic-2026 (antes 3)
+T = 5
 
 _OPERACIONES = ("get_item", "put_item", "update_item", "delete_item", "query", "scan",
                 "transact_write_items", "transact_get_items", "batch_get_item", "batch_write_item")
@@ -483,6 +483,12 @@ class Modelo:
 
 
 @pytest.fixture
+def con_tope(monkeypatch):
+    """Con cuenta no hay tope desde el 31-dic-2026: ver la misma fixture en test_coi_api.py."""
+    monkeypatch.setattr(coi, "TOPE_DIARIO", T)
+
+
+@pytest.fixture
 def api(dyn, monkeypatch, casa_de_prueba):  # noqa: F811
     from fastapi.testclient import TestClient
     from server.app import app
@@ -502,7 +508,7 @@ def coi_post(c):
     return c.post("/api/coi", json={"texto": "Quiero un plan para mi canal"})
 
 
-def test_api_ocho_peticiones_simultaneas_a_lo_mucho_una_en_curso_y_nunca_mas_del_tope(api):
+def test_api_ocho_peticiones_simultaneas_a_lo_mucho_una_en_curso_y_nunca_mas_del_tope(api, con_tope):
     api.modelo.demora = 0.8
     u = api.persona["u"]
     estados = en_hilos(8, lambda i: api.TestClient(api.app).post("/api/coi", json={"texto": "hola"}).status_code)
@@ -544,14 +550,14 @@ def test_api_un_plazo_vencido_no_suma(api, monkeypatch):
     assert (e["usos"], e["en_curso"]) == (0, False)
 
 
-def test_api_los_intentos_que_no_cuentan_llegan_a_20_y_el_21_es_429_sin_llamar_a_nadie(api):
+def test_api_los_intentos_que_no_cuentan_llegan_a_20_y_el_21_es_429_sin_llamar_a_nadie(api, con_tope):
     api.modelo.fin = "length"
     u = api.persona["u"]
     codigos = [coi_post(api.c) for _ in range(30)]
     assert [r.status_code for r in codigos] == [502] * 20 + [429] * 10
     assert api.modelo.llamadas == 20
     d = codigos[-1].json()["detail"]
-    assert d["codigo"] == "demasiados_intentos" and "no se gastó ninguno" in d["texto"]
+    assert d["codigo"] == "demasiados_intentos" and d["texto"].endswith("Vuelve mañana.")
     assert (d["tope"], d["usos"], d["quedan"]) == (T, 0, T) and d["renueva_en_s"] > 0 and d["se_renueva"].endswith("-06:00")
     e = db.coi_estado(u)
     assert (e["usos"], e["fallos"], e["en_curso"]) == (0, 20, False)
@@ -562,7 +568,7 @@ def test_api_los_intentos_que_no_cuentan_llegan_a_20_y_el_21_es_429_sin_llamar_a
     assert db.coi_estado(u)["fallos"] == 0
 
 
-def test_api_los_fallos_no_le_quitan_a_la_persona_sus_usos_buenos(api):
+def test_api_los_fallos_no_le_quitan_a_la_persona_sus_usos_buenos(api, con_tope):
     api.modelo.fin = "length"
     for _ in range(19):
         assert coi_post(api.c).status_code == 502
@@ -571,15 +577,11 @@ def test_api_los_fallos_no_le_quitan_a_la_persona_sus_usos_buenos(api):
     assert db.coi_estado(api.persona["u"])["usos"] == T
 
 
-def test_api_quien_ya_uso_3_hoy_tiene_2_mas(api):
-    """24-dic-2026: el tope pasó de 3 a 5. La fila de hoy con 3 usos (los de antes) deja 2 más."""
-    u = api.persona["u"]
-    for _ in range(3):
-        assert coi_post(api.c).status_code == 200
+def test_api_con_cuenta_no_hay_tope(api):
+    """31-dic-2026 (dueño): con cuenta, COI sin límite. Eran 5 al día."""
+    assert [coi_post(api.c).status_code for _ in range(T + 3)] == [200] * (T + 3)
     est = api.c.get("/api/coi/estado").json()
-    assert (est["tope"], est["usos"], est["quedan"]) == (5, 3, 2)
-    assert [coi_post(api.c).status_code for _ in range(3)] == [200, 200, 429]
-    assert db.coi_estado(u)["usos"] == 5 and _fila(api.dyn, u)["usos"] == 5
+    assert est["ilimitado"] is True and est["usos"] == T + 3 and "quedan" not in est
 
 
 def test_api_ocho_peticiones_a_la_vez_en_el_ultimo_intento_a_lo_mucho_llegan_20_al_modelo(api):
@@ -595,7 +597,7 @@ def test_api_ocho_peticiones_a_la_vez_en_el_ultimo_intento_a_lo_mucho_llegan_20_
     assert api.modelo.llamadas == 1
 
 
-def test_api_el_cambio_de_dia_reinicia_en_1(api):
+def test_api_el_cambio_de_dia_reinicia_en_1(api, con_tope):
     u = api.persona["u"]
     for _ in range(T):
         assert coi_post(api.c).status_code == 200
@@ -615,7 +617,7 @@ def test_api_el_candado_caducado_deja_pasar(api):
     assert coi_post(api.c).status_code == 200
 
 
-def test_api_429_trae_cuando_se_renueva_y_el_estado_coincide(api):
+def test_api_429_trae_cuando_se_renueva_y_el_estado_coincide(api, con_tope):
     for _ in range(T):
         coi_post(api.c)
     d = coi_post(api.c).json()["detail"]
@@ -625,7 +627,7 @@ def test_api_429_trae_cuando_se_renueva_y_el_estado_coincide(api):
     assert est["usos"] == T and est["quedan"] == 0
 
 
-def test_api_aislamiento_entre_dos_personas(api):
+def test_api_aislamiento_entre_dos_personas(api, con_tope):
     a = api.persona["u"]
     for _ in range(T):
         coi_post(api.c)

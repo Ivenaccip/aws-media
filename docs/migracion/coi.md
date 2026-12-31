@@ -8,7 +8,8 @@ atajo que redirige) para que el registro anti-pérdida (`tests/test_migracion_ui
 COI = **C**ontexto · **O**bjetivo · **I**nstrucciones: un chat de UNA sola entrada. La persona escribe una vez y la IA responde una vez
 con el COI en UN solo texto (Contexto, Objetivo e Instrucciones, con sus encabezados) dentro de un cuadro con scroll. Dirección A del
 lienzo («Conversación»: una columna, un cuadro grande; tablero `COI-A.dc.html`). Hasta el 17-oct-2026 el resultado eran tres tarjetas plegables;
-el dueño pidió un solo texto. **Gratis por ahora (0 créditos), 3 usos por persona por día** (día de México). Solo cuentan las respuestas terminadas.
+el dueño pidió un solo texto. **Gratis (0 créditos). Con cuenta, sin límite desde el 31-dic-2026** (el contador dice «Sin límite con tu cuenta»; eran 3 y luego 5 al día).
+Sin cuenta es la página pública `/coi`, que no vive en este proyecto (`static/coi-publica.*`).
 Lo cuenta el SERVIDOR (`GET /api/coi/estado`): la web solo lo enseña.
 
 ## Lo que esta pantalla NO hace (a propósito)

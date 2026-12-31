@@ -40,11 +40,13 @@ LEGALES = ("privacidad.html", "terminos.html")
 # aquí. robots.txt suma /glosario desde el 22-dic-2026 (página pública que pidió el
 # dueño; antes era e704c957708d31e9c3fe351e27165d4ccc14461e435c74f6d634863b4266847e) y /glosario/ desde el
 # 27-dic-2026 (una página por palabra; antes a088026c0148c8fc165de1c210154f932584a3225cf9ae72a18a71ab86df7b12). Ese mismo día
-# la dirección pasó a /temario (lo pidió el dueño) y se sumó /sitemap.xml.
+# la dirección pasó a /temario (lo pidió el dueño) y se sumó /sitemap.xml, y luego /llms.txt,
+# /llms-full.txt y los asistentes de IA por su nombre (antes dca0892e0ed3d8c967c2487e2f0a6c6ffcc9865c04fa6115353dfe0760033f33).
+# El 31-dic-2026 se sumó /coi, COI para cualquiera (antes 69516a5ecbf741082516e0de5f51594c2d21cd75d19890f54a06aa54f06e3bc8).
 HUELLAS_PRODUCCION = {
     "privacidad.html": "83bf54bfc38ce1797cef474130918861f24024ff2b3192113b6c1baebf623847",
     "terminos.html": "1dafbb0ecf072e31f2270afaf89cbab4acde9aa24e2f51e95e8f178c1be1b736",
-    "robots.txt": "dca0892e0ed3d8c967c2487e2f0a6c6ffcc9865c04fa6115353dfe0760033f33",
+    "robots.txt": "5a83845a6f1322eb304d2fe0c322106ea610ec02e1e8c643bc79708d78370943",
 }
 # La versión que dice cada legal de producción arriba. La de privacidad es la misma que
 # AVISO_VERSION de la plantilla (2026-12-24): sus secciones 1 a 13 dicen lo mismo.

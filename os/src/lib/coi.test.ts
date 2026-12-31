@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { COI_MUESTRA } from '../data/muestraCoi';
 import {
-  claveAleatoria, contadorTexto, esEncabezado, faltanTexto, faltaTexto, MAX_TEXTO, primeraFrase, renuevaDe, textoMostrado, textoTodo,
+  claveAleatoria, esEncabezado, faltaTexto, MAX_TEXTO, primeraFrase, textoMostrado, textoTodo,
   type Coi,
 } from './coi';
-import { interpretar } from './pregunta';
 
 const coi = (o: Partial<Coi>): Coi => ({ contexto: 'C', objetivo: 'O', instrucciones: 'I', completo: 'todo junto', estructura_ok: true, ...o });
 
@@ -15,28 +14,6 @@ describe('lo que se escribe', () => {
     expect(faltaTexto('Un guion')).toBeNull();
     expect(faltaTexto('x'.repeat(MAX_TEXTO))).toBeNull();
     expect(faltaTexto('x'.repeat(MAX_TEXTO + 1))).toMatch(/pasa de 2000/);
-  });
-});
-
-describe('el contador', () => {
-  it('dice cuántos quedan hoy', () => {
-    expect(contadorTexto(5, 5)).toBe('Te quedan 5 de 5 COI hoy.');
-    expect(contadorTexto(1, 5)).toBe('Te queda 1 COI de 5 hoy.');
-    expect(contadorTexto(0, 5)).toBe('Ya usaste tus 5 COI de hoy.');
-  });
-
-  it('cuánto falta para que se renueven, redondeando los minutos hacia arriba', () => {
-    expect(faltanTexto(30)).toBe('Falta menos de 1 min');
-    expect(faltanTexto(61)).toBe('Faltan 2 min');
-    expect(faltanTexto(3600)).toBe('Faltan 1 h');
-    expect(faltanTexto(5 * 3600 + 19 * 60 + 1)).toBe('Faltan 5 h 20 min');
-  });
-
-  it('un 429 trae los usos y cuándo se renuevan', () => {
-    const r = interpretar(429, { detail: { codigo: 'agotado', texto: 'Ya usaste tus 5 de hoy.', tope: 5, usos: 5, quedan: 0, renueva_en_s: 900, se_renueva: 'x' } });
-    expect(r).toMatchObject({ tipo: 'error', codigo: 'agotado', cuenta: { tope: 5, usos: 5, quedan: 0 } });
-    expect(r.tipo === 'error' && renuevaDe(r.extra)).toBe(900);
-    expect(renuevaDe(undefined)).toBeNull();
   });
 });
 

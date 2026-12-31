@@ -2,7 +2,7 @@
 // «Pregúntale». Un error del API nunca se tapa con esto.
 import type { EstadoUso, RespuestaCoi } from '../lib/coi';
 
-export const ESTADO_MUESTRA: EstadoUso = { tope: 5, usos: 0, quedan: 5, renueva_en_s: 8 * 3600, se_renueva: '', en_curso: false, gratis: true };
+export const ESTADO_MUESTRA: EstadoUso = { en_curso: false };
 
 export const COI_MUESTRA: RespuestaCoi = {
   coi: {
@@ -13,9 +13,4 @@ export const COI_MUESTRA: RespuestaCoi = {
     estructura_ok: true,
   },
   idioma: 'es',
-  tope: 5,
-  usos: 1,
-  quedan: 4,
-  renueva_en_s: 8 * 3600,
-  se_renueva: '',
 };
