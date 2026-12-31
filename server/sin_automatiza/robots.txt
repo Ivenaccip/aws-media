@@ -21,6 +21,9 @@ User-agent: Applebot
 User-agent: Applebot-Extended
 Allow: /$
 Allow: /entrar$
+Allow: /coi$
+Allow: /coi?
+Allow: /coi-
 Allow: /temario$
 Allow: /temario?
 Allow: /temario/

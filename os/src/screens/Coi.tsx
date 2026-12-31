@@ -1,5 +1,5 @@
 // Herramientas · COI (Contexto · Objetivo · Instrucciones): la persona escribe una vez lo que necesita y
-// recibe un prompt armado en tres bloques. Gratis, 5 al día desde el 24 dic 2026 (el tope lo manda el servidor). Lo puede copiar o
+// recibe un prompt armado en tres bloques. Con cuenta, sin límite (dueño, 31 dic 2026; sin cuenta es la página /coi). Lo puede copiar o
 // guardar en «Míos» de su Biblioteca. Es el COI del Estudio (server/coi_api.py), ahora dentro del OS.
 //
 // Estados: revisando · sin sesión (401) · no disponible · lista para escribir · armando · resultado
@@ -11,8 +11,8 @@ import { Llama } from '../components/Llama';
 import { Boton, Err, Tip } from '../components/ui';
 import { COI_MUESTRA, ESTADO_MUESTRA } from '../data/muestraCoi';
 import {
-  armar, cargarEstado, CATEGORIAS_MIOS, claveAleatoria, contadorTexto, esEncabezado, faltanTexto, faltaTexto, guardarEnMios, largo, MAX_TEXTO,
-  MAX_TITULO, primeraFrase, renuevaDe, textoMostrado, textoTodo, type EstadoUso, type RespuestaCoi,
+  armar, cargarEstado, CATEGORIAS_MIOS, claveAleatoria, esEncabezado, faltaTexto, guardarEnMios, largo, MAX_TEXTO,
+  MAX_TITULO, primeraFrase, textoMostrado, textoTodo, type EstadoUso, type RespuestaCoi,
 } from '../lib/coi';
 import type { Resultado } from '../lib/pregunta';
 import { ve } from '../lib/router';
@@ -32,13 +32,6 @@ const EJEMPLOS = [
   'Investigar a la competencia de mi negocio',
 ];
 
-interface Cuenta {
-  tope: number;
-  usos: number;
-  quedan: number;
-  renueva_en_s: number | null;
-}
-
 type Envio =
   | { fase: 'nada' }
   | { fase: 'armando' }
@@ -53,7 +46,6 @@ type Guardar =
 export function Coi() {
   const { avisa } = useOS();
   const [estado, setEstado] = useState<Resultado<EstadoUso> | null>(null);
-  const [cuenta, setCuenta] = useState<Cuenta | null>(null);
   const [enCurso, setEnCurso] = useState(false);
   const [txt, setTxt] = useState('');
   const [aviso, setAviso] = useState('');
@@ -70,10 +62,7 @@ export function Coi() {
       .then((r) => {
         setEstado(r);
         const e = r.tipo === 'ok' ? r.datos : r.tipo === 'sin_api' ? ESTADO_MUESTRA : null;
-        if (e) {
-          setCuenta({ tope: e.tope, usos: e.usos, quedan: e.quedan, renueva_en_s: e.renueva_en_s });
-          setEnCurso(e.en_curso);
-        }
+        if (e) setEnCurso(e.en_curso);
       })
       .catch(() => undefined); // se canceló al salir de la pantalla
     return () => {
@@ -89,13 +78,12 @@ export function Coi() {
 
   const muestra = estado?.tipo === 'sin_api';
   const abierta = estado?.tipo === 'ok' || muestra;
-  const agotado = !!cuenta && cuenta.quedan <= 0;
   const armando = envio.fase === 'armando';
   const n = largo(txt);
 
   async function enviar(ev?: FormEvent) {
     ev?.preventDefault();
-    if (armando || agotado) return;
+    if (armando) return;
     const falta = faltaTexto(txt);
     if (falta) {
       setAviso(falta);
@@ -107,7 +95,6 @@ export function Coi() {
     if (muestra) {
       setEnvio({ fase: 'armando' });
       await new Promise((ok) => setTimeout(ok, 600));
-      setCuenta({ tope: COI_MUESTRA.tope, usos: COI_MUESTRA.usos, quedan: COI_MUESTRA.quedan, renueva_en_s: COI_MUESTRA.renueva_en_s });
       setEnvio({ fase: 'lista', r: COI_MUESTRA });
       return;
     }
@@ -130,7 +117,6 @@ export function Coi() {
     }
     window.clearTimeout(corte);
     if (r.tipo === 'ok') {
-      setCuenta({ tope: r.datos.tope, usos: r.datos.usos, quedan: r.datos.quedan, renueva_en_s: r.datos.renueva_en_s });
       setEnCurso(false);
       setEnvio({ fase: 'lista', r: r.datos });
     } else if (r.tipo === 'sin_sesion') {
@@ -139,7 +125,6 @@ export function Coi() {
     } else if (r.tipo === 'sin_api') {
       setEnvio({ fase: 'error', texto: NO_DISPONIBLE });
     } else {
-      if (r.cuenta) setCuenta({ ...r.cuenta, renueva_en_s: renuevaDe(r.extra) ?? cuenta?.renueva_en_s ?? null });
       if (r.codigo === 'en_curso') setEnCurso(true);
       if (DEL_TEXTO.has(r.codigo)) {
         setAviso(r.texto);
@@ -204,6 +189,7 @@ export function Coi() {
           <h2>Entra con tu cuenta</h2>
           <p>Entra con tu cuenta de Irremplazables para armar tu COI.</p>
           <a className="btn primary" href={ENTRAR}>Entrar</a>
+          <a className="tx" href="/coi">Usarlo sin cuenta, 3 al día</a>
         </div>
       )}
 
@@ -220,8 +206,8 @@ export function Coi() {
           <label className="lbl" htmlFor="coi-texto">Cuéntale qué necesitas</label>
           <div className={`comp${aviso ? ' mal' : ''}`}>
             <textarea
-              id="coi-texto" className="ta2 coi-ta" rows={4} value={txt} disabled={agotado}
-              placeholder={agotado ? 'Vuelve cuando se renueven tus COI para armar otro.' : 'Escribe aquí. Por ejemplo: «un guion para presentar un producto en 30 segundos».'}
+              id="coi-texto" className="ta2 coi-ta" rows={4} value={txt}
+              placeholder="Escribe aquí. Por ejemplo: «un guion para presentar un producto en 30 segundos»."
               aria-describedby="coi-cuenta" aria-invalid={!!aviso}
               onChange={(ev) => { setTxt(ev.target.value); if (aviso) setAviso(''); }}
               onKeyDown={(ev) => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) void enviar(); }}
@@ -229,14 +215,14 @@ export function Coi() {
             <div className="comp-pie">
               <span className={`cap${n > MAX_TEXTO ? ' pq-pasa' : ''}`} aria-hidden>{n} / {MAX_TEXTO}</span>
               <span className="sp" />
-              <Boton v="primary" type="submit" ico={Sparkles} disabled={armando || agotado || enCurso}>
+              <Boton v="primary" type="submit" ico={Sparkles} disabled={armando || enCurso}>
                 {armando ? 'Armando…' : 'Armar COI'}
               </Boton>
             </div>
           </div>
           {aviso && <Err>{aviso}</Err>}
 
-          {!txt && envio.fase !== 'lista' && !agotado && (
+          {!txt && envio.fase !== 'lista' && (
             <div className="coi-ej">
               <p className="eb" id="coi-ej">Ejemplos para empezar</p>
               <ul aria-labelledby="coi-ej">
@@ -249,14 +235,7 @@ export function Coi() {
             </div>
           )}
 
-          {cuenta && (
-            <p id="coi-cuenta" className="cap coi-cuenta">
-              {contadorTexto(cuenta.quedan, cuenta.tope)}{' '}
-              {agotado
-                ? (cuenta.renueva_en_s !== null ? `${faltanTexto(cuenta.renueva_en_s)} para que se renueven.` : 'Se renuevan a la medianoche, hora de México.')
-                : 'Es gratis.'}
-            </p>
-          )}
+          <p id="coi-cuenta" className="cap coi-cuenta">Sin límite con tu cuenta.</p>
           {enCurso && !armando && (
             <div style={{ marginTop: 12 }}>
               <Tip ico={Sparkles}>Ya estamos armando otro COI para ti, quizá en otra pestaña. Espera a que termine y vuelve a abrir COI.</Tip>

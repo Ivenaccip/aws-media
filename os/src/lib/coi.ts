@@ -1,8 +1,9 @@
 // COI (Contexto · Objetivo · Instrucciones) en el OS: el cliente de /api/coi y lo que la pantalla calcula.
 //
 // El contrato lo sirve server/coi_api.py (el mismo que usaba el Estudio):
-//   GET  /api/coi/estado → {tope, usos, quedan, renueva_en_s, se_renueva, en_curso, gratis}
-//   POST /api/coi {texto} → {coi, idioma, tope, usos, quedan, renueva_en_s, se_renueva}
+//   GET  /api/coi/estado → {ilimitado, usos, renueva_en_s, se_renueva, en_curso, gratis}
+//   POST /api/coi {texto} → {coi, idioma, ilimitado, usos, renueva_en_s, se_renueva}
+// Con cuenta no hay límite (dueño, 31 dic 2026). Sin cuenta, COI vive en /coi (static/coi-publica.js).
 //   POST /api/biblioteca/mios {titulo, prompt, categoria, origen: 'coi', clave} → lo guarda en «Míos»
 // Errores: {detail: {codigo, texto, …}}; el `texto` ya viene listo para mostrarse.
 //
@@ -15,13 +16,7 @@ export const MAX_TEXTO = 2000;
 export const MAX_TITULO = 80;
 
 export interface EstadoUso {
-  tope: number;
-  usos: number;
-  quedan: number;
-  renueva_en_s: number;
-  se_renueva: string;
   en_curso: boolean;
-  gratis: boolean;
 }
 
 export interface Coi {
@@ -39,11 +34,6 @@ export type Idioma = 'es' | 'en';
 export interface RespuestaCoi {
   coi: Coi;
   idioma: Idioma;
-  tope: number;
-  usos: number;
-  quedan: number;
-  renueva_en_s: number;
-  se_renueva: string;
 }
 
 export const cargarEstado = (senal?: AbortSignal) => llamar<EstadoUso>('/api/coi/estado', senal ? { signal: senal } : {});
@@ -88,26 +78,6 @@ export function faltaTexto(t: string): string | null {
   if (n === 0) return 'Escribe qué necesitas para armar tu COI.';
   if (n > MAX_TEXTO) return `Tu texto pasa de ${MAX_TEXTO} caracteres. Acórtalo un poco.`;
   return null;
-}
-
-// ---------------------------------------------------------------------------
-// Contador
-
-export function contadorTexto(quedan: number, tope: number): string {
-  if (quedan <= 0) return `Ya usaste tus ${tope} COI de hoy.`;
-  if (quedan === 1) return `Te queda 1 COI de ${tope} hoy.`;
-  return `Te quedan ${quedan} de ${tope} COI hoy.`;
-}
-
-/** «Faltan 5 h 20 min» a partir de los segundos que dice el servidor. Los minutos se redondean hacia arriba. */
-export function faltanTexto(segundos: number): string {
-  const s = Math.max(0, Math.floor(segundos));
-  if (s < 60) return 'Falta menos de 1 min';
-  const total = Math.ceil(s / 60);
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  if (h === 0) return `Faltan ${m} min`;
-  return m === 0 ? `Faltan ${h} h` : `Faltan ${h} h ${m} min`;
 }
 
 // ---------------------------------------------------------------------------
@@ -169,12 +139,6 @@ const ENCABEZADO = /^#(?:CONTEXTO|OBJETIVO|INSTRUCCIONES|CONTEXT|OBJECTIVE|INSTR
 
 /** ¿Esta línea es el encabezado de un bloque (#CONTEXTO, #OBJECTIVE…)? Esas se pintan en negritas. */
 export const esEncabezado = (linea: string): boolean => ENCABEZADO.test(linea.trim());
-
-/** Los números del día que trae un 429 (`agotado`, `demasiados_intentos`) en su `detail`. */
-export function renuevaDe(extra: Record<string, unknown> | undefined): number | null {
-  const s = extra?.renueva_en_s;
-  return typeof s === 'number' && Number.isFinite(s) ? s : null;
-}
 
 /** Las categorías para guardar un COI en «Míos» (las de server/biblioteca_api.py; «Guion y texto» va primero). */
 export const CATEGORIAS_MIOS: readonly { clave: string; nombre: string }[] = [

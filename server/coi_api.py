@@ -1,11 +1,24 @@
 """Ajustes 3 — COI (Contexto · Objetivo · Instrucciones): un chat de UNA sola entrada.
 
 La persona escribe una vez y el modelo responde una vez con el COI (tres
-bloques). Es gratis por ahora (0 créditos) con tope de 5 respuestas TERMINADAS
-por persona y día de México (`coi.TOPE_DIARIO`; eran 3 hasta el 24-dic-2026). Solo nube y con usuario.
+bloques). Es gratis (0 créditos). Solo nube. Desde el 31-dic-2026 (dueño) es público:
 
-    GET  /api/coi/estado   cuántas lleva hoy, cuántas le quedan y cuándo se renuevan
+  - con cuenta, sin tope de respuestas (`coi.TOPE_DIARIO` es None; eran 5 al día):
+
+    GET  /api/coi/estado   cuántas lleva hoy, y si tiene una en curso
     POST /api/coi          {"texto": "…"} → el COI
+
+  - sin cuenta, 3 respuestas TERMINADAS por dispositivo y día de México (`coi.TOPE_VISITA`),
+    para la página /coi. Son rutas sin sesión (`auth.RUTAS_PUBLICAS`):
+
+    GET  /api/coi/visita   cuántas lleva hoy, cuántas le quedan y cuándo se renuevan
+    POST /api/coi/visita   {"texto": "…"} → el COI
+
+EL DISPOSITIVO es una cookie (`COOKIE`) con un número al azar y nada más. Se pone con el primer
+intento, no al abrir la página, y vence a la medianoche de México, cuando se renueva la cuenta.
+La cuenta la lleva el servidor. Quien borra la cookie estrena dispositivo; por eso hay dos topes
+más, de intentos (`pipeline/dynamo/coi.visita_apartar`): por conexión, con la IP en hash, y entre
+todos. Y a lo más `coi.VISITAS_A_LA_VEZ` se arman a la vez, para no dejar sin API a los miembros.
 
 Reglas que no se negocian (contrato «Ajustes 3», §0, §1 y §5):
 
@@ -25,16 +38,17 @@ Reglas que no se negocian (contrato «Ajustes 3», §0, §1 y §5):
     `finish_reason == "stop"` con texto: cualquier otro motivo de fin (`length`,
     `content_filter`, ninguno) es una respuesta incompleta.
   - **Los intentos que no cuentan tienen tope propio** (`coi.MAX_FALLOS_DIARIOS` por
-    persona y día de México): no gastan un uso, pero cada uno costó una llamada. Al llegar
+    persona o dispositivo y día de México): no gastan un uso, pero cada uno costó una llamada. Al llegar
     al tope, 429 `demasiados_intentos` antes de llamar a nadie.
   - **Falla cerrado**: si no se puede leer o escribir el consumo, no hay COI.
-  - **Una sola respuesta en curso por persona** (candado atómico en la base).
+  - **Una sola respuesta en curso por persona o dispositivo** (candado atómico en la base).
   - **Nada falla después de contar**: el resultado se arma ANTES de sumar el uso.
 
 El orden de `POST /api/coi` ES el contrato:
 
     validar → leer estado (falla cerrado) → 429 si ya usó el tope (o el de intentos)
-    → tomar el candado de «una en curso» (caduca a los 60 s) → moderar sin trazas
+    → tomar el candado de «una en curso» (caduca a los 60 s) → sin cuenta: lugar y los dos
+    topes del gasto → moderar sin trazas
     → modelo con plazo propio (24 s, menos el margen para sumar) → armar el resultado
     → SOLO si terminó: sumar 1 y soltar el candado en UNA sentencia → responder.
     En CUALQUIER fallo el candado se suelta sin sumar un uso. Si el modelo respondió (terminara
@@ -52,19 +66,28 @@ import os
 import re
 import time
 import uuid
+from dataclasses import dataclass
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from pipeline import coi, db, llm, moderacion
+from pipeline import coi, db, llm, moderacion, publico
+from pipeline.dynamo import coi as dyn
 from pipeline.dynamo import costos
+from server.acceso import ip_del_visitante
 
 router = APIRouter(prefix="/api/coi", tags=["coi"])
 log = logging.getLogger("coi_api")
 
-TOPE = coi.TOPE_DIARIO
-_SIN_GASTAR = "No se gastó ninguno de tus usos."
+COOKIE = "coi_visita"
+RUTA_VISITA = "/api/coi/visita"
+_ID_VISITA = re.compile(r"[0-9a-f]{32}")
+# a quien tiene los usos contados se le dice, en los errores que no gastan uno
+_SIN_GASTAR = "No se gastó ninguno de tus usos de hoy."
+_NO_GASTAN = {"demasiados_intentos", "moderacion", "modelo", "tardo", "no_disponible", "ocupado"}
+# errores de un intento que sí llegó a armarse: con ellos también se pone la cookie
+_INTENTADO = {"moderacion", "modelo", "tardo"}
 _SIN_CACHE = {"Cache-Control": "no-store"}
 _PLAZO_ANOTAR_S = 1.0            # lo más que la respuesta espera al contador de costos
 _MAX_CUERPO = 64 * 1024          # un texto de 2000 caracteres cabe 20 veces
@@ -84,13 +107,17 @@ ERRORES: dict[str, tuple[int, str]] = {
                             "pegar desde otro programa). Bórralo e inténtalo de nuevo."),
     "en_curso": (409, "Ya estamos armando otro COI para ti, quizá en otra pestaña. "
                       "Espera a que termine."),
-    "agotado": (429, f"Ya usaste tus {TOPE} de hoy. Se renuevan a la medianoche, hora de México."),
-    "demasiados_intentos": (429, "Hoy ya intentaste armar tu COI muchas veces sin lograrlo. "
-                                 "Vuelve mañana; no se gastó ninguno de tus usos."),
-    "moderacion": (422, f"Ajusta tu texto para continuar. {_SIN_GASTAR}"),
-    "modelo": (502, f"No pudimos armar tu COI ahora. {_SIN_GASTAR}"),
-    "tardo": (504, f"Tardó demasiado en responder. {_SIN_GASTAR} Inténtalo de nuevo."),
-    "no_disponible": (503, f"COI no está disponible por ahora. {_SIN_GASTAR} Inténtalo en unos minutos."),
+    "agotado": (429, "Ya usaste los de hoy. Se renuevan a la medianoche, hora de México."),
+    "demasiados_intentos": (429, "Hoy ya intentaste armar tu COI muchas veces sin lograrlo. Vuelve mañana."),
+    "moderacion": (422, "Ajusta tu texto para continuar."),
+    "modelo": (502, "No pudimos armar tu COI ahora. Inténtalo de nuevo."),
+    "tardo": (504, "Tardó demasiado en responder. Inténtalo de nuevo."),
+    "no_disponible": (503, "COI no está disponible por ahora. Inténtalo en unos minutos."),
+    # solo sin cuenta
+    "conexion": (429, "Desde tu conexión a internet ya se usaron los COI gratis de hoy. "
+                      "Se renuevan a la medianoche, hora de México."),
+    "todas": (429, "Ya se usaron todos los COI gratis de hoy. Se renuevan a la medianoche, hora de México."),
+    "ocupado": (503, "Hay mucha gente armando su COI en este momento. Inténtalo en un minuto."),
     "no_nube": (503, "COI corre en el servicio, no en tu computadora."),
 }
 
@@ -100,41 +127,50 @@ def falla(codigo: str, texto: str | None = None, **extras: Any) -> HTTPException
     return HTTPException(status, {"codigo": codigo, "texto": texto or base, **extras})
 
 
-def _usuario() -> str:
+@dataclass(frozen=True)
+class Quien:
+    usuario: str                 # la llave de su fila de consumo
+    tope: int | None             # respuestas al día; None = sin tope
+    costos: str                  # a nombre de quién va lo que cueste
+    ip: str | None = None        # el hash de la conexión; solo sin cuenta
+
+    @property
+    def visita(self) -> bool:
+        return self.ip is not None
+
+
+def _miembro() -> Quien:
     if not db.os_en_nube():
         raise falla("no_nube")
-    return db.usuario_actual()
+    user = db.usuario_actual()
+    return Quien(user, coi.TOPE_DIARIO, user)
+
+
+def _tope(q: Quien) -> int:
+    return db._SIN_TOPE if q.tope is None else q.tope
 
 
 # ---------------------------------------------------------------------------
 # el estado, tal como lo ve la web
 
-def _vista(usos: int, renueva_en_s: int, se_renueva: str) -> dict:
-    usos = max(0, min(int(usos), TOPE))
-    return {"tope": TOPE, "usos": usos, "quedan": TOPE - usos,
-            "renueva_en_s": int(renueva_en_s), "se_renueva": se_renueva}
+def _vista(est: dict, tope: int | None) -> dict:
+    """Con tope: cuántos lleva y cuántos le quedan. Sin tope, `ilimitado` en vez de `tope` y `quedan`."""
+    usos = max(0, int(est["usos"]))
+    cuenta = {"ilimitado": True, "usos": usos}
+    if tope is not None:
+        usos = min(usos, tope)
+        cuenta = {"tope": tope, "usos": usos, "quedan": tope - usos}
+    return {**cuenta, "renueva_en_s": int(est["renueva_en_s"]), "se_renueva": est["se_renueva"]}
 
 
-def _agotado(est: dict) -> HTTPException:
-    v = _vista(TOPE, est["renueva_en_s"], est["se_renueva"])
-    return falla("agotado", tope=v["tope"], usos=v["usos"], quedan=0,
-                 renueva_en_s=v["renueva_en_s"], se_renueva=v["se_renueva"])
-
-
-def _sin_intentos(est: dict) -> HTTPException:
-    """Los mismos extras que `agotado`, pero con los usos REALES: todavía tiene los suyos, lo que
-    se acabó es el tope de intentos que no terminaron."""
-    v = _vista(est["usos"], est["renueva_en_s"], est["se_renueva"])
-    return falla("demasiados_intentos", tope=v["tope"], usos=v["usos"], quedan=v["quedan"],
-                 renueva_en_s=v["renueva_en_s"], se_renueva=v["se_renueva"])
-
-
-def _corte(est: dict) -> HTTPException | None:
-    """El 429 que corresponde a este estado, o None si todavía puede intentar."""
-    if est["usos"] >= TOPE:
-        return _agotado(est)
+def _corte(est: dict, tope: int | None) -> HTTPException | None:
+    """El 429 que corresponde a este estado, o None si todavía puede intentar. Los dos traen los
+    usos REALES: en `demasiados_intentos` lo que se acabó son los intentos que no terminaron."""
+    if tope is not None and est["usos"] >= tope:
+        return falla("agotado", f"Ya usaste tus {tope} de hoy. Se renuevan a la medianoche, hora de México.",
+                     **_vista(est, tope))
     if est["fallos"] >= coi.MAX_FALLOS_DIARIOS:
-        return _sin_intentos(est)
+        return falla("demasiados_intentos", **_vista(est, tope))
     return None
 
 
@@ -159,15 +195,17 @@ def _calentar_en_fondo() -> None:
 def estado():
     """Lo que la pantalla pinta al abrir: sin gastar nada. Falla cerrado: si no
     se puede leer el consumo, 503 (la web no ofrece escribir)."""
-    user = _usuario()
+    return _estado(_miembro())
+
+
+def _estado(q: Quien) -> JSONResponse:
     try:
-        est = db.coi_estado(user)
+        est = db.coi_estado(q.usuario)
     except Exception as err:  # noqa: BLE001
         log.error("coi: no se pudo leer el estado (%s)", type(err).__name__)
         raise falla("no_disponible") from None
     _calentar_en_fondo()
-    return JSONResponse({**_vista(est["usos"], est["renueva_en_s"], est["se_renueva"]),
-                         "en_curso": bool(est["en_curso"]), "gratis": True}, headers=_SIN_CACHE)
+    return JSONResponse({**_vista(est, q.tope), "en_curso": bool(est["en_curso"]), "gratis": True}, headers=_SIN_CACHE)
 
 
 # ---------------------------------------------------------------------------
@@ -274,10 +312,40 @@ async def _anotar_costo(user: str, costo: float | None) -> None:
         log.warning("coi: no se anotó el costo (%s)", type(err).__name__)
 
 
+async def _apartar_visita(q: Quien, candado: str) -> str:
+    """Los frenos de quien entra sin cuenta, con su candado ya tomado y antes de llamar a nadie:
+    un lugar para armar y los dos topes del gasto. Devuelve el lugar; falla cerrado."""
+    lugar = await _en_hilo(dyn.visita_lugar, candado, coi.VISITAS_A_LA_VEZ, coi.CADUCA_CANDADO_S)
+    if lugar is None:
+        log.warning("coi: visita rechazada, todos los lugares ocupados")
+        raise falla("ocupado")
+    try:
+        lleno = await _en_hilo(dyn.visita_apartar, q.ip, coi.TOPE_CONEXION, coi.TOPE_VISITAS)
+    except Exception:
+        await _dejar_lugar(lugar, candado)
+        raise
+    if lleno:
+        await _dejar_lugar(lugar, candado)
+        log.warning("coi: visita rechazada, tope del día (%s)", lleno)
+        raise falla(lleno, **await _en_hilo(dyn.renueva))
+    return lugar
+
+
+async def _dejar_lugar(lugar: str, candado: str) -> None:
+    try:
+        await asyncio.shield(_en_hilo(dyn.visita_dejar, lugar, candado))
+    except Exception as err:  # noqa: BLE001
+        log.warning("coi: no se pudo dejar el lugar (%s); vence solo", type(err).__name__)
+
+
 @router.post("")
 async def armar(request: Request):
+    return await _armar(request, _miembro())
+
+
+async def _armar(request: Request, q: Quien) -> JSONResponse:
     inicio = time.monotonic()
-    user = _usuario()
+    user, tope = q.usuario, _tope(q)
 
     # 1 · validar
     texto = await _texto_pedido(request)
@@ -292,22 +360,22 @@ async def armar(request: Request):
         log.error("coi: no se pudo leer el consumo (%s)", type(err).__name__)
         raise falla("no_disponible") from None
     # 3 · ya usó el tope, o ya hizo demasiados intentos que no terminaron
-    corte = _corte(est)
+    corte = _corte(est, q.tope)
     if corte:
         raise corte
 
     # 4 · el candado de «una en curso»: atómico y con los dos topes adentro
     candado = uuid.uuid4().hex
     try:
-        ganado = await _en_hilo(db.coi_tomar, user, candado, TOPE, coi.CADUCA_CANDADO_S,
+        ganado = await _en_hilo(db.coi_tomar, user, candado, tope, coi.CADUCA_CANDADO_S,
                                 coi.MAX_FALLOS_DIARIOS)
         if not ganado:
             # ¿por qué no? Otra respuesta en curso, o terminó una y ya llegó al tope
             est = await _en_hilo(db.coi_estado, user)
-            if _corte(est) is None and not est["en_curso"]:
+            if _corte(est, q.tope) is None and not est["en_curso"]:
                 # la otra respuesta soltó el candado (falló, o venció) entre mi intento y esta
                 # lectura: un 409 «hay otra en curso» sería mentira. Un segundo intento, y ya.
-                ganado = await _en_hilo(db.coi_tomar, user, candado, TOPE, coi.CADUCA_CANDADO_S,
+                ganado = await _en_hilo(db.coi_tomar, user, candado, tope, coi.CADUCA_CANDADO_S,
                                         coi.MAX_FALLOS_DIARIOS)
                 if not ganado:
                     est = await _en_hilo(db.coi_estado, user)
@@ -315,12 +383,15 @@ async def armar(request: Request):
         log.error("coi: no se pudo tomar el candado (%s)", type(err).__name__)
         raise falla("no_disponible") from None
     if not ganado:
-        raise _corte(est) or falla("en_curso")
+        raise _corte(est, q.tope) or falla("en_curso")
 
     contada = False
     fallo = False          # ¿el intento costó una llamada y no terminó? Cuenta contra el tope diario
     pagada = False         # ¿el modelo respondió? Entonces se pagó y va al contador, cuente o no
+    lugar = None           # solo sin cuenta
     try:
+        if q.visita:
+            lugar = await _apartar_visita(q, candado)
         # 5 · moderar la entrada, sin dejar rastro del texto. Antes, el SDK y el prompt se cargan
         # FUERA del plazo de la moderación (24 dic 2026: esa carga caía adentro y la primera llamada
         # de cada contenedor andaba cerca de los 8 s); el precalentado cuenta en el presupuesto
@@ -343,7 +414,7 @@ async def armar(request: Request):
                 log.warning("coi: la moderación no respondió; se rechaza (falla cerrado)")
                 raise falla("modelo")
             motivo = coi.motivo_corto(veredicto.motivo, entrada=texto) or moderacion.MENSAJE_BASE
-            raise falla("moderacion", f"{motivo} {_SIN_GASTAR}", motivo=motivo)
+            raise falla("moderacion", motivo, motivo=motivo)
 
         # 6 · el modelo, con plazo propio: la Lambda corta a 29 s y se le guarda un margen para sumar
         # el uso y responder. Las instrucciones se leen en un hilo (con Langfuse activo son una
@@ -393,7 +464,7 @@ async def armar(request: Request):
 
         # 7 · SOLO si terminó: sumar 1 y soltar el candado, en UNA sentencia
         try:
-            suma = await _en_hilo(db.coi_sumar, user, candado, TOPE)
+            suma = await _en_hilo(db.coi_sumar, user, candado, tope)
         except Exception as err:  # noqa: BLE001
             log.error("coi: no se pudo sumar el uso (%s)", type(err).__name__)
             raise falla("no_disponible") from None
@@ -412,8 +483,10 @@ async def armar(request: Request):
     finally:
         if not contada:
             await _soltar(user, candado, fallo)
+        if lugar is not None:
+            await _dejar_lugar(lugar, candado)
         if pagada:
-            await _anotar_costo(user, costo)
+            await _anotar_costo(q.costos, costo)
 
     # 8 · responder (y dejar en el log solo números)
     ms = round((time.monotonic() - inicio) * 1000)
@@ -423,5 +496,60 @@ async def armar(request: Request):
     return JSONResponse({
         "coi": coi_,
         "idioma": idioma,
-        **_vista(suma["usos"], suma["renueva_en_s"], suma["se_renueva"]),
+        **_vista(suma, q.tope),
     }, headers=_SIN_CACHE)
+
+
+# ---------------------------------------------------------------------------
+# sin cuenta: la página /coi. Corre en el camino público (`db.camino_publico`): ahí pedir el
+# usuario es un error, no «el piloto»
+
+def _visitante(request: Request) -> tuple[Quien, str | None]:
+    """Quién es este dispositivo, y el id que hay que dejarle si todavía no traía cookie."""
+    if db.os_backend() != "dynamo":       # los topes de los visitantes solo viven ahí
+        raise falla("no_nube")
+    ip = publico.hash_ip(ip_del_visitante(request))
+    if not ip:
+        log.error("coi: visita sin IP o sin sal: cerrado")
+        raise falla("no_disponible")
+    id_ = request.cookies.get(COOKIE, "")
+    nuevo = None if _ID_VISITA.fullmatch(id_) else uuid.uuid4().hex
+    return Quien(dyn.usuario_visita(nuevo or id_), coi.TOPE_VISITA, costos.VISITANTES, ip), nuevo
+
+
+def _error_visita(err: HTTPException) -> JSONResponse:
+    detalle = dict(err.detail)
+    if detalle["codigo"] in _NO_GASTAN:
+        detalle["texto"] = f'{detalle["texto"]} {_SIN_GASTAR}'
+    return JSONResponse({"detail": detalle}, status_code=err.status_code, headers=_SIN_CACHE)
+
+
+@router.get("/visita")
+def estado_visita(request: Request):
+    with db.camino_publico():
+        try:
+            return _estado(_visitante(request)[0])
+        except HTTPException as err:
+            return _error_visita(err)
+
+
+@router.post("/visita")
+async def armar_visita(request: Request):
+    # solo JSON: así otro sitio no puede gastar los usos de quien lo visita (el navegador pide
+    # permiso antes de mandar JSON a otro dominio, y aquí no se le da)
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        return _error_visita(falla("cuerpo"))
+    with db.camino_publico():
+        nuevo = None
+        try:
+            q, nuevo = _visitante(request)
+            resp = await _armar(request, q)
+            intentado = True
+        except HTTPException as err:
+            resp = _error_visita(err)
+            intentado = err.detail["codigo"] in _INTENTADO
+        if nuevo and intentado:
+            resp.set_cookie(COOKIE, nuevo, max_age=(await _en_hilo(dyn.renueva))["renueva_en_s"],
+                            path=RUTA_VISITA, httponly=True, samesite="lax",
+                            secure=request.url.scheme == "https")
+        return resp

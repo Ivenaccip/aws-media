@@ -27,21 +27,46 @@ condicionadas posibles —«mismo día» y «otro día»—, que se prueban una 
 lleva su condición completa, así que la que gana es correcta por sí sola, y como solo
 quien tiene el candado puede cambiar `dia` entre las dos, no hay hueco.
 
+SIN CUENTA (31-dic-2026). Un dispositivo usa las mismas cuatro funciones: su «usuario» es
+`usuario_visita(id de la cookie)`, y su fila vive en la tabla `sistema`, la que borra sola lo
+viejo (`caduca`). Ahí mismo van los otros tres frenos de los visitantes, sin la IP en claro:
+
+    pk = "COI_VISITA#<huella del id>"      sk = "COI"            la fila de arriba, más `caduca`
+    pk = "COI_VISITA_IP#<hash de la IP>"   sk = <día de México>  n, caduca: intentos por conexión
+    pk = "COI_VISITA_TODAS"                sk = <día de México>  n, caduca: intentos de todos
+    pk = "COI_VISITA_LUGAR"                sk = "0", "1"…        candado, hasta, caduca: los que
+                                                                 se arman a la vez
+
 Para el copiado desde Aurora (M3): una fila de `coi_estado` es este ítem tal cual (`dia`
 como texto, `en_curso_hasta` con `base.texto_utc` o sin el atributo si es NULL). No hace
 falta copiarla: se reinicia cada día.
 """
 from __future__ import annotations
 
+import hashlib
 import math
+import random
 from datetime import datetime, timedelta
 
 from botocore.exceptions import ClientError
 
 from pipeline import db
-from pipeline.dynamo import base
+from pipeline.dynamo import base, entrar
 
 _SK = "COI"
+VISITA = "COI_VISITA#"
+PK_IP = "COI_VISITA_IP#"
+PK_TODAS = "COI_VISITA_TODAS"
+PK_LUGAR = "COI_VISITA_LUGAR"
+
+
+def usuario_visita(id_: str) -> str:
+    """El «usuario» de un dispositivo sin cuenta. El id de su cookie no se guarda, solo su huella."""
+    return VISITA + hashlib.sha256(id_.encode()).hexdigest()[:32]
+
+
+def _tabla(usuario: str) -> str:
+    return "sistema" if usuario.startswith("COI_VISITA") else "herramientas"
 
 
 def _llave(usuario: str) -> dict:
@@ -58,11 +83,20 @@ def _renueva(instante: datetime) -> dict:
             "se_renueva": db._se_renueva(sig.strftime("%Y-%m-%d %H:%M:%S"), desfase)}
 
 
+def renueva() -> dict:
+    """Lo mismo, desde ahora: cuánto debe durar la cookie de un visitante."""
+    return _renueva(base.ahora())
+
+
+def _caduca(instante: datetime) -> int:
+    return base.epoca(instante + timedelta(days=2))
+
+
 def _intentar(**kwargs) -> dict | None:
     """Un `update_item` condicionado. Devuelve los atributos nuevos, o None si la condición
     no se cumplió. Cualquier otro error SALE: COI falla cerrado."""
     try:
-        r = base.tabla("herramientas").update_item(ReturnValues="ALL_NEW", **kwargs)
+        r = base.tabla(_tabla(kwargs["Key"]["pk"])).update_item(ReturnValues="ALL_NEW", **kwargs)
     except ClientError as err:
         if base.condicion_fallida(err):
             return None
@@ -76,7 +110,7 @@ def coi_estado(usuario: str) -> dict:
     Si DynamoDB no responde la excepción SALE: COI falla cerrado."""
     ahora = base.ahora()
     hoy = base.dia_mexico(ahora).isoformat()
-    fila = base.limpio(base.tabla("herramientas").get_item(
+    fila = base.limpio(base.tabla(_tabla(usuario)).get_item(
         Key=_llave(usuario), ConsistentRead=True).get("Item") or {})
     del_dia = fila.get("dia") == hoy
     hasta = fila.get("en_curso_hasta")
@@ -105,10 +139,13 @@ def coi_tomar(usuario: str, candado: str, tope: int, caduca_s: int,
         ":tope": int(tope),
         ":tope_f": db._SIN_TOPE if tope_fallos is None else int(tope_fallos),
     }
+    caduca = ""
+    if usuario.startswith(VISITA):
+        caduca, valores[":caduca"] = ", caduca = :caduca", _caduca(ahora)
     return _intentar(
         Key=_llave(usuario),
         UpdateExpression=("SET en_curso_hasta = :hasta, candado = :c, dia = if_not_exists(dia, :hoy), "
-                          "usos = if_not_exists(usos, :cero), fallos = if_not_exists(fallos, :cero)"),
+                          "usos = if_not_exists(usos, :cero), fallos = if_not_exists(fallos, :cero)" + caduca),
         ConditionExpression=(
             "attribute_not_exists(pk) OR ("
             "(attribute_not_exists(en_curso_hasta) OR en_curso_hasta <= :ahora) AND "
@@ -170,3 +207,40 @@ def coi_soltar(usuario: str, candado: str, fallo: bool = False) -> bool:
             ConditionExpression="candado = :c AND (attribute_not_exists(dia) OR dia <> :hoy)",
             ExpressionAttributeValues={":c": candado, ":hoy": hoy, ":cero": 0, ":uno": 1})
     return nueva is not None
+
+
+# ---------------------------------------------------------------------------
+# los otros frenos de quien entra sin cuenta
+
+def visita_apartar(ip_hash: str, tope_conexion: int, tope_todas: int) -> str | None:
+    """Anota UN intento de un visitante en los dos contadores del día. None si cupo; si no,
+    cuál se llenó («conexion» o «todas»), y ese intento no queda contado en ninguno."""
+    ahora = base.ahora()
+    dia = base.dia_mexico(ahora).isoformat()
+    if not entrar.sumar(PK_IP + ip_hash, tope_conexion, ahora, dia):
+        return "conexion"
+    if not entrar.sumar(PK_TODAS, tope_todas, ahora, dia):
+        entrar.devolver(PK_IP + ip_hash, ahora, dia)
+        return "todas"
+    return None
+
+
+def visita_lugar(candado: str, lugares: int, caduca_s: int) -> str | None:
+    """Toma uno de los `lugares` para armar a la vez, o None si están todos ocupados. El lugar
+    se suelta con `visita_dejar`, y vence solo si la Lambda muere."""
+    ahora = base.ahora()
+    for n in random.sample(range(lugares), lugares):       # sin orden, para que no todos peleen el primero
+        if _intentar(
+                Key={"pk": PK_LUGAR, "sk": str(n)},
+                UpdateExpression="SET candado = :c, hasta = :hasta, caduca = :caduca",
+                ConditionExpression="attribute_not_exists(hasta) OR hasta <= :ahora",
+                ExpressionAttributeValues={
+                    ":c": candado, ":ahora": base.texto_utc(ahora), ":caduca": _caduca(ahora),
+                    ":hasta": base.texto_utc(ahora + timedelta(seconds=int(caduca_s)))}) is not None:
+            return str(n)
+    return None
+
+
+def visita_dejar(lugar: str, candado: str) -> None:
+    _intentar(Key={"pk": PK_LUGAR, "sk": lugar}, UpdateExpression="REMOVE candado, hasta",
+              ConditionExpression="candado = :c", ExpressionAttributeValues={":c": candado})

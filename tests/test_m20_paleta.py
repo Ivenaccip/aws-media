@@ -117,7 +117,10 @@ def _web(*patrones: str) -> list[Path]:
 # El glosario público no lleva esta paleta: cada grupo de palabras tiene su color (dueño,
 # 26-dic-2026). No queda sin vigilar: tests/test_glosario.py fija dónde se escriben esos
 # colores y que cada pareja se lea. Agregar un archivo aquí obliga a vigilarlo allá.
-CON_SU_PALETA = {"glosario.html", "glosario.css", "glosario.js", "glosario-mapa.js", "glosario-entrada.js",
+# La página pública de COI (31-dic-2026) lleva la del sistema de diseño de Irremplazables, la del
+# OS: la vigila tests/test_coi_visita.py (cada color sale de os/src/styles/tokens.css y se lee).
+CON_SU_PALETA = {"coi-publica.html", "coi-publica.css", "coi-publica.js",
+                 "glosario.html", "glosario.css", "glosario.js", "glosario-mapa.js", "glosario-entrada.js",
                  "glosario-paginas.css", "glosario-lista.js"}
 
 ARCHIVOS = sorted(

@@ -44,7 +44,7 @@ export function Herramientas({ destaca }: { destaca?: string } = {}) {
       {e.armado && !vis && !e.cerrados['herr'] && (
         <div style={{ marginBottom: 16 }}>
           <Tip ico={Gift} cierra={() => set({ cerrados: { ...e.cerrados, herr: true } })}>
-            <b>COI ya es tuyo.</b> Lo desbloqueaste al terminar tu ficha. {conCoi >= 0 ? `Lo usas en el paso ${conCoi + 1} de tu roadmap.` : 'Empieza por ahí.'}
+            <b>COI es tu regalo, sin límite.</b> Arma todos los que quieras. {conCoi >= 0 ? `Lo usas en el paso ${conCoi + 1} de tu roadmap.` : 'Empieza por ahí.'}
           </Tip>
         </div>
       )}
@@ -79,8 +79,8 @@ export function Herramientas({ destaca }: { destaca?: string } = {}) {
             <div className="gr3">
               {items.map((x) => {
                 const p = pasoDe(x.t);
-                const coiTuyo = x.premio && e.armado;
-                const st = estadoHerr(x, { visitante: vis, armado: e.armado });
+                const coiTuyo = x.premio && !vis;
+                const st = estadoHerr(x, { visitante: vis });
                 const pronto = st.tipo === 'pronto';
                 const bloqueada = st.tipo === 'bloqueada';
                 return (
@@ -88,7 +88,7 @@ export function Herramientas({ destaca }: { destaca?: string } = {}) {
                     <div className="row">
                       <span className="ti"><x.ico size={26} aria-hidden /></span>
                       <span className="sp" />
-                      {coiTuyo && <Insignia tono="brand" ico={Gift}>Tu premio</Insignia>}
+                      {coiTuyo && <Insignia tono="brand" ico={Gift}>Sin límite</Insignia>}
                       {!coiTuyo && p >= 0 && <Insignia tono="soft">Paso {p + 1} de tu roadmap</Insignia>}
                     </div>
                     <h3 className="h4">{x.t}</h3>

@@ -315,8 +315,10 @@ def test_todas_las_paginas_tienen_favicon(cliente):
     """Media docena de pantallas invitan a cerrar la pestaña y volver. Sin
     favicon, volver es buscar a ciegas entre veinte papeles en blanco."""
     for html in list(ESTATICOS.glob("*.html")) + _web(*WEB_HTML):
-        # /glosario lleva la imagen del OS (dueño, 22-dic-2026): su ícono es el logo, como en os/index.html
-        icono = ('<link rel="icon" type="image/png" href="/glosario-logo.png"' if html.name == "glosario.html"
+        # /glosario lleva la imagen del OS (dueño, 22-dic-2026): su ícono es el logo, como en os/index.html.
+        # /coi, la página pública (31-dic-2026), igual
+        icono = ('<link rel="icon" type="image/png" href="/glosario-logo.png"'
+                 if html.name in ("glosario.html", "coi-publica.html")
                  else '<link rel="icon" href="/favicon.svg"')
         assert icono in html.read_text(encoding="utf-8"), _nombre(html)
     r = cliente.get("/favicon.svg")

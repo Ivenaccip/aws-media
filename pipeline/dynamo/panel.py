@@ -54,7 +54,7 @@ def correos_de(subs) -> dict[str, dict]:
     """sub de Cognito → {"correo", "nombre"}, por el índice `por_sub` de `miembros`. El que no
     aparezca no sale en el resultado (el panel lo enseña por su sub)."""
     tabla, encontrados = base.tabla("miembros"), {}
-    for sub in sorted({s for s in subs if s and s != costos_.SIN_USUARIO}):
+    for sub in sorted({s for s in subs if s and s not in (costos_.SIN_USUARIO, costos_.VISITANTES)}):
         filas = base.consultar_todo(tabla, IndexName="por_sub",
                                     KeyConditionExpression="#s = :s",
                                     ExpressionAttributeNames={"#s": "sub"},
@@ -78,7 +78,7 @@ def costos(mes: str | None = None, herramienta: str | None = None) -> dict:
     for m in datos["por_miembro"]:
         quien = nombres.get(m["usuario"]) or {}
         m["correo"] = quien.get("correo")
-        m["nombre"] = quien.get("nombre")
+        m["nombre"] = "Visitantes sin cuenta" if m["usuario"] == costos_.VISITANTES else quien.get("nombre")
         m["sin_usuario"] = m["usuario"] == costos_.SIN_USUARIO
     datos["por_persona"] = _por_persona(datos["por_miembro"])
     return datos

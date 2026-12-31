@@ -61,6 +61,7 @@ HERRAMIENTA = re.compile(r"[a-z][a-z0-9_]{0,31}")
 # las clases del Aula (OS·43.2, `server/os_pregunta_api.py`): anota con `usd=None` por ahora.
 CONOCIDAS = ("coi", "biblioteca", "pregunta")
 SIN_USUARIO = "-"
+VISITANTES = "visitantes"        # COI sin cuenta (server/coi_api.py): todos en una fila
 _DIA = re.compile(r"d(0[1-9]|[12][0-9]|3[01])_(usd|llamadas|sin_precio)")
 _CUENTAS = ("usd", "llamadas", "sin_precio")
 

@@ -33,8 +33,8 @@ export interface PropsGuardarHoja {
   clave: string;
   /** Salió bien: el título con el que quedó guardado. */
   alGuardado: (titulo: string) => void;
-  /** Cuántos usos de COI tiene la persona por día (para decir que guardar no gasta ninguno). */
-  tope: number;
+  /** Cuántos usos de COI tiene la persona por día (para decir que guardar no gasta ninguno); null = sin tope. */
+  tope: number | null;
 }
 
 /** Un COI que pasa del tope de la Biblioteca se entregó bien (y contó): solo no cabe guardado. Sin nombrar el campo interno ni el tope.
@@ -91,7 +91,7 @@ export function GuardarHoja({ coi, idioma, abierto, alCerrar, clave, alGuardado,
         if (!a && !enviando) alCerrar();
       }}
       titulo="Guardar en tu Biblioteca"
-      descripcion={`Se guarda solo para ti, en «Míos». Guardar no gasta ninguno de tus ${tope} usos de hoy.`}
+      descripcion={`Se guarda solo para ti, en «Míos».${tope === null ? '' : ` Guardar no gasta ninguno de tus ${tope} usos de hoy.`}`}
       focoInicial={campo}
       acciones={
         <>

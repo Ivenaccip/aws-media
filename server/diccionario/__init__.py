@@ -161,7 +161,7 @@ def _documento(titulo: str, descripcion: str, ruta: str, cuerpo: str, *,
   <nav aria-label="Diccionario"><a href="{RUTA}/palabras" aria-current="{aqui}">Palabras</a><a href="{RUTA}">Mapa</a></nav>
 </header>
 {cuerpo}
-<footer class="pie"><p>Diccionario de la IA</p><p><a href="/">Entrar a Irremplazables</a><a href="/privacidad">Aviso de privacidad</a><a href="/terminos">Términos</a></p></footer>
+<footer class="pie"><p>Diccionario de la IA</p><p><a href="/coi">COI: arma tu prompt</a><a href="/">Entrar a Irremplazables</a><a href="/privacidad">Aviso de privacidad</a><a href="/terminos">Términos</a></p></footer>
 {guion}</body>
 </html>
 """
@@ -327,7 +327,7 @@ def sitemap() -> str:
     """Con la fecha de cada palabra en la tabla (`lastmod`): el buscador vuelve a la que cambió."""
     palabras = foto().palabras
     ultima = max((p.get("dia", "") for p in palabras), default="")
-    rutas = [(RUTA, ultima), (f"{RUTA}/palabras", ultima), *((f'{RUTA}/{p["id"]}', p.get("dia", "")) for p in palabras)]
+    rutas = [("/coi", ""), (RUTA, ultima), (f"{RUTA}/palabras", ultima), *((f'{RUTA}/{p["id"]}', p.get("dia", "")) for p in palabras)]
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
             + "".join(f"<url><loc>{SITIO}{r}</loc>{f'<lastmod>{dia}</lastmod>' if dia else ''}</url>\n"
                       for r, dia in rutas) + "</urlset>\n")
@@ -375,7 +375,10 @@ def llms() -> str:
         for i, nombre in enumerate(f.familias):
             if suyas := [_renglon(p) for p in f.palabras if p["familia"] == i]:
                 secciones.append(f"## {nombre}\n\n" + "\n".join(suyas) + "\n")
-        return (_presentacion(f) + "\n" + "\n".join(secciones) + "\n## Todo junto\n\n"
+        return (_presentacion(f) + "\n" + "\n".join(secciones) + "\n## Herramienta gratis\n\n"
+                f"- [COI]({SITIO}/coi): convierte una idea en un prompt con Contexto, Objetivo e Instrucciones. "
+                f"3 al día sin cuenta\n"
+                "\n## Todo junto\n\n"
                 f"- [Las {len(f.palabras)} palabras en un archivo]({SITIO}/llms-full.txt): cada una con su explicación completa\n"
                 f"- [Lista por secciones]({SITIO}{RUTA}/palabras): la página para leerlas\n"
                 f"- [Mapa]({SITIO}{RUTA}): cómo se conecta cada palabra con las demás\n")

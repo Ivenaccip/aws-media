@@ -1758,12 +1758,15 @@ venv/Scripts/python tools/ssm_env.py
 
 ## COI y la Biblioteca de prompts (Ajustes 3)
 
-Dos herramientas de **Central › Distrito**, las dos con login y las dos en
-`server/` (`coi_api.py`, `biblioteca_api.py`):
+Dos herramientas de **Central › Distrito**, en `server/` (`coi_api.py`, `biblioteca_api.py`). La Biblioteca
+pide login. COI también es una **página pública, `/coi`** (31-dic-2026), con sus propias rutas sin sesión:
 
 | ruta | qué hace |
 |---|---|
-| `GET /api/coi/estado` | cuántas respuestas lleva hoy la persona, cuántas le quedan y cuándo se renuevan |
+| `GET /coi` | la página pública (`static/coi-publica.html`, `.css`, `.js`). Con sesión abierta usa las rutas de miembro |
+| `GET /api/coi/visita` | **sin sesión**: cuántas lleva hoy el dispositivo, cuántas le quedan y cuándo se renuevan. No pone cookie |
+| `POST /api/coi/visita` | **sin sesión**: `{"texto": "…"}` → el COI. Pone la cookie con el primer intento |
+| `GET /api/coi/estado` | cuántas respuestas lleva hoy la persona y si tiene una en curso (`ilimitado: true`, sin `tope` ni `quedan`) |
 | `POST /api/coi` | `{"texto": "…"}` → el **COI** (Contexto · Objetivo · Instrucciones): el modelo responde UNA vez con tres bloques |
 | `GET /api/biblioteca` | todo en una carga: categorías, «De la casa», «Míos» de la persona y su top 3 fijado |
 | `PUT /api/biblioteca/fijados` | REEMPLAZA el top 3 fijado (el orden importa). Con `esperada` (la lista que la pantalla cree vigente) solo escribe si nadie la cambió desde entonces; si no, 409 `cambiaron` |
@@ -1772,10 +1775,22 @@ Dos herramientas de **Central › Distrito**, las dos con login y las dos en
 
 ### Las reglas de COI
 
-- **Gratis para la persona (0 créditos), 5 respuestas por día** (`TOPE_DIARIO` en `pipeline/coi.py`;
-  eran 3 hasta el 24-dic-2026), y el día es el de
+- **Gratis para la persona (0 créditos). Con cuenta, sin límite; sin cuenta, 3 al día por dispositivo**
+  (`TOPE_DIARIO = None` y `TOPE_VISITA = 3` en `pipeline/coi.py`; decisión del dueño del 31-dic-2026. Con
+  cuenta eran 5, y 3 hasta el 24-dic-2026). El día es el de
   **México** (`America/Mexico_City`; se renueva a las 12:00 a. m. de allá). El día se
-  calcula **en la base** (una sola fuente de tiempo): el navegador no manda su reloj.
+  calcula **en el servidor**: el navegador no manda su reloj.
+- **El dispositivo es una cookie** (`coi_visita`: un número al azar, `HttpOnly`, solo viaja a
+  `/api/coi/visita`, vence a la medianoche de México). La cuenta la lleva el servidor con la huella de ese
+  número, no la cookie. Quien la borra o abre otro navegador estrena 3; por eso hay tres frenos más, solo
+  para quien entra sin cuenta:
+  - **30 intentos al día por conexión** (`TOPE_CONEXION`; la IP va en hash con la sal `AUTOMATIZA_SAL_IP`);
+  - **500 intentos al día entre todos** (`TOPE_VISITAS`);
+  - **4 armándose a la vez** (`VISITAS_A_LA_VEZ`): la cuenta de AWS corre 10 Lambdas a la vez y sin esto los
+    visitantes dejarían sin API a los miembros.
+  Los dos primeros cuentan **intentos**, terminen o no, porque cada uno cuesta. Las filas viven en la tabla
+  `sistema` y se borran solas a los 2 días (`pipeline/dynamo/coi.py`). Sin sal o sin IP, falla cerrado (503).
+- **COI ya no espera a la ficha**: en el OS abre siempre. El regalo de terminar la ficha se llama «COI sin límite».
 - **Solo cuentan las respuestas terminadas.** Si el modelo falla, se pasa de tiempo, la
   moderación rechaza el texto o no se pudo sumar, **no se gasta ninguna**. «Terminada» es
   `finish_reason == "stop"` con texto: cualquier otro motivo de fin (`length`, `content_filter`,
@@ -1788,11 +1803,10 @@ Dos herramientas de **Central › Distrito**, las dos con login y las dos en
   no se pudieron leer las instrucciones ni sumar el uso (nada de eso lo provoca quien escribe). Al
   llegar a 20, la siguiente petición es 429 `demasiados_intentos` **antes** de tomar el candado y sin
   llamar a nadie; no gasta un uso ni anota otro intento. Se renueva con el día de México. Los usos
-  buenos no se tocan: 19 intentos fallidos seguidos de 5 buenos dan 5 respuestas.
+  buenos no se tocan. Vale igual con cuenta (aunque no tenga tope) y sin ella (por dispositivo).
 - **Si la persona se va a mitad de la espera** (cierra la pestaña, pierde la red, el celular suspende
   la página), **el servidor termina la respuesta y SÍ cuenta el uso**: en la Lambda la desconexión
-  no llega al handler, el modelo ya costó, y como COI es gratis el contador es el único freno al
-  gasto. La respuesta se pierde porque COI no guarda nada. La web avisa con `beforeunload` mientras
+  no llega al handler y el modelo ya costó. La respuesta se pierde porque COI no guarda nada. La web avisa con `beforeunload` mientras
   se arma. Si algún día se quiere no cobrar en ese caso hay que cambiar el diseño (confirmar el
   recibo con un segundo endpoint, o guardar el resultado unos minutos), y ambas cosas van contra
   «COI no guarda nada»: es decisión del dueño.
@@ -1826,8 +1840,11 @@ Todos los errores de COI y de la Biblioteca traen `detail` como objeto,
 | estado · `codigo` | qué pasó | qué hace falta |
 |---|---|---|
 | 409 `en_curso` | ya hay otro COI armándose para esa persona (otra pestaña) | nada: esperar; si la Lambda murió, el candado caduca a los 60 s |
-| 429 `agotado` | ya usó sus 3 de hoy (trae `renueva_en_s` y `se_renueva`) | nada: se renuevan a la medianoche de México |
-| 429 `demasiados_intentos` | 20 intentos del día que no terminaron (ver «Los intentos que no cuentan»). Trae lo mismo que `agotado` (`tope`, `usos`, `quedan`, `renueva_en_s`, `se_renueva`) pero con los usos **reales**: todavía tiene los suyos | nada: se renueva a la medianoche de México y no se gastó ningún uso. Si es un reclamo, mira `fallos` en `coi_estado` y el log `coi: el modelo falló` |
+| 429 `agotado` | sin cuenta: el dispositivo ya usó sus 3 de hoy (trae `renueva_en_s` y `se_renueva`) | nada: se renuevan a la medianoche de México. Con cuenta no sale |
+| 429 `conexion` | sin cuenta: esa conexión ya hizo 30 intentos hoy (una oficina o un salón comparten IP) | nada: se renueva a la medianoche, o entrar con cuenta |
+| 429 `todas` | sin cuenta: entre todos ya hicieron 500 intentos hoy | si es gente de verdad, subir `TOPE_VISITAS`; si no, mirar de dónde viene en Cloudflare |
+| 503 `ocupado` | sin cuenta: ya hay 4 armándose | nada: volver a intentar en un minuto |
+| 429 `demasiados_intentos` | 20 intentos del día que no terminaron (ver «Los intentos que no cuentan»). Trae lo mismo que `agotado`, con los usos **reales** | nada: se renueva a la medianoche de México y no se gastó ningún uso. Si es un reclamo, mira `fallos` en `coi_estado` y el log `coi: el modelo falló` |
 | 422 `moderacion` | la moderación frenó el texto (trae el `motivo`, nunca el texto) | nada; no se gastó ningún uso |
 | 422 `vacio` / `muy_largo` / `cuerpo` | el texto va vacío, pasa de 2 000 caracteres (o el cuerpo de 64 KB) o el cuerpo no es un JSON válido | nada |
 | 422 `texto_invalido` | el texto trae un NUL (`\u0000`) o un sustituto UTF-16 suelto (`\ud800` a `\udfff`), que no son texto | nada: suele venir de pegar desde otro programa; el `texto` se muestra tal cual |
@@ -1923,17 +1940,20 @@ El costo sale de los tokens que devolvió la API y de la tarifa de `tools/pricin
 (§`rag.modelos`, dólares por millón de tokens: entrada 0.25, entrada en caché 0.025, salida
 2.00; la dio el dueño el 15-oct-2026). Los tokens en caché se cobran con su precio y no con
 el de entrada. En el ejemplo de arriba: 500 × 0.25 + 1 000 × 0.025 + 700 × 2.00, entre un
-millón = 0.00155 dólares. Con el tope de 5 al día, una respuesta terminada típica como la de
-arriba deja unos 0.008 dólares diarios por persona. Si el modelo no está en la tarifa, `costo_usd`
+millón = 0.00155 dólares. Si el modelo no está en la tarifa, `costo_usd`
 sale `None`: se agrega la fila, nunca se inventa un precio. El log **no lleva** el texto de
 entrada ni el de salida, y los errores se loguean por su clase y su estado, nunca por su mensaje.
 
 **El techo de verdad** incluye los intentos que no cuentan. Un intento que se corta por el tope de
 3 500 tokens de salida cuesta, como máximo, 3 500 × 2.00 + 1 500 × 0.25 (los 1 500 tokens de
-entrada del ejemplo), entre un millón = 0.007375 dólares con la tarifa de arriba. Con 20 de esos al día más las 5 respuestas terminadas
-son 25 llamadas: unos **0.18 dólares diarios por persona** como techo absoluto. Sin el tope de
-intentos no había techo: con el candado y el plazo de 24 s, una sola cuenta podía pasar de 1
-dólar por hora.
+entrada del ejemplo), entre un millón = 0.007375 dólares con la tarifa de arriba.
+
+- **Sin cuenta sí hay techo:** 500 intentos al día. Con `gpt-6-luna` (0.10 y 0.50 dólares por millón) cada uno
+  llega a 0.0019 dólares, más su moderación. Con margen para las dos llamadas, 0.004 cada uno: **unos 2.00
+  dólares diarios** entre todos los visitantes. En el panel salen juntos como «Visitantes sin cuenta».
+- **Con cuenta ya no hay techo por persona** (31-dic-2026). Quedan dos frenos: un COI a la vez y 20 intentos
+  fallidos al día. Lo que gasta cada quien se ve en el panel de costos; si alguien abusa, `TOPE_DIARIO`
+  vuelve a poner un número.
 
 La moderación de COI (`moderar (sin trazas)` en el log, con sus tokens de entrada y de salida) pide
 el mismo esfuerzo mínimo de razonamiento que COI (`COI_RAZONAMIENTO`): es una clasificación corta y,

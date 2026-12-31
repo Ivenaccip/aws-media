@@ -161,13 +161,13 @@ export interface Herramienta {
   premio?: true;
   /** La pantalla que abre «Abrir». Sin ella, la herramienta dice «Próximamente» y no tiene botón. */
   abre?: Ruta;
-  /** Abre una página del sitio que no pide cuenta, en otra pestaña (el diccionario). */
+  /** Una página del sitio que no pide cuenta, en otra pestaña: el diccionario siempre, y COI si no hay cuenta. */
   pagina?: string;
   /** Lo que dice en «Mis herramientas» de Inicio (más corto que `d`). */
   corta?: string;
 }
 export const HERR: readonly Herramienta[] = [
-  { cat: 'Central', t: 'COI', ico: FileText, d: 'Diseña un prompt: Contexto, Objetivo e Instrucciones.', premio: true, abre: 'coi', corta: 'Arma un prompt en segundos' },
+  { cat: 'Central', t: 'COI', ico: FileText, d: 'Diseña un prompt: Contexto, Objetivo e Instrucciones.', premio: true, abre: 'coi', pagina: '/coi', corta: 'Arma un prompt en segundos' },
   { cat: 'Central', t: 'Biblioteca de prompts', ico: Library, d: 'Prompts listos para copiar, usar y fijar.', abre: 'biblioteca', corta: 'Listos para copiar y usar' },
   { cat: 'Central', t: 'Pregúntale a la clase', ico: MessageCircle, d: 'Pregunta algo y te responde con la clase y el minuto. También vive en cada paso de tu roadmap.', abre: 'pregunta', corta: 'Te responde con la clase y el minuto' },
   { cat: 'Central', t: 'Diccionario de la IA', ico: BookA, d: 'Las palabras técnicas de las clases, en español sencillo y con un ejemplo.', pagina: DICCIONARIO, corta: 'Las palabras técnicas, fáciles' },

@@ -64,7 +64,7 @@ export function Regalo({ pasos, parcial = 0 }: { pasos: 0 | 1 | 2 | 3; parcial?:
       </div>
       <span className="regalo-p">
         <span className="cap">Tu regalo</span>
-        <b>COI</b>
+        <b>COI sin límite</b>
       </span>
     </div>
   );

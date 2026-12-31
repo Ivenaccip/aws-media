@@ -146,9 +146,9 @@ def test_llms_txt_trae_las_76_y_todo_lo_que_enlaza_abre(nube):
     texto = nube.get("/llms.txt").text
     lineas = texto.splitlines()
     assert lineas[0].startswith("# ") and lineas[2].startswith("> ") and texto.count("\n# ") == 0      # llmstxt.org
-    assert [l[3:] for l in lineas if l.startswith("## ")] == [*GLOSARIO["familias"], "Todo junto"]
+    assert [l[3:] for l in lineas if l.startswith("## ")] == [*GLOSARIO["familias"], "Herramienta gratis", "Todo junto"]
     enlaces = re.findall(r"^- \[[^\]]+\]\(https://irremplazables\.xyz([^)]+)\): .", texto, re.M)
-    assert {f"/temario/{i}.md" for i in IDS} | {"/llms-full.txt", "/temario/palabras", "/temario"} == set(enlaces) and len(enlaces) == 79
+    assert {f"/temario/{i}.md" for i in IDS} | {"/coi", "/llms-full.txt", "/temario/palabras", "/temario"} == set(enlaces) and len(enlaces) == 80
     for ruta in enlaces:
         assert nube.get(ruta, follow_redirects=False).status_code == 200, ruta
 
@@ -167,11 +167,11 @@ def test_lo_que_no_existe_en_texto_es_404(nube):
     assert nube.get("/temario/nada.md").status_code == nube.get("/temario/.md").status_code == 404
 
 
-def test_el_sitemap_trae_el_mapa_la_lista_y_las_76(nube):
+def test_el_sitemap_trae_coi_el_mapa_la_lista_y_las_76(nube):
     r = nube.get("/sitemap.xml", headers={"host": "irremplazables.xyz"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/xml") and "x-robots-tag" not in r.headers
     urls = re.findall(r"<loc>https://irremplazables\.xyz([^<]+)</loc>", r.text)
-    assert urls[:2] == ["/temario", "/temario/palabras"] and set(urls[2:]) == {f"/temario/{i}" for i in IDS} and len(urls) == 78
+    assert urls[:3] == ["/coi", "/temario", "/temario/palabras"] and set(urls[3:]) == {f"/temario/{i}" for i in IDS} and len(urls) == 79
     for u in urls:
         assert nube.get(u, follow_redirects=False).status_code == 200, u
     assert nube.get("/sitemap.xml").headers["x-robots-tag"] == "noindex, nofollow"

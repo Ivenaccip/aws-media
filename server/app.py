@@ -170,7 +170,7 @@ app.include_router(editar_router)
 app.include_router(edicion_router)
 app.include_router(mix_router)
 app.include_router(trabajos_router)
-# Ajustes 3: COI (gratis, 5 al día, sin trazas del texto) y la Biblioteca de prompts
+# Ajustes 3: COI (gratis, sin límite con cuenta y 3 al día sin ella, sin trazas del texto) y la Biblioteca de prompts
 app.include_router(coi_router)
 # Asistente de Automatizaciones (Fase A, modo «prueba», gasto 0): /api/automatiza/*, con sesión
 app.include_router(automatiza_router)
@@ -1252,7 +1252,7 @@ def _es_html(resp) -> bool:
 # sirven llenas, por su ruta limpia
 PLANTILLAS = {"automatiza.html": "/automatiza", "privacidad.html": "/privacidad",
               "terminos.html": "/terminos", "acceso.html": "/acceso",
-              "glosario.html": "/temario",
+              "glosario.html": "/temario", "coi-publica.html": "/coi",
               # RAG·35: las de la baja solo existen con un token; crudas, a /automatiza
               "baja.html": "/automatiza", "baja-hecha.html": "/automatiza"}
 # 14-oct-2026 · donde /automatiza no se sirve (pipeline/publico.py `publicado`,
@@ -1632,6 +1632,22 @@ def _diccionario_palabra(request: Request, palabra: str):
     if cuerpo is None:
         return _responder_publica(request, diccionario.no_esta(), indexable=False, status=404)
     return _responder_publica(request, cuerpo)
+
+
+# COI para cualquiera (dueño, 31-dic-2026): 3 al día sin cuenta, sin límite con cuenta. Quien trae
+# sesión puede tener que renovarla, y eso es una petición a Cognito: solo esta página la permite.
+@app.api_route("/coi", methods=["GET", "HEAD"], include_in_schema=False)
+def _coi_publico(request: Request):
+    resp = _pagina_publica(request, "coi-publica.html")
+    if dominio := os.getenv("COGNITO_DOMINIO"):
+        resp.headers["Content-Security-Policy"] = _CSP_PUBLICA.replace(
+            "connect-src 'self'", f"connect-src 'self' https://{dominio}")
+    return resp
+
+
+@app.api_route("/coi/", methods=["GET", "HEAD"], include_in_schema=False)
+def _coi_publico_barra(request: Request):
+    return RedirectResponse(_con_query("/coi", request), status_code=301, headers=_NO_GUARDAR)
 
 
 # Las direcciones de antes (/glosario salió en producción el 24-dic-2026) y las que traen barra
