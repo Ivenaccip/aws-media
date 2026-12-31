@@ -263,7 +263,8 @@ def test_la_lista_y_las_palabras_llevan_los_colores_del_sistema_de_diseno():
 
 def test_los_colores_solo_se_escriben_en_el_css():
     """El mapa los lee de ahí: un color suelto en el JS se quedaría atrás al cambiar uno."""
-    for nombre in CON_SU_PALETA - {"glosario.css"}:
+    # coi-publica.css escribe los suyos en su :root: lo vigila tests/test_coi_visita.py
+    for nombre in CON_SU_PALETA - {"glosario.css", "coi-publica.css"}:
         texto = re.sub(r"&#\w*", "", (STATIC / nombre).read_text(encoding="utf-8"))
         assert _colores(texto) <= {"#0b0b0c"}, nombre       # theme-color, antes de que corra el JS
 
